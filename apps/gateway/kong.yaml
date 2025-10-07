@@ -1,0 +1,27 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: api-service
+    url: http://api:4000/v1
+    routes:
+      - name: api-route
+        paths:
+          - /v1
+        strip_path: false
+  - name: slack-proxy
+    url: http://slack-proxy:4101/
+    routes:
+      - name: slack-proxy-route
+        paths:
+          - /proxy/slack
+        strip_path: true
+
+plugins:
+  - name: rate-limiting
+    service: api-service
+    config:
+      minute: 1200
+      policy: local
+
+

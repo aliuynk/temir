@@ -1,0 +1,66 @@
+version: '3.9'
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  temporal:
+    image: temporalio/auto-setup:1.23.0
+    environment:
+      - DB=postgresql
+      - DB_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PWD=postgres
+      - POSTGRES_SEEDS=postgres
+    depends_on:
+      - postgres
+    ports:
+      - '7233:7233'
+
+  kong:
+    image: kong:3.6
+    environment:
+      KONG_DATABASE: 'off'
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yaml
+      KONG_LOG_LEVEL: notice
+    ports:
+      - '8080:8000'
+    volumes:
+      - ./apps/gateway/kong.yaml:/kong/kong.yaml:ro
+    depends_on:
+      - api
+      - slack-proxy
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      - PORT=4000
+    ports:
+      - '4000:4000'
+
+  slack-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile.slack-proxy
+    environment:
+      - PORT=4101
+    ports:
+      - '4101:4101'
+
+  host-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.host-agent
+    ports:
+      - '4200:4200'
+
+volumes:
+  pgdata: {}
+

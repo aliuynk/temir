@@ -1,0 +1,35 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { LoggerModule } from 'nestjs-pino';
+
+import { CatalogModule } from './catalog/catalog.module';
+import { HealthModule } from './health/health.module';
+import { IdentityModule } from './identity/identity.module';
+import { InstallModule } from './install/install.module';
+import { LedgerModule } from './ledger/ledger.module';
+import { PaymentsModule } from './payments/payments.module';
+import { PolicyModule } from './policy/policy.module';
+import { ReceiptModule } from './receipt/receipt.module';
+import { RunsModule } from './runs/runs.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        transport: process.env.NODE_ENV !== 'production' ? { target: 'pino-pretty' } : undefined,
+      },
+    }),
+    HealthModule,
+    IdentityModule,
+    CatalogModule,
+    InstallModule,
+    PolicyModule,
+    ReceiptModule,
+    LedgerModule,
+    RunsModule,
+    PaymentsModule,
+  ],
+})
+export class AppModule {}
+

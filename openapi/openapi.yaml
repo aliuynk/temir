@@ -1,0 +1,73 @@
+openapi: 3.1.0
+info:
+  title: Agent Commons API
+  version: 0.1.0
+paths:
+  /v1/runs:
+    post:
+      summary: Start a run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                helperId:
+                  type: string
+                version:
+                  type: string
+                inputs:
+                  type: object
+                source:
+                  type: string
+                  description: Source of execution (e.g., openai_workflow, n8n)
+                workflowId:
+                  type: string
+                  description: OpenAI Agent Builder workflow ID (when source is openai_workflow)
+                agentId:
+                  type: string
+                  description: OpenAI agent ID (alternative to workflowId)
+                caps:
+                  type: object
+                  additionalProperties: true
+                  description: Execution caps like max_tokens and timeout_ms
+      responses:
+        '200':
+          description: Run started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runId:
+                    type: string
+                  status:
+                    type: string
+                  outputs:
+                    type: object
+                  traceId:
+                    type: string
+                  usage:
+                    type: object
+  /v1/runs/{id}:
+    get:
+      summary: Get run result
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Run result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+
+

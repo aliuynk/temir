@@ -1,0 +1,13 @@
+FROM golang:1.22-alpine AS build
+WORKDIR /src
+COPY apps/host-agent/go.mod ./go.mod
+RUN go mod download
+COPY apps/host-agent/. .
+RUN go build -o /bin/host-agent
+
+FROM alpine
+COPY --from=build /bin/host-agent /bin/host-agent
+EXPOSE 4200
+ENTRYPOINT ["/bin/host-agent"]
+
+

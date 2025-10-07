@@ -1,0 +1,45 @@
+# Node & pnpm
+node_modules/
+.pnpm-store/
+.pnp.cjs
+.pnp.loader.mjs
+
+# Build artifacts
+dist/
+build/
+.turbo/
+.next/
+coverage/
+
+# Env & local
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript
+*.tsbuildinfo
+
+# Editor
+.idea/
+.vscode/
+
+# Python
+**/__pycache__/
+**/*.pyc
+
+# Go
+**/bin/
+**/vendor/
+
+# Generated
+openapi/generated/
+
+

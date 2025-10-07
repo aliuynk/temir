@@ -1,0 +1,22 @@
+FROM node:20-alpine AS deps
+WORKDIR /repo
+COPY package.json pnpm-workspace.yaml turbo.json .npmrc* .prettierrc .eslintrc.cjs tsconfig.base.json ./
+COPY apps/api/package.json apps/api/
+RUN corepack enable && corepack prepare pnpm@9.7.0 --activate && pnpm fetch
+
+FROM node:20-alpine AS build
+WORKDIR /repo
+COPY --from=deps /repo /. 
+COPY . .
+RUN corepack enable && corepack prepare pnpm@9.7.0 --activate && pnpm install --offline && pnpm -C apps/api build
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /repo/apps/api/dist ./dist
+COPY --from=build /repo/apps/api/package.json ./package.json
+RUN corepack enable && corepack prepare pnpm@9.7.0 --activate && pnpm i --prod --ignore-scripts
+EXPOSE 4000
+CMD ["node", "dist/main.js"]
+
+
