@@ -1,5 +1,5 @@
 import Fastify from 'fastify';
-import rateLimit from 'fastify-rate-limit';
+import rateLimit from '@fastify/rate-limit';
 import { fetch } from 'undici';
 
 const app = Fastify({ logger: true });

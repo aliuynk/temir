@@ -2,7 +2,7 @@
   "name": "@ac/api",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
+  "type": "commonjs",
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",

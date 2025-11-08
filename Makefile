@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 
-.PHONY: bootstrap install build dev lint format typecheck clean
+.PHONY: bootstrap install build dev lint format typecheck clean migrate migrate_info migrate_clean migrate_baseline
 
 bootstrap:
 	@corepack enable && corepack prepare pnpm@9.7.0 --activate
@@ -27,4 +27,38 @@ format:
 clean:
 	@pnpm clean
 
+
+migrate:
+	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	-locations=filesystem:/flyway/sql \
+	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
+	-user=postgres -password=postgres \
+	-schemas=public,app_control,app_ledger \
+	-connectRetries=10 migrate
+
+migrate_info:
+	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	-locations=filesystem:/flyway/sql \
+	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
+	-user=postgres -password=postgres \
+	-schemas=public,app_control,app_ledger \
+	-connectRetries=10 info
+
+migrate_clean:
+	@echo "WARNING: This will DROP ALL OBJECTS in database 'postgres'!" && \
+	docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	-locations=filesystem:/flyway/sql \
+	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
+	-user=postgres -password=postgres \
+	-cleanDisabled=false \
+	-schemas=public,app_control,app_ledger \
+	-connectRetries=10 clean
+
+migrate_baseline:
+	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	-locations=filesystem:/flyway/sql \
+	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
+	-user=postgres -password=postgres \
+	-schemas=public,app_control,app_ledger \
+	-connectRetries=10 -baselineVersion=0 baseline
 
