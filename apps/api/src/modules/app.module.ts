@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 
 import { CatalogModule } from './catalog/catalog.module';
+import { DatabaseModule } from '../database';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { InstallModule } from './install/install.module';
@@ -20,6 +21,7 @@ import { RunsModule } from './runs/runs.module';
         transport: process.env.NODE_ENV !== 'production' ? { target: 'pino-pretty' } : undefined,
       },
     }),
+    DatabaseModule,
     HealthModule,
     IdentityModule,
     CatalogModule,

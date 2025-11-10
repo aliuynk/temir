@@ -20,8 +20,10 @@
     "class-validator": "^0.14.1",
     "helmet": "^7.1.0",
     "nestjs-pino": "^4.0.0",
+    "pg": "^8.12.0",
     "pino": "^9.4.0",
     "pino-pretty": "^11.2.2",
+    "uuid": "^9.0.1",
     "zod": "^3.23.8"
   },
   "devDependencies": {
