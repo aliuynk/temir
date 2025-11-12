@@ -81,3 +81,7 @@
 - How to manage host key rotation for platform-hosted agent? (Proposed: store in Vault, rotate monthly.)
 - Should PDF rendering live in Temporal or a separate queue worker? (Lean option: Temporal activity.)
 - How will tenants retrieve receipts in bulk? (Deferred; plan CSV export later per roadmap.)
+
+
+
+

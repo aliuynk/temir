@@ -135,3 +135,7 @@ This slice validates critical platform promises: trust (receipts), guardrails (p
 - Ledger entries created with zero-sum enforcement; idempotent on retries.
 - Temporal workflow retries transient host/n8n failures once with exponential backoff.
 - Slack response includes receipt URL referencing stored receipt.
+
+
+
+

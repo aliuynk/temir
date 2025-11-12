@@ -22,7 +22,8 @@
       "@ac/types": ["packages/types/src/index.ts"],
       "@ac/config": ["packages/config/src/index.ts"],
       "@ac/receipt": ["packages/receipt/src/index.ts"],
-      "@ac/schemas": ["packages/schemas/src/index.ts"]
+      "@ac/schemas": ["packages/schemas/src/index.ts"],
+      "@ac/temporal-contracts": ["packages/temporal-contracts/src/index.ts"]
     }
   }
 }

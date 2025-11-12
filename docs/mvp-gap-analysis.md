@@ -60,3 +60,7 @@
 2. Implement first run orchestration path (Slack → Temporal → Host Agent → Receipt/Ledger stub).
 3. Deliver receipt and ledger subsystems aligned with migrations.
 4. Equip hosted app/CLI entry point to trigger the MVP helper for end-to-end testing.
+
+
+
+

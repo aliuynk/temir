@@ -53,3 +53,7 @@
 - Receipt verification procedure (fetch JSON, verify signature using CLI tool).
 - Ledger inspection query templates for finance.
 - On-call quick checks: Postgres health, Temporal workflow backlog, MinIO receipt availability.
+
+
+
+

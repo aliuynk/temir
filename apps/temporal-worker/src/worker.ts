@@ -1,5 +1,8 @@
 import { NativeConnection, Worker } from '@temporalio/worker';
-import * as activities from './activities/sample';
+
+import { RUNS_TASK_QUEUE } from '@ac/temporal-contracts';
+
+import * as activities from './activities';
 
 async function run() {
   const address = process.env.TEMPORAL_ADDRESS || 'localhost:7233';
@@ -7,9 +10,9 @@ async function run() {
 
   const worker = await Worker.create({
     connection,
-    workflowsPath: require.resolve('./workflows/sample'),
+    workflowsPath: require.resolve('./workflows'),
     activities,
-    taskQueue: process.env.TEMPORAL_TASK_QUEUE || 'ac-default',
+    taskQueue: process.env.TEMPORAL_TASK_QUEUE || RUNS_TASK_QUEUE,
   });
 
   await worker.run();

@@ -1,0 +1,26 @@
+import { RunStatus } from './run-status';
+
+export interface Run {
+  runId: string;
+  tenantId: string;
+  installId: string;
+  helperId: string;
+  helperVersion: string;
+  surface: string;
+  status: RunStatus;
+  priceMinor: number;
+  currency: string;
+  inputs: Record<string, unknown>;
+  policySnapshot: Record<string, unknown> | null;
+  error: Record<string, unknown> | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface RunEvent {
+  eventId: string;
+  runId: string;
+  status: RunStatus;
+  detail: Record<string, unknown> | null;
+  createdAt: Date;
+}

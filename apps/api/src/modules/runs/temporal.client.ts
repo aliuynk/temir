@@ -1,26 +1,65 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Connection, WorkflowClient, WorkflowIdReusePolicy } from '@temporalio/client';
 
-interface StartRunWorkflowInput {
-  runId: string;
-  installId: string;
-  helperId: string;
-  helperVersion: string;
-  source: string;
-  inputs: Record<string, unknown>;
-  metadata?: Record<string, unknown>;
-}
+import {
+  RUNS_TASK_QUEUE,
+  RUN_WORKFLOW_TYPE,
+  RunWorkflowInput,
+  runWorkflowInputSchema,
+} from '@ac/temporal-contracts';
 
 @Injectable()
-export class TemporalClient {
+export class TemporalClient implements OnModuleDestroy {
   private readonly logger = new Logger(TemporalClient.name);
+  private readonly namespace: string;
+  private readonly taskQueue: string;
+  private readonly connectionPromise: Promise<Connection>;
+  private readonly workflowClientPromise: Promise<WorkflowClient>;
 
-  /**
-   * Placeholder until the Temporal SDK is wired in. Logging the payload keeps observability
-   * intact for early milestones without introducing a hard dependency on a running cluster.
-   */
-  async startRunWorkflow(input: StartRunWorkflowInput): Promise<void> {
-    // Placeholder implementation: wire up Temporal connection in future iterations.
-    this.logger.log('Dispatching run workflow', input);
+  constructor(private readonly config: ConfigService) {
+    const address = this.config.get<string>('TEMPORAL_ADDRESS') ?? 'localhost:7233';
+    this.namespace = this.config.get<string>('TEMPORAL_NAMESPACE') ?? 'default';
+    this.taskQueue = this.config.get<string>('TEMPORAL_TASK_QUEUE') ?? RUNS_TASK_QUEUE;
+
+    this.logger.log(
+      `Initializing Temporal connection (namespace=${this.namespace}, address=${address}, taskQueue=${this.taskQueue})`,
+    );
+
+    this.connectionPromise = Connection.connect({ address });
+    this.workflowClientPromise = this.connectionPromise.then(
+      (connection) => new WorkflowClient({ connection, namespace: this.namespace }),
+    );
+  }
+
+  async onModuleDestroy() {
+    try {
+      const connection = await this.connectionPromise;
+      await connection.close();
+    } catch (error) {
+      this.logger.error('Failed to close Temporal connection cleanly', error as Error);
+    }
+  }
+
+  async startRunWorkflow(input: RunWorkflowInput): Promise<void> {
+    const parsed = runWorkflowInputSchema.parse(input);
+    const workflowId = parsed.runId;
+
+    const client = await this.workflowClientPromise;
+
+    this.logger.log(`Dispatching run workflow ${workflowId} to Temporal (taskQueue=${this.taskQueue})`);
+
+    await client.start(RUN_WORKFLOW_TYPE, {
+      args: [parsed],
+      taskQueue: this.taskQueue,
+      workflowId,
+      workflowIdReusePolicy: WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
+      memo: {
+        helperId: parsed.helperId,
+        installId: parsed.installId,
+        source: parsed.source,
+      },
+    });
   }
 }
 

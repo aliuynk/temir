@@ -1,14 +1,14 @@
 import { Type } from 'class-transformer';
 import {
-    IsEnum,
-    IsInt,
-    IsObject,
-    IsOptional,
-    IsPositive,
-    IsString,
-    MaxLength,
-    Min,
-    ValidateNested
+  IsEnum,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsPositive,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 
 export enum RunSource {
@@ -71,5 +71,3 @@ export class CreateRunDto {
   @IsOptional()
   metadata?: Record<string, unknown>;
 }
-
-

@@ -1,0 +1,29 @@
+import { Type } from 'class-transformer';
+import { IsEnum, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator';
+
+import { RunStatus } from '../domain/run-status';
+
+export class RunErrorDto {
+  @IsString()
+  reason!: string;
+
+  @IsString()
+  message!: string;
+
+  @IsOptional()
+  retryable?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  details?: Record<string, unknown>;
+}
+
+export class UpdateRunStatusDto {
+  @IsEnum(RunStatus)
+  status!: RunStatus;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RunErrorDto)
+  error?: RunErrorDto;
+}

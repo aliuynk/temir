@@ -2,8 +2,9 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool } from 'pg';
 
-import { CONTROL_DB_POOL } from './database.constants';
 import { ControlDbService } from './control-db.service';
+import { CONTROL_DB_POOL, LEDGER_DB_POOL } from './database.constants';
+import { LedgerDbService } from './ledger-db.service';
 
 @Global()
 @Module({
@@ -26,10 +27,27 @@ import { ControlDbService } from './control-db.service';
         return pool;
       },
     },
+    {
+      provide: LEDGER_DB_POOL,
+      inject: [ConfigService],
+      useFactory: async (config: ConfigService) => {
+        const connectionString =
+          config.get<string>('LEDGER_DB_URL') ??
+          'postgres://postgres:postgres@localhost:5432/app_ledger';
+
+        const pool = new Pool({
+          connectionString,
+          max: Number(config.get<number>('LEDGER_DB_POOL_MAX') ?? 10),
+          idleTimeoutMillis: Number(config.get<number>('LEDGER_DB_IDLE_TIMEOUT_MS') ?? 10000),
+          ssl: config.get<string>('LEDGER_DB_SSL') === 'true' ? { rejectUnauthorized: false } : undefined,
+        });
+
+        return pool;
+      },
+    },
     ControlDbService,
+    LedgerDbService,
   ],
-  exports: [ControlDbService],
+  exports: [ControlDbService, LedgerDbService],
 })
 export class DatabaseModule {}
-
-

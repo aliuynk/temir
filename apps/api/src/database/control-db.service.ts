@@ -1,12 +1,12 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Pool, PoolClient, QueryConfig, QueryResult } from 'pg';
+import { Pool, QueryResult, QueryResultRow } from 'pg';
 
 import { CONTROL_DB_POOL } from './database.constants';
-
-export type Sql = string | QueryConfig<any>;
+import type { DbExecutor, Sql } from './db.executor';
+import { wrapPoolClient } from './db.executor';
 
 @Injectable()
-export class ControlDbService implements OnModuleDestroy {
+export class ControlDbService implements OnModuleDestroy, DbExecutor {
   private readonly logger = new Logger(ControlDbService.name);
 
   constructor(@Inject(CONTROL_DB_POOL) private readonly pool: Pool) {}
@@ -15,9 +15,9 @@ export class ControlDbService implements OnModuleDestroy {
     await this.pool.end();
   }
 
-  async query<T = any>(queryText: Sql, params?: any[]): Promise<QueryResult<T>> {
+  async query<R extends QueryResultRow = any>(queryText: Sql, params?: any[]): Promise<QueryResult<R>> {
     try {
-      return await this.pool.query<T>(queryText as any, params);
+      return await this.pool.query<R>(queryText as any, params);
     } catch (error) {
       this.logger.error('Query failed', { queryText, params, error });
       throw error;
@@ -28,11 +28,11 @@ export class ControlDbService implements OnModuleDestroy {
    * Execute the provided handler within a database transaction.
    * Ensures the connection is always released, even when an error occurs.
    */
-  async runInTransaction<T>(handler: (client: PoolClient) => Promise<T>): Promise<T> {
+  async runInTransaction<T>(handler: (executor: DbExecutor) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await handler(client);
+      const result = await handler(wrapPoolClient(client));
       await client.query('COMMIT');
       return result;
     } catch (error) {
@@ -44,5 +44,3 @@ export class ControlDbService implements OnModuleDestroy {
     }
   }
 }
-
-
