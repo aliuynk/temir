@@ -1,6 +1,6 @@
 FROM node:20-alpine AS deps
 WORKDIR /repo
-COPY package.json pnpm-workspace.yaml turbo.json .npmrc* .prettierrc .eslintrc.cjs tsconfig.base.json ./
+COPY package.json pnpm-workspace.yaml turbo.json .npmrc* .prettierrc eslint.config.mjs tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 RUN corepack enable && corepack prepare pnpm@9.7.0 --activate && pnpm fetch
 

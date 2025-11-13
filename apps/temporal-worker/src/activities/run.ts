@@ -113,6 +113,7 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
         'x-ac-run-id': input.runId,
         'x-ac-install-id': input.installId,
         'x-ac-helper-id': input.helperId,
+        'x-ac-run-token': input.runToken,
       },
       body: JSON.stringify({
         runId: input.runId,
@@ -122,6 +123,7 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
         source: input.source,
         inputs: input.inputs,
         metadata: input.metadata ?? {},
+        runToken: input.runToken,
       }),
       signal: controller.signal,
     });

@@ -1,0 +1,78 @@
+# Data Contracts
+
+> Source of truth lives in `packages/schemas/src/index.ts`. The schemas are expressed in Zod and shared across API services, Temporal workers, the builder console, and SDKs. This document paraphrases the critical fields so product, design, and engineering stay aligned.
+
+## Helper Manifest — `ac.manifest.v1`
+
+Describes what a helper is allowed to do, the surfaces it runs on, and how it should be presented and monetized.
+
+| Field                              | Description                                                                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                             | Stable helper slug (`[a-z0-9-]`, 2–64 chars).                                                                                                                                                    |
+| `version`                          | Semantic helper version.                                                                                                                                                                         |
+| `description` / `long_description` | Short card copy (≤2 k chars) and optional expanded doc (≤10 k chars).                                                                                                                            |
+| `surfaces`                         | One or more of `slack`, `notion`, `hosted`, `embed`, `api`. Drives install options.                                                                                                              |
+| `inputs[]`                         | Discriminated union (`string`, `enum`, `number`, `boolean`, `file`, `json`). Each input captures label, helper text, validation (regex/length/range), and file constraints (MIME, max size).     |
+| `outputs[]`                        | Structured outputs (string/number/boolean/file/json) rendered in receipts and hosted-app results.                                                                                                |
+| `permissions`                      | Explicit scopes per connector (Slack scopes, Notion capabilities, network domain allow-list, custom connector scopes, required secrets). At least one block is mandatory when permissions exist. |
+| `pricing`                          | One of `per_run`, `credit_bucket`, `hybrid` with minor-unit amounts and optional platform take % (default 20%).                                                                                  |
+| `resale`                           | Allows/blocks white-label resale; optional minimum resale price in minor units.                                                                                                                  |
+| `dependencies[]`                   | Parts/helpers consumed with required flag and royalty split pct (must sum ≤100 across manifest).                                                                                                 |
+| `guardrails`                       | Budget caps, declared data classes, dry-run support flag.                                                                                                                                        |
+| `host_requirements`                | Required host trust level (`L1` signed receipts → `L3` platform-hosted) plus region/runtime hints.                                                                                               |
+| `receipt.redact[]`                 | List of manifest paths to omit from receipts.                                                                                                                                                    |
+
+## Receipt — `ac.receipt.v1`
+
+Immutable, signed evidence for every run.
+
+| Field                       | Description                                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `run_id`                    | Primary identifier; matches ledger/run records.                                                            |
+| `helper`                    | `{ id, version }` of manifest executed.                                                                    |
+| `tenant_id` / `surface`     | Who ran it and where (Slack, hosted, embed, API, Notion).                                                  |
+| `timestamps.start/end`      | ISO-8601 with offsets; used for SLOs and audits.                                                           |
+| `inputs`                    | Map of input names → primitives or `{ hash, presigned_url }` for files; redacted fields replaced upstream. |
+| `steps[]`                   | Ordered summaries (name, system, execution id, duration, workflow URL, metadata).                          |
+| `result`                    | Discriminated union: success (`status=ok`, `outputs{}`) or failure (`status=error`, code/message).         |
+| `costs`                     | `run_minor`, `tool_minor`, `platform_take_minor`, `refunds_minor`, `currency`, optional `model_tokens`.    |
+| `royalties[]`               | Per-publisher split (publisher id, account id, artifact, amount).                                          |
+| `privacy.redacted_fields[]` | Concrete manifest paths removed before storage/display.                                                    |
+| `host`                      | Host id/runtime/region + optional attestation evidence.                                                    |
+| `signature`                 | `alg` (`EdDSA`/`ES256`), `kid`, compact JWS. Always verified before storage.                               |
+
+## Run Token Claims
+
+JWT issued by the control plane per run; enforced by hosts and Tool Proxies.
+
+| Field                                                        | Description                                                             |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `iss` / `aud`                                                | Issuer (control plane) and audiences (hosts, proxies).                  |
+| `sub`                                                        | Run identifier (matches `run_id`).                                      |
+| `helper_id`, `version`, `install_id`, `tenant_id`, `surface` | Execution context.                                                      |
+| `allow_connectors[]` / `allow_domains[]`                     | Positive list for connectors and outbound domains; enforced by proxies. |
+| `data_classes[]`                                             | Declared sensitivity classes (e.g., `financial`, `pii_read`).           |
+| `max_budget_minor`, `currency`                               | Hard spend cap for the run.                                             |
+| `max_duration_ms`, `max_model_tokens`                        | Execution and model limits.                                             |
+| `rate_limit_strategy`                                        | `reject` (default) or `queue` when throttle hit.                        |
+| `sandbox`                                                    | `true` for dry-run mode (outputs suppressed, no ledger booking).        |
+| `user_context`                                               | Optional `{ id, role, locale }` for auditing.                           |
+| `iat`, `exp`, `jti`                                          | Standard JWT claims; `exp` typically ≤60 s after issue.                 |
+
+## Ledger Entries
+
+Double-entry accounting record for every charge, refund, and payout allocation.
+
+| Field                         | Description                                                                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entry_id`                    | Unique identifier per ledger row.                                                                                                                  |
+| `run_id`                      | Optional back-reference tying money movement to a run.                                                                                             |
+| `account_id` / `account_type` | Logical account (`platform_revenue`, `publisher:helper`, etc.) and GAAP category (`asset`, `liability`, `revenue`, `expense`, `equity`, `contra`). |
+| `direction`                   | `debit` or `credit`. Enforced via schema-level balance check.                                                                                      |
+| `minor`, `currency`           | Amount in minor units (cents).                                                                                                                     |
+| `ts`                          | ISO timestamp.                                                                                                                                     |
+| `description`                 | Human-readable reason (e.g., `run charge`, `refund`, `platform take`).                                                                             |
+| `idempotency_key`             | Ensures replay-safe inserts for retries.                                                                                                           |
+| `metadata`                    | Structured extras (Stripe ids, payout ids, etc.).                                                                                                  |
+
+Use `LedgerPostingSchema` when inserting multiple entries at once—it refuses to validate unless debits and credits net to zero.

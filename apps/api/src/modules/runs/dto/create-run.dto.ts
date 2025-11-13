@@ -1,15 +1,5 @@
 import { Type } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsObject,
-  IsOptional,
-  IsPositive,
-  IsString,
-  MaxLength,
-  Min,
-  ValidateNested,
-} from 'class-validator';
+import { IsEnum, IsInt, IsObject, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export enum RunSource {
   N8N = 'n8n',
@@ -25,8 +15,9 @@ export enum RunSurface {
 
 export class ResaleConfigDto {
   @IsOptional()
-  @IsPositive()
-  minPriceUsd?: number;
+  @IsInt()
+  @Min(0)
+  minPriceMinor?: number;
 }
 
 export class CreateRunDto {

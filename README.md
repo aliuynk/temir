@@ -183,11 +183,12 @@ Ranking & reputation (quality score, verified badges, host trust level).
 Refunds/quarantine (protect buyers; auto de‑list low‑quality helpers).
 
 
-5.1) Surfaces (Slack, Hosted, Embed, API)
+5.1) Surfaces (Slack, Hosted, Embed, API, Console Runner)
 Slack: OAuth install; commands/actions; result messages include View Receipt and contextual links.
 Hosted App: one‑click creation; theme & logo; form auto‑built from inputs; runs show outputs & receipt link.
 Embed: <script> injects an iframe; cross‑origin sandbox; communicates via postMessage.
 API: POST /v1/runs with inputs; GET /v1/runs/{id} for outputs + receipt.
+Console Runner: internal web UI inside our app where users can browse helpers, run them directly, inspect receipts, and (optionally) chain runs manually. Implemented as another surface on top of the same /v1/runs and receipt/ledger pipeline, primarily for builders and power users.
 
 5.2) White‑Label SaaS (Hosted Apps)
 Platform users can publish a white‑label site (subdomain or custom domain) that renders a manifest‑driven form for a helper (n8n/OpenAI/agent). End consumers use the site; the helper executes on our platform; signed receipts and payouts follow platform policy.

@@ -17,6 +17,7 @@ type runRequest struct {
 	Source        string                 `json:"source" binding:"required"`
 	Inputs        map[string]interface{} `json:"inputs"`
 	Metadata      map[string]interface{} `json:"metadata"`
+	RunToken      string                 `json:"runToken" binding:"required"`
 }
 
 type runError struct {

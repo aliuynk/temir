@@ -2,17 +2,18 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { randomUUID } from 'node:crypto';
 
 import { ControlDbService } from '../../database';
-import { PolicyService } from '../policy/policy.service';
-import { CreateRunDto } from './dto/create-run.dto';
-import { Run } from './domain/run.entity';
+import { PolicyService, PolicySurface } from '../policy/policy.service';
 import { RunStatus } from './domain/run-status';
+import { Run } from './domain/run.entity';
+import { CreateRunDto } from './dto/create-run.dto';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import {
-  CreateRunRecord,
-  RunsRepository,
-  UpdateRunStatusInput,
+    CreateRunRecord,
+    RunsRepository,
+    UpdateRunStatusInput,
 } from './repositories/runs.repository';
+import { RunTokenService } from './run-token.service';
 import { TemporalClient } from './temporal.client';
 
 @Injectable()
@@ -26,6 +27,7 @@ export class RunsService {
     private readonly runsRepository: RunsRepository,
     private readonly controlDb: ControlDbService,
     private readonly temporal: TemporalClient,
+    private readonly runTokens: RunTokenService,
   ) {}
 
   async createRun(dto: CreateRunDto) {
@@ -44,14 +46,14 @@ export class RunsService {
       );
     }
 
-    const manifestResaleMinUsd = helperVersion.manifest?.resale?.min_price_usd;
-    const resaleMinUsd = dto.resale?.minPriceUsd ?? manifestResaleMinUsd;
+    const manifestResaleMinMinor = helperVersion.manifest.resale?.min_price_minor ?? null;
+    const payloadResaleMinMinor = dto.resale?.minPriceMinor ?? null;
+    const resaleMinMinor = payloadResaleMinMinor ?? manifestResaleMinMinor ?? undefined;
 
-    const enforcedMinUsd = this.policy.getEnforcedMinUsd({
-      surface: install.surface,
-      resaleMinUsd,
+    const enforcedMinMinor = this.policy.getEnforcedMinMinor({
+      surface: install.surface as PolicySurface,
+      resaleMinMinor,
     });
-    const enforcedMinMinor = Math.ceil(enforcedMinUsd * 100);
 
     if (dto.priceMinor < enforcedMinMinor) {
       throw new BadRequestException(
@@ -63,11 +65,29 @@ export class RunsService {
     const currency = (dto.currency ?? 'USD').toUpperCase();
     const inputs = dto.inputs ?? {};
     const now = new Date();
-    const policySnapshot = {
-      enforcedMinUsd,
+    const policySnapshotBase = {
+      enforcedMinMinor,
       requestedPriceMinor: dto.priceMinor,
-      manifestResaleMinUsd: manifestResaleMinUsd ?? null,
-      payloadResaleMinUsd: dto.resale?.minPriceUsd ?? null,
+      manifestResaleMinMinor,
+      payloadResaleMinMinor,
+    };
+
+    const runToken = await this.runTokens.mintToken({
+      runId,
+      helperId: helperVersion.helperId,
+      helperVersion: helperVersion.version,
+      installId: install.install_id,
+      tenantId: install.tenant_id,
+      surface: install.surface,
+      currency,
+      priceMinor: dto.priceMinor,
+      manifest: helperVersion.manifest,
+      metadata: dto.metadata ?? undefined,
+    });
+
+    const policySnapshot = {
+      ...policySnapshotBase,
+      runTokenClaims: runToken.claims,
     };
 
     const createRecord: CreateRunRecord = {
@@ -92,6 +112,7 @@ export class RunsService {
         RunStatus.Pending,
         {
           policySnapshot,
+          runTokenClaims: runToken.claims,
         },
         tx,
       );
@@ -102,11 +123,12 @@ export class RunsService {
       await this.temporal.startRunWorkflow({
         runId,
         installId: install.install_id,
-        helperId: helperVersion.helper_id,
+        helperId: helperVersion.helperId,
         helperVersion: helperVersion.version,
         source: dto.source,
         inputs,
         metadata: dto.metadata,
+        runToken: runToken.token,
       });
     } catch (error) {
       const dispatchError = {

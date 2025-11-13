@@ -8,6 +8,7 @@ export const runWorkflowInputSchema = z.object({
   source: z.string().min(1),
   inputs: z.record(z.any()),
   metadata: z.record(z.any()).optional(),
+  runToken: z.string().min(10),
 });
 
 export type RunWorkflowInput = z.infer<typeof runWorkflowInputSchema>;

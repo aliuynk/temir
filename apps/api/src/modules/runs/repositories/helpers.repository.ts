@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HelperManifest, HelperManifestSchema } from '@ac/schemas';
+import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import type { QueryResultRow } from 'pg';
 
 import { ControlDbService, DbExecutor } from '../../../database';
@@ -9,11 +10,21 @@ interface HelperVersionRow extends QueryResultRow {
   manifest: Record<string, any> | null;
 }
 
+export interface HelperVersionRecord {
+  helperId: string;
+  version: string;
+  manifest: HelperManifest;
+}
+
 @Injectable()
 export class HelpersRepository {
   constructor(private readonly db: ControlDbService) {}
 
-  async findVersionOrThrow(helperId: string, version: string, executor?: DbExecutor): Promise<HelperVersionRow> {
+  async findVersionOrThrow(
+    helperId: string,
+    version: string,
+    executor?: DbExecutor,
+  ): Promise<HelperVersionRecord> {
     const q = executor ?? this.db;
     const result = await q.query<HelperVersionRow>(
       `
@@ -28,6 +39,19 @@ export class HelpersRepository {
       throw new NotFoundException(`Helper version ${helperId}@${version} not found`);
     }
     const [row] = result.rows;
-    return row;
+    if (!row.manifest) {
+      throw new InternalServerErrorException(`Helper manifest missing for ${row.helper_id}@${row.version}`);
+    }
+    const parsed = HelperManifestSchema.safeParse(row.manifest);
+    if (!parsed.success) {
+      throw new InternalServerErrorException(
+        `Helper manifest for ${row.helper_id}@${row.version} failed validation: ${parsed.error.message}`,
+      );
+    }
+    return {
+      helperId: row.helper_id,
+      version: row.version,
+      manifest: parsed.data,
+    };
   }
 }

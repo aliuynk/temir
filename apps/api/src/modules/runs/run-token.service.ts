@@ -1,0 +1,128 @@
+import { randomUUID } from 'node:crypto';
+
+import type { HelperManifest, RunTokenClaims } from '@ac/schemas';
+import { RunTokenSchema } from '@ac/schemas';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { SignJWT } from 'jose';
+
+import type { RunSurface } from './dto/create-run.dto';
+
+export interface MintRunTokenInput {
+  runId: string;
+  helperId: string;
+  helperVersion: string;
+  installId: string;
+  tenantId: string;
+  surface: RunSurface;
+  currency: string;
+  priceMinor: number;
+  manifest: HelperManifest;
+  metadata?: Record<string, unknown>;
+}
+
+export interface MintRunTokenResult {
+  token: string;
+  claims: RunTokenClaims;
+}
+
+@Injectable()
+export class RunTokenService {
+  private readonly logger = new Logger(RunTokenService.name);
+  private readonly issuer: string;
+  private readonly audiences: string[];
+  private readonly ttlSeconds: number;
+  private readonly defaultMaxDurationMs: number;
+  private readonly defaultMaxModelTokens: number;
+  private readonly signingSecret: Uint8Array;
+
+  constructor(private readonly config: ConfigService) {
+    const secret = config.get<string>('RUN_TOKEN_SIGNING_SECRET') ?? 'dev-run-token-secret';
+    if (!config.get<string>('RUN_TOKEN_SIGNING_SECRET')) {
+      this.logger.warn('RUN_TOKEN_SIGNING_SECRET not configured; using development fallback secret.');
+    }
+    this.signingSecret = new TextEncoder().encode(secret);
+    this.issuer = config.get<string>('RUN_TOKEN_ISSUER') ?? 'ac.control-plane';
+    this.audiences = ['hosts', 'proxies'];
+    this.ttlSeconds = Number(config.get<string>('RUN_TOKEN_TTL_SECONDS') ?? 60);
+    this.defaultMaxDurationMs = Number(config.get<string>('RUN_TOKEN_DEFAULT_MAX_DURATION_MS') ?? 60_000);
+    this.defaultMaxModelTokens = Number(config.get<string>('RUN_TOKEN_MAX_MODEL_TOKENS') ?? 100_000);
+  }
+
+  async mintToken(input: MintRunTokenInput): Promise<MintRunTokenResult> {
+    const claims = this.buildClaims(input);
+    const jwt = await new SignJWT(claims)
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(claims.iss)
+      .setSubject(claims.sub)
+      .setAudience(claims.aud)
+      .setJti(claims.jti)
+      .setIssuedAt(claims.iat)
+      .setExpirationTime(claims.exp)
+      .sign(this.signingSecret);
+    return { token: jwt, claims };
+  }
+
+  private buildClaims(input: MintRunTokenInput): RunTokenClaims {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const budgetMinor = this.resolveBudgetMinor(input);
+    const claims: RunTokenClaims = {
+      iss: this.issuer,
+      sub: input.runId,
+      aud: this.audiences,
+      helper_id: input.helperId,
+      version: input.helperVersion,
+      install_id: input.installId,
+      tenant_id: input.tenantId,
+      surface: input.surface,
+      allow_connectors: this.deriveConnectors(input.manifest),
+      allow_domains: this.deriveAllowDomains(input.manifest),
+      data_classes: input.manifest.guardrails?.data_classes ?? [],
+      max_budget_minor: budgetMinor,
+      currency: input.currency,
+      max_duration_ms: this.defaultMaxDurationMs,
+      max_model_tokens: this.defaultMaxModelTokens,
+      rate_limit_strategy: 'reject',
+      sandbox: false,
+      user_context: this.extractUserContext(input.metadata),
+      iat: nowSeconds,
+      exp: nowSeconds + this.ttlSeconds,
+      jti: randomUUID(),
+    };
+    return RunTokenSchema.parse(claims);
+  }
+
+  private resolveBudgetMinor(input: MintRunTokenInput): number {
+    const declaredBudget = input.manifest.guardrails?.budgets?.max_budget_minor;
+    if (typeof declaredBudget === 'number' && declaredBudget > 0) {
+      return declaredBudget;
+    }
+    return Math.max(input.priceMinor, 1);
+  }
+
+  private deriveConnectors(manifest: HelperManifest): string[] {
+    const connectors = new Set<string>();
+    if (manifest.permissions?.slack) connectors.add('slack');
+    if (manifest.permissions?.notion) connectors.add('notion');
+    manifest.permissions?.connectors?.forEach((connector) => connectors.add(connector.name));
+    return Array.from(connectors);
+  }
+
+  private deriveAllowDomains(manifest: HelperManifest): string[] {
+    return manifest.permissions?.network?.allow_domains ?? [];
+  }
+
+  private extractUserContext(metadata?: Record<string, unknown>) {
+    const user = metadata && typeof metadata === 'object' ? (metadata as Record<string, unknown>).user : undefined;
+    if (!user || typeof user !== 'object') return undefined;
+    const candidate = user as Record<string, unknown>;
+    if (typeof candidate.id !== 'string') return undefined;
+    return {
+      id: candidate.id,
+      role: typeof candidate.role === 'string' ? candidate.role : undefined,
+      locale: typeof candidate.locale === 'string' ? candidate.locale : undefined,
+    };
+  }
+}
+
+

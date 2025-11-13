@@ -1,0 +1,51 @@
+# Product Principles & Scope Guardrails
+
+This document records a few explicit decisions about what Agent Commons is **and is not**, so we don't drift as we add features.
+
+## What we are optimising for
+
+- **Trust**
+  - Every run produces a signed, human-readable receipt.
+  - Buyers can see what happened, which systems were touched, what it cost, and who got paid.
+  - Hosts and Tool Proxies enforce policy via run tokens and audited connectors/domains.
+
+- **Multi-surface distribution**
+  - A helper is a product, not a single UI.
+  - The same helper should be usable from Slack, hosted apps, embedded widgets, and direct API calls, with consistent receipts and billing.
+  - New surfaces (e.g. a Console Runner) plug into the same run/receipt/ledger pipeline.
+
+- **Monetization**
+  - Automatic per-run royalties for helpers and parts.
+  - Support for resale/white-label, with clear price floors and splits.
+  - A ledger that finance teams can trust (double-entry, idempotent, auditable).
+
+## What we deliberately do **not** build (for now)
+
+- **We are not a general workflow editor**
+  - Full-featured composition belongs in systems like n8n and OpenAI Agents.
+  - Builders should compose complex flows there, then expose them as helpers on Agent Commons.
+  - Our value is wrapping those flows with manifests, trust (receipts), multi-surface distribution, and monetization—not re-implementing their editors.
+
+- **Composition UI is strictly scoped**
+  - The README mentions a "Simple Composition UI (optional): chain a few parts/helpers into a new helper (not a full workflow editor)".
+  - We treat this as a **later, narrow feature**, focused on small, linear chains or simple fan-out, if real demand appears.
+  - Anything that looks like a generic node-graph editor or arbitrary DAG builder is out of scope.
+
+## How this affects day-to-day decisions
+
+- When a use case requires complex branching/loops/multi-step logic:
+  - Prefer: "Build this flow in n8n/OpenAI, then publish it as a helper here."
+  - Only if that is clearly impossible or painful should we consider extending our own composition capabilities.
+
+- When designing new UI:
+  - Prioritise experiences that highlight our differentiators:
+    - Marketplace and helper detail pages that make trust/permissions/pricing clear.
+    - Builder Console for defining manifests, tests, pricing, and surfaces.
+    - Surfaces (Slack/hosted/embed/API/Console Runner) that make helpers easy to install and run.
+
+- When in doubt about scope:
+  - Ask: "Does this deepen **trust**, **multi-surface distribution**, or **monetization** for helpers and parts?"
+    - If yes, it is likely in-scope.
+    - If it primarily competes with workflow builders on editing UX, it is likely out-of-scope.
+
+

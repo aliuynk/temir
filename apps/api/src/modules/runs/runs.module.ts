@@ -6,6 +6,7 @@ import { HelpersRepository } from './repositories/helpers.repository';
 import { RunsRepository } from './repositories/runs.repository';
 import { N8nService } from './n8n.service';
 import { OpenAIService } from './openai.service';
+import { RunTokenService } from './run-token.service';
 import { RunsController } from './runs.controller';
 import { RunsInternalController } from './runs.internal.controller';
 import { RunsService } from './runs.service';
@@ -19,6 +20,7 @@ import { TemporalClient } from './temporal.client';
     N8nService,
     RunsService,
     TemporalClient,
+    RunTokenService,
     InstallsRepository,
     HelpersRepository,
     RunsRepository,

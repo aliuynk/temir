@@ -5,6 +5,8 @@ export interface PriceFloorPolicyConfig {
   allowZeroOnPlatformHosted: boolean; // (optional) allow $0 with quotas/caps
 }
 
+export type PolicySurface = 'hosted' | 'embed' | 'api' | 'slack';
+
 @Injectable()
 export class PolicyService {
   private readonly cfg: PriceFloorPolicyConfig = {
@@ -12,17 +14,18 @@ export class PolicyService {
     allowZeroOnPlatformHosted: process.env.POLICY_ALLOW_ZERO_PLATFORM_HOSTED === 'true',
   };
 
-  // Returns the enforced minimum price for this install/helper combination
-  getEnforcedMinUsd(args: {
-    surface: 'hosted' | 'embed' | 'api' | 'slack';
-    resaleMinUsd?: number;
-  }): number {
-    const resale = args.resaleMinUsd ?? 0;
+  private get platformMinMinor(): number {
+    return Math.round(this.cfg.platformMinUsd * 100);
+  }
+
+  // Returns the enforced minimum price (minor units) for this install/helper combination
+  getEnforcedMinMinor(args: { surface: PolicySurface; resaleMinMinor?: number }): number {
+    const resale = args.resaleMinMinor ?? 0;
     if (args.surface === 'hosted') {
-      if (resale === 0 && this.cfg.allowZeroOnPlatformHosted) return 0; // allowed by policy (with quotas configured elsewhere)
-      return Math.max(this.cfg.platformMinUsd, resale);
+      if (resale === 0 && this.cfg.allowZeroOnPlatformHosted) return 0;
+      return Math.max(this.platformMinMinor, resale);
     }
-    return resale; // other surfaces follow resale min
+    return resale;
   }
 }
 
