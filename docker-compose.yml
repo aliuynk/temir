@@ -63,13 +63,31 @@ services:
     ports:
       - '4101:4101'
 
+  n8n-mock:
+    image: node:18
+    working_dir: /app
+    command: ["node", "apps/n8n-mock/server.mjs"]
+    ports:
+      - '5679:5679'
+    volumes:
+      - .:/app
+    environment:
+      - PORT=5679
+
   host-agent:
     build:
       context: .
       dockerfile: Dockerfile.host-agent
+    environment:
+      - HOST_AGENT_ID=host-local
+      - API_BASE_URL=http://api:4000
+      - INTERNAL_API_TOKEN=dev-internal-token
+      - N8N_WEBHOOK_URL=http://n8n-mock:5679/webhook/run
+    depends_on:
+      - api
+      - n8n-mock
     ports:
       - '4200:4200'
 
 volumes:
   pgdata: {}
-

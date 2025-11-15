@@ -39,14 +39,20 @@ export class RunTokenService {
   constructor(private readonly config: ConfigService) {
     const secret = config.get<string>('RUN_TOKEN_SIGNING_SECRET') ?? 'dev-run-token-secret';
     if (!config.get<string>('RUN_TOKEN_SIGNING_SECRET')) {
-      this.logger.warn('RUN_TOKEN_SIGNING_SECRET not configured; using development fallback secret.');
+      this.logger.warn(
+        'RUN_TOKEN_SIGNING_SECRET not configured; using development fallback secret.',
+      );
     }
     this.signingSecret = new TextEncoder().encode(secret);
     this.issuer = config.get<string>('RUN_TOKEN_ISSUER') ?? 'ac.control-plane';
     this.audiences = ['hosts', 'proxies'];
     this.ttlSeconds = Number(config.get<string>('RUN_TOKEN_TTL_SECONDS') ?? 60);
-    this.defaultMaxDurationMs = Number(config.get<string>('RUN_TOKEN_DEFAULT_MAX_DURATION_MS') ?? 60_000);
-    this.defaultMaxModelTokens = Number(config.get<string>('RUN_TOKEN_MAX_MODEL_TOKENS') ?? 100_000);
+    this.defaultMaxDurationMs = Number(
+      config.get<string>('RUN_TOKEN_DEFAULT_MAX_DURATION_MS') ?? 60_000,
+    );
+    this.defaultMaxModelTokens = Number(
+      config.get<string>('RUN_TOKEN_MAX_MODEL_TOKENS') ?? 100_000,
+    );
   }
 
   async mintToken(input: MintRunTokenInput): Promise<MintRunTokenResult> {
@@ -113,7 +119,10 @@ export class RunTokenService {
   }
 
   private extractUserContext(metadata?: Record<string, unknown>) {
-    const user = metadata && typeof metadata === 'object' ? (metadata as Record<string, unknown>).user : undefined;
+    const user =
+      metadata && typeof metadata === 'object'
+        ? (metadata as Record<string, unknown>).user
+        : undefined;
     if (!user || typeof user !== 'object') return undefined;
     const candidate = user as Record<string, unknown>;
     if (typeof candidate.id !== 'string') return undefined;
@@ -124,5 +133,3 @@ export class RunTokenService {
     };
   }
 }
-
-

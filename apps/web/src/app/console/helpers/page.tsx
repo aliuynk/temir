@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Button } from '@ac/ui/src';
+import { Button } from '@ac/ui';
 import { getConsoleHelpers } from '../../../data/mock-helpers';
 
 export default function ConsoleHelpersPage() {
@@ -13,7 +13,8 @@ export default function ConsoleHelpersPage() {
             <p className="text-xs uppercase tracking-widest text-slate-400">Helpers</p>
             <h2 className="text-2xl font-semibold text-slate-900">Console Runner</h2>
             <p className="text-sm text-slate-500">
-              Run helpers directly, inspect outputs, and review receipts before publishing to other surfaces.
+              Run helpers directly, inspect outputs, and review receipts before publishing to other
+              surfaces.
             </p>
           </div>
           <Button className="hidden md:flex">Create helper (coming soon)</Button>
@@ -61,5 +62,3 @@ export default function ConsoleHelpersPage() {
     </div>
   );
 }
-
-

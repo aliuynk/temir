@@ -1,6 +1,6 @@
 import type { HelperManifest } from '@ac/types';
 
-export type HelperSource = 'n8n' | 'openai' | 'custom';
+export type HelperSource = 'n8n' | 'openai' | 'external_http' | 'huggingface' | 'custom';
 export type HelperSurface = 'console' | 'slack' | 'hosted' | 'embed' | 'api';
 
 export interface ConsoleHelper {
@@ -11,6 +11,7 @@ export interface ConsoleHelper {
   source: HelperSource;
   surfaces: HelperSurface[];
   manifest: HelperManifest;
+  installId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,7 +24,7 @@ const invoiceManifest: HelperManifest = {
   long_description:
     'Uploads a vendor invoice PDF, extracts the totals, and creates a draft bill in Xero with proper tags. Returns the bill id, vendor, and confidence scores.',
   categories: ['finance', 'accounts-payable'],
-  surfaces: ['slack', 'hosted', 'embed', 'api', 'console'],
+  surfaces: ['slack', 'hosted', 'embed', 'api'],
   owner_account_id: 'acct_builder_demo',
   inputs: [
     {
@@ -34,6 +35,9 @@ const invoiceManifest: HelperManifest = {
       required: true,
       accept: ['application/pdf'],
       max_size_mb: 25,
+      ui: {
+        helper_text: 'Max 25 MB. Make sure totals are visible.',
+      },
     },
     {
       name: 'vendor_name',
@@ -41,6 +45,7 @@ const invoiceManifest: HelperManifest = {
       label: 'Vendor name',
       description: 'Used to prefill draft bill metadata.',
       required: true,
+      multiline: false,
       ui: {
         placeholder: 'Acme Supplies Ltd.',
       },
@@ -62,6 +67,7 @@ const invoiceManifest: HelperManifest = {
       type: 'boolean',
       label: 'Request rush review',
       description: 'Send notification to finance if checked.',
+      required: false,
       default: false,
     },
     {
@@ -70,11 +76,11 @@ const invoiceManifest: HelperManifest = {
       label: 'Internal notes',
       description: 'Optional instructions for the accounts team.',
       required: false,
+      multiline: true,
       ui: {
         placeholder: 'Add project code, reminders, etc.',
         helper_text: 'Shown in the receipt and bill description.',
       },
-      multiline: true,
       max_length: 500,
     },
   ],
@@ -160,6 +166,7 @@ export const mockHelpers: ConsoleHelper[] = [
     source: 'n8n',
     surfaces: ['console', 'slack', 'hosted', 'embed', 'api'],
     manifest: invoiceManifest,
+    installId: 'inst_console_invoice',
     createdAt: '2025-09-01T12:00:00Z',
     updatedAt: '2025-10-05T09:12:00Z',
   },
@@ -172,5 +179,3 @@ export function getConsoleHelpers(): ConsoleHelper[] {
 export function getConsoleHelper(id: string): ConsoleHelper | undefined {
   return mockHelpers.find((helper) => helper.helperId === id);
 }
-
-

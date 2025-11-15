@@ -14,4 +14,3 @@ export class N8nService {
     return { status: 'ok', outputs: args.inputs ?? {} };
   }
 }
-

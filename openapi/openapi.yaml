@@ -12,26 +12,37 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+                - installId
+                - helperId
+                - helperVersion
+                - source
+                - priceMinor
+                - currency
+                - inputs
               properties:
+                installId:
+                  type: string
                 helperId:
                   type: string
-                version:
+                helperVersion:
+                  type: string
+                source:
+                  type: string
+                  enum: [n8n, openai_workflow, external_http, huggingface_model]
+                surface:
+                  type: string
+                  enum: [console, hosted, embed, api, slack]
+                priceMinor:
+                  type: integer
+                currency:
                   type: string
                 inputs:
                   type: object
-                source:
-                  type: string
-                  description: Source of execution (e.g., openai_workflow, n8n)
-                workflowId:
-                  type: string
-                  description: OpenAI Agent Builder workflow ID (when source is openai_workflow)
-                agentId:
-                  type: string
-                  description: OpenAI agent ID (alternative to workflowId)
-                caps:
+                  additionalProperties: true
+                metadata:
                   type: object
                   additionalProperties: true
-                  description: Execution caps like max_tokens and timeout_ms
       responses:
         '200':
           description: Run started
@@ -44,17 +55,58 @@ paths:
                     type: string
                   status:
                     type: string
+                  surface:
+                    type: string
+                  priceMinor:
+                    type: integer
+                  currency:
+                    type: string
                   outputs:
                     type: object
-                  traceId:
+                    additionalProperties: true
+                  receiptId:
                     type: string
-                  usage:
-                    type: object
+                  createdAt:
+                    type: string
+                    format: date-time
+                  updatedAt:
+                    type: string
+                    format: date-time
   /v1/runs/{id}:
     get:
       summary: Get run result
       parameters:
         - in: path
+  /v1/runs/{id}/receipt:
+    get:
+      summary: Get receipt JSON for a run
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Receipt JSON
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receiptId:
+                    type: string
+                  hostId:
+                    type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                  json:
+                    type: object
+                    additionalProperties: true
+                  pdfUrl:
+                    type: string
+                    nullable: true
           name: id
           required: true
           schema:
@@ -67,7 +119,59 @@ paths:
               schema:
                 type: object
                 properties:
-                  status:
-                    type: string
-
-
+                  run:
+                    type: object
+                    properties:
+                      runId:
+                        type: string
+                      status:
+                        type: string
+                      surface:
+                        type: string
+                      priceMinor:
+                        type: integer
+                      currency:
+                        type: string
+                      outputs:
+                        type: object
+                        additionalProperties: true
+                      receiptId:
+                        type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+                      updatedAt:
+                        type: string
+                        format: date-time
+                  receipt:
+                    type: object
+                    nullable: true
+                    properties:
+                      receiptId:
+                        type: string
+                      hostId:
+                        type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+                      json:
+                        type: object
+                        additionalProperties: true
+                      pdfUrl:
+                        type: string
+                        nullable: true
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        eventId:
+                          type: string
+                        status:
+                          type: string
+                        detail:
+                          type: object
+                          additionalProperties: true
+                        createdAt:
+                          type: string
+                          format: date-time

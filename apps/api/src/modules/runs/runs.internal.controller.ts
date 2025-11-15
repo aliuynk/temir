@@ -14,6 +14,9 @@ export class RunsInternalController {
     return this.runs.transitionStatus({
       runId: id,
       status: body.status,
+      outputs: body.outputs,
+      receiptId: body.receiptId,
+      hostId: body.hostId,
       error: body.error
         ? {
             reason: body.error.reason,

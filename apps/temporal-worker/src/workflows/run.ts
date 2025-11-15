@@ -1,17 +1,21 @@
 import { proxyActivities, sleep } from '@temporalio/workflow';
 
-import type { RunWorkflowError, RunWorkflowInput, RunWorkflowResult } from '@ac/temporal-contracts';
+import type {
+  RunWorkflowDispatchResult,
+  RunWorkflowError,
+  RunWorkflowInput,
+  RunWorkflowResult,
+} from '@ac/temporal-contracts';
 
 interface RunActivities {
   markRunAsRunning(input: RunWorkflowInput): Promise<void>;
-  dispatchRun(
-    input: RunWorkflowInput,
-  ): Promise<
+  dispatchRun(input: RunWorkflowInput): Promise<
     | {
         status: 'succeeded';
         outputs: Record<string, unknown>;
         receiptId?: string;
         receiptUrl?: string;
+        hostId?: string;
       }
     | {
         status: 'failed';
@@ -22,6 +26,9 @@ interface RunActivities {
     runId: string;
     status: 'succeeded' | 'failed' | 'cancelled' | 'refunded';
     error?: RunWorkflowError | null;
+    outputs?: Record<string, unknown>;
+    receiptId?: string | null;
+    hostId?: string | null;
   }): Promise<void>;
 }
 
@@ -29,9 +36,7 @@ const activities = proxyActivities<RunActivities>({
   startToCloseTimeout: '2 minutes',
 });
 
-async function dispatchWithRetry(
-  input: RunWorkflowInput,
-): Promise<
+async function dispatchWithRetry(input: RunWorkflowInput): Promise<
   | {
       status: 'succeeded';
       outputs: Record<string, unknown>;
@@ -75,7 +80,14 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
     const dispatchResult = await dispatchWithRetry(input);
 
     if (dispatchResult.status === 'succeeded') {
-      await activities.finalizeRun({ runId: input.runId, status: 'succeeded' });
+      const hostAwareResult = dispatchResult as RunWorkflowDispatchResult & { hostId?: string };
+      await activities.finalizeRun({
+        runId: input.runId,
+        status: 'succeeded',
+        outputs: dispatchResult.outputs,
+        receiptId: dispatchResult.receiptId,
+        hostId: hostAwareResult.hostId ?? null,
+      });
       return {
         runId: input.runId,
         status: 'succeeded',
@@ -85,7 +97,11 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
       };
     }
 
-    await activities.finalizeRun({ runId: input.runId, status: 'failed', error: dispatchResult.error });
+    await activities.finalizeRun({
+      runId: input.runId,
+      status: 'failed',
+      error: dispatchResult.error,
+    });
     return {
       runId: input.runId,
       status: 'failed',

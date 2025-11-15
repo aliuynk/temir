@@ -6,5 +6,4 @@
 - Services: API, Temporal worker, Proxies, Host Agent
 - Data model & migrations
 - Deployment
-
-
+- Data access strategy (`data-access.md`)

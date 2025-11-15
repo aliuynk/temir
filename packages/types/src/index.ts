@@ -25,4 +25,3 @@ export type {
 } from '@ac/schemas';
 
 export type MinorCurrency = number; // cents
-

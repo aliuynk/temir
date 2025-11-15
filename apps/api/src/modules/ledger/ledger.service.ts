@@ -11,6 +11,13 @@ type LedgerEntryInput = Omit<LedgerEntry, 'entry_id' | 'ts'> & {
   ts?: string;
 };
 
+/**
+ * LedgerService is the only entry point for writing to app_ledger from the API.
+ *
+ * Intentional constraints:
+ * - All ledger writes go through explicit SQL (no ORM, no query builder).
+ * - Schema and invariants are defined by Flyway migrations and @ac/schemas.
+ */
 @Injectable()
 export class LedgerService {
   private readonly logger = new Logger(LedgerService.name);
@@ -30,6 +37,13 @@ export class LedgerService {
     })) as LedgerEntry[];
 
     LedgerPostingSchema.parse({ entries: normalizedEntries });
+
+    await this.ensureAccounts(
+      normalizedEntries.map((entry) => ({
+        accountId: entry.account_id,
+        accountType: entry.account_type,
+      })),
+    );
 
     await this.ledgerDb.runInTransaction(async (tx) => {
       for (const entry of normalizedEntries) {
@@ -70,6 +84,26 @@ export class LedgerService {
 
     this.logger.log(`Recorded ${normalizedEntries.length} ledger entries for posting`);
   }
+
+  private async ensureAccounts(
+    accounts: { accountId: string; accountType: LedgerEntry['account_type'] }[],
+  ) {
+    const unique = new Map<string, LedgerEntry['account_type']>();
+    accounts.forEach((acct) => {
+      if (!unique.has(acct.accountId)) {
+        unique.set(acct.accountId, acct.accountType);
+      }
+    });
+
+    for (const [accountId, accountType] of unique.entries()) {
+      await this.ledgerDb.query(
+        `
+          insert into app_ledger.ledger_accounts (account_id, type)
+          values ($1, $2)
+          on conflict (account_id) do nothing
+        `,
+        [accountId, accountType],
+      );
+    }
+  }
 }
-
-

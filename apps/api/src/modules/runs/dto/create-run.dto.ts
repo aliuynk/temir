@@ -1,9 +1,20 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsObject, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 export enum RunSource {
   N8N = 'n8n',
   OpenAI = 'openai_workflow',
+  ExternalHttp = 'external_http',
+  HuggingFace = 'huggingface_model',
 }
 
 export enum RunSurface {
@@ -11,6 +22,7 @@ export enum RunSurface {
   Hosted = 'hosted',
   Embed = 'embed',
   Api = 'api',
+  Console = 'console',
 }
 
 export class ResaleConfigDto {

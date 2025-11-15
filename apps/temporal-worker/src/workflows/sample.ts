@@ -7,5 +7,3 @@ const { greet } = proxyActivities<{ greet(name: string): Promise<string> }>({
 export async function sampleWorkflow(name: string): Promise<string> {
   return greet(name);
 }
-
-

@@ -15,4 +15,3 @@ export class HostedInstallController {
     return this.svc.updateHostedDomain(id, body);
   }
 }
-

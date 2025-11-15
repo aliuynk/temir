@@ -17,5 +17,3 @@ export class RunsController {
     return this.runs.getRun(id);
   }
 }
-
-

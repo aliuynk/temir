@@ -9,6 +9,10 @@ This document records a few explicit decisions about what Agent Commons is **and
   - Buyers can see what happened, which systems were touched, what it cost, and who got paid.
   - Hosts and Tool Proxies enforce policy via run tokens and audited connectors/domains.
 
+- **Source flexibility without chaos**
+  - First-class Level-1 sources (n8n workflows, OpenAI workflows/agents, External HTTP helpers, Hugging Face models, native/containerised helpers) all plug into the same run/receipt/ledger pipeline.
+  - New source types must document builder UX, security posture, and receipt semantics before code ships.
+
 - **Multi-surface distribution**
   - A helper is a product, not a single UI.
   - The same helper should be usable from Slack, hosted apps, embedded widgets, and direct API calls, with consistent receipts and billing.
@@ -31,6 +35,9 @@ This document records a few explicit decisions about what Agent Commons is **and
   - We treat this as a **later, narrow feature**, focused on small, linear chains or simple fan-out, if real demand appears.
   - Anything that looks like a generic node-graph editor or arbitrary DAG builder is out of scope.
 
+- **External HTTP helper ≠ unrestricted HTTP client**
+  - Even though we allow builders to register arbitrary HTTPS endpoints as Level-1 sources, every domain must be declared, auth handled via Vault, and request/response schemas validated. This is not a “proxy anything” feature.
+
 ## How this affects day-to-day decisions
 
 - When a use case requires complex branching/loops/multi-step logic:
@@ -47,5 +54,3 @@ This document records a few explicit decisions about what Agent Commons is **and
   - Ask: "Does this deepen **trust**, **multi-surface distribution**, or **monetization** for helpers and parts?"
     - If yes, it is likely in-scope.
     - If it primarily competes with workflow builders on editing UX, it is likely out-of-scope.
-
-

@@ -15,7 +15,10 @@ export class LedgerDbService implements OnModuleDestroy, DbExecutor {
     await this.pool.end();
   }
 
-  async query<R extends QueryResultRow = any>(queryText: Sql, params?: any[]): Promise<QueryResult<R>> {
+  async query<R extends QueryResultRow = any>(
+    queryText: Sql,
+    params?: any[],
+  ): Promise<QueryResult<R>> {
     try {
       return await this.pool.query<R>(queryText as any, params);
     } catch (error) {
@@ -40,4 +43,3 @@ export class LedgerDbService implements OnModuleDestroy, DbExecutor {
     }
   }
 }
-

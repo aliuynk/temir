@@ -11,6 +11,7 @@
 - **Bootstrap script:**
   - Apply migrations (`db/migrate.sh`).
   - Seed tenant/helper/install with sample manifest + n8n URL.
+  - Run `make seed-console` after Postgres is online to populate the Console demo helper.
   - Register platform host agent keypair.
 - **Environment variables:** managed via `.env` files per service; check into repo with template `.env.example`.
 
@@ -53,7 +54,3 @@
 - Receipt verification procedure (fetch JSON, verify signature using CLI tool).
 - Ledger inspection query templates for finance.
 - On-call quick checks: Postgres health, Temporal workflow backlog, MinIO receipt availability.
-
-
-
-

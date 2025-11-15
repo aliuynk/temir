@@ -5,6 +5,10 @@ export const runWorkflowInputSchema = z.object({
   installId: z.string().min(1),
   helperId: z.string().min(1),
   helperVersion: z.string().min(1),
+  tenantId: z.string().min(1),
+  surface: z.string().min(1),
+  priceMinor: z.number().int().min(0),
+  currency: z.string().min(1),
   source: z.string().min(1),
   inputs: z.record(z.any()),
   metadata: z.record(z.any()).optional(),
@@ -28,6 +32,7 @@ export const runWorkflowDispatchResultSchema = z.union([
     outputs: z.record(z.any()).default({}),
     receiptId: z.string().optional(),
     receiptUrl: z.string().url().optional(),
+    hostId: z.string().optional(),
   }),
   z.object({
     status: z.literal('failed'),

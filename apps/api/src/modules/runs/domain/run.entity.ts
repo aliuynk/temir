@@ -13,6 +13,9 @@ export interface Run {
   inputs: Record<string, unknown>;
   policySnapshot: Record<string, unknown> | null;
   error: Record<string, unknown> | null;
+  outputs: Record<string, unknown>;
+  receiptId: string | null;
+  hostId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

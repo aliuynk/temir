@@ -21,4 +21,3 @@ export class InstallService {
     return { installId: id, customDomain: body?.customDomain ?? null };
   }
 }
-

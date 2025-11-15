@@ -9,6 +9,7 @@ Deliver the first end-to-end helper run that matches the README’s Level‑1 n8
 - Temporal workflow orchestrates n8n webhook call via host agent.
 - Host agent signs receipt, uploads JSON/PDF, and posts result back to Slack.
 - Ledger records the double-entry split; refunds can be requested manually.
+- Console Runner uses the same pipeline so builders can exercise helpers before Slack integration ships.
 
 This slice validates critical platform promises: trust (receipts), guardrails (policies, tokens), monetization (ledger), and multi-surface parity (Slack path, reusable for hosted/app/API).
 
@@ -135,7 +136,3 @@ This slice validates critical platform promises: trust (receipts), guardrails (p
 - Ledger entries created with zero-sum enforcement; idempotent on retries.
 - Temporal workflow retries transient host/n8n failures once with exponential backoff.
 - Slack response includes receipt URL referencing stored receipt.
-
-
-
-

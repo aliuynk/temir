@@ -7,5 +7,3 @@ import { LedgerService } from './ledger.service';
   exports: [LedgerService],
 })
 export class LedgerModule {}
-
-

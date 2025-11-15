@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { cn } from '@ac/ui/src';
+import { cn } from '@ac/ui';
 
 const navItems = [
   { href: '/console/helpers', label: 'Helpers' },
@@ -39,7 +39,8 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
               ))}
             </nav>
             <div className="mt-8 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-              Console Runner is ideal for builders and power users to test helpers before publishing.
+              Console Runner is ideal for builders and power users to test helpers before
+              publishing.
             </div>
           </div>
         </aside>
@@ -48,5 +49,3 @@ export default function ConsoleLayout({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-

@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 
-.PHONY: bootstrap install build dev lint format typecheck clean migrate migrate_info migrate_clean migrate_baseline
+.PHONY: bootstrap install build dev lint format typecheck clean migrate migrate_info migrate_clean migrate_baseline seed-console
 
 bootstrap:
 	@corepack enable && corepack prepare pnpm@9.7.0 --activate
@@ -61,4 +61,7 @@ migrate_baseline:
 	-user=postgres -password=postgres \
 	-schemas=public,app_control,app_ledger \
 	-connectRetries=10 -baselineVersion=0 baseline
+
+seed-console:
+	@psql postgres://postgres:postgres@localhost:5432/postgres -f db/seeds/console-demo.sql
 

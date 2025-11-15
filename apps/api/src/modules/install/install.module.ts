@@ -4,5 +4,3 @@ import { InstallService } from './install.service';
 
 @Module({ controllers: [HostedInstallController], providers: [InstallService] })
 export class InstallModule {}
-
-

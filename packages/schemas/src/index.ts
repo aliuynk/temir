@@ -330,7 +330,7 @@ export const ReceiptSchema = z.object({
   run_id: NonEmptyStringSchema,
   helper: z.object({ id: NonEmptyStringSchema, version: z.string() }),
   tenant_id: NonEmptyStringSchema,
-  surface: z.enum(['slack', 'hosted', 'embed', 'api', 'notion']),
+  surface: z.enum(['slack', 'hosted', 'embed', 'api', 'notion', 'console']),
   timestamps: z.object({
     start: IsoDateTimeSchema,
     end: IsoDateTimeSchema,
@@ -368,7 +368,7 @@ export const RunTokenSchema = z.object({
   version: z.string(),
   install_id: NonEmptyStringSchema,
   tenant_id: NonEmptyStringSchema,
-  surface: z.enum(['slack', 'notion', 'hosted', 'embed', 'api']),
+  surface: z.enum(['slack', 'notion', 'hosted', 'embed', 'api', 'console']),
   allow_connectors: z.array(NonEmptyStringSchema).default([]),
   allow_domains: z.array(NonEmptyStringSchema).default([]),
   data_classes: z.array(NonEmptyStringSchema).default([]),
@@ -435,4 +435,3 @@ export const LedgerPostingSchema = z.object({
       { message: 'double-entry ledger must balance to zero' },
     ),
 });
-

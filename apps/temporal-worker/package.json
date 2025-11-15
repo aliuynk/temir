@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@ac/temporal-contracts": "workspace:*",
-    "@temporalio/client": "^1.9.3",
-    "@temporalio/worker": "^1.9.3",
-    "@temporalio/workflow": "^1.9.3",
+    "@temporalio/client": "^1.13.2",
+    "@temporalio/worker": "^1.13.2",
+    "@temporalio/workflow": "^1.13.2",
     "zod": "^3.23.8"
   },
   "devDependencies": {
@@ -22,5 +22,3 @@
     "ts-node": "^10.9.2"
   }
 }
-
-

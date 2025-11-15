@@ -5,7 +5,7 @@ export interface PriceFloorPolicyConfig {
   allowZeroOnPlatformHosted: boolean; // (optional) allow $0 with quotas/caps
 }
 
-export type PolicySurface = 'hosted' | 'embed' | 'api' | 'slack';
+export type PolicySurface = 'hosted' | 'embed' | 'api' | 'slack' | 'console';
 
 @Injectable()
 export class PolicyService {
@@ -28,4 +28,3 @@ export class PolicyService {
     return resale;
   }
 }
-

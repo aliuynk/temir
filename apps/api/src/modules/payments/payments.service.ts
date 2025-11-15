@@ -3,7 +3,10 @@ import { Injectable } from '@nestjs/common';
 @Injectable()
 export class PaymentsService {
   createCheckout(body: any) {
-    return { checkoutUrl: 'https://checkout.example/placeholder', priceMinor: body?.priceMinor ?? 0 };
+    return {
+      checkoutUrl: 'https://checkout.example/placeholder',
+      priceMinor: body?.priceMinor ?? 0,
+    };
   }
 
   refund(body: any) {
@@ -14,4 +17,3 @@ export class PaymentsService {
     return { received: true };
   }
 }
-

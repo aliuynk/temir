@@ -9,13 +9,13 @@
 ## Implemented Assets
 
 - **API (`apps/api`):**
-  - Global NestJS skeleton with health route, placeholder modules for catalog/identity/ledger/receipt.
+  - Global NestJS skeleton with health route, catalog/identity/ledger/receipt modules wired.
   - `PolicyService` enforces price-floor minimums.
-  - `RunsController` echoes requests; mocks `n8n` and `OpenAI` invocations; hard-coded run ID.
+  - `RunsController` persists runs, mints Run Tokens, triggers Temporal, appends events, stores outputs/receipts, and writes basic ledger postings.
   - `InstallService`/`HostedInstallController` mint IDs and echo payload; no DB access.
   - `PaymentsService` stubs checkout/refund/webhook; no Stripe integration.
-- **Temporal Worker (`apps/temporal-worker`):** connects to Temporal, single sample workflow/activity (`greet`).
-- **Host Agent (`apps/host-agent`):** Gin server with `/health` only.
+- **Temporal Worker (`apps/temporal-worker`):** dispatches real runs via host agent, retries transient errors, posts status transitions.
+- **Host Agent (`apps/host-agent`):** Receives `/runs`, invokes an n8n webhook, assembles a receipt payload, registers it via the internal API, and returns outputs to Temporal.
 - **Slack Proxy (`apps/proxies/slack-proxy`):** Fastify pass-through with rate limit; expects `x-slack-url`; no Run Token validation.
 - **Web (`apps/web`):** Next.js pages for marketplace home, hosted app shell, embed shell; static copy only.
 - **Packages:** Placeholder SDK/config/receipt/types/UI packages exporting stubs.
@@ -29,17 +29,14 @@
   - No identity, RBAC, or policy storage beyond price floors.
   - No install surface handling (Slack OAuth, budgets, secrets).
 - **Run Orchestration & Temporal**
-  - No orchestration workflow matching README flow (run token minting, retries, host dispatch).
-  - Activities for receipt generation, ledger posting, refunds absent.
+  - Console → n8n workflow runs via Temporal, but Slack/Hosted/Embed entry points plus refund/cancellation flows are still missing.
+  - Activities for refunds, hosted dispatch, and builder-host selection remain TODO.
 - **Host Runtime**
-  - Host agent lacks execution sandbox integration, Tool Proxy validation, receipt signing pipeline.
-  - No BYOH registration/heartbeat flows.
+  - Host agent now calls n8n and registers receipts, yet lacks Run Token verification, Tool Proxy allow-lists, signed receipts, and BYOH heartbeat flows.
 - **Receipts**
-  - No schema implementation, signing (Ed25519), storage (S3), or PDF rendering.
-  - API lacks endpoints to fetch receipts (`/v1/receipts`, `/v1/runs/{id}` expected payload).
+  - JSON receipts are stored via the internal API, but signatures, S3/PDF rendering, and builder-facing receipt exports are not implemented.
 - **Ledger & Payouts**
-  - Ledger service empty; no double-entry enforcement, Stripe Connect payouts, or refund reversals.
-  - No link between runs and ledger entries.
+  - Basic double-entry postings exist for successful runs; payout scheduling, Stripe Connect integration, and refund reversals remain gaps.
 - **Payments**
   - Checkout/Refund endpoints are placeholders; no Stripe session creation, webhook signature validation, or ledger coordination.
 - **Marketplace & Surfaces**
@@ -47,6 +44,8 @@
   - Hosted app form is static; no manifest-driven form generation or run submission.
   - Embed/APIs not yet implemented beyond placeholder page.
   - Slack bot/proxy lacks command handling, install handshake, or result posting.
+- **Helper sources**
+  - Only n8n/OpenAI placeholders exist; External HTTP Level-1, Hugging Face models, and native/container helpers are spec’d but have no builder UX, invocation service, or receipt mapping yet.
 - **Security & Guardrails**
   - No Run Token issuance/validation, network allow-lists, secrets management.
   - No acceptance tests/canary pipeline.
@@ -60,7 +59,3 @@
 2. Implement first run orchestration path (Slack → Temporal → Host Agent → Receipt/Ledger stub).
 3. Deliver receipt and ledger subsystems aligned with migrations.
 4. Equip hosted app/CLI entry point to trigger the MVP helper for end-to-end testing.
-
-
-
-

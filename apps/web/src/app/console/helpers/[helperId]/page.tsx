@@ -35,5 +35,3 @@ export default function HelperRunnerPage({ params }: RunnerPageProps) {
     </div>
   );
 }
-
-

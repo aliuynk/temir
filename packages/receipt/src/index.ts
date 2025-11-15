@@ -10,10 +10,13 @@ export function validateReceipt(payload: unknown): ReceiptJsonV1 {
   return ReceiptSchema.parse(payload);
 }
 
-export async function signReceipt(receipt: ReceiptJsonV1, options: ReceiptSignatureOptions): Promise<string> {
+export async function signReceipt(
+  receipt: ReceiptJsonV1,
+  options: ReceiptSignatureOptions,
+): Promise<string> {
   const key = await importJWK(options.jwk, 'EdDSA');
   const payload = validateReceipt(receipt);
-  return await new SignJWT(payload).setProtectedHeader({ alg: 'EdDSA', kid: options.kid }).sign(key);
+  return await new SignJWT(payload)
+    .setProtectedHeader({ alg: 'EdDSA', kid: options.kid })
+    .sign(key);
 }
-
-

@@ -1,4 +1,4 @@
-import { Button } from '@ac/ui/src';
+import { Button } from '@ac/ui';
 
 export default function HostedAppPage({ params }: { params: { subdomain: string } }) {
   return (
@@ -12,4 +12,3 @@ export default function HostedAppPage({ params }: { params: { subdomain: string 
     </main>
   );
 }
-

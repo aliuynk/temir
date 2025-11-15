@@ -14,12 +14,20 @@ const HOST_AGENT_TIMEOUT_MS = Number(process.env.HOST_AGENT_TIMEOUT_MS ?? '45000
 
 if (USING_DEFAULT_INTERNAL_TOKEN) {
   // eslint-disable-next-line no-console
-  console.warn('INTERNAL_API_TOKEN not provided; using default dev-internal-token. Override in production.');
+  console.warn(
+    'INTERNAL_API_TOKEN not provided; using default dev-internal-token. Override in production.',
+  );
 }
 
 async function postTransition(
   runId: string,
-  payload: { status: string; error?: RunWorkflowError | null },
+  payload: {
+    status: string;
+    error?: RunWorkflowError | null;
+    outputs?: Record<string, unknown>;
+    receiptId?: string | null;
+    hostId?: string | null;
+  },
 ): Promise<void> {
   if (!INTERNAL_TOKEN) {
     throw new Error('INTERNAL_API_TOKEN must be configured for run status transitions');
@@ -48,10 +56,19 @@ export interface FinalizeRunArgs {
   runId: string;
   status: 'succeeded' | 'failed' | 'cancelled' | 'refunded';
   error?: RunWorkflowError | null;
+  outputs?: Record<string, unknown>;
+  receiptId?: string | null;
+  hostId?: string | null;
 }
 
 export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
-  await postTransition(args.runId, { status: args.status, error: args.error ?? null });
+  await postTransition(args.runId, {
+    status: args.status,
+    error: args.error ?? null,
+    outputs: args.outputs,
+    receiptId: args.receiptId,
+    hostId: args.hostId,
+  });
 }
 
 interface HostDispatchResponse {
@@ -59,16 +76,21 @@ interface HostDispatchResponse {
   outputs?: Record<string, unknown>;
   receiptId?: string | null;
   receiptUrl?: string | null;
+  hostId?: string | null;
   error?: RunWorkflowError;
 }
 
-function toDispatchResult(runId: string, response: HostDispatchResponse): RunWorkflowDispatchResult {
+function toDispatchResult(
+  runId: string,
+  response: HostDispatchResponse,
+): RunWorkflowDispatchResult {
   if (response.status === 'ok') {
     return runWorkflowDispatchResultSchema.parse({
       status: 'succeeded',
       outputs: response.outputs ?? {},
       receiptId: response.receiptId ?? undefined,
       receiptUrl: response.receiptUrl ?? undefined,
+      hostId: response.hostId ?? undefined,
     });
   }
 
@@ -88,7 +110,11 @@ function toDispatchResult(runId: string, response: HostDispatchResponse): RunWor
   };
 }
 
-function buildDispatchError(reason: string, message: string, details?: Record<string, unknown>): RunWorkflowDispatchResult {
+function buildDispatchError(
+  reason: string,
+  message: string,
+  details?: Record<string, unknown>,
+): RunWorkflowDispatchResult {
   return {
     status: 'failed',
     error: {
@@ -120,6 +146,10 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
         installId: input.installId,
         helperId: input.helperId,
         helperVersion: input.helperVersion,
+        tenantId: input.tenantId,
+        surface: input.surface,
+        priceMinor: input.priceMinor,
+        currency: input.currency,
         source: input.source,
         inputs: input.inputs,
         metadata: input.metadata ?? {},

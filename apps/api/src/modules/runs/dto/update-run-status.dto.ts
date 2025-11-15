@@ -26,4 +26,16 @@ export class UpdateRunStatusDto {
   @ValidateNested()
   @Type(() => RunErrorDto)
   error?: RunErrorDto;
+
+  @IsOptional()
+  @IsObject()
+  outputs?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
+  receiptId?: string;
+
+  @IsOptional()
+  @IsString()
+  hostId?: string;
 }

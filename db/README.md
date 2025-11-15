@@ -6,6 +6,7 @@ Database layout for Agent Commons.
 Migrations are managed with Flyway (via Docker).
 
 Folder layout:
+
 - `db/migrations/` — versioned SQL files named `V{N}__description.sql`
   - `V1__control_init.sql`
   - `V2__hosted_apps.sql`
@@ -31,3 +32,16 @@ Flyway connects to Postgres at `jdbc:postgresql://host.docker.internal:5432/post
 with `user=postgres` and `password=postgres`. This matches the `docker-compose.yml`
 defaults that expose Postgres on your host at port 5432.
 
+Runtime data access is handled in `apps/api`:
+
+- `app_control` uses a typed Kysely client (`CONTROL_DB_KYSELY`) on top of `pg.Pool` plus
+  repository classes per domain (helpers, installs, runs). Schema is still owned
+  entirely by these Flyway migrations.
+- `app_ledger` is accessed only via explicit SQL in `LedgerService` using `LedgerDbService`
+  (`pg.Pool` and transactions). No ORM or query builder is allowed to touch ledger tables.
+
+For details see `docs/data-access.md`.
+
+## Seeding demo data
+
+Run `make seed-console` (after Postgres is running locally) to insert a demo tenant/helper/install that the Console Runner can use for the n8n vertical slice. The seed is idempotent and safe to run multiple times.

@@ -1,17 +1,21 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { ControlDbService } from '../../database';
+import type { Kysely, Transaction } from 'kysely';
+
+import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import { LedgerService } from '../ledger/ledger.service';
 import { PolicyService, PolicySurface } from '../policy/policy.service';
+import { ReceiptService } from '../receipt/receipt.service';
 import { RunStatus } from './domain/run-status';
 import { Run } from './domain/run.entity';
-import { CreateRunDto } from './dto/create-run.dto';
+import { CreateRunDto, RunSurface } from './dto/create-run.dto';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import {
-    CreateRunRecord,
-    RunsRepository,
-    UpdateRunStatusInput,
+  CreateRunRecord,
+  RunsRepository,
+  UpdateRunStatusInput,
 } from './repositories/runs.repository';
 import { RunTokenService } from './run-token.service';
 import { TemporalClient } from './temporal.client';
@@ -25,7 +29,10 @@ export class RunsService {
     private readonly installsRepository: InstallsRepository,
     private readonly helpersRepository: HelpersRepository,
     private readonly runsRepository: RunsRepository,
-    private readonly controlDb: ControlDbService,
+    private readonly receipts: ReceiptService,
+    private readonly ledger: LedgerService,
+    @Inject(CONTROL_DB_KYSELY)
+    private readonly controlDb: Kysely<AppControlDatabase>,
     private readonly temporal: TemporalClient,
     private readonly runTokens: RunTokenService,
   ) {}
@@ -38,7 +45,12 @@ export class RunsService {
       );
     }
 
-    const helperVersion = await this.helpersRepository.findVersionOrThrow(dto.helperId, dto.helperVersion);
+    const helperVersion = await this.helpersRepository.findVersionOrThrow(
+      dto.helperId,
+      dto.helperVersion,
+    );
+
+    const surface = (dto.surface ?? install.surface) as RunSurface;
 
     if (dto.surface && dto.surface !== install.surface) {
       throw new BadRequestException(
@@ -51,7 +63,7 @@ export class RunsService {
     const resaleMinMinor = payloadResaleMinMinor ?? manifestResaleMinMinor ?? undefined;
 
     const enforcedMinMinor = this.policy.getEnforcedMinMinor({
-      surface: install.surface as PolicySurface,
+      surface: (surface === RunSurface.Console ? 'api' : surface) as PolicySurface,
       resaleMinMinor,
     });
 
@@ -78,7 +90,7 @@ export class RunsService {
       helperVersion: helperVersion.version,
       installId: install.install_id,
       tenantId: install.tenant_id,
-      surface: install.surface,
+      surface,
       currency,
       priceMinor: dto.priceMinor,
       manifest: helperVersion.manifest,
@@ -96,7 +108,7 @@ export class RunsService {
       installId: install.install_id,
       helperId: install.helper_id,
       helperVersion: helperVersion.version,
-      surface: install.surface,
+      surface,
       status: RunStatus.Pending,
       priceMinor: dto.priceMinor,
       currency,
@@ -105,19 +117,21 @@ export class RunsService {
       createdAt: now,
     };
 
-    const run = await this.controlDb.runInTransaction(async (tx) => {
-      const created = await this.runsRepository.create(createRecord, tx);
-      await this.runsRepository.appendEvent(
-        created.runId,
-        RunStatus.Pending,
-        {
-          policySnapshot,
-          runTokenClaims: runToken.claims,
-        },
-        tx,
-      );
-      return created;
-    });
+    const run = await this.controlDb
+      .transaction()
+      .execute(async (tx: Transaction<AppControlDatabase>) => {
+        const created = await this.runsRepository.create(createRecord, tx);
+        await this.runsRepository.appendEvent(
+          created.runId,
+          RunStatus.Pending,
+          {
+            policySnapshot,
+            runTokenClaims: runToken.claims,
+          },
+          tx,
+        );
+        return created;
+      });
 
     try {
       await this.temporal.startRunWorkflow({
@@ -125,6 +139,10 @@ export class RunsService {
         installId: install.install_id,
         helperId: helperVersion.helperId,
         helperVersion: helperVersion.version,
+        tenantId: install.tenant_id,
+        surface,
+        priceMinor: dto.priceMinor,
+        currency,
         source: dto.source,
         inputs,
         metadata: dto.metadata,
@@ -135,17 +153,19 @@ export class RunsService {
         reason: 'temporal_dispatch_failed',
         message: (error as Error).message,
       };
-      await this.controlDb.runInTransaction(async (tx) => {
-        await this.runsRepository.updateStatus(
-          {
-            runId,
-            status: RunStatus.Failed,
-            error: dispatchError,
-          },
-          tx,
-        );
-        await this.runsRepository.appendEvent(runId, RunStatus.Failed, dispatchError, tx);
-      });
+      await this.controlDb
+        .transaction()
+        .execute(async (tx: Transaction<AppControlDatabase>) => {
+          await this.runsRepository.updateStatus(
+            {
+              runId,
+              status: RunStatus.Failed,
+              error: dispatchError,
+            },
+            tx,
+          );
+          await this.runsRepository.appendEvent(runId, RunStatus.Failed, dispatchError, tx);
+        });
       this.logger.error(`Failed to dispatch run workflow for ${runId}`, error as Error);
       throw error;
     }
@@ -161,8 +181,10 @@ export class RunsService {
       throw new NotFoundException(`Run ${runId} not found`);
     }
     const events = await this.runsRepository.listEvents(runId);
+    const receipt = await this.safeGetReceipt(run);
     return {
       run: this.presentRun(run),
+      receipt,
       events: events.map((event) => ({
         eventId: event.eventId,
         runId: event.runId,
@@ -174,11 +196,23 @@ export class RunsService {
   }
 
   async transitionStatus(input: UpdateRunStatusInput) {
-    const run = await this.controlDb.runInTransaction(async (tx) => {
-      const updated = await this.runsRepository.updateStatus(input, tx);
-      await this.runsRepository.appendEvent(input.runId, input.status, input.error ?? null, tx);
-      return updated;
-    });
+    const run = await this.controlDb
+      .transaction()
+      .execute(async (tx: Transaction<AppControlDatabase>) => {
+        const updated = await this.runsRepository.updateStatus(input, tx);
+        await this.runsRepository.appendEvent(
+          input.runId,
+          input.status,
+          input.error ?? null,
+          tx,
+        );
+        return updated;
+      });
+
+    if (input.status === RunStatus.Succeeded) {
+      await this.recordLedger(run);
+    }
+
     return this.presentRun(run);
   }
 
@@ -189,8 +223,53 @@ export class RunsService {
       currency: run.currency,
       priceMinor: run.priceMinor,
       surface: run.surface,
+      outputs: run.outputs ?? {},
+      receiptId: run.receiptId,
       createdAt: run.createdAt.toISOString(),
       updatedAt: run.updatedAt.toISOString(),
     };
+  }
+
+  private async recordLedger(run: Run) {
+    await this.ledger.recordPosting([
+      {
+        run_id: run.runId,
+        account_id: `receivables:tenant:${run.tenantId}`,
+        account_type: 'asset',
+        direction: 'debit',
+        minor: run.priceMinor,
+        currency: run.currency,
+        description: 'Helper run charge',
+        idempotency_key: `${run.runId}:receivable`,
+        metadata: { helperId: run.helperId },
+      },
+      {
+        run_id: run.runId,
+        account_id: `publisher:${run.helperId}`,
+        account_type: 'liability',
+        direction: 'credit',
+        minor: run.priceMinor,
+        currency: run.currency,
+        description: 'Helper payout accrual',
+        idempotency_key: `${run.runId}:publisher`,
+        metadata: { tenantId: run.tenantId },
+      },
+    ]);
+  }
+
+  private async safeGetReceipt(run: Run) {
+    if (!run.receiptId) return null;
+    try {
+      const receipt = await this.receipts.getByRunId(run.runId);
+      return {
+        receiptId: receipt.receiptId,
+        hostId: receipt.hostId,
+        createdAt: receipt.createdAt.toISOString(),
+        json: receipt.json,
+        pdfUrl: receipt.pdfUrl,
+      };
+    } catch {
+      return null;
+    }
   }
 }

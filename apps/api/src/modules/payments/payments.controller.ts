@@ -20,4 +20,3 @@ export class PaymentsController {
     return this.svc.handleWebhook(body);
   }
 }
-

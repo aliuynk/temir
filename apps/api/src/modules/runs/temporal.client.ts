@@ -47,13 +47,16 @@ export class TemporalClient implements OnModuleDestroy {
 
     const client = await this.workflowClientPromise;
 
-    this.logger.log(`Dispatching run workflow ${workflowId} to Temporal (taskQueue=${this.taskQueue})`);
+    this.logger.log(
+      `Dispatching run workflow ${workflowId} to Temporal (taskQueue=${this.taskQueue})`,
+    );
 
     await client.start(RUN_WORKFLOW_TYPE, {
       args: [parsed],
       taskQueue: this.taskQueue,
       workflowId,
-      workflowIdReusePolicy: WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
+      workflowIdReusePolicy:
+        WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
       memo: {
         helperId: parsed.helperId,
         installId: parsed.installId,
@@ -62,5 +65,3 @@ export class TemporalClient implements OnModuleDestroy {
     });
   }
 }
-
-

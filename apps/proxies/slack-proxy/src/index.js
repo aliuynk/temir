@@ -23,5 +23,3 @@ app.all('/*', async (request, reply) => {
 
 const port = Number(process.env.PORT || 4101);
 app.listen({ port, host: '0.0.0.0' });
-
-

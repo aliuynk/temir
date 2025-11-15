@@ -1,14 +1,8 @@
 import { HelperManifest, HelperManifestSchema } from '@ac/schemas';
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import type { QueryResultRow } from 'pg';
+import { Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import type { Kysely, Selectable, Transaction } from 'kysely';
 
-import { ControlDbService, DbExecutor } from '../../../database';
-
-interface HelperVersionRow extends QueryResultRow {
-  helper_id: string;
-  version: string;
-  manifest: Record<string, any> | null;
-}
+import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
 
 export interface HelperVersionRecord {
   helperId: string;
@@ -16,31 +10,37 @@ export interface HelperVersionRecord {
   manifest: HelperManifest;
 }
 
+type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
+
+type HelperVersionRow = Selectable<AppControlDatabase['helper_versions']>;
+
 @Injectable()
 export class HelpersRepository {
-  constructor(private readonly db: ControlDbService) {}
+  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
 
   async findVersionOrThrow(
     helperId: string,
     version: string,
-    executor?: DbExecutor,
+    executor?: DbOrTx,
   ): Promise<HelperVersionRecord> {
-    const q = executor ?? this.db;
-    const result = await q.query<HelperVersionRow>(
-      `
-        select helper_id, version, manifest
-        from app_control.helper_versions
-        where helper_id = $1 and version = $2
-        limit 1
-      `,
-      [helperId, version],
-    );
-    if (result.rowCount === 0 || !result.rows[0]) {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const row = await q
+      .selectFrom('helper_versions')
+      .select(['helper_id', 'version', 'manifest'])
+      .where('helper_id', '=', helperId)
+      .where('version', '=', version)
+      .limit(1)
+      .executeTakeFirst();
+
+    if (!row) {
       throw new NotFoundException(`Helper version ${helperId}@${version} not found`);
     }
-    const [row] = result.rows;
+
     if (!row.manifest) {
-      throw new InternalServerErrorException(`Helper manifest missing for ${row.helper_id}@${row.version}`);
+      throw new InternalServerErrorException(
+        `Helper manifest missing for ${row.helper_id}@${row.version}`,
+      );
     }
     const parsed = HelperManifestSchema.safeParse(row.manifest);
     if (!parsed.success) {

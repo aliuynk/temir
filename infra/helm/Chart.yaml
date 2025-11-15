@@ -3,5 +3,3 @@ name: agent-commons
 version: 0.1.0
 description: Helm chart for Agent Commons services
 type: application
-
-

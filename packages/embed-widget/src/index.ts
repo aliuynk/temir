@@ -8,5 +8,3 @@ export function mount(selector: string, options: { manifestUrl: string }) {
   iframe.style.minHeight = '600px';
   el.appendChild(iframe);
 }
-
-
