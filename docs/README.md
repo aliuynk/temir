@@ -1,8 +1,8 @@
-# Agent Commons Docs
+## Agent Commons Docs
 
 - Architecture overview (see root README for product)
 - Product principles & scope guardrails (`product-principles.md`)
-- Local development
+- Local development (`local-development.md`)
 - Services: API, Temporal worker, Proxies, Host Agent
 - Data model & migrations
 - Deployment

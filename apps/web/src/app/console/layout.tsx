@@ -1,50 +1,67 @@
-import type { ReactNode } from 'react';
+import { Button } from '@ac/ui';
+import { FileText, LayoutDashboard, Play, Settings } from 'lucide-react';
 import Link from 'next/link';
-import { cn } from '@ac/ui';
+import type { ReactNode } from 'react';
 
 const navItems = [
-  { href: '/console/helpers', label: 'Helpers' },
-  { href: '/console/runs', label: 'Runs (soon)' },
-  { href: '/console/receipts', label: 'Receipts (soon)' },
+  { href: '/console/helpers', label: 'Helpers', icon: LayoutDashboard },
+  { href: '/console/runs', label: 'Runs', icon: Play },
+  { href: '/console/receipts', label: 'Receipts', icon: FileText },
+  { href: '/console/settings', label: 'Settings', icon: Settings },
 ];
 
 export default function ConsoleLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="border-b bg-white">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-slate-400">Agent Commons</p>
-            <h1 className="text-lg font-semibold text-slate-900">Console</h1>
+    <div className="flex min-h-screen w-full flex-col bg-muted/40">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
+        <div className="flex w-full items-center justify-between py-4">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold">
+              AC
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold leading-none tracking-tight">Console</h1>
+              <p className="text-xs text-muted-foreground">Agent Commons</p>
+            </div>
           </div>
-          <div className="text-sm text-slate-500">
-            Signed in as <span className="font-medium text-slate-900">demo@agentcommons.app</span>
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-muted-foreground">
+              Signed in as <span className="font-medium text-foreground">demo@agentcommons.app</span>
+            </div>
           </div>
         </div>
       </header>
-      <div className="flex flex-1">
-        <aside className="w-64 border-r bg-white">
-          <div className="px-6 py-6">
-            <nav className="space-y-2">
-              {navItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    'block rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900',
-                  )}
-                >
+      <div className="flex flex-1 gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
+        <aside className="hidden w-[200px] flex-col md:flex">
+          <nav className="grid items-start gap-2">
+            {navItems.map((item) => (
+              <Button
+                key={item.href}
+                variant="ghost"
+                className="justify-start gap-2 px-2"
+                asChild
+              >
+                <Link href={item.href}>
+                  <item.icon className="h-4 w-4" />
                   {item.label}
                 </Link>
-              ))}
-            </nav>
-            <div className="mt-8 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-              Console Runner is ideal for builders and power users to test helpers before
-              publishing.
+              </Button>
+            ))}
+          </nav>
+          <div className="mt-auto">
+            <div className="rounded-xl border bg-card text-card-foreground shadow p-4">
+              <div className="space-y-2">
+                <h4 className="font-semibold leading-none tracking-tight text-sm">Console Runner</h4>
+                <p className="text-xs text-muted-foreground">
+                  Test helpers before publishing.
+                </p>
+              </div>
             </div>
           </div>
         </aside>
-        <main className="flex-1 px-6 py-10">{children}</main>
+        <main className="flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8 lg:grid-cols-3 xl:grid-cols-3">
+          {children}
+        </main>
       </div>
     </div>
   );

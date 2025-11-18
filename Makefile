@@ -3,7 +3,7 @@ SHELL := /bin/sh
 .PHONY: bootstrap install build dev lint format typecheck clean migrate migrate_info migrate_clean migrate_baseline seed-console
 
 bootstrap:
-	@corepack enable && corepack prepare pnpm@9.7.0 --activate
+	@corepack enable && corepack prepare pnpm@10.22.0 --activate
 	@pnpm install
 
 install:
@@ -29,7 +29,7 @@ clean:
 
 
 migrate:
-	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:11 \
 	-locations=filesystem:/flyway/sql \
 	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
 	-user=postgres -password=postgres \
@@ -37,7 +37,7 @@ migrate:
 	-connectRetries=10 migrate
 
 migrate_info:
-	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:11 \
 	-locations=filesystem:/flyway/sql \
 	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
 	-user=postgres -password=postgres \
@@ -46,7 +46,7 @@ migrate_info:
 
 migrate_clean:
 	@echo "WARNING: This will DROP ALL OBJECTS in database 'postgres'!" && \
-	docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:11 \
 	-locations=filesystem:/flyway/sql \
 	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
 	-user=postgres -password=postgres \
@@ -55,7 +55,7 @@ migrate_clean:
 	-connectRetries=10 clean
 
 migrate_baseline:
-	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:10 \
+	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:11 \
 	-locations=filesystem:/flyway/sql \
 	-url=jdbc:postgresql://host.docker.internal:5432/postgres \
 	-user=postgres -password=postgres \

@@ -1,7 +1,7 @@
 FROM node:20-alpine
 WORKDIR /app
 COPY apps/proxies/slack-proxy/package.json ./package.json
-RUN corepack enable && corepack prepare pnpm@9.7.0 --activate && pnpm i --prod --ignore-scripts
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate && pnpm i --prod --ignore-scripts
 COPY apps/proxies/slack-proxy/src ./src
 EXPOSE 4101
 CMD ["node", "src/index.js"]
