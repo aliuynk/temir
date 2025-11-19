@@ -2,8 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 
-import { CatalogModule } from './catalog/catalog.module';
 import { DatabaseModule } from '../database';
+import { AuthModule } from './auth/auth.module';
+import { CatalogModule } from './catalog/catalog.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { InstallModule } from './install/install.module';
@@ -22,6 +23,7 @@ import { RunsModule } from './runs/runs.module';
       },
     }),
     DatabaseModule,
+    AuthModule,
     HealthModule,
     IdentityModule,
     CatalogModule,
@@ -33,4 +35,4 @@ import { RunsModule } from './runs/runs.module';
     PaymentsModule,
   ],
 })
-export class AppModule {}
+export class AppModule { }

@@ -1,3 +1,6 @@
+import { Button } from '@ac/ui';
+import { SignedIn, SignedOut, SignInButton, SignUpButton, UserButton } from '@clerk/nextjs';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 export default function MarketplaceLayout({ children }: { children: ReactNode }) {
@@ -18,13 +21,21 @@ export default function MarketplaceLayout({ children }: { children: ReactNode })
                         <div className="w-full flex-1 md:w-auto md:flex-none">
                             {/* Search placeholder */}
                         </div>
-                        <nav className="flex items-center">
-                            <a
-                                className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2"
-                                href="/console"
-                            >
-                                Console
-                            </a>
+                        <nav className="flex items-center gap-4">
+                            <SignedIn>
+                                <Button variant="ghost" asChild>
+                                    <Link href="/console">Console</Link>
+                                </Button>
+                                <UserButton />
+                            </SignedIn>
+                            <SignedOut>
+                                <Button variant="ghost" asChild>
+                                    <SignInButton />
+                                </Button>
+                                <Button asChild>
+                                    <SignUpButton />
+                                </Button>
+                            </SignedOut>
                         </nav>
                     </div>
                 </div>

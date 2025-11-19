@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@clerk/nextjs';
 import { useMemo, useState } from 'react';
 import {
   createRun,
@@ -34,6 +35,7 @@ export default function HelperRunner({ helper }: HelperRunnerProps) {
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [events, setEvents] = useState<RunEvent[]>([]);
+  const { getToken } = useAuth();
 
   const priceLabel = useMemo(() => {
     const amount =
@@ -51,24 +53,25 @@ export default function HelperRunner({ helper }: HelperRunnerProps) {
     setEvents([]);
 
     try {
+      const token = await getToken();
       const payload = buildCreateRunPayload(helper, values);
-      const created = await createRun(payload);
+      const created = await createRun(payload, token ?? undefined);
       setResult({ run: created, receipt: null, events: [] });
-      await pollRun(created.runId);
+      await pollRun(created.runId, token ?? undefined);
     } catch (err) {
       setStatus('failed');
       setError((err as Error).message);
     }
   };
 
-  const pollRun = async (runId: string) => {
+  const pollRun = async (runId: string, token?: string) => {
     const maxAttempts = 20;
     const delayMs = 1500;
     const terminalStatuses = new Set<RunStatusType>(['succeeded', 'failed', 'cancelled', 'refunded']);
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       await wait(delayMs);
-      const snapshot = await getRun(runId);
+      const snapshot = await getRun(runId, token);
       setEvents(snapshot.events);
       setResult({
         run: snapshot.run,

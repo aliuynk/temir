@@ -1,6 +1,7 @@
 import { cn } from '@ac/ui';
+import { ClerkProvider } from '@clerk/nextjs';
+import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
-import type { ReactNode } from 'react';
 import './globals.css';
 
 const inter = Inter({
@@ -8,22 +9,23 @@ const inter = Inter({
   variable: '--font-sans',
 });
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'Agent Commons',
-  description: 'Marketplace and builder console for AI helpers',
+  description: 'The marketplace for AI agents',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={cn(
-          'min-h-screen bg-background font-sans text-foreground antialiased',
-          inter.variable,
-        )}
-      >
-        {children}
-      </body>
-    </html>
+    <ClerkProvider>
+      <html lang="en">
+        <body className={cn(inter.className, inter.variable, 'min-h-screen bg-background font-sans antialiased')}>
+          {children}
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
