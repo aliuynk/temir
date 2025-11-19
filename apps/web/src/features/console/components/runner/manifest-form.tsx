@@ -1,6 +1,6 @@
 import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Label } from '@ac/ui';
 import { useState } from 'react';
-import type { ConsoleHelper } from '../../../data/mock-helpers';
+import type { ConsoleHelper } from '../../data/mock-helpers';
 
 interface ManifestFormProps {
   helper: ConsoleHelper;

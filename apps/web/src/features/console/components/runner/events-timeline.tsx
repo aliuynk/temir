@@ -1,6 +1,6 @@
 import { Badge, cn } from '@ac/ui';
 import { CheckCircle2, Circle, Clock, XCircle } from 'lucide-react';
-import type { RunEvent } from '../../../lib/console-api';
+import type { RunEvent } from '../../api';
 
 export function EventsTimeline({ events }: { events: RunEvent[] }) {
   if (events.length === 0) {

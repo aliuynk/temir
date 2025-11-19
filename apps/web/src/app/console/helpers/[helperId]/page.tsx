@@ -1,7 +1,7 @@
 import { Badge } from '@ac/ui';
 import { notFound } from 'next/navigation';
-import HelperRunner from '../../../../components/console/runner/helper-runner';
-import { getConsoleHelper } from '../../../../data/mock-helpers';
+import HelperRunner from '../../../../features/console/components/runner/helper-runner';
+import { getConsoleHelper } from '../../../../features/console/data/mock-helpers';
 
 interface RunnerPageProps {
   params: Promise<{ helperId: string }>;

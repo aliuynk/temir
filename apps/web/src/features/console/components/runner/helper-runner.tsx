@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { ConsoleHelper } from '../../../data/mock-helpers';
 import {
   createRun,
   getRun,
@@ -11,7 +10,8 @@ import {
   type ReceiptSummary,
   type RunEvent,
   type RunSourceDto,
-} from '../../../lib/console-api';
+} from '../../api';
+import type { ConsoleHelper } from '../../data/mock-helpers';
 import { EventsTimeline } from './events-timeline';
 import { ManifestForm } from './manifest-form';
 import { ResultsViewer } from './results-viewer';

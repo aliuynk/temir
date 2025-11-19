@@ -1,16 +1,16 @@
 import {
-    Badge,
-    Button,
-    Card,
-    CardContent,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardTitle,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
 } from '@ac/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { getConsoleHelpers } from '../../../data/mock-helpers';
+import { getConsoleHelpers } from '../../../features/console/data/mock-helpers';
 
 export default function ConsoleHelpersPage() {
   const helpers = getConsoleHelpers();

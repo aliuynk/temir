@@ -1,6 +1,6 @@
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@ac/ui';
 import { AlertCircle, FileText } from 'lucide-react';
-import type { CreateRunResponse, GetRunResponse, ReceiptSummary } from '../../../lib/console-api';
+import type { CreateRunResponse, GetRunResponse, ReceiptSummary } from '../../api';
 
 interface RunStatusProps {
   run: CreateRunResponse | GetRunResponse['run'];

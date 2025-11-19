@@ -272,6 +272,65 @@ If you want to keep Postgres state between sessions, avoid `make migrate_clean` 
 
 ---
 
+## UI Development with Storybook
+
+For working on the shared UI components (`@ac/ui`), we use **Storybook** for isolated development and visual testing.
+
+### Starting Storybook
+
+From the repository root:
+
+```bash
+pnpm --filter @ac/ui storybook
+```
+
+This starts Storybook on `http://localhost:6006`.
+
+### What is Storybook?
+
+Storybook allows you to:
+- **Develop UI components in isolation** without running the full Next.js app
+- **Document component props and variants** with auto-generated docs
+- **Visually test components** across different states and configurations
+- **Share component demos** with designers and stakeholders
+
+### Workflow
+
+1. **Create a component** in `packages/ui/src/components/ui/[component-name].tsx`
+2. **Export it** in `packages/ui/src/index.tsx`
+3. **Create a story** in `packages/ui/src/components/ui/[component-name].stories.tsx`
+4. **View in Storybook** at `http://localhost:6006`
+
+Example story structure:
+
+```tsx
+// packages/ui/src/components/ui/button.stories.tsx
+import type { Meta, StoryObj } from '@storybook/react';
+import { Button } from './button';
+
+const meta = {
+  title: 'UI/Button',
+  component: Button,
+  parameters: { layout: 'centered' },
+  tags: ['autodocs'],
+} satisfies Meta<typeof Button>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {
+  args: { children: 'Button', variant: 'default' },
+};
+
+export const Destructive: Story = {
+  args: { children: 'Delete', variant: 'destructive' },
+};
+```
+
+See `packages/ui/README.md` for more details.
+
+---
+
 ## Troubleshooting Checklist
 
 - **`curl http://localhost:4000/health` fails**
