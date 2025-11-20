@@ -31,7 +31,7 @@ apps/web/src/
 │   ├── (marketplace)/   # Public routes
 │   └── console/         # Private routes
 ├── features/            # Domain Logic & State
-│   ├── auth/            # Authentication feature
+│   ├── auth/            # Authentication feature (AuthProvider, etc.)
 │   ├── marketplace/     # Marketplace specific logic
 │   └── console/         # Console specific logic
 ├── components/          # Shared UI Components (Generic)
@@ -41,7 +41,9 @@ apps/web/src/
 
 ### Rules
 1.  **Features are Self-Contained**: A feature directory should contain its own components, hooks, and types if they are specific to that feature.
-2.  **Shared UI**: Only truly generic UI elements (Buttons, Cards, Inputs) go into `packages/ui` or `apps/web/src/components`.
+2.  **Shared UI**: Generic UI elements (Buttons, Cards, Inputs) MUST go into `packages/ui`.
+    - We are actively migrating generic components from `apps/web` to `packages/ui` (e.g., `ThemeSwitcher`, `FilterGroup`).
+    - Always check `packages/ui` before building a new generic component.
 3.  **Colocation**: Keep code close to where it is used.
 
 ## 3. Development Tooling

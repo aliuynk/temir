@@ -1,12 +1,18 @@
+import { ThemeProvider } from '@/components/theme-provider';
+import { AuthProvider } from '@/features/auth/components/AuthProvider';
 import { cn } from '@ac/ui';
-import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, Outfit } from 'next/font/google';
 import './globals.css';
 
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-sans',
+});
+
+const outfit = Outfit({
+  subsets: ['latin'],
+  variable: '--font-heading',
 });
 
 export const metadata: Metadata = {
@@ -20,12 +26,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
-      <html lang="en">
-        <body className={cn(inter.className, inter.variable, 'min-h-screen bg-background font-sans antialiased')}>
-          {children}
+    <AuthProvider>
+      <html lang="en" suppressHydrationWarning>
+        <body className={cn(inter.variable, outfit.variable, 'min-h-screen bg-background font-sans antialiased')}>
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            {children}
+          </ThemeProvider>
         </body>
       </html>
-    </ClerkProvider>
+    </AuthProvider>
   );
 }

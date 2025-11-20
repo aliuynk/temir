@@ -11,7 +11,7 @@ export class AuthService {
     constructor(private readonly config: ConfigService) {
         const clerkIssuer = this.config.get<string>('CLERK_ISSUER_URL');
         if (!clerkIssuer) {
-            this.logger.warn('CLERK_ISSUER_URL is not configured. Auth will fail.');
+            throw new Error('CLERK_ISSUER_URL is not configured. Please check your .env file.');
         }
         this.jwksUrl = `${clerkIssuer}/.well-known/jwks.json`;
         this.JWKS = createRemoteJWKSet(new URL(this.jwksUrl));

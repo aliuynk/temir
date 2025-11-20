@@ -58,7 +58,7 @@ export const mockMarketplaceHelpers: MarketplaceHelper[] = [
         stats: { runs: 8900, rating: 4.9 },
         createdAt: '2025-08-15T10:00:00Z',
         updatedAt: '2025-11-01T14:20:00Z',
-        manifest: { ...baseManifest, categories: ['productivity'] },
+        manifest: { ...baseManifest, categories: ['productivity'], surfaces: ['slack'] },
     },
     {
         id: 'code-reviewer',
@@ -84,7 +84,7 @@ export const mockMarketplaceHelpers: MarketplaceHelper[] = [
         stats: { runs: 2100, rating: 4.2 },
         createdAt: '2025-07-20T16:45:00Z',
         updatedAt: '2025-09-15T09:30:00Z',
-        manifest: { ...baseManifest, categories: ['marketing'] },
+        manifest: { ...baseManifest, categories: ['marketing'], surfaces: ['hosted'] },
     },
     {
         id: 'expense-categorizer',
@@ -97,7 +97,7 @@ export const mockMarketplaceHelpers: MarketplaceHelper[] = [
         stats: { runs: 5600, rating: 4.7 },
         createdAt: '2025-09-10T13:20:00Z',
         updatedAt: '2025-10-20T15:10:00Z',
-        manifest: { ...baseManifest, categories: ['finance'] },
+        manifest: { ...baseManifest, categories: ['finance'], surfaces: ['notion'] },
     },
 ];
 

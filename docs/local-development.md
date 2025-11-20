@@ -65,6 +65,18 @@ This inserts:
 
 The seed is idempotent; you can re‑run it safely.
 
+### 4. Database Migrations
+
+The project uses **Flyway** for database migrations. The schema is defined in `db/migrations/*.sql`.
+
+To apply migrations:
+
+```bash
+make migrate
+```
+
+This runs a Docker container to apply the SQL migrations to your local Postgres instance.
+
 ---
 
 ## Normal Dev Flow (Hybrid: Infra in Docker, Apps Local)
@@ -351,3 +363,24 @@ See `packages/ui/README.md` for more details.
 
 By following this runbook you can reliably “wake up” the platform, iterate quickly on API/worker/web,
 and exercise the full Console → n8n → receipts/ledger vertical slice in a way that scales with the codebase.
+
+---
+
+## Running Tests
+
+We have a comprehensive testing suite. See `docs/testing.md` for full details.
+
+**Quick Commands:**
+```bash
+# Run all tests
+pnpm test
+
+# Run Web Unit Tests
+pnpm --filter @ac/web test
+
+# Run Web E2E Tests
+pnpm --filter @ac/web test:e2e
+
+# Run API Tests
+pnpm --filter @ac/api test
+```
