@@ -9,12 +9,12 @@ We use **Vitest** and **React Testing Library** for fast, component-level testin
 
 - **Command**: `pnpm --filter @ac/web test`
 - **Watch Mode**: `pnpm --filter @ac/web test:watch`
-- **Location**: `*.spec.tsx` or `*.test.ts` files co-located with components.
+- **Location**: `*.spec.tsx` or `*.test.ts` files co-located with components (unit/integration only; Playwright e2e specs live under `apps/web/e2e/` and are run separately).
 
 **What to test:**
 - Utility functions (e.g., `cn`, formatters).
-- UI Components (rendering, props, event handlers).
-- Custom Hooks (state logic).
+- UI Components (rendering, props, event handlers). This includes manifest-driven primitives such as `ManifestForm`, `ResultsViewer`, and runner shell components.
+- Custom Hooks (state logic), especially shared lifecycle hooks like `use-run-engine` that are used across Console/Hosted/Embed.
 
 ### End-to-End (E2E) Tests
 We use **Playwright** to verify critical user flows in a real browser environment.

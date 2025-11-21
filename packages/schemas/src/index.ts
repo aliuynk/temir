@@ -435,3 +435,74 @@ export const LedgerPostingSchema = z.object({
       { message: 'double-entry ledger must balance to zero' },
     ),
 });
+
+/**
+ * Run/Receipt API Contracts (UI-facing)
+ */
+const SurfaceSchema = z.enum(['slack', 'notion', 'hosted', 'embed', 'api', 'console']);
+
+export const RunEventSchema = z.object({
+  eventId: NonEmptyStringSchema,
+  runId: NonEmptyStringSchema,
+  status: NonEmptyStringSchema,
+  detail: z.record(z.unknown()).nullable(),
+  createdAt: IsoDateTimeSchema,
+});
+
+export const CreateRunResponseSchema = z.object({
+  runId: NonEmptyStringSchema,
+  status: NonEmptyStringSchema,
+  surface: SurfaceSchema,
+  priceMinor: MinorCurrencySchema,
+  currency: CurrencyCodeSchema,
+  outputs: z.record(z.unknown()),
+  receiptId: z.string().nullable().optional(),
+  createdAt: IsoDateTimeSchema,
+  updatedAt: IsoDateTimeSchema,
+});
+
+export const ReceiptSummarySchema = z.object({
+  receiptId: NonEmptyStringSchema,
+  hostId: NonEmptyStringSchema,
+  createdAt: IsoDateTimeSchema,
+  json: z.record(z.unknown()),
+  pdfUrl: z.string().url().nullable().optional(),
+});
+
+const RunSnapshotSchema = CreateRunResponseSchema.extend({
+  status: NonEmptyStringSchema,
+});
+
+export const GetRunResponseSchema = z.object({
+  run: RunSnapshotSchema,
+  receipt: ReceiptSummarySchema.nullable().optional(),
+  events: z.array(RunEventSchema),
+});
+
+export const CatalogHelperSchema = z.object({
+  helperId: NonEmptyStringSchema,
+  version: z.string(),
+  manifest: HelperManifestSchema,
+  createdAt: IsoDateTimeSchema.optional(),
+});
+
+export const HostedAppSchema = z.object({
+  hostedAppId: NonEmptyStringSchema,
+  subdomain: z.string().nullable(),
+  installId: NonEmptyStringSchema,
+  tenantId: NonEmptyStringSchema,
+  helperId: NonEmptyStringSchema,
+  helperVersion: NonEmptyStringSchema,
+  manifest: HelperManifestSchema,
+  priceMinor: MinorCurrencySchema,
+  currency: CurrencyCodeSchema,
+  theme: z.record(z.unknown()).nullable(),
+  published: z.boolean(),
+});
+
+export type RunEvent = z.infer<typeof RunEventSchema>;
+export type CreateRunResponseDto = z.infer<typeof CreateRunResponseSchema>;
+export type ReceiptSummaryDto = z.infer<typeof ReceiptSummarySchema>;
+export type GetRunResponseDto = z.infer<typeof GetRunResponseSchema>;
+export type CatalogHelperDto = z.infer<typeof CatalogHelperSchema>;
+export type HostedAppDto = z.infer<typeof HostedAppSchema>;

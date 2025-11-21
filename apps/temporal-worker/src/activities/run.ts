@@ -5,6 +5,7 @@ import type {
 } from '@ac/temporal-contracts';
 
 import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
+import { withRun } from '../observability/logger';
 
 const API_BASE_URL = process.env.RUNS_API_BASE_URL ?? 'http://localhost:4000';
 const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
@@ -35,10 +36,11 @@ async function postTransition(
 
   const response = await fetch(`${API_BASE_URL}/internal/runs/${runId}/transition`, {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-ac-internal-token': INTERNAL_TOKEN,
-    },
+  headers: {
+    'content-type': 'application/json',
+    'x-ac-internal-token': INTERNAL_TOKEN,
+    'x-ac-run-id': runId,
+  },
     body: JSON.stringify(payload),
   });
 
@@ -49,6 +51,8 @@ async function postTransition(
 }
 
 export async function markRunAsRunning(input: RunWorkflowInput): Promise<void> {
+  const log = withRun(input);
+  log.info({ status: 'running' }, 'Marking run as running');
   await postTransition(input.runId, { status: 'running' });
 }
 
@@ -62,6 +66,25 @@ export interface FinalizeRunArgs {
 }
 
 export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
+  const log = withRun({
+    runId: args.runId,
+    installId: '',
+    helperId: '',
+    helperVersion: '',
+    surface: '',
+    tenantId: '',
+    priceMinor: 0,
+    currency: 'USD',
+    source: 'n/a',
+    inputs: {},
+    runToken: '',
+  });
+
+  log.info(
+    { status: args.status, error: args.error, receiptId: args.receiptId, hostId: args.hostId },
+    'Finalizing run',
+  );
+
   await postTransition(args.runId, {
     status: args.status,
     error: args.error ?? null,
@@ -127,9 +150,12 @@ function buildDispatchError(
 }
 
 export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowDispatchResult> {
+  const log = withRun(input);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), HOST_AGENT_TIMEOUT_MS);
   const url = `${HOST_AGENT_URL.replace(/\/$/, '')}/runs`;
+
+  log.info({ host: url }, 'Dispatching run to host agent');
 
   try {
     const response = await fetch(url, {
@@ -161,6 +187,7 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
     const rawBody = await response.text();
 
     if (!response.ok) {
+      log.warn({ status: response.status, body: rawBody }, 'Host agent returned non-200');
       return buildDispatchError('host_error', `Host agent responded with ${response.status}`, {
         responseBody: rawBody,
       });
@@ -170,18 +197,26 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
     try {
       json = rawBody ? (JSON.parse(rawBody) as HostDispatchResponse) : { status: 'ok' };
     } catch (parseError) {
+      log.error(
+        { err: parseError, rawBody },
+        'Failed to parse host agent response JSON for run dispatch',
+      );
       return buildDispatchError('host_error', 'Host agent returned invalid JSON', {
         responseBody: rawBody,
         parseMessage: (parseError as Error).message,
       });
     }
 
-    return toDispatchResult(input.runId, json);
+    const result = toDispatchResult(input.runId, json);
+    log.info({ status: result.status, hostId: json.hostId }, 'Host dispatch completed');
+    return result;
   } catch (error) {
     if ((error as Error).name === 'AbortError') {
+      log.error({ timeoutMs: HOST_AGENT_TIMEOUT_MS }, 'Host agent request timed out');
       return buildDispatchError('host_timeout', 'Host agent request timed out');
     }
 
+    log.error({ err: error }, 'Host agent request failed');
     return buildDispatchError('host_unreachable', 'Failed to reach host agent', {
       message: (error as Error).message,
     });

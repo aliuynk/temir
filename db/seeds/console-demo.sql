@@ -7,6 +7,10 @@ insert into app_control.helpers (helper_id, owner_tenant_id)
 values ('invoice-helper', 'demo-tenant')
 on conflict (helper_id) do nothing;
 
+insert into app_control.helpers (helper_id, owner_tenant_id)
+values ('slack-summarizer', 'demo-tenant')
+on conflict (helper_id) do nothing;
+
 insert into app_control.helper_versions (helper_id, version, manifest)
 values (
   'invoice-helper',
@@ -56,7 +60,54 @@ values (
 )
 on conflict (helper_id, version) do update set manifest = excluded.manifest;
 
+insert into app_control.helper_versions (helper_id, version, manifest)
+values (
+  'slack-summarizer',
+  '1.0.0',
+  '{
+    "schema": "ac.manifest.v1",
+    "name": "slack-summarizer",
+    "version": "1.0.0",
+    "description": "Summarize Slack threads with action items.",
+    "categories": ["productivity"],
+    "surfaces": ["slack", "hosted", "embed", "api"],
+    "owner_account_id": "acct_builder_demo",
+    "inputs": [
+      { "name": "thread_url", "type": "string", "label": "Thread URL", "placeholder": "https://slack.com/..." },
+      { "name": "mode", "type": "enum", "label": "Summary mode", "options": [
+        { "value": "brief", "label": "Brief" },
+        { "value": "detailed", "label": "Detailed" }
+      ], "default": "brief" }
+    ],
+    "outputs": [
+      { "name": "summary", "type": "string", "label": "Summary" },
+      { "name": "action_items", "type": "json", "label": "Action Items" }
+    ],
+    "permissions": {
+      "slack": {
+        "scopes": ["channels:history", "chat:write"]
+      },
+      "network": {
+        "allow_domains": ["slack.com"]
+      }
+    },
+    "pricing": {
+      "model": "per_run",
+      "amount_minor": 10,
+      "currency": "USD"
+    },
+    "guardrails": {
+      "data_classes": ["pii_read"]
+    },
+    "receipt": { "redact": [] }
+  }'::jsonb
+)
+on conflict (helper_id, version) do update set manifest = excluded.manifest;
+
 insert into app_control.installs (install_id, tenant_id, helper_id, surface)
 values ('inst_console_invoice', 'demo-tenant', 'invoice-helper', 'console')
 on conflict (install_id) do nothing;
 
+insert into app_control.installs (install_id, tenant_id, helper_id, surface)
+values ('inst_console_slack_summarizer', 'demo-tenant', 'slack-summarizer', 'console')
+on conflict (install_id) do nothing;

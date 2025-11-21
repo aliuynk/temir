@@ -1,5 +1,5 @@
 import { Badge, Button } from '@ac/ui';
-import { Code, ExternalLink, FileText, ShieldCheck, Slack, Star, Terminal, Zap } from 'lucide-react';
+import { Code, ExternalLink, FileText, Layers, ShieldCheck, Slack, Terminal, Zap } from 'lucide-react';
 import type { MarketplaceHelper } from '../types';
 
 interface HelperHeaderProps {
@@ -61,14 +61,13 @@ export function HelperHeader({ helper }: HelperHeaderProps) {
                                 </Badge>
                             </div>
                             <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                                <div className="flex items-center gap-1">
+                                <div className="flex items-center gap-2">
                                     <ShieldCheck className="h-4 w-4 text-green-500" />
-                                    <span>Verified by {helper.owner}</span>
+                                    <span>Owner {helper.manifest.owner_account_id}</span>
                                 </div>
-                                <div className="flex items-center gap-1">
-                                    <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
-                                    <span className="font-medium text-foreground">{helper.stats.rating}</span>
-                                    <span>({helper.stats.runs.toLocaleString()} runs)</span>
+                                <div className="flex items-center gap-2">
+                                    <Layers className="h-4 w-4 text-muted-foreground" />
+                                    <span className="capitalize">{helper.manifest.surfaces.join(', ')}</span>
                                 </div>
                             </div>
                         </div>

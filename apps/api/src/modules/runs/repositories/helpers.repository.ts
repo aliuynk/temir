@@ -8,6 +8,7 @@ export interface HelperVersionRecord {
   helperId: string;
   version: string;
   manifest: HelperManifest;
+  createdAt?: Date;
 }
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
@@ -27,7 +28,7 @@ export class HelpersRepository {
 
     const row = await q
       .selectFrom('helper_versions')
-      .select(['helper_id', 'version', 'manifest'])
+      .select(['helper_id', 'version', 'manifest', 'created_at'])
       .where('helper_id', '=', helperId)
       .where('version', '=', version)
       .limit(1)
@@ -52,6 +53,66 @@ export class HelpersRepository {
       helperId: row.helper_id,
       version: row.version,
       manifest: parsed.data,
+      createdAt: row.created_at,
     };
+  }
+
+  async findLatest(helperId: string, executor?: DbOrTx): Promise<HelperVersionRecord> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const row = await q
+      .selectFrom('helper_versions')
+      .select(['helper_id', 'version', 'manifest', 'created_at'])
+      .where('helper_id', '=', helperId)
+      .orderBy('created_at', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+
+    if (!row) {
+      throw new NotFoundException(`Helper ${helperId} has no versions`);
+    }
+
+    const parsed = HelperManifestSchema.safeParse(row.manifest);
+    if (!parsed.success) {
+      throw new InternalServerErrorException(
+        `Helper manifest for ${row.helper_id}@${row.version} failed validation: ${parsed.error.message}`,
+      );
+    }
+
+    return {
+      helperId: row.helper_id,
+      version: row.version,
+      manifest: parsed.data,
+      createdAt: row.created_at,
+    };
+  }
+
+  async listLatest(executor?: DbOrTx): Promise<HelperVersionRecord[]> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const rows = await q
+      .selectFrom('helper_versions')
+      .select(['helper_id', 'version', 'manifest', 'created_at'])
+      .orderBy('helper_id', 'asc')
+      .orderBy('created_at', 'desc')
+      .execute();
+
+    const latestByHelper = new Map<string, HelperVersionRecord>();
+    rows.forEach((row) => {
+      if (latestByHelper.has(row.helper_id)) {
+        return;
+      }
+      const parsed = HelperManifestSchema.safeParse(row.manifest);
+      if (parsed.success) {
+        latestByHelper.set(row.helper_id, {
+          helperId: row.helper_id,
+          version: row.version,
+          manifest: parsed.data,
+          createdAt: row.created_at,
+        });
+      }
+    });
+
+    return Array.from(latestByHelper.values());
   }
 }

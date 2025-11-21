@@ -8,6 +8,11 @@ Working Name: Agent Commons (rename any time)
    We’re building a multi‑surface App Store for AI helpers (“helpers”). A helper is a small app that does a specific job (e.g., “turn invoice PDFs into draft bills”). Buyers can run the same helper in Slack/Notion, on a white‑label subdomain, via an embed widget on their site, or by API. Each run generates a human‑readable, signed receipt (proof of what happened). Helpers are built from reusable parts (e.g., PDF reader, Xero connector). When a helper runs, the platform auto‑splits the revenue across everyone whose parts were used. Compute can run on our host, on a builder’s own host (BYOH), or on a partner host—and it all works with the same receipts, billing, and guardrails. MVP includes Level‑1 n8n integration so n8n creators can list their existing workflows as helpers—no plugin, no editor from us.
    Why we win: Trust (receipts), Monetization (auto‑royalties), Distribution (Slack/Hosted/Embed/API), and Openness (multi‑host) in one platform.
 
+   **Status vs. Spec (Web/Console/Hosted)**
+   - Implemented: Manifest-driven forms and outputs; shared run engine across Console and Hosted/Embed; catalog-backed marketplace list/detail; receipts/ledger in the run path; OpenAPI-derived client types with runtime validation for runs/catalog/hosted; seeds for console/hosted installs.
+   - In progress/planned: Slack/Notion surfaces, resale/install flows in UI, refunds/quarantine UI, file upload orchestration with presigned URLs/redaction, SSE/WebSocket for run updates, ranking/reputation, broader OpenAPI coverage across all endpoints.
+   - **Observability direction**: OpenTelemetry traces across API/Temporal/host-agent, structured logs with correlation IDs (`run_id`, `install_id`, `helper_id`, `surface`, `host_id`, `trace_id`), Prometheus/OTEL metrics for run health, and receipts as user-facing audit. See `docs/observability.md` for standards and checklist.
+
 1. Goals & Non‑Goals
    Goals
    Trust by default: Every run produces a signed, human‑readable receipt.

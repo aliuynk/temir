@@ -4,8 +4,12 @@ import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
 import { AppModule } from './modules/app.module';
+import { shutdownObservability, startObservability } from './observability/otel';
 
 async function bootstrap() {
+  // Initialize OpenTelemetry (no-op if OTEL_ENABLED is not set).
+  const otelSdk = await startObservability();
+
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
   app.use(helmet());
@@ -18,7 +22,17 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
-  await app.listen(process.env.PORT ? Number(process.env.PORT) : 4000);
+  const port = process.env.PORT ? Number(process.env.PORT) : 4000;
+  await app.listen(port);
+
+  const graceful = async () => {
+    await app.close();
+    await shutdownObservability();
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', graceful);
+  process.on('SIGINT', graceful);
 }
 
 bootstrap().catch((err) => {

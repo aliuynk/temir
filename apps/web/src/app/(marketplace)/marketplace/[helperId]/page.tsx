@@ -3,39 +3,16 @@
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@ac/ui';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { notFound, useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
 import { HelperHeader } from '../../../../features/marketplace/components/helper-header';
 import { HelperOverview } from '../../../../features/marketplace/components/helper-overview';
 import { HelperSpecs } from '../../../../features/marketplace/components/helper-specs';
-import { getMarketplaceHelper } from '../../../../features/marketplace/data/mock-marketplace';
-import type { MarketplaceHelper } from '../../../../features/marketplace/types';
+import { useMarketplaceHelper } from '../../../../features/marketplace/hooks';
 
 export default function HelperPage() {
     const params = useParams();
     const helperId = params.helperId as string;
-    const [helper, setHelper] = useState<MarketplaceHelper | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-
-    useEffect(() => {
-        const fetchData = async () => {
-            if (!helperId) return;
-
-            setIsLoading(true);
-            try {
-                const data = await getMarketplaceHelper(helperId);
-                if (!data) {
-                    notFound();
-                }
-                setHelper(data);
-            } catch (error) {
-                console.error('Failed to fetch helper:', error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchData();
-    }, [helperId]);
+    const { data: helper, isLoading, error } = useMarketplaceHelper(helperId);
 
     if (isLoading) {
         return (
@@ -48,7 +25,15 @@ export default function HelperPage() {
         );
     }
 
-    if (!helper) return null;
+    if (error || !helper) {
+        return (
+            <div className="container py-12">
+                <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-6 text-destructive">
+                    {error ? 'Failed to load helper.' : 'Helper not found.'}
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-background pb-12">

@@ -55,15 +55,18 @@ or `pgcrypto` already existing are expected on re‑runs.
 
 ```bash
 make seed-console
+make seed-hosted
 ```
 
 This inserts:
 
 - `demo-tenant` in `app_control.tenants`
-- `invoice-helper` in `helpers` and `helper_versions` with a manifest that matches the mock used by the Console UI
-- `inst_console_invoice` in `installs` (surface `console`)
+- `invoice-helper` and `slack-summarizer` in `helpers` and `helper_versions` with manifests aligned to the UI
+- `inst_console_invoice` and `inst_console_slack_summarizer` in `installs` (surface `console`)
+- `inst_hosted_invoice` in `installs` (surface `hosted`)
+- `ha_demo_invoice` in `hosted_apps` with subdomain `demo-invoice` and price metadata
 
-The seed is idempotent; you can re‑run it safely.
+The seed is idempotent; you can re-run it safely.
 
 ### 4. Database Migrations
 

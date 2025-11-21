@@ -10,10 +10,10 @@ import {
 } from '@ac/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { getConsoleHelpers } from '../../../features/console/data/mock-helpers';
+import { getConsoleHelpers } from '../../../features/console/data/helpers';
 
-export default function ConsoleHelpersPage() {
-  const helpers = getConsoleHelpers();
+export default async function ConsoleHelpersPage() {
+  const helpers = await getConsoleHelpers();
 
   return (
     <div className="space-y-8">

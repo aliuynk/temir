@@ -1,15 +1,33 @@
-import { Button } from '@ac/ui';
+import { HostedRunner } from '@/features/hosted/components/hosted-runner';
+import { getHostedAppBySubdomain } from '@ac/api-client';
+import { notFound } from 'next/navigation';
 
-export default async function HostedAppPage({ params }: { params: Promise<{ subdomain: string }> }) {
-  const { subdomain } = await params;
+export default async function HostedAppPage({ params }: { params: { subdomain: string } }) {
+  let app;
+  try {
+    app = await getHostedAppBySubdomain(params.subdomain);
+  } catch {
+    notFound();
+  }
+
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="text-2xl font-semibold">{subdomain}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Manifest-driven form goes here.</p>
-      <form className="mt-6 space-y-4">
-        <input className="w-full rounded border px-3 py-2" placeholder="Example input" />
-        <Button type="submit">Run</Button>
-      </form>
+    <main className="mx-auto max-w-5xl px-6 py-12 space-y-4">
+      <div className="space-y-1">
+        <p className="text-xs uppercase tracking-wider text-muted-foreground">Hosted App</p>
+        <h1 className="text-3xl font-semibold">
+          {app.manifest.name}
+          <span className="ml-2 text-sm font-normal text-muted-foreground">({app.subdomain})</span>
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {app.manifest.description}
+        </p>
+      </div>
+
+      <HostedRunner
+        helper={{ helperId: app.helperId, version: app.helperVersion, manifest: app.manifest }}
+        installId={app.installId}
+        surface="hosted"
+      />
     </main>
   );
 }

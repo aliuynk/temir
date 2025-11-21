@@ -1,15 +1,10 @@
 import { Badge } from '@ac/ui';
 import { notFound } from 'next/navigation';
 import HelperRunner from '../../../../features/console/components/runner/helper-runner';
-import { getConsoleHelper } from '../../../../features/console/data/mock-helpers';
+import { getConsoleHelper } from '../../../../features/console/data/helpers';
 
-interface RunnerPageProps {
-  params: Promise<{ helperId: string }>;
-}
-
-export default async function HelperRunnerPage({ params }: RunnerPageProps) {
-  const { helperId } = await params;
-  const helper = getConsoleHelper(helperId);
+export default async function HelperRunnerPage({ params }: { params: { helperId: string } }) {
+  const helper = await getConsoleHelper(params.helperId);
   if (!helper) {
     notFound();
   }

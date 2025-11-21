@@ -13,6 +13,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PolicyModule } from './policy/policy.module';
 import { ReceiptModule } from './receipt/receipt.module';
 import { RunsModule } from './runs/runs.module';
+import { correlationProps, genRequestId } from './observability/correlation';
 
 @Module({
   imports: [
@@ -22,6 +23,8 @@ import { RunsModule } from './runs/runs.module';
     }),
     LoggerModule.forRoot({
       pinoHttp: {
+        genReqId: genRequestId,
+        customProps: correlationProps,
         transport: process.env.NODE_ENV !== 'production' ? { target: 'pino-pretty' } : undefined,
       },
     }),

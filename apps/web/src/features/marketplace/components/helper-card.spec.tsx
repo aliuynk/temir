@@ -8,12 +8,9 @@ const mockHelper: MarketplaceHelper = {
     name: 'Test Helper',
     description: 'A test helper description',
     version: '1.0.0',
-    owner: 'Test Publisher',
     categories: ['productivity'],
-    stats: { runs: 100, rating: 4.5 },
-    price: { amount: 0, currency: 'USD', model: 'free' },
-    updatedAt: '2023-01-01',
     createdAt: '2023-01-01',
+    updatedAt: '2023-01-01',
     manifest: {
         schema: 'ac.manifest.v1',
         name: 'test-helper',
@@ -43,6 +40,7 @@ vi.mock('lucide-react', () => ({
     Star: () => <span data-testid="star-icon" />,
     Download: () => <span data-testid="download-icon" />,
     Zap: () => <span data-testid="zap-icon" />,
+    Layers: () => <span data-testid="layers-icon" />,
 }));
 
 describe('HelperCard', () => {
@@ -51,9 +49,8 @@ describe('HelperCard', () => {
 
         expect(screen.getByText('Test Helper')).toBeInTheDocument();
         expect(screen.getByText('A test helper description')).toBeInTheDocument();
-        expect(screen.getByText(/Test Publisher/)).toBeInTheDocument();
-        expect(screen.getByText('4.5')).toBeInTheDocument();
-        expect(screen.getByText('(100)')).toBeInTheDocument();
+        expect(screen.getByText(/slack/i)).toBeInTheDocument();
+        expect(screen.getByText('productivity')).toBeInTheDocument();
     });
 
     it('links to the correct details page', () => {

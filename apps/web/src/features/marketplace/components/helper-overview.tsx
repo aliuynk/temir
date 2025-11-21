@@ -39,22 +39,27 @@ export function HelperOverview({ helper }: HelperOverviewProps) {
                         <CardTitle className="text-sm font-medium">Pricing</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">
-                            {helper.price.amount === 0 ? (
-                                'Free'
-                            ) : (
-                                <>
-                                    ${helper.price.amount.toFixed(2)}
-                                    <span className="text-sm font-normal text-muted-foreground">
-                                        {' '}
-                                        / {helper.price.model === 'per_run' ? 'run' : 'month'}
-                                    </span>
-                                </>
-                            )}
+                        <div className="text-2xl font-bold capitalize">
+                            {renderPricing(helper)}
                         </div>
                     </CardContent>
                 </Card>
             </div>
         </div>
     );
+}
+
+function renderPricing(helper: MarketplaceHelper) {
+    const pricing = helper.manifest.pricing;
+    if (!pricing) return 'Custom';
+    if (pricing.model === 'per_run') {
+        return `$${(pricing.amount_minor / 100).toFixed(2)} / run`;
+    }
+    if (pricing.model === 'hybrid') {
+        return `$${(pricing.base_minor / 100).toFixed(2)} base + $${(pricing.per_run_minor / 100).toFixed(2)} / run`;
+    }
+    if (pricing.model === 'credit_bucket') {
+        return `$${(pricing.package_minor / 100).toFixed(2)} per package`;
+    }
+    return 'Custom';
 }

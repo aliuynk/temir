@@ -25,3 +25,18 @@ export type {
 } from '@ac/schemas';
 
 export type MinorCurrency = number; // cents
+
+export {
+  RunEventSchema,
+  CreateRunResponseSchema,
+  ReceiptSummarySchema,
+  GetRunResponseSchema,
+  CatalogHelperSchema,
+  HostedAppSchema,
+  type RunEvent,
+  type CreateRunResponseDto,
+  type ReceiptSummaryDto,
+  type GetRunResponseDto,
+  type CatalogHelperDto,
+  type HostedAppDto,
+} from '@ac/schemas';

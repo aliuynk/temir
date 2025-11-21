@@ -167,6 +167,8 @@ paths:
                       properties:
                         eventId:
                           type: string
+                        runId:
+                          type: string
                         status:
                           type: string
                         detail:
@@ -175,3 +177,130 @@ paths:
                         createdAt:
                           type: string
                           format: date-time
+  /v1/catalog/helpers:
+    get:
+      summary: List helpers (latest versions)
+      responses:
+        '200':
+          description: Catalog helpers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CatalogHelper'
+  /v1/catalog/helpers/{id}:
+    get:
+      summary: Get helper by id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: version
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Helper manifest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogHelper'
+  /v1/hosted-apps/{subdomain}:
+    get:
+      summary: Get hosted app by subdomain
+      parameters:
+        - in: path
+          name: subdomain
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Hosted app
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostedApp'
+components:
+  schemas:
+    Pricing:
+      oneOf:
+        - type: object
+          properties:
+            model:
+              type: string
+              enum: [per_run]
+            amount_minor:
+              type: integer
+            currency:
+              type: string
+        - type: object
+          properties:
+            model:
+              type: string
+              enum: [hybrid]
+            base_minor:
+              type: integer
+            per_run_minor:
+              type: integer
+            currency:
+              type: string
+        - type: object
+          properties:
+            model:
+              type: string
+              enum: [credit_bucket]
+            package_minor:
+              type: integer
+            credits:
+              type: integer
+            overage_minor:
+              type: integer
+            currency:
+              type: string
+    HelperManifest:
+      type: object
+      description: Validated helper manifest (ac.manifest.v1)
+    CatalogHelper:
+      type: object
+      properties:
+        helperId:
+          type: string
+        version:
+          type: string
+        manifest:
+          $ref: '#/components/schemas/HelperManifest'
+        createdAt:
+          type: string
+          format: date-time
+    HostedApp:
+      type: object
+      properties:
+        hostedAppId:
+          type: string
+        subdomain:
+          type: string
+        installId:
+          type: string
+        tenantId:
+          type: string
+        helperId:
+          type: string
+        helperVersion:
+          type: string
+        manifest:
+          $ref: '#/components/schemas/HelperManifest'
+        priceMinor:
+          type: integer
+        currency:
+          type: string
+        theme:
+          type: object
+          additionalProperties: true
+        published:
+          type: boolean

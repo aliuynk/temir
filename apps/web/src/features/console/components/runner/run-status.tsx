@@ -1,4 +1,5 @@
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@ac/ui';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@ac/ui';
+import Link from 'next/link';
 import { AlertCircle, FileText } from 'lucide-react';
 import type { CreateRunResponse, GetRunResponse, ReceiptSummary } from '../../api';
 
@@ -43,9 +44,16 @@ export function RunStatus({ run, receipt, error }: RunStatusProps) {
 
         {receipt && (
           <div className="mt-4 rounded-md border bg-muted/50 p-3">
-            <div className="flex items-center gap-2 mb-2">
-              <FileText className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm font-medium">Receipt Generated</span>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Receipt Generated</span>
+              </div>
+              <Button asChild variant="outline" size="xs">
+                <Link href={`/console/runs/${run.runId}`}>
+                  View full details
+                </Link>
+              </Button>
             </div>
             <pre className="max-h-[100px] overflow-auto rounded bg-background p-2 text-[10px] text-muted-foreground font-mono border">
               {JSON.stringify(receipt.json, null, 2)}
@@ -56,4 +64,3 @@ export function RunStatus({ run, receipt, error }: RunStatusProps) {
     </Card>
   );
 }
-

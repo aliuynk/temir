@@ -65,3 +65,5 @@ migrate_baseline:
 seed-console:
 	@psql postgres://postgres:postgres@localhost:5432/postgres -f db/seeds/console-demo.sql
 
+seed-hosted:
+	@psql postgres://postgres:postgres@localhost:5432/postgres -f db/seeds/hosted-demo.sql

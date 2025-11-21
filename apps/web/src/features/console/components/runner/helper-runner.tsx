@@ -1,101 +1,50 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useMemo, useState } from 'react';
+import { useAuth } from '@clerk/nextjs';
+import { useMemo } from 'react';
 import {
   createRun,
   getRun,
   type CreateRunPayload,
-  type CreateRunResponse,
-  type GetRunResponse,
-  type ReceiptSummary,
-  type RunEvent,
   type RunSourceDto,
 } from '../../api';
-import type { ConsoleHelper } from '../../data/mock-helpers';
+import { serializeManifestInputs } from '@/features/manifest-form';
+import { formatPriceLabel, useRunEngine } from '@/features/run-engine';
+import type { ConsoleHelper } from '../../data/helpers';
 import { EventsTimeline } from './events-timeline';
 import { ManifestForm } from './manifest-form';
 import { ResultsViewer } from './results-viewer';
 import { RunStatus } from './run-status';
-
-type RunStatusType = 'idle' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'refunded';
-
-interface RunResult {
-  run: CreateRunResponse | GetRunResponse['run'];
-  receipt?: ReceiptSummary | null;
-  events: RunEvent[];
-}
 
 interface HelperRunnerProps {
   helper: ConsoleHelper;
 }
 
 export default function HelperRunner({ helper }: HelperRunnerProps) {
-  const [status, setStatus] = useState<RunStatusType>('idle');
-  const [result, setResult] = useState<RunResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [events, setEvents] = useState<RunEvent[]>([]);
   const { getToken } = useAuth();
 
-  const priceLabel = useMemo(() => {
-    const amount =
-      helper.manifest.pricing?.model === 'per_run'
-        ? helper.manifest.pricing.amount_minor
-        : undefined;
-    if (!amount) return 'Custom pricing';
-    return `$${(amount / 100).toFixed(2)} / run`;
-  }, [helper.manifest.pricing]);
+  const buildPayload = useMemo(
+    () => (values: Record<string, unknown>): CreateRunPayload =>
+      buildCreateRunPayload(helper, values),
+    [helper],
+  );
 
-  const handleSubmit = async (values: Record<string, unknown>) => {
-    setStatus('running');
-    setError(null);
-    setResult(null);
-    setEvents([]);
+  const { status, result, error, events, run } = useRunEngine({
+    buildPayload,
+    createRun,
+    getRun,
+    getAuthToken: getToken,
+  });
 
-    try {
-      const token = await getToken();
-      const payload = buildCreateRunPayload(helper, values);
-      const created = await createRun(payload, token ?? undefined);
-      setResult({ run: created, receipt: null, events: [] });
-      await pollRun(created.runId, token ?? undefined);
-    } catch (err) {
-      setStatus('failed');
-      setError((err as Error).message);
-    }
-  };
-
-  const pollRun = async (runId: string, token?: string) => {
-    const maxAttempts = 20;
-    const delayMs = 1500;
-    const terminalStatuses = new Set<RunStatusType>(['succeeded', 'failed', 'cancelled', 'refunded']);
-
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      await wait(delayMs);
-      const snapshot = await getRun(runId, token);
-      setEvents(snapshot.events);
-      setResult({
-        run: snapshot.run,
-        receipt: snapshot.receipt ?? null,
-        events: snapshot.events,
-      });
-      if (terminalStatuses.has(snapshot.run.status as RunStatusType)) {
-        setStatus(snapshot.run.status === 'succeeded' ? 'succeeded' : 'failed');
-        if (snapshot.run.status !== 'succeeded') {
-          setError(snapshot.events.at(-1)?.detail?.message as string);
-        }
-        return;
-      }
-    }
-    setStatus('failed');
-    setError('Run did not finish in time.');
-  };
+  const priceLabel = formatPriceLabel(helper.manifest.pricing);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[400px_1fr]">
       <div className="space-y-6">
         <ManifestForm
           helper={helper}
-          onSubmit={handleSubmit}
+          onSubmit={run}
           isRunning={status === 'running'}
           priceLabel={priceLabel}
         />
@@ -105,7 +54,7 @@ export default function HelperRunner({ helper }: HelperRunnerProps) {
         {result && (
           <RunStatus
             run={result.run}
-            receipt={result.receipt}
+            receipt={result.receipt ?? undefined}
             error={error}
           />
         )}
@@ -144,7 +93,7 @@ function buildCreateRunPayload(
     source: mapSource(helper.source),
     priceMinor,
     currency: helper.manifest.pricing?.currency ?? 'USD',
-    inputs: serializeInputs(values),
+    inputs: serializeManifestInputs(values, helper.manifest.inputs),
     metadata: {
       user: {
         id: 'console_user_demo',
@@ -170,38 +119,3 @@ function mapSource(source: ConsoleHelper['source']): RunSourceDto {
       return 'n8n';
   }
 }
-
-function serializeInputs(values: Record<string, unknown>): Record<string, unknown> {
-  const serialized: Record<string, unknown> = {};
-  const entries = Object.entries(values as Record<string, any>);
-  entries.forEach(([key, value]) => {
-    if (typeof value === 'object' && value !== null && 'name' in value && 'size' in value) {
-      const fileValue = value as { name: string; size: number; type?: string };
-      serialized[key] = {
-        name: fileValue.name,
-        size: fileValue.size,
-        type: fileValue.type,
-      };
-      return;
-    }
-    if (typeof value === 'string') {
-      if (value.trim().startsWith('{') || value.trim().startsWith('[')) {
-        try {
-          serialized[key] = JSON.parse(value);
-          return;
-        } catch {
-          // fall through
-        }
-      }
-      serialized[key] = value;
-      return;
-    }
-    serialized[key] = value;
-  });
-  return serialized;
-}
-
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-

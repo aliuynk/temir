@@ -29,7 +29,7 @@ export function HelperDetails({ helper }: HelperDetailsProps) {
                             <div>
                                 <h1 className="text-3xl font-bold tracking-tight">{helper.name}</h1>
                                 <div className="flex items-center gap-2 text-muted-foreground mt-1">
-                                    <span>by {helper.owner}</span>
+                                    <span>Publisher {helper.manifest.owner_account_id}</span>
                                     <span>•</span>
                                     <Badge variant="secondary" className="font-mono text-xs">
                                         v{helper.version}
@@ -84,9 +84,7 @@ export function HelperDetails({ helper }: HelperDetailsProps) {
                             <div className="flex items-center justify-between">
                                 <span className="text-muted-foreground">Price</span>
                                 <span className="font-bold text-lg">
-                                    {helper.price.amount === 0
-                                        ? 'Free'
-                                        : `$${helper.price.amount.toFixed(2)} / run`}
+                                    {renderPricing(helper)}
                                 </span>
                             </div>
                             <Separator />
@@ -142,4 +140,19 @@ export function HelperDetails({ helper }: HelperDetailsProps) {
             </div>
         </div>
     );
+}
+
+function renderPricing(helper: MarketplaceHelper) {
+    const pricing = helper.manifest.pricing;
+    if (!pricing) return 'Custom';
+    if (pricing.model === 'per_run') {
+        return `$${(pricing.amount_minor / 100).toFixed(2)} / run`;
+    }
+    if (pricing.model === 'hybrid') {
+        return `$${(pricing.base_minor / 100).toFixed(2)} base + $${(pricing.per_run_minor / 100).toFixed(2)} / run`;
+    }
+    if (pricing.model === 'credit_bucket') {
+        return `$${(pricing.package_minor / 100).toFixed(2)} per package`;
+    }
+    return 'Custom';
 }

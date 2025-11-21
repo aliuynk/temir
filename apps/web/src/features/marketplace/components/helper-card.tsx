@@ -1,5 +1,5 @@
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@ac/ui';
-import { Star, Zap } from 'lucide-react';
+import { Layers, Zap } from 'lucide-react';
 import Link from 'next/link';
 import type { MarketplaceHelper } from '../types';
 
@@ -20,29 +20,15 @@ export function HelperCard({ helper }: HelperCardProps) {
                     </Badge>
                 </div>
                 <CardTitle className="mt-4 line-clamp-1 text-lg">{helper.name}</CardTitle>
-                <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                    <span>by {helper.owner}</span>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Layers className="h-3 w-3" />
+                    <span>{helper.manifest.surfaces.join(', ')}</span>
                 </div>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">
                 <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">
                     {helper.description}
                 </p>
-
-                <div className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-1 text-amber-500">
-                        <Star className="h-4 w-4 fill-current" />
-                        <span className="font-medium text-foreground">{helper.stats.rating}</span>
-                        <span className="text-muted-foreground">({helper.stats.runs})</span>
-                    </div>
-                    <div className="font-medium">
-                        {helper.price.amount === 0 ? (
-                            <span className="text-green-600">Free</span>
-                        ) : (
-                            <span>${helper.price.amount.toFixed(2)} / run</span>
-                        )}
-                    </div>
-                </div>
 
                 <div className="flex gap-2 pt-2">
                     {helper.categories.slice(0, 2).map((cat) => (

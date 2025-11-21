@@ -1,0 +1,78 @@
+import { randomUUID } from 'crypto';
+import type { IncomingMessage } from 'http';
+
+type CorrelationFields = {
+  run_id?: string;
+  install_id?: string;
+  helper_id?: string;
+  helper_version?: string;
+  surface?: string;
+  source?: string;
+  host_id?: string;
+  tenant_id?: string;
+  trace_id?: string;
+  request_id?: string;
+};
+
+const HEADER_MAP: Record<keyof Omit<CorrelationFields, 'request_id'>, string> = {
+  run_id: 'x-ac-run-id',
+  install_id: 'x-ac-install-id',
+  helper_id: 'x-ac-helper-id',
+  helper_version: 'x-ac-helper-version',
+  surface: 'x-ac-surface',
+  source: 'x-ac-source',
+  host_id: 'x-ac-host-id',
+  tenant_id: 'x-ac-tenant-id',
+  trace_id: 'x-ac-trace-id',
+};
+
+/**
+ * Ensure every request has a durable ID for cross-service correlation.
+ */
+export function genRequestId(req: IncomingMessage): string {
+  const headerId = req.headers['x-request-id'];
+  if (typeof headerId === 'string' && headerId.trim().length > 0) return headerId;
+  if (Array.isArray(headerId) && headerId[0]) return headerId[0];
+  return randomUUID();
+}
+
+/**
+ * Attach correlation fields to pino http logs so every log line carries the same keys.
+ * Also reused by downstream services (Temporal, host-agent) for consistent shapes.
+ */
+export function correlationProps(
+  req: IncomingMessage & { body?: Record<string, unknown>; id?: string },
+): CorrelationFields {
+  const props: CorrelationFields = { request_id: coerceHeader(req, 'x-request-id') };
+
+  (Object.keys(HEADER_MAP) as Array<keyof typeof HEADER_MAP>).forEach((field) => {
+    const value = coerceHeader(req, HEADER_MAP[field]);
+    if (value) props[field] = value;
+  });
+
+  // Fallback to request body for run metadata (when headers are missing)
+  const body = (req as unknown as { body?: Record<string, unknown> }).body;
+  if (body && typeof body === 'object') {
+    props.run_id ??= stringProp(body, 'runId');
+    props.install_id ??= stringProp(body, 'installId');
+    props.helper_id ??= stringProp(body, 'helperId');
+    props.helper_version ??= stringProp(body, 'helperVersion');
+    props.surface ??= stringProp(body, 'surface');
+    props.source ??= stringProp(body, 'source');
+  }
+
+  return props;
+}
+
+function coerceHeader(req: IncomingMessage, header: string): string | undefined {
+  const value = req.headers[header];
+  if (!value) return undefined;
+  if (Array.isArray(value)) return value.find(Boolean);
+  if (typeof value === 'string') return value;
+  return undefined;
+}
+
+function stringProp(body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key];
+  return typeof value === 'string' ? value : undefined;
+}
