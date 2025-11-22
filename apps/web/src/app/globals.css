@@ -35,6 +35,15 @@
     --ring: 263 70% 50%;
 
     --radius: 0.75rem;
+
+    /* Premium Effects */
+    --glass-border: 0 0% 100% / 0.1;
+    --glass-bg: 0 0% 100% / 0.7;
+    --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+
+    --brand-gradient-start: 263 70% 50%;
+    --brand-gradient-end: 280 65% 45%;
+
   }
 
   .dark {
@@ -66,6 +75,14 @@
     --border: 216 34% 17%;
     --input: 216 34% 17%;
     --ring: 263 70% 50%;
+
+    /* Premium Dark Effects */
+    --glass-border: 216 34% 17% / 0.5;
+    --glass-bg: 224 71% 4% / 0.5;
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+
+    --brand-gradient-start: 263 70% 50%;
+    --brand-gradient-end: 280 65% 45%;
   }
 }
 

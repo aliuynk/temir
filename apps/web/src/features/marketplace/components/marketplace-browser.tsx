@@ -1,18 +1,27 @@
 'use client';
 
 import { Button, Input } from '@ac/ui';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useMarketplaceHelpers } from '../hooks';
 import type { Category, MarketplaceHelper } from '../types';
 import { CategoryFilter } from './category-filter';
 import { HelperCard } from './helper-card';
 
 interface MarketplaceBrowserProps {
-  helpers: MarketplaceHelper[];
+  initialHelpers: MarketplaceHelper[];
   categories: Category[];
 }
 
-export default function MarketplaceBrowser({ helpers, categories }: MarketplaceBrowserProps) {
+export default function MarketplaceBrowser({
+  initialHelpers,
+  categories,
+}: MarketplaceBrowserProps) {
+  const { data: helpers = [] } = useMarketplaceHelpers({
+    fallbackData: initialHelpers,
+  });
+
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -48,13 +57,31 @@ export default function MarketplaceBrowser({ helpers, categories }: MarketplaceB
       </div>
 
       {filteredHelpers.length > 0 ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredHelpers.map((helper) => (
-            <HelperCard key={helper.id} helper={helper} />
-          ))}
-        </div>
+        <motion.div
+          layout
+          className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
+          <AnimatePresence mode="popLayout">
+            {filteredHelpers.map((helper) => (
+              <motion.div
+                key={helper.id}
+                layout
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                transition={{ duration: 0.2 }}
+              >
+                <HelperCard helper={helper} />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </motion.div>
       ) : (
-        <div className="flex h-[200px] flex-col items-center justify-center rounded-xl border border-dashed text-center">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="flex h-[200px] flex-col items-center justify-center rounded-xl border border-dashed text-center"
+        >
           <h3 className="text-lg font-medium">No helpers found</h3>
           <p className="text-sm text-muted-foreground">
             Try adjusting your search or category filter.
@@ -69,7 +96,7 @@ export default function MarketplaceBrowser({ helpers, categories }: MarketplaceB
           >
             Clear filters
           </Button>
-        </div>
+        </motion.div>
       )}
     </div>
   );

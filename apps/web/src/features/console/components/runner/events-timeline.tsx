@@ -1,4 +1,5 @@
 import { Badge, cn } from '@ac/ui';
+import { motion } from 'framer-motion';
 import { CheckCircle2, Circle, Clock, XCircle } from 'lucide-react';
 import type { RunEvent } from '../../api';
 
@@ -21,18 +22,24 @@ export function EventsTimeline({ events }: { events: RunEvent[] }) {
     <div className="space-y-4">
       <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Execution Log</h3>
       <div className="space-y-4 border-l-2 border-muted pl-4 ml-2">
-        {events.map((event) => (
-          <div key={event.eventId} className="relative pb-2">
+        {events.map((event, index) => (
+          <motion.div
+            key={event.eventId ?? index}
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+            className="relative pb-2"
+          >
             <div className="absolute -left-[21px] top-1 rounded-full bg-background p-0.5">
-              <EventIcon status={event.status} />
+              <EventIcon status={event.status ?? 'unknown'} />
             </div>
             <div className="rounded-md border bg-card p-3 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <Badge variant="outline" className={cn("capitalize", getBadgeVariant(event.status))}>
-                  {event.status}
+                <Badge variant="outline" className={cn("capitalize", getBadgeVariant(event.status ?? 'unknown'))}>
+                  {event.status ?? 'unknown'}
                 </Badge>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {new Date(event.createdAt).toLocaleTimeString()}
+                  {event.createdAt ? new Date(event.createdAt).toLocaleTimeString() : '-'}
                 </span>
               </div>
               {event.detail && (
@@ -43,7 +50,7 @@ export function EventsTimeline({ events }: { events: RunEvent[] }) {
                 </div>
               )}
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
     </div>

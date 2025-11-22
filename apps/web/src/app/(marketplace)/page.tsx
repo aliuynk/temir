@@ -1,8 +1,8 @@
 import { Button } from '@ac/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { buildCategories, fetchMarketplaceHelpers } from '../../features/marketplace/data/catalog';
 import MarketplaceBrowser from '../../features/marketplace/components/marketplace-browser';
+import { buildCategories, fetchMarketplaceHelpers } from '../../features/marketplace/data/catalog';
 
 export default async function MarketplacePage() {
   const helpers = await fetchMarketplaceHelpers();
@@ -32,7 +32,7 @@ export default async function MarketplacePage() {
 
       {/* Marketplace Content */}
       <section className="container py-8 md:py-12 lg:py-16">
-        <MarketplaceBrowser helpers={helpers} categories={categories} />
+        <MarketplaceBrowser initialHelpers={helpers} categories={categories} />
       </section>
     </div>
   );

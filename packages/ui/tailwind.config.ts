@@ -53,6 +53,10 @@ const config: Config = {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        glass: {
+          DEFAULT: 'hsl(var(--glass-bg))',
+          border: 'hsl(var(--glass-border))',
+        },
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -72,6 +76,9 @@ const config: Config = {
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
+      },
+      backgroundImage: {
+        'brand-gradient': 'linear-gradient(135deg, hsl(var(--brand-gradient-start)), hsl(var(--brand-gradient-end)))',
       },
     },
   },

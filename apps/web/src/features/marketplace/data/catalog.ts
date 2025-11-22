@@ -1,17 +1,20 @@
+
+import type { CatalogHelper } from '@ac/api-client';
 import { getCatalogHelper, getCatalogHelpers } from '@ac/api-client';
 import type { HelperManifest } from '@ac/types';
 import type { Category, MarketplaceHelper } from '../types';
 
 export async function fetchMarketplaceHelpers(): Promise<MarketplaceHelper[]> {
-  const helpers = await getCatalogHelpers();
+  const { data: helpers } = await getCatalogHelpers();
   return helpers.map(mapCatalogToMarketplace);
 }
 
 export async function fetchMarketplaceHelper(id: string): Promise<MarketplaceHelper | undefined> {
   try {
-    const helper = await getCatalogHelper(id);
+    const { data: helper } = await getCatalogHelper(id);
     return mapCatalogToMarketplace(helper);
-  } catch {
+  } catch (error) {
+    console.error('Failed to fetch helper:', error);
     return undefined;
   }
 }
@@ -34,19 +37,15 @@ export function buildCategories(helpers: MarketplaceHelper[]): Category[] {
   return categories;
 }
 
-function mapCatalogToMarketplace(helper: {
-  helperId: string;
-  version: string;
-  manifest: HelperManifest;
-  createdAt?: string;
-}): MarketplaceHelper {
+
+function mapCatalogToMarketplace(helper: CatalogHelper): MarketplaceHelper {
   return {
-    id: helper.helperId,
-    version: helper.version,
-    name: helper.manifest.name,
-    description: helper.manifest.description ?? '',
-    manifest: helper.manifest,
-    categories: helper.manifest.categories ?? [],
+    id: helper.helperId ?? '',
+    version: helper.version ?? '0.0.0',
+    name: (helper.manifest as any)?.name ?? '',
+    description: (helper.manifest as any)?.description ?? '',
+    manifest: helper.manifest as unknown as HelperManifest,
+    categories: (helper.manifest as any)?.categories ?? [],
     createdAt: helper.createdAt ?? new Date().toISOString(),
     updatedAt: helper.createdAt ?? new Date().toISOString(),
   };

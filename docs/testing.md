@@ -1,3 +1,6 @@
+Status: Active
+Owner: Platform / QA
+
 # Testing Guide
 
 This document outlines the testing strategy and commands for the AgentCommons project. We employ a "Testing Pyramid" approach with Unit, Integration, and End-to-End (E2E) tests.

@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
 import type { HelperManifest } from '@ac/types';
+import { describe, expect, it } from 'vitest';
 import { buildInitialValuesFromManifest, serializeManifestInputs } from './utils';
 
 const sampleInputs: HelperManifest['inputs'] = [
-  { name: 'title', type: 'string', required: true },
+  { name: 'title', type: 'string', required: true, multiline: false },
   {
     name: 'verbosity',
     type: 'enum',
@@ -12,11 +12,12 @@ const sampleInputs: HelperManifest['inputs'] = [
       { value: 'high' },
     ],
     default: 'high',
+    required: true,
   },
-  { name: 'limit', type: 'number', min: 1, max: 10, default: 3 },
-  { name: 'notify', type: 'boolean', default: true },
-  { name: 'payload', type: 'json' },
-  { name: 'upload', type: 'file', accept: ['application/pdf'] },
+  { name: 'limit', type: 'number', min: 1, max: 10, default: 3, required: true },
+  { name: 'notify', type: 'boolean', default: true, required: true },
+  { name: 'payload', type: 'json', required: true },
+  { name: 'upload', type: 'file', accept: ['application/pdf'], required: true, max_size_mb: 10 },
 ];
 
 describe('buildInitialValuesFromManifest', () => {

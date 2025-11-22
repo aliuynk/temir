@@ -1,3 +1,6 @@
+Status: Active
+Owner: Platform / SRE
+
 # Observability & Monitoring Standard
 
 This document defines how we instrument, observe, and debug the platform across API, Temporal worker, host agent, proxies, and web surfaces. The goal is **no black boxes**: every run is traceable end-to-end (logs + metrics + traces + receipts), and regressions surface quickly with clear ownership.

@@ -1,15 +1,15 @@
 'use client';
 
+import type { GetRunResponse } from '@/features/console/api';
+import { getRun } from '@/features/console/api';
+import { EventsTimeline } from '@/features/console/components/runner/events-timeline';
+import { RunStatus } from '@/features/console/components/runner/run-status';
 import { Button } from '@ac/ui';
 import { useAuth } from '@clerk/nextjs';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { EventsTimeline } from '@/features/console/components/runner/events-timeline';
-import { RunStatus } from '@/features/console/components/runner/run-status';
-import type { GetRunResponse } from '@/features/console/api';
-import { getRun } from '@/features/console/api';
 
 export default function RunDetailsPage() {
   const params = useParams<{ runId: string }>();
@@ -28,9 +28,10 @@ export default function RunDetailsPage() {
       setError(null);
       try {
         const token = await getToken();
-        const response = await getRun(runId, token ?? undefined);
+        const options = token ? { headers: { Authorization: `Bearer ${token}` } } : undefined;
+        const response = await getRun(runId, options);
         if (!cancelled) {
-          setData(response);
+          setData(response.data);
         }
       } catch (err) {
         if (!cancelled) {
@@ -89,20 +90,20 @@ export default function RunDetailsPage() {
       {!isLoading && data && (
         <div className="grid gap-6 lg:grid-cols-[400px_1fr]">
           <div className="space-y-6">
-            <RunStatus run={data.run} receipt={data.receipt ?? undefined} error={error} />
+            <RunStatus run={data} receipt={data.receipt ?? undefined} error={error} />
 
             <div className="rounded-lg border bg-card p-4">
               <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
                 Outputs (raw)
               </h3>
               <pre className="mt-2 max-h-[260px] overflow-auto rounded bg-background p-3 text-[11px] text-muted-foreground">
-                {JSON.stringify(data.run.outputs ?? {}, null, 2)}
+                {JSON.stringify(data.outputs ?? {}, null, 2)}
               </pre>
             </div>
           </div>
 
           <div className="space-y-6">
-            <EventsTimeline events={data.events} />
+            <EventsTimeline events={data.events ?? []} />
           </div>
         </div>
       )}

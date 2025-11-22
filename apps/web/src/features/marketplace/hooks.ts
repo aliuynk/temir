@@ -6,13 +6,16 @@ import type { MarketplaceHelper } from './types';
 
 const MARKETPLACE_HELPERS_KEY = 'marketplace:helpers';
 
-export function useMarketplaceHelpers() {
+import type { SWRConfiguration } from 'swr';
+
+export function useMarketplaceHelpers(options?: SWRConfiguration) {
   return useSWR<MarketplaceHelper[]>(
     MARKETPLACE_HELPERS_KEY,
     () => fetchMarketplaceHelpers(),
     {
       revalidateOnFocus: false,
       shouldRetryOnError: false,
+      ...options,
     },
   );
 }

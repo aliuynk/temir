@@ -1,10 +1,9 @@
 'use client';
 
 import { HostedRunner } from '@/features/hosted/components/hosted-runner';
-import { getHostedAppBySubdomain, type HostedAppResponse } from '@ac/api-client';
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { useHostedApp } from '@/features/hosted/hooks';
+import type { HelperManifest } from '@ac/types';
+import { useSearchParams } from 'next/navigation';
 
 export default function EmbedPage() {
   const searchParams = useSearchParams();
@@ -43,13 +42,17 @@ export default function EmbedPage() {
       <div className="mb-6 space-y-1">
         <p className="text-xs uppercase tracking-wider text-muted-foreground">Embed Preview</p>
         <h1 className="text-2xl font-semibold">
-          {app.manifest.name}
+          {(app.manifest as any)?.name ?? 'App'}
           <span className="ml-2 text-sm font-normal text-muted-foreground">(embed surface)</span>
         </h1>
       </div>
       <HostedRunner
-        helper={{ helperId: app.helperId, version: app.helperVersion, manifest: app.manifest }}
-        installId={app.installId}
+        helper={{
+          helperId: app.helperId ?? '',
+          version: app.helperVersion ?? '0.0.0',
+          manifest: app.manifest as unknown as HelperManifest,
+        }}
+        installId={app.installId ?? ''}
         surface="embed"
       />
     </main>

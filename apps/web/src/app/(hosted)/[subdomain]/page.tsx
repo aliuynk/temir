@@ -1,5 +1,6 @@
 import { HostedRunner } from '@/features/hosted/components/hosted-runner';
-import { getHostedAppBySubdomain } from '@ac/api-client';
+import { getHostedApp } from '@ac/api-client';
+import type { HelperManifest } from '@ac/types';
 import { notFound } from 'next/navigation';
 
 export default async function HostedAppPage({
@@ -11,7 +12,8 @@ export default async function HostedAppPage({
 
   let app;
   try {
-    app = await getHostedAppBySubdomain(subdomain);
+    const response = await getHostedApp(subdomain);
+    app = response.data;
   } catch {
     notFound();
   }
@@ -21,15 +23,19 @@ export default async function HostedAppPage({
       <div className="space-y-1">
         <p className="text-xs uppercase tracking-wider text-muted-foreground">Hosted App</p>
         <h1 className="text-3xl font-semibold">
-          {app.manifest.name}
+          {(app.manifest as unknown as HelperManifest)?.name ?? 'App'}
           <span className="ml-2 text-sm font-normal text-muted-foreground">({app.subdomain})</span>
         </h1>
-        <p className="text-sm text-muted-foreground">{app.manifest.description}</p>
+        <p className="text-sm text-muted-foreground">{(app.manifest as unknown as HelperManifest)?.description ?? ''}</p>
       </div>
 
       <HostedRunner
-        helper={{ helperId: app.helperId, version: app.helperVersion, manifest: app.manifest }}
-        installId={app.installId}
+        helper={{
+          helperId: app.helperId ?? '',
+          version: app.helperVersion ?? '0.0.0',
+          manifest: app.manifest as unknown as HelperManifest,
+        }}
+        installId={app.installId ?? ''}
         surface="hosted"
       />
     </main>

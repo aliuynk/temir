@@ -1,3 +1,6 @@
+Status: Active
+Owner: Platform / Data Contracts
+
 # Data Contracts
 
 > Source of truth lives in `packages/schemas/src/index.ts`. The schemas are expressed in Zod and shared across API services, Temporal workers, the builder console, and SDKs. This document paraphrases the critical fields so product, design, and engineering stay aligned.

@@ -8,6 +8,7 @@ import { useMemo } from 'react';
 import {
   createRun,
   getRun,
+  RunRequestSource,
   type CreateRunPayload,
   type RunSourceDto,
 } from '../../api';
@@ -101,21 +102,22 @@ function buildCreateRunPayload(
         locale: 'en-US',
       },
     },
+    runToken: crypto.randomUUID(),
   };
 }
 
 function mapSource(source: ConsoleHelper['source']): RunSourceDto {
   switch (source) {
     case 'openai':
-      return 'openai_workflow';
+      return RunRequestSource.openai_workflow;
     case 'external_http':
-      return 'external_http';
+      return RunRequestSource.external_http;
     case 'huggingface':
-      return 'huggingface_model';
+      return RunRequestSource.huggingface_model;
     case 'custom':
-      return 'external_http';
+      return RunRequestSource.external_http;
     case 'n8n':
     default:
-      return 'n8n';
+      return RunRequestSource.n8n;
   }
 }

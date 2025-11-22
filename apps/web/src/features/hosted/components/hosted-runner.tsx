@@ -1,10 +1,10 @@
 'use client';
 
-import { ManifestForm } from '@/features/manifest-form';
-import { createRun, getRun, type CreateRunPayload } from '@/features/console/api';
+import { createRun, getRun, RunRequestSource, type CreateRunPayload } from '@/features/console/api';
 import { EventsTimeline } from '@/features/console/components/runner/events-timeline';
 import { ResultsViewer } from '@/features/console/components/runner/results-viewer';
 import { RunStatus } from '@/features/console/components/runner/run-status';
+import { ManifestForm } from '@/features/manifest-form';
 import { formatPriceLabel, useRunEngine } from '@/features/run-engine';
 import type { HelperManifest } from '@ac/types';
 
@@ -80,17 +80,17 @@ function buildCreateRunPayload(
     pricing?.model === 'per_run'
       ? pricing.amount_minor
       : pricing?.model === 'hybrid'
-      ? pricing.base_minor + pricing.per_run_minor
-      : pricing?.model === 'credit_bucket'
-        ? pricing.package_minor
-        : 0;
+        ? pricing.base_minor + pricing.per_run_minor
+        : pricing?.model === 'credit_bucket'
+          ? pricing.package_minor
+          : 0;
 
   return {
     installId,
     helperId: helper.helperId,
     helperVersion: helper.version,
     surface,
-    source: 'n8n',
+    source: RunRequestSource.n8n,
     priceMinor,
     currency: pricing?.currency ?? 'USD',
     inputs: values,
@@ -100,5 +100,6 @@ function buildCreateRunPayload(
         role: 'end_user',
       },
     },
+    runToken: crypto.randomUUID(),
   };
 }

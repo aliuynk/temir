@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { HelperManifest } from '@ac/types';
 import type {
   CreateRunPayload,
   CreateRunResponse,
   GetRunResponse,
   RunEvent,
 } from '@ac/api-client';
+import type { HelperManifest } from '@ac/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export type RunLifecycleStatus =
   | 'idle'
@@ -18,7 +18,7 @@ export type RunLifecycleStatus =
 export type ConnectionMode = 'idle' | 'polling';
 
 export interface RunResult {
-  run: CreateRunResponse | GetRunResponse['run'];
+  run: CreateRunResponse | GetRunResponse;
   receipt?: GetRunResponse['receipt'];
   events: RunEvent[];
 }
@@ -27,9 +27,9 @@ interface UseRunEngineOptions {
   buildPayload: (values: Record<string, unknown>) => CreateRunPayload;
   createRun: (
     payload: CreateRunPayload,
-    token?: string,
-  ) => Promise<CreateRunResponse>;
-  getRun: (runId: string, token?: string) => Promise<GetRunResponse>;
+    options?: RequestInit,
+  ) => Promise<{ data: CreateRunResponse }>;
+  getRun: (runId: string, options?: RequestInit) => Promise<{ data: GetRunResponse }>;
   getAuthToken?: () => Promise<string | null | undefined>;
   pollIntervalMs?: number;
   maxIntervalMs?: number;
@@ -72,12 +72,12 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
 
   useEffect(() => {
     return () => {
-        sessionRef.current += 1;
+      sessionRef.current += 1;
     };
   }, []);
 
   const pollRun = useCallback(
-    async (runId: string, token: string | undefined, session: number) => {
+    async (runId: string, options: RequestInit | undefined, session: number) => {
       const terminalStatuses = new Set<RunLifecycleStatus>([
         'succeeded',
         'failed',
@@ -90,22 +90,22 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
         await wait(delay);
         if (session !== sessionRef.current) return;
 
-        const snapshot = await getRun(runId, token);
+        const { data: snapshot } = await getRun(runId, options);
         if (session !== sessionRef.current) return;
 
-        setEvents(snapshot.events);
+        setEvents(snapshot.events ?? []);
         setResult({
-          run: snapshot.run,
-          receipt: snapshot.receipt ?? null,
-          events: snapshot.events,
+          run: snapshot,
+          receipt: snapshot.receipt,
+          events: snapshot.events ?? [],
         });
 
-        const snapshotStatus = snapshot.run.status as RunLifecycleStatus;
+        const snapshotStatus = snapshot.status as RunLifecycleStatus;
         if (terminalStatuses.has(snapshotStatus)) {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           if (snapshotStatus !== 'succeeded') {
             setError(
-              (snapshot.events.at(-1)?.detail as { message?: string } | undefined)
+              (snapshot.events?.at(-1)?.detail as { message?: string } | undefined)
                 ?.message ?? 'Run failed',
             );
           }
@@ -133,12 +133,13 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
 
       try {
         const token = getAuthToken ? await getAuthToken() : undefined;
+        const options = token ? { headers: { Authorization: `Bearer ${token}` } } : undefined;
         const payload = buildPayload(values);
-        const created = await createRun(payload, token ?? undefined);
+        const { data: created } = await createRun(payload, options);
         if (session !== sessionRef.current) return;
-        setResult({ run: created, receipt: null, events: [] });
+        setResult({ run: created, receipt: undefined, events: [] });
 
-        await pollRun(created.runId, token ?? undefined, session);
+        await pollRun(created.runId!, options, session);
       } catch (err) {
         if (session !== sessionRef.current) return;
         setStatus('failed');
@@ -159,21 +160,22 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
       setConnection('polling');
       try {
         const token = getAuthToken ? await getAuthToken() : undefined;
-        const snapshot = await getRun(runId, token ?? undefined);
+        const options = token ? { headers: { Authorization: `Bearer ${token}` } } : undefined;
+        const { data: snapshot } = await getRun(runId, options);
         if (session !== sessionRef.current) return;
-        setEvents(snapshot.events);
+        setEvents(snapshot.events ?? []);
         setResult({
-          run: snapshot.run,
-          receipt: snapshot.receipt ?? null,
-          events: snapshot.events,
+          run: snapshot,
+          receipt: snapshot.receipt,
+          events: snapshot.events ?? [],
         });
-        const snapshotStatus = snapshot.run.status as RunLifecycleStatus;
+        const snapshotStatus = snapshot.status as RunLifecycleStatus;
         if (snapshotStatus === 'succeeded' || snapshotStatus === 'failed' || snapshotStatus === 'cancelled' || snapshotStatus === 'refunded') {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           setConnection('idle');
           return;
         }
-        await pollRun(runId, token ?? undefined, session);
+        await pollRun(runId, options, session);
       } catch (err) {
         if (session !== sessionRef.current) return;
         setStatus('failed');

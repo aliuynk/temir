@@ -57,7 +57,7 @@ export default async function ConsoleHelpersPage() {
             <CardFooter className="border-t bg-muted/50 p-4">
               <div className="flex w-full items-center justify-between">
                 <span className="text-xs text-muted-foreground">
-                  Updated {new Date(helper.updatedAt).toLocaleDateString()}
+                  Updated {helper.updatedAt ? new Date(helper.updatedAt).toLocaleDateString() : '-'}
                 </span>
                 <Button size="sm" variant="secondary" asChild>
                   <Link href={`/console/helpers/${helper.helperId}`} className="gap-2">

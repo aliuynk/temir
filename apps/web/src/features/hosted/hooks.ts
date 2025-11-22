@@ -1,15 +1,15 @@
 'use client';
 
+import type { HostedApp } from '@ac/api-client';
+import { getHostedApp } from '@ac/api-client';
 import useSWR from 'swr';
-import { getHostedAppBySubdomain } from '@ac/api-client';
-import type { HostedAppResponse } from '@ac/api-client';
 
 const HOSTED_APP_KEY = 'hosted:app';
 
 export function useHostedApp(subdomain?: string) {
-  return useSWR<HostedAppResponse>(
+  return useSWR<HostedApp>(
     subdomain ? [HOSTED_APP_KEY, subdomain] : null,
-    () => getHostedAppBySubdomain(subdomain!),
+    () => getHostedApp(subdomain!).then((r) => r.data),
     {
       revalidateOnFocus: false,
       shouldRetryOnError: false,

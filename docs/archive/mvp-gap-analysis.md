@@ -1,4 +1,10 @@
-# MVP Gap Analysis
+# MVP Gap Analysis (Archived)
+
+Status: Archived
+Owner: Platform
+Original: `docs/mvp-gap-analysis.md`
+
+> This document captured a snapshot of the platform around the initial MVP phase. It is retained for historical context only and is not kept in sync with the current codebase or product scope.
 
 ## Snapshot
 
@@ -57,9 +63,10 @@
   - Logging only via `nestjs-pino`; no metrics/tracing.
   - No CI/CD automation described; terraform/helm templates empty.
 
-## Immediate Focus Areas
+## Immediate Focus Areas (Historical)
 
 1. **Payments & Ledger Integration:** Connect `PaymentsService` to `LedgerService` to track financial state (even with simulated provider).
 2. **Receipt Signatures:** Implement cryptographic signing of receipts in Host Agent.
 3. **Run Orchestration:** Implement first run orchestration path (Slack → Temporal → Host Agent → Receipt/Ledger stub).
 4. **Hosted App Testing:** Equip hosted app/CLI entry point to trigger the MVP helper for end-to-end testing.
+

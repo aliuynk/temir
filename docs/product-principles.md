@@ -1,3 +1,6 @@
+Status: Active
+Owner: Product / Platform
+
 # Product Principles & Scope Guardrails
 
 This document records a few explicit decisions about what Agent Commons is **and is not**, so we don't drift as we add features.

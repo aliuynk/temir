@@ -1,5 +1,6 @@
 import { Badge, Button } from '@ac/ui';
 import { Layers, ShieldCheck, Terminal, Zap } from 'lucide-react';
+import Link from 'next/link';
 import type { MarketplaceHelper } from '../types';
 import { HelperActions } from './helper-actions';
 
@@ -43,9 +44,11 @@ export function HelperHeader({ helper }: HelperHeaderProps) {
                     </div>
                     <div className="flex flex-col sm:flex-row items-center gap-3">
                         <HelperActions helper={helper} />
-                        <Button variant="outline" size="lg" className="w-full md:w-auto gap-2">
-                            <Terminal className="h-4 w-4" />
-                            Test in Console
+                        <Button variant="outline" size="lg" asChild className="w-full md:w-auto gap-2">
+                            <Link href={`/console/helpers/${helper.id}`}>
+                                <Terminal className="h-4 w-4" />
+                                Test in Console
+                            </Link>
                         </Button>
                     </div>
                 </div>

@@ -28,7 +28,6 @@ export function buildInitialValuesFromManifest(
         defaults[input.name] = null;
         break;
       default:
-        defaults[input.name] = '';
         break;
     }
   });

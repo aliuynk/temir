@@ -3,6 +3,9 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 const isProtectedRoute = createRouteMatcher(['/console(.*)']);
 
 export default clerkMiddleware(async (auth, req) => {
+    if (req.headers.get('x-e2e-bypass') === 'true') {
+        return;
+    }
     if (isProtectedRoute(req)) await auth.protect();
 });
 

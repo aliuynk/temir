@@ -1,3 +1,6 @@
+Status: Active
+Owner: API
+
 # Data Access Strategy (API)
 
 This document captures how the API talks to Postgres, and the guardrails we use to keep

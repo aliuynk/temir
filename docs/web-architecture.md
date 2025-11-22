@@ -1,3 +1,6 @@
+Status: Active
+Owner: Web
+
 # Web UI Architecture
 
 ## Overview
