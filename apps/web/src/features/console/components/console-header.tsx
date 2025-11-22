@@ -1,9 +1,8 @@
 'use client';
 
-import { Button } from '@ac/ui';
+import { Button, ModeToggle } from '@ac/ui';
 import { UserButton } from '@clerk/nextjs';
 import { Bell, Search } from 'lucide-react';
-import { ThemeToggle } from '../../../components/theme-toggle';
 
 export function ConsoleHeader() {
     return (
@@ -15,7 +14,7 @@ export function ConsoleHeader() {
                 </Button>
             </div>
             <div className="flex items-center gap-4">
-                <ThemeToggle />
+                <ModeToggle />
                 <Button variant="ghost" size="icon" className="relative">
                     <Bell className="h-5 w-5" />
                     <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-600" />

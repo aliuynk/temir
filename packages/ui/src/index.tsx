@@ -1,4 +1,6 @@
 export * from './components/filter-group';
+export * from './components/mode-toggle';
+export * from './components/theme-provider';
 export * from './components/theme-switcher';
 export * from './components/ui/button';
 export * from './utils';

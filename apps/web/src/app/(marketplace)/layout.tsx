@@ -1,8 +1,7 @@
-import { Button } from '@ac/ui';
+import { Button, ModeToggle } from '@ac/ui';
 import { SignedIn, SignedOut, SignInButton, SignUpButton, UserButton } from '@clerk/nextjs';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ThemeToggle } from '../../components/theme-toggle';
 
 export default function MarketplaceLayout({ children }: { children: ReactNode }) {
     return (
@@ -23,7 +22,7 @@ export default function MarketplaceLayout({ children }: { children: ReactNode })
                             {/* Search placeholder */}
                         </div>
                         <nav className="flex items-center gap-4">
-                            <ThemeToggle />
+                            <ModeToggle />
                             <SignedIn>
                                 <Button variant="ghost" asChild>
                                     <Link href="/console">Console</Link>

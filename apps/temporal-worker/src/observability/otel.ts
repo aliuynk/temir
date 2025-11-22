@@ -1,67 +1,101 @@
-import { diag, DiagConsoleLogger, DiagLogLevel } from '@opentelemetry/api';
-import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
-import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { Resource } from '@opentelemetry/resources';
-import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
-import { NodeSDK } from '@opentelemetry/sdk-node';
-import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-const OTEL_ENABLED = process.env.OTEL_ENABLED === 'true';
-const OTEL_ENDPOINT = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-const SERVICE_NAME = process.env.OTEL_SERVICE_NAME ?? 'ac-temporal-worker';
-const SERVICE_NAMESPACE = process.env.OTEL_SERVICE_NAMESPACE ?? 'agent-commons';
-const SERVICE_VERSION =
-  process.env.OTEL_SERVICE_VERSION ?? process.env.npm_package_version ?? '0.0.0';
-
-type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'none';
-const logLevel = (process.env.OTEL_LOG_LEVEL?.toLowerCase() ?? 'warn') as LogLevel;
-const diagLevelMap: Record<LogLevel, DiagLogLevel> = {
-  debug: DiagLogLevel.DEBUG,
-  info: DiagLogLevel.INFO,
-  warn: DiagLogLevel.WARN,
-  error: DiagLogLevel.ERROR,
-  none: DiagLogLevel.NONE,
-};
-diag.setLogger(new DiagConsoleLogger(), diagLevelMap[logLevel]);
+async function load(moduleName: string): Promise<any> {
+  // Dynamic import with variable specifier to avoid hard dependency when OTEL packages are absent.
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-ignore
+  return import(moduleName);
+}
 
 let sdk: NodeSDK | undefined;
 
 export async function startObservability(): Promise<NodeSDK | undefined> {
-  if (!OTEL_ENABLED) return undefined;
+  if (process.env.OTEL_ENABLED !== 'true') return undefined;
 
-  const sanitizedEndpoint = OTEL_ENDPOINT?.replace(/\/$/, '');
-  const traceExporter = sanitizedEndpoint
-    ? new OTLPTraceExporter({ url: `${sanitizedEndpoint}/v1/traces` })
-    : undefined;
-  const metricExporter = sanitizedEndpoint
-    ? new OTLPMetricExporter({ url: `${sanitizedEndpoint}/v1/metrics` })
-    : undefined;
+  try {
+    const [
+      api,
+      autoInstr,
+      metricsExporter,
+      traceExporterMod,
+      resourcesMod,
+      sdkMetricsMod,
+      sdkNodeMod,
+      semconvMod,
+    ] = await Promise.all([
+      load(process.env.OTEL_API_MODULE ?? '@opentelemetry/api'),
+      load(process.env.OTEL_AUTO_MODULE ?? '@opentelemetry/auto-instrumentations-node'),
+      load(process.env.OTEL_METRICS_EXPORTER_MODULE ?? '@opentelemetry/exporter-metrics-otlp-http'),
+      load(process.env.OTEL_TRACES_EXPORTER_MODULE ?? '@opentelemetry/exporter-trace-otlp-http'),
+      load(process.env.OTEL_RESOURCES_MODULE ?? '@opentelemetry/resources'),
+      load(process.env.OTEL_SDK_METRICS_MODULE ?? '@opentelemetry/sdk-metrics'),
+      load(process.env.OTEL_SDK_NODE_MODULE ?? '@opentelemetry/sdk-node'),
+      load(process.env.OTEL_SEMCONV_MODULE ?? '@opentelemetry/semantic-conventions'),
+    ]);
 
-  const resource = new Resource({
-    [SemanticResourceAttributes.SERVICE_NAME]: SERVICE_NAME,
-    [SemanticResourceAttributes.SERVICE_NAMESPACE]: SERVICE_NAMESPACE,
-    [SemanticResourceAttributes.SERVICE_VERSION]: SERVICE_VERSION,
-  });
+    const { diag, DiagConsoleLogger, DiagLogLevel } = api;
+    const { getNodeAutoInstrumentations } = autoInstr;
+    const { OTLPMetricExporter } = metricsExporter;
+    const { OTLPTraceExporter } = traceExporterMod;
+    const { Resource } = resourcesMod;
+    const { PeriodicExportingMetricReader } = sdkMetricsMod;
+    const { NodeSDK } = sdkNodeMod;
+    const { SemanticResourceAttributes } = semconvMod;
 
-  sdk = new NodeSDK({
-    resource,
-    traceExporter,
-    metricReader: metricExporter
-      ? new PeriodicExportingMetricReader({
-          exporter: metricExporter,
-          exportIntervalMillis: 10000,
-        })
-      : undefined,
-    instrumentations: getNodeAutoInstrumentations({
-      '@opentelemetry/instrumentation-http': {
-        ignoreIncomingRequestHook: () => true, // worker rarely serves HTTP
-      },
-    }),
-  });
+    const OTEL_ENDPOINT = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+    const SERVICE_NAME = process.env.OTEL_SERVICE_NAME ?? 'ac-temporal-worker';
+    const SERVICE_NAMESPACE = process.env.OTEL_SERVICE_NAMESPACE ?? 'agent-commons';
+    const SERVICE_VERSION =
+      process.env.OTEL_SERVICE_VERSION ?? process.env.npm_package_version ?? '0.0.0';
 
-  await sdk.start();
-  return sdk;
+    const sanitizedEndpoint = OTEL_ENDPOINT?.replace(/\/$/, '');
+    const traceExporter = sanitizedEndpoint
+      ? new OTLPTraceExporter({ url: `${sanitizedEndpoint}/v1/traces` })
+      : undefined;
+    const metricExporter = sanitizedEndpoint
+      ? new OTLPMetricExporter({ url: `${sanitizedEndpoint}/v1/metrics` })
+      : undefined;
+
+    const resource = new Resource({
+      [SemanticResourceAttributes.SERVICE_NAME]: SERVICE_NAME,
+      [SemanticResourceAttributes.SERVICE_NAMESPACE]: SERVICE_NAMESPACE,
+      [SemanticResourceAttributes.SERVICE_VERSION]: SERVICE_VERSION,
+    });
+
+    type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'none';
+    const logLevel = (process.env.OTEL_LOG_LEVEL?.toLowerCase() ?? 'warn') as LogLevel;
+    const diagLevelMap: Record<LogLevel, number> = {
+      debug: DiagLogLevel.DEBUG,
+      info: DiagLogLevel.INFO,
+      warn: DiagLogLevel.WARN,
+      error: DiagLogLevel.ERROR,
+      none: DiagLogLevel.NONE,
+    };
+    diag.setLogger(new DiagConsoleLogger(), diagLevelMap[logLevel]);
+
+    sdk = new NodeSDK({
+      resource,
+      traceExporter,
+      metricReader: metricExporter
+        ? new PeriodicExportingMetricReader({
+            exporter: metricExporter,
+            exportIntervalMillis: 10000,
+          })
+        : undefined,
+      instrumentations: getNodeAutoInstrumentations({
+        '@opentelemetry/instrumentation-http': {
+          ignoreIncomingRequestHook: () => true,
+        },
+      }),
+    });
+
+    await sdk.start();
+    return sdk;
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('OTEL disabled: failed to initialize exporters', err);
+    return undefined;
+  }
 }
 
 export async function shutdownObservability(): Promise<void> {

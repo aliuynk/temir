@@ -2,10 +2,16 @@ import { HostedRunner } from '@/features/hosted/components/hosted-runner';
 import { getHostedAppBySubdomain } from '@ac/api-client';
 import { notFound } from 'next/navigation';
 
-export default async function HostedAppPage({ params }: { params: { subdomain: string } }) {
+export default async function HostedAppPage({
+  params,
+}: {
+  params: Promise<{ subdomain: string }>;
+}) {
+  const { subdomain } = await params;
+
   let app;
   try {
-    app = await getHostedAppBySubdomain(params.subdomain);
+    app = await getHostedAppBySubdomain(subdomain);
   } catch {
     notFound();
   }
@@ -18,9 +24,7 @@ export default async function HostedAppPage({ params }: { params: { subdomain: s
           {app.manifest.name}
           <span className="ml-2 text-sm font-normal text-muted-foreground">({app.subdomain})</span>
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {app.manifest.description}
-        </p>
+        <p className="text-sm text-muted-foreground">{app.manifest.description}</p>
       </div>
 
       <HostedRunner

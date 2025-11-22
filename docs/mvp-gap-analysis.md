@@ -12,10 +12,13 @@
   - Global NestJS skeleton with health route, catalog/identity/ledger/receipt modules wired.
   - `PolicyService` enforces price-floor minimums.
   - `RunsController` persists runs, mints Run Tokens, triggers Temporal, appends events, stores outputs/receipts, and writes basic ledger postings.
-  - `InstallService`/`HostedInstallController` mint IDs and echo payload; no DB access.
+  - `InstallService`/`HostedInstallController` backed by Postgres (`app_control` schema) via Kysely repositories.
   - `PaymentsService` stubs checkout/refund/webhook; no Stripe integration.
 - **Temporal Worker (`apps/temporal-worker`):** dispatches real runs via host agent, retries transient errors, posts status transitions.
-- **Host Agent (`apps/host-agent`):** Receives `/runs`, invokes an n8n webhook, assembles a receipt payload, registers it via the internal API, and returns outputs to Temporal.
+- **Host Agent (`apps/host-agent`):**
+  - Go-based runtime for executing helpers.
+  - **Secured:** strictly typed via OpenAPI-generated code; enforces JWT Run Token verification (HS256).
+  - Invokes n8n webhooks and registers signed receipts.
 - **Slack Proxy (`apps/proxies/slack-proxy`):** Fastify pass-through with rate limit; expects `x-slack-url`; no Run Token validation.
 - **Web (`apps/web`):** Next.js surfaces for marketplace, console, hosted, embed; manifest-driven forms and outputs; shared run engine across surfaces; marketplace aligned with catalog-backed helper shape.
 - **Packages:** Types and schemas shared across services; UI kit in `@ac/ui`; API client manually typed (generation planned).
@@ -24,7 +27,6 @@
 ## Major Gaps vs. Specification
 
 - **Control Plane Services**
-  - Missing persistence layer accessors/repositories for tenants, helpers, installs, manifests.
   - No catalog APIs (search, helper detail, manifests).
   - No identity, RBAC, or policy storage beyond price floors.
   - No install surface handling (Slack OAuth, budgets, secrets).
@@ -32,11 +34,14 @@
   - Console/Hosted/Embed runs flow end-to-end; Slack/Notion entry points plus refund/cancellation flows are still missing.
   - Activities for refunds, hosted dispatch variants, and builder-host selection remain TODO.
 - **Host Runtime**
-  - Host agent now calls n8n and registers receipts, yet lacks Run Token verification, Tool Proxy allow-lists, signed receipts, and BYOH heartbeat flows.
+  - Host agent now calls n8n and registers receipts.
+  - Missing: Tool Proxy allow-lists, signed receipts (signature generation), and BYOH heartbeat flows.
 - **Receipts**
-  - JSON receipts are stored via the internal API, but signatures, S3/PDF rendering, and builder-facing receipt exports are not implemented.
+  - JSON receipts are stored via the internal API.
+  - Missing: S3/PDF rendering, and builder-facing receipt exports.
 - **Ledger & Payouts**
-  - Basic double-entry postings exist for successful runs; payout scheduling, Stripe Connect integration, and refund reversals remain gaps.
+  - Basic double-entry postings exist for successful runs.
+  - Missing: payout scheduling, Stripe Connect integration, and refund reversals.
 - **Payments**
   - Checkout/Refund endpoints are placeholders; no Stripe session creation, webhook signature validation, or ledger coordination.
 - **Marketplace & Surfaces**
@@ -46,7 +51,7 @@
 - **Helper sources**
   - Only n8n/OpenAI placeholders exist; External HTTP Level-1, Hugging Face models, and native/container helpers are spec’d but have no builder UX, invocation service, or receipt mapping yet.
 - **Security & Guardrails**
-  - No Run Token issuance/validation, network allow-lists, secrets management.
+  - Network allow-lists, secrets management.
   - No acceptance tests/canary pipeline.
 - **Observability & Operations**
   - Logging only via `nestjs-pino`; no metrics/tracing.
@@ -54,7 +59,7 @@
 
 ## Immediate Focus Areas
 
-1. Stand up minimal control-plane API backed by Postgres for tenants/helpers/installs/manifests.
-2. Implement first run orchestration path (Slack → Temporal → Host Agent → Receipt/Ledger stub).
-3. Deliver receipt and ledger subsystems aligned with migrations.
-4. Equip hosted app/CLI entry point to trigger the MVP helper for end-to-end testing.
+1. **Payments & Ledger Integration:** Connect `PaymentsService` to `LedgerService` to track financial state (even with simulated provider).
+2. **Receipt Signatures:** Implement cryptographic signing of receipts in Host Agent.
+3. **Run Orchestration:** Implement first run orchestration path (Slack → Temporal → Host Agent → Receipt/Ledger stub).
+4. **Hosted App Testing:** Equip hosted app/CLI entry point to trigger the MVP helper for end-to-end testing.

@@ -23,8 +23,8 @@ import { correlationProps, genRequestId } from './observability/correlation';
     }),
     LoggerModule.forRoot({
       pinoHttp: {
-        genReqId: genRequestId,
-        customProps: correlationProps,
+        genReqId: genRequestId as any,
+        customProps: correlationProps as any,
         transport: process.env.NODE_ENV !== 'production' ? { target: 'pino-pretty' } : undefined,
       },
     }),

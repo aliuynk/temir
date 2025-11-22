@@ -27,5 +27,3 @@ create table if not exists app_control.installs (
   surface text not null,
   created_at timestamptz default now()
 );
-
-

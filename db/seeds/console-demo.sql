@@ -24,19 +24,19 @@ values (
     "surfaces": ["slack", "hosted", "embed", "api"],
     "owner_account_id": "acct_builder_demo",
     "inputs": [
-      { "name": "invoice_pdf", "type": "file", "label": "Invoice PDF", "accept": ["application/pdf"] },
-      { "name": "vendor_name", "type": "string", "label": "Vendor name" },
+      { "name": "invoice-pdf", "type": "file", "label": "Invoice PDF", "accept": ["application/pdf"] },
+      { "name": "vendor-name", "type": "string", "label": "Vendor name" },
       { "name": "currency", "type": "enum", "label": "Currency", "options": [
         { "value": "USD" }, { "value": "EUR" }, { "value": "GBP" }
       ], "default": "USD" },
-      { "name": "rush_review", "type": "boolean", "label": "Request rush review", "required": false, "default": false },
+      { "name": "rush-review", "type": "boolean", "label": "Request rush review", "required": false, "default": false },
       { "name": "notes", "type": "string", "label": "Internal notes", "required": false, "multiline": true }
     ],
     "outputs": [
-      { "name": "draft_bill_id", "type": "string", "label": "Draft bill ID" },
-      { "name": "amount_total", "type": "number", "label": "Total amount" },
+      { "name": "draft-bill-id", "type": "string", "label": "Draft bill ID" },
+      { "name": "amount-total", "type": "number", "label": "Total amount" },
       { "name": "confidence", "type": "number", "label": "Confidence" },
-      { "name": "line_items", "type": "json", "label": "Line items" }
+      { "name": "line-items", "type": "json", "label": "Line items" }
     ],
     "permissions": {
       "network": {
@@ -73,7 +73,7 @@ values (
     "surfaces": ["slack", "hosted", "embed", "api"],
     "owner_account_id": "acct_builder_demo",
     "inputs": [
-      { "name": "thread_url", "type": "string", "label": "Thread URL", "placeholder": "https://slack.com/..." },
+      { "name": "thread-url", "type": "string", "label": "Thread URL", "placeholder": "https://slack.com/..." },
       { "name": "mode", "type": "enum", "label": "Summary mode", "options": [
         { "value": "brief", "label": "Brief" },
         { "value": "detailed", "label": "Detailed" }
@@ -81,7 +81,7 @@ values (
     ],
     "outputs": [
       { "name": "summary", "type": "string", "label": "Summary" },
-      { "name": "action_items", "type": "json", "label": "Action Items" }
+      { "name": "action-items", "type": "json", "label": "Action Items" }
     ],
     "permissions": {
       "slack": {

@@ -1,6 +1,6 @@
 SHELL := /bin/sh
 
-.PHONY: bootstrap install build dev lint format typecheck clean migrate migrate_info migrate_clean migrate_baseline seed-console
+.PHONY: bootstrap install build dev lint format typecheck clean migrate migrate_info migrate_clean migrate_baseline seed-console seed-hosted generate
 
 bootstrap:
 	@corepack enable && corepack prepare pnpm@10.22.0 --activate
@@ -26,7 +26,6 @@ format:
 
 clean:
 	@pnpm clean
-
 
 migrate:
 	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:11 \
@@ -63,7 +62,11 @@ migrate_baseline:
 	-connectRetries=10 -baselineVersion=0 baseline
 
 seed-console:
-	@psql postgres://postgres:postgres@localhost:5432/postgres -f db/seeds/console-demo.sql
+	@docker exec -i agentcommons-postgres-1 psql -U postgres -d postgres < db/seeds/console-demo.sql
 
 seed-hosted:
-	@psql postgres://postgres:postgres@localhost:5432/postgres -f db/seeds/hosted-demo.sql
+	@docker exec -i agentcommons-postgres-1 psql -U postgres -d postgres < db/seeds/hosted-demo.sql
+
+generate:
+	@echo "Generating Go API client..."
+	@oapi-codegen -package api -generate types,client,gin -o apps/host-agent/pkg/api/api.gen.go openapi/openapi.yaml

@@ -1,47 +1,16 @@
 import { Badge, Button } from '@ac/ui';
-import { Code, ExternalLink, FileText, Layers, ShieldCheck, Slack, Terminal, Zap } from 'lucide-react';
+import { Layers, ShieldCheck, Terminal, Zap } from 'lucide-react';
 import type { MarketplaceHelper } from '../types';
+import { HelperActions } from './helper-actions';
 
 interface HelperHeaderProps {
     helper: MarketplaceHelper;
 }
 
 export function HelperHeader({ helper }: HelperHeaderProps) {
-    const primarySurface = helper.manifest.surfaces[0];
 
-    const renderPrimaryAction = () => {
-        switch (primarySurface) {
-            case 'slack':
-                return (
-                    <Button size="lg" className="w-full md:w-auto gap-2 bg-[#4A154B] hover:bg-[#4A154B]/90 text-white border-0">
-                        <Slack className="h-4 w-4" />
-                        Add to Slack
-                    </Button>
-                );
-            case 'notion':
-                return (
-                    <Button size="lg" className="w-full md:w-auto gap-2 bg-foreground text-background hover:bg-foreground/90">
-                        <FileText className="h-4 w-4" />
-                        Connect Notion
-                    </Button>
-                );
-            case 'hosted':
-                return (
-                    <Button size="lg" className="w-full md:w-auto gap-2">
-                        <ExternalLink className="h-4 w-4" />
-                        Open App
-                    </Button>
-                );
-            case 'api':
-            default:
-                return (
-                    <Button size="lg" className="w-full md:w-auto gap-2">
-                        <Code className="h-4 w-4" />
-                        Get API Key
-                    </Button>
-                );
-        }
-    };
+
+
 
     return (
         <div className="border-b bg-card">
@@ -73,7 +42,7 @@ export function HelperHeader({ helper }: HelperHeaderProps) {
                         </div>
                     </div>
                     <div className="flex flex-col sm:flex-row items-center gap-3">
-                        {renderPrimaryAction()}
+                        <HelperActions helper={helper} />
                         <Button variant="outline" size="lg" className="w-full md:w-auto gap-2">
                             <Terminal className="h-4 w-4" />
                             Test in Console

@@ -3,8 +3,13 @@ import { notFound } from 'next/navigation';
 import HelperRunner from '../../../../features/console/components/runner/helper-runner';
 import { getConsoleHelper } from '../../../../features/console/data/helpers';
 
-export default async function HelperRunnerPage({ params }: { params: { helperId: string } }) {
-  const helper = await getConsoleHelper(params.helperId);
+export default async function HelperRunnerPage({
+  params,
+}: {
+  params: Promise<{ helperId: string }>;
+}) {
+  const { helperId } = await params;
+  const helper = await getConsoleHelper(helperId);
   if (!helper) {
     notFound();
   }

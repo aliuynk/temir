@@ -1,10 +1,10 @@
 'use client';
 
-import { ThemeSwitcher } from '@ac/ui';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
+import { ThemeSwitcher } from './theme-switcher';
 
-export function ThemeToggle() {
+export function ModeToggle() {
     const { setTheme, theme } = useTheme();
     const [mounted, setMounted] = useState(false);
 

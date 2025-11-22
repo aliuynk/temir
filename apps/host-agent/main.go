@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -9,38 +10,14 @@ import (
 	"os"
 	"time"
 
+	"github.com/agent-commons/host-agent/pkg/api"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 )
 
-type runRequest struct {
-	RunID         string                 `json:"runId" binding:"required"`
-	InstallID     string                 `json:"installId" binding:"required"`
-	HelperID      string                 `json:"helperId" binding:"required"`
-	HelperVersion string                 `json:"helperVersion" binding:"required"`
-	Source        string                 `json:"source" binding:"required"`
-	TenantID      string                 `json:"tenantId" binding:"required"`
-	Surface       string                 `json:"surface" binding:"required"`
-	PriceMinor    int64                  `json:"priceMinor" binding:"required"`
-	Currency      string                 `json:"currency" binding:"required"`
-	Inputs        map[string]interface{} `json:"inputs"`
-	Metadata      map[string]interface{} `json:"metadata"`
-	RunToken      string                 `json:"runToken" binding:"required"`
-}
-
-type runError struct {
-	Reason    string                 `json:"reason"`
-	Message   string                 `json:"message"`
-	Retryable bool                   `json:"retryable,omitempty"`
-	Details   map[string]interface{} `json:"details,omitempty"`
-}
-
-type runResponse struct {
-	Status     string                 `json:"status"`
-	Outputs    map[string]interface{} `json:"outputs,omitempty"`
-	ReceiptID  string                 `json:"receiptId,omitempty"`
-	ReceiptURL string                 `json:"receiptUrl,omitempty"`
-	HostID     string                 `json:"hostId,omitempty"`
-	Error      *runError              `json:"error,omitempty"`
+// Helper to create pointers
+func ptr[T any](v T) *T {
+	return &v
 }
 
 func main() {
@@ -51,13 +28,38 @@ func main() {
 	})
 
 	r.POST("/runs", func(c *gin.Context) {
-		var req runRequest
+		var req api.RunRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, runResponse{
-				Status: "error",
-				Error: &runError{
-					Reason:  "invalid_request",
-					Message: err.Error(),
+			c.JSON(http.StatusBadRequest, api.RunResponse{
+				Status: ptr("error"),
+				Error: &api.RunError{
+					Reason:  ptr("invalid_request"),
+					Message: ptr(err.Error()),
+				},
+			})
+			return
+		}
+
+		// Verify Run Token
+		if err := verifyRunToken(req.RunToken, *req.RunId); err != nil {
+			log.Printf("Run token verification failed for run %s: %v", *req.RunId, err)
+			c.JSON(http.StatusUnauthorized, api.RunResponse{
+				Status: ptr("error"),
+				Error: &api.RunError{
+					Reason:  ptr("unauthorized"),
+					Message: ptr("Invalid or expired run token"),
+				},
+			})
+			return
+		}
+
+		// Basic validation for required execution fields
+		if req.RunId == nil || req.TenantId == nil || req.Surface == nil {
+			c.JSON(http.StatusBadRequest, api.RunResponse{
+				Status: ptr("error"),
+				Error: &api.RunError{
+					Reason:  ptr("invalid_request"),
+					Message: ptr("runId, tenantId, and surface are required"),
 				},
 			})
 			return
@@ -66,10 +68,10 @@ func main() {
 		start := time.Now()
 		log.Printf(
 			"Received run request runId=%s helper=%s@%s install=%s source=%s",
-			req.RunID,
-			req.HelperID,
+			*req.RunId,
+			req.HelperId,
 			req.HelperVersion,
-			req.InstallID,
+			req.InstallId,
 			req.Source,
 		)
 
@@ -78,13 +80,13 @@ func main() {
 
 		outputs, err := invokeN8n(req)
 		if err != nil {
-			log.Printf("n8n invocation failed for run %s: %v", req.RunID, err)
-			c.JSON(http.StatusBadGateway, runResponse{
-				Status: "error",
-				Error: &runError{
-					Reason:    "n8n_error",
-					Message:   err.Error(),
-					Retryable: true,
+			log.Printf("n8n invocation failed for run %s: %v", *req.RunId, err)
+			c.JSON(http.StatusBadGateway, api.RunResponse{
+				Status: ptr("error"),
+				Error: &api.RunError{
+					Reason:    ptr("n8n_error"),
+					Message:   ptr(err.Error()),
+					Retryable: ptr(true),
 				},
 			})
 			return
@@ -94,23 +96,27 @@ func main() {
 		receiptPayload := buildReceiptPayload(req, outputs, hostID, duration)
 		receiptID, err := registerReceipt(apiBase, receiptPayload)
 		if err != nil {
-			log.Printf("Failed to register receipt for run %s: %v", req.RunID, err)
-			c.JSON(http.StatusInternalServerError, runResponse{
-				Status: "error",
-				Error: &runError{
-					Reason:  "receipt_registration_failed",
-					Message: err.Error(),
+			log.Printf("Failed to register receipt for run %s: %v", *req.RunId, err)
+			c.JSON(http.StatusInternalServerError, api.RunResponse{
+				Status: ptr("error"),
+				Error: &api.RunError{
+					Reason:  ptr("receipt_registration_failed"),
+					Message: ptr(err.Error()),
 				},
 			})
 			return
 		}
 
-		c.JSON(http.StatusOK, runResponse{
-			Status:     "ok",
-			Outputs:    outputs,
-			ReceiptID:  receiptID,
-			HostID:     hostID,
-			ReceiptURL: fmt.Sprintf("%s/runs/%s/receipt", apiBase, req.RunID),
+		c.JSON(http.StatusOK, api.RunResponse{
+			Status:    ptr("ok"),
+			Outputs:   &outputs,
+			ReceiptId: ptr(receiptID),
+			HostId:    ptr(hostID),
+			Receipt: &api.ReceiptSummary{
+				ReceiptId: ptr(receiptID),
+				HostId:    ptr(hostID),
+				PdfUrl:    ptr(fmt.Sprintf("%s/runs/%s/receipt", apiBase, *req.RunId)),
+			},
 		})
 	})
 
@@ -127,6 +133,31 @@ func main() {
 	}
 }
 
+func verifyRunToken(tokenString string, runID string) error {
+	secret := envOrDefault("RUN_TOKEN_SIGNING_SECRET", "dev-run-token-secret")
+	
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return []byte(secret), nil
+	})
+
+	if err != nil {
+		return err
+	}
+
+	if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
+		// Verify subject matches runID
+		if sub, ok := claims["sub"].(string); !ok || sub != runID {
+			return fmt.Errorf("token subject does not match run ID")
+		}
+		return nil
+	}
+
+	return fmt.Errorf("invalid token claims")
+}
+
 type n8nResponse struct {
 	Status      string                 `json:"status"`
 	Outputs     map[string]interface{} `json:"outputs"`
@@ -134,16 +165,17 @@ type n8nResponse struct {
 	Summary     string                 `json:"summary"`
 }
 
-func invokeN8n(req runRequest) (map[string]interface{}, error) {
+func invokeN8n(req api.RunRequest) (map[string]interface{}, error) {
 	webhookURL := envOrDefault("N8N_WEBHOOK_URL", "http://localhost:5679/webhook/run")
 
+	// Map API request to n8n payload
 	payload := map[string]interface{}{
 		"helper": map[string]string{
-			"id":      req.HelperID,
+			"id":      req.HelperId,
 			"version": req.HelperVersion,
 		},
-		"run_id":     req.RunID,
-		"install_id": req.InstallID,
+		"run_id":     *req.RunId,
+		"install_id": req.InstallId,
 		"inputs":     req.Inputs,
 		"metadata":   req.Metadata,
 	}
@@ -174,69 +206,58 @@ func invokeN8n(req runRequest) (map[string]interface{}, error) {
 	return parsed.Outputs, nil
 }
 
-type receiptRegistrationPayload struct {
-	RunID        string                 `json:"runId"`
-	HostID       string                 `json:"hostId"`
-	Json         map[string]interface{} `json:"json"`
-	PdfURL       *string                `json:"pdfUrl,omitempty"`
-	SignatureAlg *string                `json:"signatureAlg,omitempty"`
-	SignatureKid *string                `json:"signatureKid,omitempty"`
-}
+func registerReceipt(apiBase string, payload api.ReceiptRegistrationRequest) (string, error) {
+	client, err := api.NewClientWithResponses(apiBase)
+	if err != nil {
+		return "", fmt.Errorf("failed to create api client: %w", err)
+	}
 
-func registerReceipt(apiBase string, payload receiptRegistrationPayload) (string, error) {
 	token := envOrDefault("INTERNAL_API_TOKEN", "dev-internal-token")
-	body, _ := json.Marshal(payload)
-	req, err := http.NewRequest(
-		http.MethodPost,
-		fmt.Sprintf("%s/internal/receipts", apiBase),
-		bytes.NewReader(body),
-	)
-	if err != nil {
-		return "", err
+	authEditor := func(ctx context.Context, req *http.Request) error {
+		req.Header.Set("x-ac-internal-token", token)
+		return nil
 	}
-	req.Header.Set("content-type", "application/json")
-	req.Header.Set("x-ac-internal-token", token)
 
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := client.RegisterReceiptWithResponse(context.Background(), payload, authEditor)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to call register receipt: %w", err)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 400 {
-		var respBody bytes.Buffer
-		_, _ = respBody.ReadFrom(resp.Body)
-		return "", fmt.Errorf("receipt registration failed: %s", respBody.String())
+
+	if resp.JSON200 != nil {
+		if resp.JSON200.ReceiptId != nil {
+			return *resp.JSON200.ReceiptId, nil
+		}
+		return "", fmt.Errorf("receipt registered but id missing")
 	}
-	var parsed struct {
-		ReceiptID string `json:"receiptId"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
-		return "", err
-	}
-	return parsed.ReceiptID, nil
+
+	return "", fmt.Errorf("receipt registration failed with status %d: %s", resp.StatusCode(), string(resp.Body))
 }
 
 func buildReceiptPayload(
-	req runRequest,
+	req api.RunRequest,
 	outputs map[string]interface{},
 	hostID string,
 	duration time.Duration,
-) receiptRegistrationPayload {
+) api.ReceiptRegistrationRequest {
 	start := time.Now().Add(-duration)
 	inputs := req.Inputs
 	if inputs == nil {
 		inputs = map[string]interface{}{}
 	}
+
+	// We reconstruct the receipt structure to match the JSON schema expected by the API's "json" field
+	// which is map[string]interface{} in the spec for flexibility, though strict schema exists.
+	// The Go type for `json` field is `map[string]interface{}`.
+
 	receipt := map[string]interface{}{
 		"schema": "ac.receipt.v1",
-		"run_id": req.RunID,
+		"run_id": *req.RunId,
 		"helper": map[string]string{
-			"id":      req.HelperID,
+			"id":      req.HelperId,
 			"version": req.HelperVersion,
 		},
-		"tenant_id": req.TenantID,
-		"surface":   req.Surface,
+		"tenant_id": *req.TenantId,
+		"surface":   *req.Surface,
 		"timestamps": map[string]string{
 			"start": start.UTC().Format(time.RFC3339),
 			"end":   time.Now().UTC().Format(time.RFC3339),
@@ -264,9 +285,9 @@ func buildReceiptPayload(
 		},
 	}
 
-	return receiptRegistrationPayload{
-		RunID:  req.RunID,
-		HostID: hostID,
+	return api.ReceiptRegistrationRequest{
+		RunId:  *req.RunId,
+		HostId: hostID,
 		Json:   receipt,
 	}
 }

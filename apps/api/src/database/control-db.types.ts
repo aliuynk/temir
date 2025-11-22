@@ -34,7 +34,7 @@ export interface InstallsTable {
   tenant_id: string;
   helper_id: string;
   surface: string;
-  created_at: Date;
+  created_at: ColumnType<Date, Date | undefined, never>;
 }
 
 export interface HostedAppsTable {
@@ -48,8 +48,8 @@ export interface HostedAppsTable {
   price_minor: number;
   currency: string;
   published: boolean;
-  created_at: Date;
-  updated_at: Date;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
   deleted_at: Date | null;
 }
 
@@ -69,8 +69,8 @@ export interface RunsTable {
   outputs: unknown;
   receipt_id: string | null;
   host_id: string | null;
-  created_at: Date;
-  updated_at: Date;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
 }
 
 export interface RunEventsTable {
@@ -102,5 +102,3 @@ export interface AppControlDatabase {
   run_events: RunEventsTable;
   receipts: ReceiptsTable;
 }
-
-

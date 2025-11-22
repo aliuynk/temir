@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import type { IncomingMessage } from 'http';
+import type { IncomingMessage, ServerResponse } from 'http';
 
 type CorrelationFields = {
   run_id?: string;
@@ -26,13 +26,16 @@ const HEADER_MAP: Record<keyof Omit<CorrelationFields, 'request_id'>, string> = 
   trace_id: 'x-ac-trace-id',
 };
 
+type PinoReq = IncomingMessage & { body?: Record<string, unknown>; id?: string | number };
+
 /**
  * Ensure every request has a durable ID for cross-service correlation.
  */
-export function genRequestId(req: IncomingMessage): string {
+export function genRequestId(req: PinoReq): string {
   const headerId = req.headers['x-request-id'];
   if (typeof headerId === 'string' && headerId.trim().length > 0) return headerId;
   if (Array.isArray(headerId) && headerId[0]) return headerId[0];
+  if (req.id) return String(req.id);
   return randomUUID();
 }
 
@@ -40,10 +43,8 @@ export function genRequestId(req: IncomingMessage): string {
  * Attach correlation fields to pino http logs so every log line carries the same keys.
  * Also reused by downstream services (Temporal, host-agent) for consistent shapes.
  */
-export function correlationProps(
-  req: IncomingMessage & { body?: Record<string, unknown>; id?: string },
-): CorrelationFields {
-  const props: CorrelationFields = { request_id: coerceHeader(req, 'x-request-id') };
+export function correlationProps(req: PinoReq, _res?: ServerResponse): CorrelationFields {
+  const props: CorrelationFields = { request_id: coerceHeader(req, 'x-request-id') ?? (req.id ? String(req.id) : undefined) };
 
   (Object.keys(HEADER_MAP) as Array<keyof typeof HEADER_MAP>).forEach((field) => {
     const value = coerceHeader(req, HEADER_MAP[field]);

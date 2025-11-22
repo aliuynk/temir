@@ -1,7 +1,9 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useAuth } from '@clerk/nextjs';
+
+import { serializeManifestInputs } from '@/features/manifest-form';
+import { formatPriceLabel, useRunEngine } from '@/features/run-engine';
 import { useMemo } from 'react';
 import {
   createRun,
@@ -9,8 +11,6 @@ import {
   type CreateRunPayload,
   type RunSourceDto,
 } from '../../api';
-import { serializeManifestInputs } from '@/features/manifest-form';
-import { formatPriceLabel, useRunEngine } from '@/features/run-engine';
 import type { ConsoleHelper } from '../../data/helpers';
 import { EventsTimeline } from './events-timeline';
 import { ManifestForm } from './manifest-form';

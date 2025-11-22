@@ -6,7 +6,14 @@ import { RunSurface } from '../dto/create-run.dto';
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
 
-type InstallRow = Selectable<AppControlDatabase['installs']> & {
+export type InstallRow = Selectable<AppControlDatabase['installs']> & {
+  surface: RunSurface;
+};
+
+export type CreateInstallParams = {
+  installId: string;
+  tenantId: string;
+  helperId: string;
   surface: RunSurface;
 };
 
@@ -27,6 +34,23 @@ export class InstallsRepository {
     if (!row) {
       throw new NotFoundException(`Install ${installId} not registered`);
     }
+    return row as InstallRow;
+  }
+
+  async create(params: CreateInstallParams, executor?: DbOrTx): Promise<InstallRow> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const row = await q
+      .insertInto('installs')
+      .values({
+        install_id: params.installId,
+        tenant_id: params.tenantId,
+        helper_id: params.helperId,
+        surface: params.surface,
+      })
+      .returning(['install_id', 'tenant_id', 'helper_id', 'surface'])
+      .executeTakeFirstOrThrow();
+
     return row as InstallRow;
   }
 }

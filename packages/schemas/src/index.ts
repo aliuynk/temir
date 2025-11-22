@@ -162,10 +162,10 @@ export const ManifestPermissionsSchema = z
     (val) =>
       Boolean(
         val.slack ||
-          val.notion ||
-          val.network ||
-          (val.connectors && val.connectors.length) ||
-          (val.secrets && val.secrets.length),
+        val.notion ||
+        val.network ||
+        (val.connectors && val.connectors.length) ||
+        (val.secrets && val.secrets.length),
       ),
     { message: 'At least one permission block must be present' },
   );
@@ -506,3 +506,4 @@ export type ReceiptSummaryDto = z.infer<typeof ReceiptSummarySchema>;
 export type GetRunResponseDto = z.infer<typeof GetRunResponseSchema>;
 export type CatalogHelperDto = z.infer<typeof CatalogHelperSchema>;
 export type HostedAppDto = z.infer<typeof HostedAppSchema>;
+export * from './form-utils';

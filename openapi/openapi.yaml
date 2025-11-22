@@ -6,80 +6,41 @@ paths:
   /v1/runs:
     post:
       summary: Start a run
+      operationId: createRun
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - installId
-                - helperId
-                - helperVersion
-                - source
-                - priceMinor
-                - currency
-                - inputs
-              properties:
-                installId:
-                  type: string
-                helperId:
-                  type: string
-                helperVersion:
-                  type: string
-                source:
-                  type: string
-                  enum: [n8n, openai_workflow, external_http, huggingface_model]
-                surface:
-                  type: string
-                  enum: [console, hosted, embed, api, slack]
-                priceMinor:
-                  type: integer
-                currency:
-                  type: string
-                inputs:
-                  type: object
-                  additionalProperties: true
-                metadata:
-                  type: object
-                  additionalProperties: true
+              $ref: '#/components/schemas/RunRequest'
       responses:
         '200':
           description: Run started
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  runId:
-                    type: string
-                  status:
-                    type: string
-                  surface:
-                    type: string
-                  priceMinor:
-                    type: integer
-                  currency:
-                    type: string
-                  outputs:
-                    type: object
-                    additionalProperties: true
-                  receiptId:
-                    type: string
-                  createdAt:
-                    type: string
-                    format: date-time
-                  updatedAt:
-                    type: string
-                    format: date-time
+                $ref: '#/components/schemas/RunResponse'
   /v1/runs/{id}:
     get:
       summary: Get run result
+      operationId: getRun
       parameters:
         - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Run result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunResponse'
   /v1/runs/{id}/receipt:
     get:
       summary: Get receipt JSON for a run
+      operationId: getRunReceipt
       parameters:
         - in: path
           name: id
@@ -92,94 +53,11 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  receiptId:
-                    type: string
-                  hostId:
-                    type: string
-                  createdAt:
-                    type: string
-                    format: date-time
-                  json:
-                    type: object
-                    additionalProperties: true
-                  pdfUrl:
-                    type: string
-                    nullable: true
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Run result
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  run:
-                    type: object
-                    properties:
-                      runId:
-                        type: string
-                      status:
-                        type: string
-                      surface:
-                        type: string
-                      priceMinor:
-                        type: integer
-                      currency:
-                        type: string
-                      outputs:
-                        type: object
-                        additionalProperties: true
-                      receiptId:
-                        type: string
-                      createdAt:
-                        type: string
-                        format: date-time
-                      updatedAt:
-                        type: string
-                        format: date-time
-                  receipt:
-                    type: object
-                    nullable: true
-                    properties:
-                      receiptId:
-                        type: string
-                      hostId:
-                        type: string
-                      createdAt:
-                        type: string
-                        format: date-time
-                      json:
-                        type: object
-                        additionalProperties: true
-                      pdfUrl:
-                        type: string
-                        nullable: true
-                  events:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        eventId:
-                          type: string
-                        runId:
-                          type: string
-                        status:
-                          type: string
-                        detail:
-                          type: object
-                          additionalProperties: true
-                        createdAt:
-                          type: string
-                          format: date-time
+                $ref: '#/components/schemas/ReceiptSummary'
   /v1/catalog/helpers:
     get:
       summary: List helpers (latest versions)
+      operationId: getCatalogHelpers
       responses:
         '200':
           description: Catalog helpers
@@ -192,6 +70,7 @@ paths:
   /v1/catalog/helpers/{id}:
     get:
       summary: Get helper by id
+      operationId: getCatalogHelper
       parameters:
         - in: path
           name: id
@@ -213,6 +92,7 @@ paths:
   /v1/hosted-apps/{subdomain}:
     get:
       summary: Get hosted app by subdomain
+      operationId: getHostedApp
       parameters:
         - in: path
           name: subdomain
@@ -226,8 +106,167 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HostedApp'
+  /internal/receipts:
+    post:
+      summary: Register a receipt (Internal)
+      operationId: registerReceipt
+      tags:
+        - Internal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiptRegistrationRequest'
+      responses:
+        '200':
+          description: Receipt registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receiptId:
+                    type: string
 components:
   schemas:
+    RunRequest:
+      type: object
+      required:
+        - installId
+        - helperId
+        - helperVersion
+        - source
+        - priceMinor
+        - currency
+        - inputs
+        - runToken
+      properties:
+        runId:
+          type: string
+        installId:
+          type: string
+        helperId:
+          type: string
+        helperVersion:
+          type: string
+        source:
+          type: string
+          enum: [n8n, openai_workflow, external_http, huggingface_model]
+        tenantId:
+          type: string
+        surface:
+          type: string
+          enum: [console, hosted, embed, api, slack]
+        priceMinor:
+          type: integer
+        currency:
+          type: string
+        inputs:
+          type: object
+          additionalProperties: true
+        metadata:
+          type: object
+          additionalProperties: true
+        runToken:
+          type: string
+    RunResponse:
+      type: object
+      properties:
+        runId:
+          type: string
+        hostId:
+          type: string
+        status:
+          type: string
+        surface:
+          type: string
+        priceMinor:
+          type: integer
+        currency:
+          type: string
+        outputs:
+          type: object
+          additionalProperties: true
+        receiptId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        receipt:
+          $ref: '#/components/schemas/ReceiptSummary'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunEvent'
+        error:
+          $ref: '#/components/schemas/RunError'
+    RunEvent:
+      type: object
+      properties:
+        eventId:
+          type: string
+        runId:
+          type: string
+        status:
+          type: string
+        detail:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+    RunError:
+      type: object
+      properties:
+        reason:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+        details:
+          type: object
+          additionalProperties: true
+    ReceiptSummary:
+      type: object
+      properties:
+        receiptId:
+          type: string
+        hostId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        json:
+          type: object
+          additionalProperties: true
+        pdfUrl:
+          type: string
+          nullable: true
+    ReceiptRegistrationRequest:
+      type: object
+      required:
+        - runId
+        - hostId
+        - json
+      properties:
+        runId:
+          type: string
+        hostId:
+          type: string
+        json:
+          type: object
+          additionalProperties: true
+        pdfUrl:
+          type: string
+        signatureAlg:
+          type: string
+        signatureKid:
+          type: string
     Pricing:
       oneOf:
         - type: object

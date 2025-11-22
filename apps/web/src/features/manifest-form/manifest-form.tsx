@@ -1,6 +1,9 @@
-import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Label } from '@ac/ui';
-import { useState } from 'react';
+import { createSchemaFromManifestInputs } from '@ac/schemas';
 import type { HelperManifest } from '@ac/types';
+import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Label } from '@ac/ui';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMemo } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { buildInitialValuesFromManifest, serializeManifestInputs } from './utils';
 
 type ManifestInput = HelperManifest['inputs'][number];
@@ -26,82 +29,19 @@ export function ManifestForm({
   badgeText,
   submitLabel = 'Submit',
 }: ManifestFormProps) {
-  const [values, setValues] = useState<Record<string, unknown>>(
-    () => buildInitialValuesFromManifest(inputs, defaultValues),
-  );
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const schema = useMemo(() => createSchemaFromManifestInputs(inputs), [inputs]);
 
-  const handleChange = (name: string, value: unknown) => {
-    setValues((prev) => ({ ...prev, [name]: value }));
-  };
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<Record<string, unknown>>({
+    resolver: zodResolver(schema as any),
+    defaultValues: async () => buildInitialValuesFromManifest(inputs, defaultValues),
+  });
 
-  const validate = (): boolean => {
-    const nextErrors: Record<string, string> = {};
-
-    inputs.forEach((input) => {
-      const value = values[input.name];
-      const isEmptyString = value === '' || value === undefined || value === null;
-
-      if (input.required !== false) {
-        if (input.type === 'boolean') {
-          // booleans default to false, no required validation needed
-        } else if (input.type === 'file') {
-          if (!value) {
-            nextErrors[input.name] = 'File is required.';
-            return;
-          }
-        } else if (isEmptyString) {
-          nextErrors[input.name] = 'This field is required.';
-          return;
-        }
-      }
-
-      if (input.type === 'number' && value !== '' && value !== undefined && value !== null) {
-        const num = typeof value === 'number' ? value : Number(value);
-        if (Number.isNaN(num)) {
-          nextErrors[input.name] = 'Must be a number.';
-          return;
-        }
-        if (input.min !== undefined && num < input.min) {
-          nextErrors[input.name] = `Must be ≥ ${input.min}.`;
-          return;
-        }
-        if (input.max !== undefined && num > input.max) {
-          nextErrors[input.name] = `Must be ≤ ${input.max}.`;
-          return;
-        }
-      }
-
-      if (input.type === 'json' && typeof value === 'string' && value.trim()) {
-        try {
-          JSON.parse(value);
-        } catch {
-          nextErrors[input.name] = 'Must be valid JSON.';
-          return;
-        }
-      }
-
-      if (input.type === 'file' && value && typeof value === 'object' && 'size' in value) {
-        const fileObj = value as { size: number; type?: string };
-        if (input.max_size_mb && fileObj.size / (1024 * 1024) > input.max_size_mb) {
-          nextErrors[input.name] = `File exceeds ${input.max_size_mb}MB.`;
-          return;
-        }
-        if (input.accept && fileObj.type && !input.accept.includes(fileObj.type)) {
-          nextErrors[input.name] = `File type ${fileObj.type} not allowed.`;
-          return;
-        }
-      }
-    });
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate()) return;
-    const serialized = serializeManifestInputs(values, inputs);
+  const onFormSubmit = (data: Record<string, unknown>) => {
+    const serialized = serializeManifestInputs(data, inputs);
     onSubmit(serialized);
   };
 
@@ -119,25 +59,36 @@ export function ManifestForm({
         )}
       </CardHeader>
       <CardContent>
-        <form id="manifest-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="manifest-form" onSubmit={handleSubmit(onFormSubmit)} className="space-y-4">
           {inputs.map((input) => (
             <div key={input.name} className="space-y-2">
               <Label htmlFor={input.name} className="flex items-center gap-2">
                 {input.label ?? input.name}
                 {input.required !== false && <span className="text-destructive">*</span>}
               </Label>
-              <InputRenderer
-                input={input}
-                value={values[input.name]}
-                onChange={(v) => handleChange(input.name, v)}
+
+              <Controller
+                control={control}
+                name={input.name}
+                render={({ field }) => (
+                  <InputRenderer
+                    input={input}
+                    value={field.value}
+                    onChange={field.onChange}
+                    error={errors[input.name]?.message as string}
+                  />
+                )}
               />
+
               {(input.description || input.ui?.helper_text) && (
                 <p className="text-[0.8rem] text-muted-foreground">
                   {input.ui?.helper_text ?? input.description}
                 </p>
               )}
               {errors[input.name] && (
-                <p className="text-[0.8rem] text-destructive">{errors[input.name]}</p>
+                <p className="text-[0.8rem] text-destructive">
+                  {errors[input.name]?.message as string}
+                </p>
               )}
             </div>
           ))}
@@ -156,17 +107,22 @@ function InputRenderer({
   input,
   value,
   onChange,
+  error,
 }: {
   input: ManifestInput;
   value: unknown;
   onChange: (value: unknown) => void;
+  error?: string;
 }) {
+  const hasError = !!error;
+  const inputClassName = hasError ? 'border-destructive focus-visible:ring-destructive' : '';
+
   if (input.type === 'string') {
     if (input.multiline) {
       return (
         <textarea
           id={input.name}
-          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className={`flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${inputClassName}`}
           value={String(value ?? '')}
           onChange={(e) => onChange(e.target.value)}
           placeholder={input.ui?.placeholder}
@@ -177,6 +133,7 @@ function InputRenderer({
     return (
       <Input
         id={input.name}
+        className={inputClassName}
         value={String(value ?? '')}
         onChange={(e) => onChange(e.target.value)}
         placeholder={input.ui?.placeholder}
@@ -190,7 +147,8 @@ function InputRenderer({
       <Input
         id={input.name}
         type="number"
-        value={value ?? ''}
+        className={inputClassName}
+        value={value as string | number | readonly string[] | undefined ?? ''}
         onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
         min={input.min}
         max={input.max}
@@ -220,7 +178,7 @@ function InputRenderer({
     return (
       <select
         id={input.name}
-        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className={`flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${inputClassName}`}
         value={String(value ?? '')}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -237,7 +195,7 @@ function InputRenderer({
     return (
       <textarea
         id={input.name}
-        className="flex min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className={`flex min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${inputClassName}`}
         value={typeof value === 'string' ? value : JSON.stringify(value ?? {}, null, 2)}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -251,6 +209,7 @@ function InputRenderer({
         <Input
           id={input.name}
           type="file"
+          className={inputClassName}
           accept={input.accept?.join(',')}
           onChange={(e) => onChange(e.target.files?.[0] ?? null)}
         />

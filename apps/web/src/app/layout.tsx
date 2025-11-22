@@ -1,6 +1,5 @@
-import { ThemeProvider } from '@/components/theme-provider';
 import { AuthProvider } from '@/features/auth/components/AuthProvider';
-import { cn } from '@ac/ui';
+import { cn, ThemeProvider } from '@ac/ui';
 import type { Metadata } from 'next';
 import { Inter, Outfit } from 'next/font/google';
 import './globals.css';
