@@ -2,11 +2,11 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool } from 'pg';
 
+import { Kysely, PostgresDialect } from 'kysely';
 import { ControlDbService } from './control-db.service';
+import type { AppControlDatabase } from './control-db.types';
 import { CONTROL_DB_KYSELY, CONTROL_DB_POOL, LEDGER_DB_POOL } from './database.constants';
 import { LedgerDbService } from './ledger-db.service';
-import type { AppControlDatabase } from './control-db.types';
-import { Kysely, PostgresDialect } from 'kysely';
 
 @Global()
 @Module({
@@ -17,7 +17,7 @@ import { Kysely, PostgresDialect } from 'kysely';
       useFactory: async (config: ConfigService) => {
         const connectionString =
           config.get<string>('CONTROL_DB_URL') ??
-          'postgres://postgres:postgres@localhost:5432/app_control';
+          'postgres://postgres:postgres@localhost:5432/postgres';
 
         const pool = new Pool({
           connectionString,
@@ -48,7 +48,7 @@ import { Kysely, PostgresDialect } from 'kysely';
       useFactory: async (config: ConfigService) => {
         const connectionString =
           config.get<string>('LEDGER_DB_URL') ??
-          'postgres://postgres:postgres@localhost:5432/app_ledger';
+          'postgres://postgres:postgres@localhost:5432/postgres';
 
         const pool = new Pool({
           connectionString,
@@ -68,4 +68,4 @@ import { Kysely, PostgresDialect } from 'kysely';
   ],
   exports: [ControlDbService, LedgerDbService, CONTROL_DB_KYSELY],
 })
-export class DatabaseModule {}
+export class DatabaseModule { }

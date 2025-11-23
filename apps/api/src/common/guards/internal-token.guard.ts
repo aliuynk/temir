@@ -21,6 +21,7 @@ export class InternalTokenGuard implements CanActivate {
       this.logger.warn(
         'INTERNAL_API_TOKEN is not configured. Falling back to "dev-internal-token" for local development. Override this in production.',
       );
+      // No warning for missing token in dev, as it's expected to fall back.
     }
     this.expectedToken = token ?? 'dev-internal-token';
   }

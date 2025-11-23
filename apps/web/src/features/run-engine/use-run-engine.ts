@@ -18,7 +18,7 @@ export type RunLifecycleStatus =
 export type ConnectionMode = 'idle' | 'polling';
 
 export interface RunResult {
-  run: CreateRunResponse | GetRunResponse;
+  run: CreateRunResponse | GetRunResponse['run'];
   receipt?: GetRunResponse['receipt'];
   events: RunEvent[];
 }
@@ -77,7 +77,7 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
   }, []);
 
   const pollRun = useCallback(
-    async (runId: string, options: RequestInit | undefined, session: number) => {
+    async (runId: string, session: number) => {
       const terminalStatuses = new Set<RunLifecycleStatus>([
         'succeeded',
         'failed',
@@ -90,17 +90,20 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
         await wait(delay);
         if (session !== sessionRef.current) return;
 
+        const token = getAuthToken ? await getAuthToken() : undefined;
+        const options = token ? { headers: { Authorization: `Bearer ${token}` } } : undefined;
+
         const { data: snapshot } = await getRun(runId, options);
         if (session !== sessionRef.current) return;
 
         setEvents(snapshot.events ?? []);
         setResult({
-          run: snapshot,
+          run: snapshot.run,
           receipt: snapshot.receipt,
           events: snapshot.events ?? [],
         });
 
-        const snapshotStatus = snapshot.status as RunLifecycleStatus;
+        const snapshotStatus = snapshot.run.status as RunLifecycleStatus;
         if (terminalStatuses.has(snapshotStatus)) {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           if (snapshotStatus !== 'succeeded') {
@@ -118,7 +121,7 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
       setError('Run did not finish in time.');
       setConnection('idle');
     },
-    [getRun, maxAttempts, maxIntervalMs, pollIntervalMs],
+    [getAuthToken, getRun, maxAttempts, maxIntervalMs, pollIntervalMs],
   );
 
   const run = useCallback(
@@ -139,7 +142,7 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
         if (session !== sessionRef.current) return;
         setResult({ run: created, receipt: undefined, events: [] });
 
-        await pollRun(created.runId!, options, session);
+        await pollRun(created.runId!, session);
       } catch (err) {
         if (session !== sessionRef.current) return;
         setStatus('failed');
@@ -165,17 +168,17 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
         if (session !== sessionRef.current) return;
         setEvents(snapshot.events ?? []);
         setResult({
-          run: snapshot,
+          run: snapshot.run,
           receipt: snapshot.receipt,
           events: snapshot.events ?? [],
         });
-        const snapshotStatus = snapshot.status as RunLifecycleStatus;
+        const snapshotStatus = snapshot.run.status as RunLifecycleStatus;
         if (snapshotStatus === 'succeeded' || snapshotStatus === 'failed' || snapshotStatus === 'cancelled' || snapshotStatus === 'refunded') {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           setConnection('idle');
           return;
         }
-        await pollRun(runId, options, session);
+        await pollRun(runId, session);
       } catch (err) {
         if (session !== sessionRef.current) return;
         setStatus('failed');

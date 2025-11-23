@@ -2,8 +2,8 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Kysely, Selectable, Transaction } from 'kysely';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
-import { Run, RunEvent } from '../domain/run.entity';
 import { RunStatus } from '../domain/run-status';
+import { Run, RunEvent } from '../domain/run.entity';
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
 
@@ -38,7 +38,7 @@ export interface UpdateRunStatusInput {
 
 @Injectable()
 export class RunsRepository {
-  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
+  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) { }
 
   async create(record: CreateRunRecord, executor?: DbOrTx): Promise<Run> {
     const q = (executor ?? this.db).withSchema('app_control');

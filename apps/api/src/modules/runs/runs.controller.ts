@@ -23,7 +23,7 @@ export class RunsController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string) {
+  async getRun(@Param('id') id: string) {
     return this.runs.getRun(id);
   }
 }

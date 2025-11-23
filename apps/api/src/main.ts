@@ -25,7 +25,7 @@ async function bootstrap() {
       whitelist: true,
       transform: true,
       transformOptions: { enableImplicitConversion: true },
-      forbidNonWhitelisted: true,
+      forbidNonWhitelisted: false,
     }),
   );
   const port = process.env.PORT ? Number(process.env.PORT) : 4000;

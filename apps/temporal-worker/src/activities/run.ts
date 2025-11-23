@@ -34,19 +34,31 @@ async function postTransition(
     throw new Error('INTERNAL_API_TOKEN must be configured for run status transitions');
   }
 
-  const response = await fetch(`${API_BASE_URL}/internal/runs/${runId}/transition`, {
-    method: 'POST',
-  headers: {
-    'content-type': 'application/json',
-    'x-ac-internal-token': INTERNAL_TOKEN,
-    'x-ac-run-id': runId,
-  },
-    body: JSON.stringify(payload),
-  });
+  const url = `${API_BASE_URL}/v1/internal/runs/${runId}/transition`;
+  console.log(`[Worker] calling transition URL: ${url}`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout
 
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Failed to transition run ${runId} (status=${response.status}): ${text}`);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-ac-internal-token': INTERNAL_TOKEN,
+        'x-ac-run-id': runId,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`Failed to transition run ${runId} (status=${response.status}): ${text}`);
+    }
+  } catch (error) {
+    clearTimeout(timeout);
+    throw error;
   }
 }
 

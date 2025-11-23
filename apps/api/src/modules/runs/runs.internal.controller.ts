@@ -7,7 +7,7 @@ import { RunsService } from './runs.service';
 @Controller('internal/runs')
 @UseGuards(InternalTokenGuard)
 export class RunsInternalController {
-  constructor(private readonly runs: RunsService) {}
+  constructor(private readonly runs: RunsService) { }
 
   @Post(':id/transition')
   async transition(@Param('id') id: string, @Body() body: UpdateRunStatusDto) {
@@ -19,11 +19,11 @@ export class RunsInternalController {
       hostId: body.hostId,
       error: body.error
         ? {
-            reason: body.error.reason,
-            message: body.error.message,
-            retryable: body.error.retryable ?? undefined,
-            details: body.error.details ?? undefined,
-          }
+          reason: body.error.reason,
+          message: body.error.message,
+          retryable: body.error.retryable ?? undefined,
+          details: body.error.details ?? undefined,
+        }
         : null,
     });
   }

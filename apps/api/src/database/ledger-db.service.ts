@@ -1,15 +1,14 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Pool, QueryResult, QueryResultRow } from 'pg';
+import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
 import { LEDGER_DB_POOL } from './database.constants';
 import type { DbExecutor, Sql } from './db.executor';
-import { wrapPoolClient } from './db.executor';
 
 @Injectable()
 export class LedgerDbService implements OnModuleDestroy, DbExecutor {
   private readonly logger = new Logger(LedgerDbService.name);
 
-  constructor(@Inject(LEDGER_DB_POOL) private readonly pool: Pool) {}
+  constructor(@Inject(LEDGER_DB_POOL) private readonly pool: Pool) { }
 
   async onModuleDestroy(): Promise<void> {
     await this.pool.end();
@@ -27,17 +26,16 @@ export class LedgerDbService implements OnModuleDestroy, DbExecutor {
     }
   }
 
-  async runInTransaction<T>(handler: (executor: DbExecutor) => Promise<T>): Promise<T> {
+  async runInTransaction<T>(callback: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const result = await handler(wrapPoolClient(client));
+      const result = await callback(client);
       await client.query('COMMIT');
       return result;
-    } catch (error) {
+    } catch (e) {
       await client.query('ROLLBACK');
-      this.logger.error('Ledger transaction rolled back', { error });
-      throw error;
+      throw e;
     } finally {
       client.release();
     }

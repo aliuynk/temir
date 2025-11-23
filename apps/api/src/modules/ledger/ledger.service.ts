@@ -22,9 +22,10 @@ type LedgerEntryInput = Omit<LedgerEntry, 'entry_id' | 'ts'> & {
 export class LedgerService {
   private readonly logger = new Logger(LedgerService.name);
 
-  constructor(private readonly ledgerDb: LedgerDbService) {}
+  constructor(private readonly ledgerDb: LedgerDbService) { }
 
   async recordPosting(entries: LedgerEntryInput[]): Promise<void> {
+    this.logger.log(`Starting recordPosting with ${entries.length} entries`);
     if (entries.length === 0) {
       throw new Error('Ledger posting must include at least one entry');
     }

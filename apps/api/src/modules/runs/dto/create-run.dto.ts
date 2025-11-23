@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
@@ -29,20 +29,24 @@ export class ResaleConfigDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Transform(({ value, obj }) => value ?? obj.min_price_minor)
   minPriceMinor?: number;
 }
 
 export class CreateRunDto {
   @IsString()
   @MaxLength(64)
+  @Transform(({ value, obj }) => value ?? obj.install_id)
   installId!: string;
 
   @IsString()
   @MaxLength(64)
+  @Transform(({ value, obj }) => value ?? obj.helper_id)
   helperId!: string;
 
   @IsString()
   @MaxLength(32)
+  @Transform(({ value, obj }) => value ?? obj.helper_version)
   helperVersion!: string;
 
   @IsEnum(RunSource)
@@ -54,6 +58,7 @@ export class CreateRunDto {
 
   @IsInt()
   @Min(0)
+  @Transform(({ value, obj }) => value ?? obj.price_minor)
   priceMinor!: number;
 
   @IsOptional()

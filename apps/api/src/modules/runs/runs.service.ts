@@ -35,7 +35,7 @@ export class RunsService {
     private readonly controlDb: Kysely<AppControlDatabase>,
     private readonly temporal: TemporalClient,
     private readonly runTokens: RunTokenService,
-  ) {}
+  ) { }
 
   async createRun(dto: CreateRunDto) {
     const install = await this.installsRepository.findById(dto.installId);
