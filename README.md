@@ -856,15 +856,15 @@ GET /v1/catalog/helpers — browse marketplace (public).
 (Full OpenAPI to be published; embed script loads a small bootloader that renders the helper form from manifest.)
 
 25. Roadmap (12 months)
-    Months 0–2 (MVP)
+    Months 0–2 (MVP — Core Surfaces)
 
 Public Marketplace: browse helpers with price, permissions, and a sample receipt
 
+Console Runner: run helpers directly in the web Console; inspect outputs, events, and receipts
+
 Slack app: one-click install; run helpers in channels; “View Receipt” link in replies
 
-Hosted App: one-click white-label web form at your subdomain
-
-Embed + API (basic): script to embed the form; simple HTTP endpoint to start runs
+API (basic): simple HTTP endpoint to start runs and fetch results/receipts
 
 Signed Receipts v1: cryptographically signed JSON + downloadable PDF for every run
 
@@ -876,7 +876,7 @@ Refunds: auto on timeouts/technical failures; manual flow for bad outputs
 
 Quality Score: rank helpers by success rate, speed, cost per success, and refund rate
 
-Months 3–5
+Months 3–5 (Phase 2 — Policy & Integrations)
 
 Admin Policy UI: budgets, allowed external services, working hours, human-approval toggles
 
@@ -884,13 +884,15 @@ Bulk Exports: receipts/runs to CSV or object storage by date range
 
 More Connectors: Notion, Gmail, HubSpot via policy-enforced proxies
 
-Embed Polish: theming controls, localization, friendly error states
-
 Builder Analytics: runs, success rate, 95th-percentile speed, cost per successful run
 
 External HTTP Level-1: builder UX + host runtime so custom HTTPS APIs can ship as helpers (Console first, then Slack/Hosted once guardrails verified)
 
-Months 6–8
+Months 6–8 (Phase 2 — Hosted / Embed / Advanced Hosts)
+
+Hosted Apps (Phase 2): one-click white-label web forms at platform subdomains and custom domains, backed by installs and hosted_apps metadata
+
+Embed widget (Phase 2): script to embed the helper form; theming controls, localization, and friendly error states
 
 Bring-Your-Own Host (creator-run) & Partner-Operated Hosts: run helpers on creator/partner infrastructure with the same receipts and billing
 
