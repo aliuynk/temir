@@ -10,6 +10,7 @@ import { OpenAIService } from './openai.service';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import { RunsRepository } from './repositories/runs.repository';
+import { RunTokenKeysController } from './run-token.controller';
 import { RunTokenService } from './run-token.service';
 import { RunsController } from './runs.controller';
 import { RunsInternalController } from './runs.internal.controller';
@@ -20,7 +21,7 @@ import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [PolicyModule, ReceiptModule, LedgerModule, AuthModule],
-  controllers: [RunsController, RunsInternalController],
+  controllers: [RunsController, RunsInternalController, RunTokenKeysController],
   providers: [
     OpenAIService,
     ExternalHttpService,

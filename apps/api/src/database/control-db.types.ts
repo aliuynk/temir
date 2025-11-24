@@ -89,6 +89,19 @@ export interface ReceiptsTable {
   pdf_url: string | null;
   signature_alg: string | null;
   signature_kid: string | null;
+  signature_jws: string | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+}
+
+export interface RefundsTable {
+  refund_id: ColumnType<string, string | undefined, never>;
+  run_id: string;
+  amount_minor: number;
+  currency: string;
+  reason: string | null;
+  status: string;
+  idempotency_key: string | null;
+  metadata: unknown;
   created_at: ColumnType<Date, Date | undefined, never>;
 }
 
@@ -101,4 +114,5 @@ export interface AppControlDatabase {
   runs: RunsTable;
   run_events: RunEventsTable;
   receipts: ReceiptsTable;
+  refunds: RefundsTable;
 }

@@ -4,9 +4,11 @@ import { RUNS_TASK_QUEUE } from '@ac/temporal-contracts';
 
 import * as activities from './activities';
 import { shutdownObservability, startObservability } from './observability/otel';
+import { shutdownSentry, startSentry } from './observability/sentry';
 import { temporalLogger } from './observability/logger';
 
 async function run() {
+  await startSentry();
   const otel = await startObservability();
 
   Runtime.install({ logger: temporalLogger });
@@ -24,6 +26,7 @@ async function run() {
   const stop = async () => {
     await worker.shutdown();
     await shutdownObservability();
+    await shutdownSentry();
   };
 
   process.on('SIGINT', stop);

@@ -107,6 +107,15 @@ Health checks:
 curl http://localhost:4200/health    # host-agent
 ```
 
+The host agent expects:
+
+- `API_BASE_URL` – base URL for the control-plane API (e.g., `http://host.docker.internal:4000` in hybrid mode).
+- `INTERNAL_API_TOKEN` – shared internal token used to authenticate to internal API routes (receipts, JWKS).
+- `RUN_TOKEN_JWKS_URL` – URL of the control-plane JWKS endpoint for Run Token verification (defaults to `http://localhost:4000/v1/internal/keys/jwks`).
+- `RUN_TOKEN_JWKS_CACHE_TTL_SECONDS` – how long JWKS keys are cached in-memory (default `300`).
+- `N8N_WEBHOOK_URL` – n8n Level-1 webhook URL (e.g., `http://n8n-mock:5679/webhook/run`).
+- `N8N_HMAC_SECRET` – shared secret for signing `X-AC-Signature` HMAC sent to n8n webhooks.
+
 ### 2. Run the API locally
 
 In a new terminal:

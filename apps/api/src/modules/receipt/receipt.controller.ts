@@ -20,6 +20,7 @@ export class ReceiptController {
           ? {
               alg: receipt.signatureAlg,
               kid: receipt.signatureKid,
+              jws: receipt.signatureJws,
             }
           : null,
         createdAt: receipt.createdAt.toISOString(),
@@ -32,4 +33,3 @@ export class ReceiptController {
     }
   }
 }
-

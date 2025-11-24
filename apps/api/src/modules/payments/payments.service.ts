@@ -1,6 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { LedgerService } from '../ledger/ledger.service';
+import { Inject, Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import type { Kysely } from 'kysely';
+
+import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import { LedgerService } from '../ledger/ledger.service';
+import { RunStatus } from '../runs/domain/run-status';
+import { Run } from '../runs/domain/run.entity';
+import { HelpersRepository } from '../runs/repositories/helpers.repository';
+import { RunsRepository } from '../runs/repositories/runs.repository';
+import { buildRunLedgerEntries } from '../runs/run-ledger.builder';
 
 /**
  * Abstract strategy for interacting with external payment providers.
@@ -35,7 +43,13 @@ export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
   private readonly provider: PaymentProvider;
 
-  constructor(private readonly ledger: LedgerService) {
+  constructor(
+    private readonly ledger: LedgerService,
+    private readonly runsRepository: RunsRepository,
+    private readonly helpersRepository: HelpersRepository,
+    @Inject(CONTROL_DB_KYSELY)
+    private readonly controlDb: Kysely<AppControlDatabase>,
+  ) {
     this.provider = new LocalPaymentProvider();
   }
 
@@ -54,7 +68,9 @@ export class PaymentsService {
       },
     });
 
-    this.logger.log(`Created checkout session ${providerSessionId} for ${body.priceMinor} ${body.currency}`);
+    this.logger.log(
+      `Created checkout session ${providerSessionId} for ${body.priceMinor} ${body.currency}`,
+    );
 
     return {
       checkoutUrl: url,
@@ -115,36 +131,69 @@ export class PaymentsService {
     const refundId = `rf_${randomUUID()}`;
     this.logger.log(`Processing refund ${refundId} for run ${body.runId}`);
 
-    // TODO: Call provider refund API
+    const run = await this.runsRepository.findById(body.runId);
+    if (!run) {
+      throw new NotFoundException(`Run ${body.runId} not found for refund`);
+    }
+    if (run.status !== RunStatus.Succeeded) {
+      throw new BadRequestException(`Run ${body.runId} is not refundable (status=${run.status})`);
+    }
 
-    // Record refund in Ledger (Reverse the original flow)
-    // Debit: Liability (Prepayments)
-    // Credit: Cash
-    // Note: In a real system we'd look up the original transaction amount.
-    const amount = body.amountMinor ?? 1000; 
+    const helperVersion = await this.helpersRepository.findVersionOrThrow(
+      run.helperId,
+      run.helperVersion,
+    );
 
-    await this.ledger.recordPosting([
-      {
-        entry_id: randomUUID(),
-        account_id: 'liability:prepayments',
-        account_type: 'liability',
-        direction: 'debit',
-        minor: amount,
-        currency: 'USD',
-        idempotency_key: `ledger_${refundId}_debit`,
-        description: `Refund ${refundId} for run ${body.runId}`,
-      },
-      {
-        entry_id: randomUUID(),
-        account_id: 'asset:cash:stripe',
-        account_type: 'asset',
-        direction: 'credit',
-        minor: amount,
-        currency: 'USD',
-        idempotency_key: `ledger_${refundId}_credit`,
-        description: `Cash out for refund ${refundId}`,
-      },
-    ]);
+    const amount = body.amountMinor ?? run.priceMinor;
+    if (amount !== run.priceMinor) {
+      throw new BadRequestException('Partial refunds are not supported yet');
+    }
+
+    // Build reversal postings by inverting original run ledger entries.
+    const originalEntries = buildRunLedgerEntries(run as Run, helperVersion.manifest);
+    const reversed = originalEntries.map((entry) => ({
+      run_id: run.runId,
+      account_id: entry.account_id,
+      account_type: entry.account_type,
+      direction: entry.direction === 'debit' ? 'credit' : 'debit',
+      minor: entry.minor,
+      currency: entry.currency,
+      description: `Refund ${refundId} reversing ${entry.description ?? 'run posting'}`,
+      idempotency_key: `${refundId}:${entry.idempotency_key ?? entry.account_id}`,
+      metadata: { ...(entry.metadata ?? {}), refundId },
+    }));
+
+    await this.controlDb.transaction().execute(async (tx) => {
+      await tx
+        .withSchema('app_control')
+        .insertInto('refunds')
+        .values({
+          refund_id: refundId,
+          run_id: run.runId,
+          amount_minor: amount,
+          currency: run.currency,
+          reason: body.reason ?? null,
+          status: 'succeeded',
+          idempotency_key: `${refundId}`,
+          metadata: {},
+        })
+        .onConflict((oc) => oc.column('idempotency_key').doNothing())
+        .execute();
+
+      await this.runsRepository.updateStatus({ runId: run.runId, status: RunStatus.Refunded }, tx);
+      await this.runsRepository.appendEvent(
+        run.runId,
+        RunStatus.Refunded,
+        {
+          refundId,
+          amountMinor: amount,
+          reason: body.reason ?? null,
+        },
+        tx,
+      );
+    });
+
+    await this.ledger.recordPosting(reversed);
 
     return { refundId, status: 'succeeded' };
   }

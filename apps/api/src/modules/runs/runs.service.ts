@@ -9,6 +9,7 @@ import { PolicyService, PolicySurface } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
 import { RunStatus } from './domain/run-status';
 import { Run } from './domain/run.entity';
+import { buildRunLedgerEntries } from './run-ledger.builder';
 import { CreateRunDto, RunSurface } from './dto/create-run.dto';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
@@ -35,7 +36,7 @@ export class RunsService {
     private readonly controlDb: Kysely<AppControlDatabase>,
     private readonly temporal: TemporalClient,
     private readonly runTokens: RunTokenService,
-  ) { }
+  ) {}
 
   async createRun(dto: CreateRunDto) {
     const install = await this.installsRepository.findById(dto.installId);
@@ -153,19 +154,17 @@ export class RunsService {
         reason: 'temporal_dispatch_failed',
         message: (error as Error).message,
       };
-      await this.controlDb
-        .transaction()
-        .execute(async (tx: Transaction<AppControlDatabase>) => {
-          await this.runsRepository.updateStatus(
-            {
-              runId,
-              status: RunStatus.Failed,
-              error: dispatchError,
-            },
-            tx,
-          );
-          await this.runsRepository.appendEvent(runId, RunStatus.Failed, dispatchError, tx);
-        });
+      await this.controlDb.transaction().execute(async (tx: Transaction<AppControlDatabase>) => {
+        await this.runsRepository.updateStatus(
+          {
+            runId,
+            status: RunStatus.Failed,
+            error: dispatchError,
+          },
+          tx,
+        );
+        await this.runsRepository.appendEvent(runId, RunStatus.Failed, dispatchError, tx);
+      });
       this.logger.error(`Failed to dispatch run workflow for ${runId}`, error as Error);
       throw error;
     }
@@ -200,12 +199,7 @@ export class RunsService {
       .transaction()
       .execute(async (tx: Transaction<AppControlDatabase>) => {
         const updated = await this.runsRepository.updateStatus(input, tx);
-        await this.runsRepository.appendEvent(
-          input.runId,
-          input.status,
-          input.error ?? null,
-          tx,
-        );
+        await this.runsRepository.appendEvent(input.runId, input.status, input.error ?? null, tx);
         return updated;
       });
 
@@ -231,30 +225,12 @@ export class RunsService {
   }
 
   private async recordLedger(run: Run) {
-    await this.ledger.recordPosting([
-      {
-        run_id: run.runId,
-        account_id: `receivables:tenant:${run.tenantId}`,
-        account_type: 'asset',
-        direction: 'debit',
-        minor: run.priceMinor,
-        currency: run.currency,
-        description: 'Helper run charge',
-        idempotency_key: `${run.runId}:receivable`,
-        metadata: { helperId: run.helperId },
-      },
-      {
-        run_id: run.runId,
-        account_id: `publisher:${run.helperId}`,
-        account_type: 'liability',
-        direction: 'credit',
-        minor: run.priceMinor,
-        currency: run.currency,
-        description: 'Helper payout accrual',
-        idempotency_key: `${run.runId}:publisher`,
-        metadata: { tenantId: run.tenantId },
-      },
-    ]);
+    const helperVersion = await this.helpersRepository.findVersionOrThrow(
+      run.helperId,
+      run.helperVersion,
+    );
+    const entries = buildRunLedgerEntries(run, helperVersion.manifest);
+    await this.ledger.recordPosting(entries);
   }
 
   private async safeGetReceipt(run: Run) {

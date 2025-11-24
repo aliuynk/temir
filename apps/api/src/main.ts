@@ -5,10 +5,13 @@ import { Logger } from 'nestjs-pino';
 
 import { AppModule } from './modules/app.module';
 import { shutdownObservability, startObservability } from './observability/otel';
+import { SentryService } from './observability/sentry';
 
 async function bootstrap() {
   // Initialize OpenTelemetry (no-op if OTEL_ENABLED is not set).
   const otelSdk = await startObservability();
+  const sentry = new SentryService();
+  sentry.init();
 
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
@@ -34,6 +37,7 @@ async function bootstrap() {
   const graceful = async () => {
     await app.close();
     await shutdownObservability();
+    await sentry.shutdown();
     process.exit(0);
   };
 

@@ -4,7 +4,14 @@ import type { HelperManifest, RunTokenClaims } from '@ac/schemas';
 import { RunTokenSchema } from '@ac/schemas';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SignJWT } from 'jose';
+import {
+  SignJWT,
+  calculateJwkThumbprint,
+  exportJWK,
+  importPKCS8,
+  type JWK,
+  type KeyLike,
+} from 'jose';
 
 import type { RunSurface } from './dto/create-run.dto';
 
@@ -34,16 +41,12 @@ export class RunTokenService {
   private readonly ttlSeconds: number;
   private readonly defaultMaxDurationMs: number;
   private readonly defaultMaxModelTokens: number;
-  private readonly signingSecret: Uint8Array;
+  private readonly algorithm = 'EdDSA';
+  private signingKeyPromise: Promise<KeyLike>;
+  private publicJwkPromise: Promise<JWK>;
+  private kid: string | undefined;
 
   constructor(private readonly config: ConfigService) {
-    const secret = config.get<string>('RUN_TOKEN_SIGNING_SECRET') ?? 'dev-run-token-secret';
-    if (!config.get<string>('RUN_TOKEN_SIGNING_SECRET')) {
-      this.logger.warn(
-        'RUN_TOKEN_SIGNING_SECRET not configured; using development fallback secret.',
-      );
-    }
-    this.signingSecret = new TextEncoder().encode(secret);
     this.issuer = config.get<string>('RUN_TOKEN_ISSUER') ?? 'ac.control-plane';
     this.audiences = ['hosts', 'proxies'];
     this.ttlSeconds = Number(config.get<string>('RUN_TOKEN_TTL_SECONDS') ?? 60);
@@ -53,20 +56,61 @@ export class RunTokenService {
     this.defaultMaxModelTokens = Number(
       config.get<string>('RUN_TOKEN_MAX_MODEL_TOKENS') ?? 100_000,
     );
+    this.signingKeyPromise = this.loadSigningKey();
+    this.publicJwkPromise = this.signingKeyPromise.then((key) => this.buildPublicJwk(key));
   }
 
   async mintToken(input: MintRunTokenInput): Promise<MintRunTokenResult> {
     const claims = this.buildClaims(input);
+    const signingKey = await this.signingKeyPromise;
+    const kid = this.kid ?? (await this.publicJwkPromise.then((jwk) => jwk.kid ?? undefined));
     const jwt = await new SignJWT(claims)
-      .setProtectedHeader({ alg: 'HS256' })
+      .setProtectedHeader({ alg: this.algorithm, kid })
       .setIssuer(claims.iss)
       .setSubject(claims.sub)
       .setAudience(claims.aud)
       .setJti(claims.jti)
       .setIssuedAt(claims.iat)
       .setExpirationTime(claims.exp)
-      .sign(this.signingSecret);
+      .sign(signingKey);
     return { token: jwt, claims };
+  }
+
+  async getJwks(): Promise<{ keys: JWK[] }> {
+    const publicJwk = await this.publicJwkPromise;
+    return { keys: [publicJwk] };
+  }
+
+  private async loadSigningKey(): Promise<KeyLike> {
+    const privateKeyPem =
+      this.config.get<string>('RUN_TOKEN_PRIVATE_KEY') ?? DEFAULT_DEV_ED25519_PRIVATE_KEY;
+
+    if (!this.config.get<string>('RUN_TOKEN_PRIVATE_KEY')) {
+      this.logger.warn(
+        'RUN_TOKEN_PRIVATE_KEY not configured; using development fallback key. Do not use in production.',
+      );
+    }
+
+    return importPKCS8(privateKeyPem, this.algorithm);
+  }
+
+  private async buildPublicJwk(privateKey: KeyLike): Promise<JWK> {
+    const rawJwk = await exportJWK(privateKey);
+    const publicJwk: JWK = {
+      ...rawJwk,
+      // Ensure private component is not exposed.
+      d: undefined,
+      use: 'sig',
+      alg: this.algorithm,
+    };
+    const kid = await calculateJwkThumbprint({
+      kty: publicJwk.kty as string,
+      crv: publicJwk.crv,
+      x: publicJwk.x as string,
+    });
+    publicJwk.kid = kid;
+    this.kid = kid;
+    return publicJwk;
   }
 
   private buildClaims(input: MintRunTokenInput): RunTokenClaims {
@@ -133,3 +177,7 @@ export class RunTokenService {
     };
   }
 }
+
+const DEFAULT_DEV_ED25519_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
+MC4CAQAwBQYDK2VwBCIEIFx30B3/QtlDGz0XZ/yQOYpVg9A1bm9T3yKVYI6xekPd
+-----END PRIVATE KEY-----`;

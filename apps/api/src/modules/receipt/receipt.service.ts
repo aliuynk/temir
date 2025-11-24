@@ -2,14 +2,13 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import { ReceiptSigner } from './receipt.signer';
 
 export interface RegisterReceiptInput {
   runId: string;
   hostId: string;
   json: Record<string, unknown>;
   pdfUrl?: string | null;
-  signatureAlg?: string | null;
-  signatureKid?: string | null;
 }
 
 export interface ReceiptRecord {
@@ -20,6 +19,7 @@ export interface ReceiptRecord {
   pdfUrl: string | null;
   signatureAlg: string | null;
   signatureKid: string | null;
+  signatureJws: string | null;
   createdAt: Date;
 }
 
@@ -31,14 +31,20 @@ type ReceiptDbRow = {
   pdf_url: string | null;
   signature_alg: string | null;
   signature_kid: string | null;
+  signature_jws: string | null;
   created_at: Date;
 };
 
 @Injectable()
 export class ReceiptService {
-  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
+  constructor(
+    @Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>,
+    private readonly signer: ReceiptSigner,
+  ) {}
 
   async register(input: RegisterReceiptInput): Promise<ReceiptRecord> {
+    const signature = await this.signer.sign(input.json);
+
     const row = await this.db
       .withSchema('app_control')
       .insertInto('receipts')
@@ -47,8 +53,9 @@ export class ReceiptService {
         host_id: input.hostId,
         json: input.json,
         pdf_url: input.pdfUrl ?? null,
-        signature_alg: input.signatureAlg ?? null,
-        signature_kid: input.signatureKid ?? null,
+        signature_alg: signature.alg,
+        signature_kid: signature.kid,
+        signature_jws: signature.jws,
       })
       .onConflict((oc) =>
         oc
@@ -57,8 +64,9 @@ export class ReceiptService {
             host_id: input.hostId,
             json: input.json,
             pdf_url: input.pdfUrl ?? null,
-            signature_alg: input.signatureAlg ?? null,
-            signature_kid: input.signatureKid ?? null,
+            signature_alg: signature.alg,
+            signature_kid: signature.kid,
+            signature_jws: signature.jws,
           }),
       )
       .returningAll()
@@ -96,8 +104,8 @@ export class ReceiptService {
       pdfUrl: row.pdf_url ?? null,
       signatureAlg: row.signature_alg ?? null,
       signatureKid: row.signature_kid ?? null,
+      signatureJws: row.signature_jws ?? null,
       createdAt: new Date(row.created_at),
     };
   }
 }
-

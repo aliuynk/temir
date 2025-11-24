@@ -62,6 +62,11 @@ JWT issued by the control plane per run; enforced by hosts and Tool Proxies.
 | `user_context`                                               | Optional `{ id, role, locale }` for auditing.                           |
 | `iat`, `exp`, `jti`                                          | Standard JWT claims; `exp` typically ≤60 s after issue.                 |
 
+Signing and distribution:
+
+- Run Tokens are signed by the control plane using EdDSA (Ed25519) with a short TTL (typically ≤60 s).  
+- Public verification keys are exposed via an internal JWKS endpoint; hosts and Tool Proxies validate `alg`, `kid`, `iss`, `aud=hosts|proxies`, and `sub=run_id` before trusting claims.
+
 ## Ledger Entries
 
 Double-entry accounting record for every charge, refund, and payout allocation.

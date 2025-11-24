@@ -8,8 +8,6 @@ interface RegisterReceiptDto {
   hostId: string;
   json: Record<string, unknown>;
   pdfUrl?: string | null;
-  signatureAlg?: string | null;
-  signatureKid?: string | null;
 }
 
 @Controller('internal/receipts')
@@ -22,4 +20,3 @@ export class ReceiptInternalController {
     return this.receipts.register(body);
   }
 }
-
