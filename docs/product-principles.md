@@ -26,6 +26,24 @@ This document records a few explicit decisions about what Agent Commons is **and
   - Support for resale/white-label, with clear price floors and splits.
   - A ledger that finance teams can trust (double-entry, idempotent, auditable).
 
+## Market pains we explicitly solve
+
+- **Subscription sprawl and waste**
+  - Many small SaaS tools are used only a few times per month but charged as fixed subscriptions.
+  - Helpers are pay-per-run, so spend is naturally aligned with actual usage and easier for finance teams to justify.
+
+- **AI usability for non-experts**
+  - Most employees are not prompt engineers; free-form chat UIs lead to inconsistent, low-trust results.
+  - Helpers package stable prompts, tools, and validation behind structured inputs and predictable outputs.
+
+- **The “last mile” of integration**
+  - Raw AI outputs still need to be pushed into Slack, CRMs, ERPs, and ticketing tools.
+  - Helpers combine AI + connectors so common workflows (“read invoice → create bill → notify channel”) ship as one product, without custom glue code or DIY automations.
+
+- **Safe adoption of third-party AI logic**
+  - Organizations are wary of running unknown code and workflows directly in their own infrastructure.
+  - Agent Commons acts as a curated, sandboxed environment where external workflows and models run under strict policies, Tool Proxies, and signed receipts.
+
 ## What we deliberately do **not** build (for now)
 
 - **We are not a general workflow editor**

@@ -63,6 +63,14 @@ We strictly separate these surfaces using Next.js Route Groups and Layouts to en
 - **Responsibilities**: Build run payload via injected builder, issue `createRun`, poll `getRun` with backoff slots, handle terminal states (`succeeded/failed/cancelled/refunded`), normalize errors, and expose a hook to surfaces.
 - **Consumers**: Console runner, Hosted runner, Embed runner. Slack/Notion surfaces should reuse the same contract when added.
 
+### Console Runner Outputs & Reuse
+
+- **Policy**: Outputs shown in the Console Runner are first-class, reusable artifacts. Any output that appears in a run should be (a) re-used as an input to future runs, (b) exported or shared in a structured way, and (c) promotable into acceptance tests—without copy/paste or leaving the platform.
+- **Stages**:
+  - Stage 1: Re-run with the same inputs from a run detail view and provide copy/export actions on each output card (text, JSON, files).
+  - Stage 2: “Use as input in new run” from an output card, with a minimal mapping UI between outputs and target helper inputs.
+  - Stage 3: “Promote run to test case” so builders can turn real runs (inputs + outputs) into acceptance tests for their helpers.
+
 ## 2. Feature-Based Architecture
 
 To ensure scalability as the application grows, we adopt a **Feature-Based Architecture**. Instead of grouping files by technical type (e.g., all components in one folder), we group them by **Domain Feature**.

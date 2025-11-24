@@ -8,6 +8,12 @@ Working Name: Agent Commons (rename any time)
    We’re building a multi‑surface App Store for AI helpers (“helpers”). A helper is a small app that does a specific job (e.g., “turn invoice PDFs into draft bills”). Buyers can run the same helper in Slack/Notion, on a white‑label subdomain, via an embed widget on their site, or by API. Each run generates a human‑readable, signed receipt (proof of what happened). Helpers are built from reusable parts (e.g., PDF reader, Xero connector). When a helper runs, the platform auto‑splits the revenue across everyone whose parts were used. Compute can run on our host, on a builder’s own host (BYOH), or on a partner host—and it all works with the same receipts, billing, and guardrails. MVP includes Level‑1 n8n integration so n8n creators can list their existing workflows as helpers—no plugin, no editor from us.
    Why we win: Trust (receipts), Monetization (auto‑royalties), Distribution (Slack/Hosted/Embed/API), and Openness (multi‑host) in one platform.
 
+   Underlying problems we address:
+   - Subscription bloat and “shelfware”: instead of many under‑used SaaS subscriptions, helpers are pay‑per‑run, so finance teams see spend tied directly to actual usage.
+   - Prompt engineering is not for everyone: helpers package reliable AI prompts, tools, and workflows behind simple forms and buttons so end‑users don’t need to be experts.
+   - Last‑mile integration pain: helpers bundle “what the AI should do” with “where the result should go” (Slack, CRM, accounting, etc.), avoiding custom glue code and brittle automations.
+   - Safe sandbox for third‑party AI logic: external workflows and models run inside our controlled hosts and Tool Proxies with signed receipts, so companies can adopt them without pulling unknown code into their own infra.
+
    **Status vs. Spec (Web/Console/Hosted)**
    - Implemented: Manifest-driven forms and outputs; shared run engine across Console and Hosted/Embed; catalog-backed marketplace list/detail; receipts/ledger in the run path; OpenAPI-derived client types with runtime validation for runs/catalog/hosted; seeds for console/hosted installs.
    - In progress/planned: Slack/Notion surfaces, resale/install flows in UI, refunds/quarantine UI, file upload orchestration with presigned URLs/redaction, SSE/WebSocket for run updates, ranking/reputation, broader OpenAPI coverage across all endpoints.
@@ -138,6 +144,14 @@ Hosted App: one‑click creation; theme & logo; form auto‑built from inputs; r
 Embed: <script> injects an iframe; cross‑origin sandbox; communicates via postMessage.
 API: POST /v1/runs with inputs; GET /v1/runs/{id} for outputs + receipt.
 Console Runner: internal web UI inside our app where users can browse helpers, run them directly, inspect receipts, and (optionally) chain runs manually. Implemented as another surface on top of the same /v1/runs and receipt/ledger pipeline, primarily for builders and power users.
+
+Console Runner — Outputs & Reuse Policy:
+Outputs in the Console Runner are treated as first‑class, reusable artifacts. Any output that appears in a run should be (a) re‑usable as an input to future runs, (b) exportable or shareable in a structured way, and (c) promotable into acceptance tests—without copy/paste or leaving the platform.
+
+Implementation is staged:
+- Stage 1: re‑run with the same inputs and provide copy/export actions per output card.
+- Stage 2: “use as input in new run” via a minimal mapping UI between outputs and target helper inputs.
+- Stage 3: “promote run to test case” so builders can turn real runs into acceptance tests.
 
 5.2) White‑Label SaaS (Hosted Apps)
 Platform users can publish a white‑label site (subdomain or custom domain) that renders a manifest‑driven form for a helper (n8n/OpenAI/agent). End consumers use the site; the helper executes on our platform; signed receipts and payouts follow platform policy.
