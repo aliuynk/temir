@@ -19,7 +19,7 @@ export function buildRunLedgerEntries(run: Run, manifest: HelperManifest): Ledge
   const currency = run.currency;
 
   const platformTakePct =
-    manifest.pricing.model === 'per_run' ? manifest.pricing.platform_take_pct ?? 20 : 0;
+    manifest.pricing.model === 'per_run' ? (manifest.pricing.platform_take_pct ?? 20) : 0;
   const platformTakeMinor = Math.floor((priceMinor * platformTakePct) / 100);
 
   const availableForPublishers = Math.max(priceMinor - platformTakeMinor, 0);
@@ -49,6 +49,18 @@ export function buildRunLedgerEntries(run: Run, manifest: HelperManifest): Ledge
   const helperOwnerAccount = manifest.owner_account_id ?? run.helperId;
   let helperAmount = Math.max(availableForPublishers - allocatedToDeps, 0);
 
+  const helperEntry: LedgerEntryInput = {
+    run_id: run.runId,
+    account_id: `publisher:${helperOwnerAccount}`,
+    account_type: 'liability',
+    direction: 'credit',
+    minor: helperAmount,
+    currency,
+    description: 'Helper owner accrual',
+    idempotency_key: `${run.runId}:publisher:${helperOwnerAccount}`,
+    metadata: { helperId: run.helperId },
+  };
+
   const credits: LedgerEntryInput[] = [
     {
       run_id: run.runId,
@@ -61,24 +73,14 @@ export function buildRunLedgerEntries(run: Run, manifest: HelperManifest): Ledge
       idempotency_key: `${run.runId}:platform_take`,
       metadata: { helperId: run.helperId },
     },
-    {
-      run_id: run.runId,
-      account_id: `publisher:${helperOwnerAccount}`,
-      account_type: 'liability',
-      direction: 'credit',
-      minor: helperAmount,
-      currency,
-      description: 'Helper owner accrual',
-      idempotency_key: `${run.runId}:publisher:${helperOwnerAccount}`,
-      metadata: { helperId: run.helperId },
-    },
+    helperEntry,
     ...dependencyEntries.filter((entry) => entry.minor > 0),
   ];
 
   const creditsTotal = credits.reduce((sum, entry) => sum + entry.minor, 0);
   const imbalance = priceMinor - creditsTotal;
   if (imbalance !== 0) {
-    credits[1].minor += imbalance;
+    helperEntry.minor += imbalance;
   }
 
   const debit: LedgerEntryInput = {

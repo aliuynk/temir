@@ -30,6 +30,12 @@ paths:
           required: true
           schema:
             type: string
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+          description: Tenant ID for access control
       responses:
         '200':
           description: Run result
@@ -106,6 +112,137 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HostedApp'
+  /v1/tenants:
+    get:
+      summary: List user's tenants
+      operationId: getMyTenants
+      description: List all tenants the authenticated user has access to
+      tags:
+        - Tenants
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of tenant summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantSummary'
+  /v1/tenants/{tenantId}/members:
+    get:
+      summary: List tenant members
+      operationId: getTenantMembers
+      description: List all members of a tenant (requires admin or owner role)
+      tags:
+        - Tenants
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of tenant members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserTenantMembership'
+    post:
+      summary: Add tenant member
+      operationId: addTenantMember
+      description: Add a user to a tenant (requires admin or owner role)
+      tags:
+        - Tenants
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMemberRequest'
+      responses:
+        '200':
+          description: Member added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserTenantMembership'
+  /v1/tenants/{tenantId}/members/{userId}:
+    patch:
+      summary: Update member role
+      operationId: updateTenantMemberRole
+      description: Update a member's role in a tenant (requires admin or owner role)
+      tags:
+        - Tenants
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+      responses:
+        '200':
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserTenantMembership'
+    delete:
+      summary: Remove tenant member
+      operationId: removeTenantMember
+      description: Remove a member from a tenant (requires admin or owner role)
+      tags:
+        - Tenants
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Member removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
   /internal/receipts:
     post:
       summary: Register a receipt (Internal)
@@ -133,6 +270,7 @@ components:
     RunRequest:
       type: object
       required:
+        - tenantId
         - installId
         - helperId
         - helperVersion
@@ -142,6 +280,9 @@ components:
         - inputs
         - runToken
       properties:
+        tenantId:
+          type: string
+          description: Tenant ID for multi-tenancy isolation. Must match the install's tenant.
         runId:
           type: string
         installId:
@@ -153,8 +294,6 @@ components:
         source:
           type: string
           enum: [n8n, openai_workflow, external_http, huggingface_model]
-        tenantId:
-          type: string
         surface:
           type: string
           enum: [console, hosted, embed, api, slack]
@@ -343,3 +482,54 @@ components:
           additionalProperties: true
         published:
           type: boolean
+    TenantRole:
+      type: string
+      enum: [owner, admin, member, viewer]
+      description: User's role within a tenant
+    TenantSummary:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/TenantRole'
+    UserTenantMembership:
+      type: object
+      properties:
+        userId:
+          type: string
+        tenantId:
+          type: string
+        role:
+          $ref: '#/components/schemas/TenantRole'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AddMemberRequest:
+      type: object
+      required:
+        - userId
+        - role
+      properties:
+        userId:
+          type: string
+        role:
+          $ref: '#/components/schemas/TenantRole'
+    UpdateMemberRoleRequest:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          $ref: '#/components/schemas/TenantRole'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Clerk JWT token

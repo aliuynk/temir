@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
+import { AuthModule } from '../auth/auth.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PolicyModule } from '../policy/policy.module';
 import { ReceiptModule } from '../receipt/receipt.module';
+import { TenantModule } from '../tenant';
 import { ExternalHttpService } from './external-http.service';
 import { HuggingFaceService } from './huggingface.service';
 import { N8nService } from './n8n.service';
@@ -10,18 +12,18 @@ import { OpenAIService } from './openai.service';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import { RunsRepository } from './repositories/runs.repository';
+import { RunEventsEmitter } from './run-events.emitter';
 import { RunTokenKeysController } from './run-token.controller';
 import { RunTokenService } from './run-token.service';
 import { RunsController } from './runs.controller';
 import { RunsInternalController } from './runs.internal.controller';
+import { RunsSseController } from './runs-sse.controller';
 import { RunsService } from './runs.service';
 import { TemporalClient } from './temporal.client';
 
-import { AuthModule } from '../auth/auth.module';
-
 @Module({
-  imports: [PolicyModule, ReceiptModule, LedgerModule, AuthModule],
-  controllers: [RunsController, RunsInternalController, RunTokenKeysController],
+  imports: [PolicyModule, ReceiptModule, LedgerModule, AuthModule, TenantModule],
+  controllers: [RunsController, RunsInternalController, RunsSseController, RunTokenKeysController],
   providers: [
     OpenAIService,
     ExternalHttpService,
@@ -33,7 +35,9 @@ import { AuthModule } from '../auth/auth.module';
     InstallsRepository,
     HelpersRepository,
     RunsRepository,
+    RunEventsEmitter,
     InternalTokenGuard,
   ],
+  exports: [RunsRepository, HelpersRepository, RunsService, RunEventsEmitter],
 })
-export class RunsModule { }
+export class RunsModule {}

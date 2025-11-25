@@ -9,6 +9,7 @@ import { Run } from '../runs/domain/run.entity';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
 import { RunsRepository } from '../runs/repositories/runs.repository';
 import { buildRunLedgerEntries } from '../runs/run-ledger.builder';
+import type { LedgerEntry } from '@ac/schemas';
 
 /**
  * Abstract strategy for interacting with external payment providers.
@@ -151,11 +152,13 @@ export class PaymentsService {
 
     // Build reversal postings by inverting original run ledger entries.
     const originalEntries = buildRunLedgerEntries(run as Run, helperVersion.manifest);
-    const reversed = originalEntries.map((entry) => ({
+    const reversed: Array<
+      Omit<LedgerEntry, 'entry_id' | 'ts'> & { entry_id?: string; ts?: string }
+    > = originalEntries.map((entry) => ({
       run_id: run.runId,
       account_id: entry.account_id,
       account_type: entry.account_type,
-      direction: entry.direction === 'debit' ? 'credit' : 'debit',
+      direction: entry.direction === 'debit' ? ('credit' as const) : ('debit' as const),
       minor: entry.minor,
       currency: entry.currency,
       description: `Refund ${refundId} reversing ${entry.description ?? 'run posting'}`,

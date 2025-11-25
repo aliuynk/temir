@@ -1,0 +1,838 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHmac, randomBytes as cryptoRandomBytes, timingSafeEqual } from 'crypto';
+
+import { RunSource, RunSurface } from '../runs/dto/create-run.dto';
+import { RunsService } from '../runs/runs.service';
+import { InstallsRepository } from '../runs/repositories/installs.repository';
+import { HelpersRepository } from '../runs/repositories/helpers.repository';
+
+import { SlackInstallationsRepository } from './repositories/slack-installations.repository';
+import { SlackHelperInstallsRepository } from './repositories/slack-helper-installs.repository';
+import { SlackEventsRepository } from './repositories/slack-events.repository';
+import type {
+  SlackInstallation,
+  SlackHelperInstall,
+  SlackOAuthResponse,
+  SlackOAuthState,
+  SlackSlashCommand,
+  SlackInteractionPayload,
+  SlackRunContext,
+  SlackBlock,
+  SlackResponsePayload,
+  SlackPostMessageResponse,
+} from './slack.types';
+
+const SLACK_API_BASE = 'https://slack.com/api';
+const SLACK_OAUTH_AUTHORIZE = 'https://slack.com/oauth/v2/authorize';
+const STATE_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
+
+@Injectable()
+export class SlackService {
+  private readonly logger = new Logger(SlackService.name);
+
+  private readonly clientId: string;
+  private readonly clientSecret: string;
+  private readonly signingSecret: string;
+  private readonly redirectUri: string;
+  private readonly stateSecret: string;
+
+  constructor(
+    private readonly config: ConfigService,
+    private readonly installations: SlackInstallationsRepository,
+    private readonly helperInstalls: SlackHelperInstallsRepository,
+    private readonly events: SlackEventsRepository,
+    private readonly runsService: RunsService,
+    private readonly installsRepository: InstallsRepository,
+    private readonly helpersRepository: HelpersRepository,
+  ) {
+    this.clientId = this.config.getOrThrow('SLACK_CLIENT_ID');
+    this.clientSecret = this.config.getOrThrow('SLACK_CLIENT_SECRET');
+    this.signingSecret = this.config.getOrThrow('SLACK_SIGNING_SECRET');
+    this.redirectUri = this.config.getOrThrow('SLACK_REDIRECT_URI');
+    this.stateSecret = this.config.get('SLACK_STATE_SECRET') || cryptoRandomBytes(32).toString('hex');
+  }
+
+  // ==========================================================================
+  // OAuth Flow
+  // ==========================================================================
+
+  /**
+   * Generate OAuth authorization URL for Slack app installation.
+   */
+  generateAuthUrl(tenantId: string, userId: string): string {
+    const state = this.encodeState({
+      tenantId,
+      userId,
+      nonce: cryptoRandomBytes(16).toString('hex'),
+      expiresAt: Date.now() + STATE_EXPIRY_MS,
+    });
+
+    const scopes = [
+      'commands',
+      'chat:write',
+      'chat:write.public',
+      'app_mentions:read',
+      'im:history',
+      'im:read',
+      'im:write',
+      'users:read',
+      'files:read',
+    ].join(',');
+
+    const params = new URLSearchParams({
+      client_id: this.clientId,
+      scope: scopes,
+      redirect_uri: this.redirectUri,
+      state,
+    });
+
+    return `${SLACK_OAUTH_AUTHORIZE}?${params.toString()}`;
+  }
+
+  /**
+   * Handle OAuth callback and complete installation.
+   */
+  async handleOAuthCallback(code: string, state: string): Promise<SlackInstallation> {
+    // Verify state
+    const stateData = this.decodeState(state);
+    if (!stateData || stateData.expiresAt < Date.now()) {
+      throw new UnauthorizedException('Invalid or expired OAuth state');
+    }
+
+    // Exchange code for tokens
+    const response = await this.exchangeCode(code);
+
+    if (!response.ok) {
+      this.logger.error(`Slack OAuth failed: ${response.error}`);
+      throw new BadRequestException(`Slack OAuth failed: ${response.error}`);
+    }
+
+    // Store installation
+    const installation = await this.installations.upsert({
+      team_id: response.team.id,
+      team_name: response.team.name,
+      bot_user_id: response.bot_user_id,
+      bot_access_token: response.access_token,
+      installed_by_user_id: response.authed_user.id,
+      app_id: response.app_id,
+      scopes: response.scope.split(','),
+      tenant_id: stateData.tenantId,
+    });
+
+    this.logger.log(
+      `Slack app installed for team ${response.team.name} (${response.team.id}) -> tenant ${stateData.tenantId}`,
+    );
+
+    return this.toInstallationDomain(installation);
+  }
+
+  // ==========================================================================
+  // Slack Request Verification
+  // ==========================================================================
+
+  /**
+   * Verify Slack request signature.
+   * @see https://api.slack.com/authentication/verifying-requests-from-slack
+   */
+  verifySignature(
+    signature: string,
+    timestamp: string,
+    body: string,
+  ): boolean {
+    const fiveMinutesAgo = Math.floor(Date.now() / 1000) - 60 * 5;
+
+    // Prevent replay attacks
+    if (parseInt(timestamp, 10) < fiveMinutesAgo) {
+      this.logger.warn('Slack request timestamp too old');
+      return false;
+    }
+
+    const sigBasestring = `v0:${timestamp}:${body}`;
+    const expectedSignature =
+      'v0=' +
+      createHmac('sha256', this.signingSecret)
+        .update(sigBasestring, 'utf8')
+        .digest('hex');
+
+    try {
+      return timingSafeEqual(
+        Buffer.from(signature, 'utf8'),
+        Buffer.from(expectedSignature, 'utf8'),
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  // ==========================================================================
+  // Slash Command Handling
+  // ==========================================================================
+
+  /**
+   * Handle a slash command from Slack.
+   */
+  async handleSlashCommand(command: SlackSlashCommand): Promise<SlackResponsePayload> {
+    const installation = await this.installations.findByTeamId(command.team_id);
+
+    if (!installation) {
+      return {
+        response_type: 'ephemeral',
+        text: '⚠️ This workspace is not connected to Agent Commons. Please ask an admin to reinstall the app.',
+      };
+    }
+
+    // Log the event
+    const event = await this.events.create({
+      team_id: command.team_id,
+      event_type: 'slash_command',
+      event_ts: command.trigger_id,
+      payload: this.sanitizePayload(command),
+      error_message: null,
+      run_id: null,
+    });
+
+    try {
+      // Find helper for this command
+      const normalizedCommand = command.command.replace(/^\//, '');
+      let helperInstall = await this.helperInstalls.findByCommand(
+        installation.slack_installation_id,
+        normalizedCommand,
+      );
+
+      // Fall back to default helper if no command match
+      if (!helperInstall) {
+        helperInstall = await this.helperInstalls.findDefault(
+          installation.slack_installation_id,
+        );
+      }
+
+      if (!helperInstall) {
+        await this.events.updateStatus(String(event.event_id), 'failed', {
+          error_message: 'No helper configured for this command',
+        });
+
+        return {
+          response_type: 'ephemeral',
+          text: `⚠️ No helper is configured for \`${command.command}\`. Please configure a helper in the Agent Commons console.`,
+        };
+      }
+
+      // Trigger the run
+      const runContext: SlackRunContext = {
+        teamId: command.team_id,
+        channelId: command.channel_id,
+        userId: command.user_id,
+        responseUrl: command.response_url,
+        triggerId: command.trigger_id,
+      };
+
+      const run = await this.triggerRun(
+        installation,
+        helperInstall,
+        command.text,
+        runContext,
+      );
+
+      await this.events.updateStatus(String(event.event_id), 'processing', {
+        run_id: run.runId,
+      });
+
+      // Return immediate acknowledgment
+      return {
+        response_type: 'ephemeral',
+        text: `🚀 Running helper... (run ID: \`${run.runId}\`)`,
+        blocks: this.buildRunningBlocks(run.runId),
+      };
+    } catch (error) {
+      this.logger.error('Slash command handling failed', error);
+
+      await this.events.updateStatus(String(event.event_id), 'failed', {
+        error_message: (error as Error).message,
+      });
+
+      return {
+        response_type: 'ephemeral',
+        text: `❌ Failed to start run: ${(error as Error).message}`,
+      };
+    }
+  }
+
+  // ==========================================================================
+  // Interactive Payload Handling
+  // ==========================================================================
+
+  /**
+   * Handle interactive payloads (button clicks, modal submissions).
+   */
+  async handleInteraction(payload: SlackInteractionPayload): Promise<SlackResponsePayload | null> {
+    this.logger.debug(`Handling interaction: ${payload.type}`);
+
+    const installation = await this.installations.findByTeamId(payload.team.id);
+
+    if (!installation) {
+      return {
+        response_type: 'ephemeral',
+        text: '⚠️ Workspace not connected.',
+      };
+    }
+
+    // Log the event
+    await this.events.create({
+      team_id: payload.team.id,
+      event_type: `interaction_${payload.type}`,
+      event_ts: payload.trigger_id,
+      payload: this.sanitizePayload(payload),
+      error_message: null,
+      run_id: null,
+    });
+
+    switch (payload.type) {
+      case 'block_actions':
+        return this.handleBlockActions(payload);
+      case 'view_submission':
+        return this.handleViewSubmission(payload);
+      default:
+        this.logger.warn(`Unhandled interaction type: ${payload.type}`);
+        return null;
+    }
+  }
+
+  // ==========================================================================
+  // Run Triggering
+  // ==========================================================================
+
+  /**
+   * Trigger a helper run from Slack.
+   */
+  private async triggerRun(
+    installation: Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>,
+    helperInstall: Awaited<ReturnType<SlackHelperInstallsRepository['findByCommand']>>,
+    inputText: string,
+    context: SlackRunContext,
+  ) {
+    if (!installation || !helperInstall) {
+      throw new NotFoundException('Installation or helper not found');
+    }
+
+    // Get the base install record
+    const install = await this.installsRepository.findById(helperInstall.install_id);
+
+    // Get latest helper version
+    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
+
+    // Build inputs from the command text
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const inputs = this.parseInputs(inputText, helperVersion.manifest as any);
+
+    // Create the run
+    const run = await this.runsService.createRun({
+      tenantId: installation.tenant_id,
+      installId: install.install_id,
+      helperId: helperInstall.helper_id,
+      helperVersion: helperVersion.version,
+      source: RunSource.ExternalHttp, // Slack commands are similar to external HTTP
+      surface: RunSurface.Slack,
+      priceMinor: 0, // TODO: Determine pricing from manifest/install config
+      currency: 'USD',
+      inputs,
+      metadata: {
+        slack: context,
+      },
+    });
+
+    return run;
+  }
+
+  // ==========================================================================
+  // Slack API Calls
+  // ==========================================================================
+
+  /**
+   * Post a message to Slack.
+   */
+  async postMessage(
+    botToken: string,
+    channel: string,
+    text: string,
+    options?: {
+      blocks?: SlackBlock[];
+      threadTs?: string;
+      unfurlLinks?: boolean;
+    },
+  ): Promise<SlackPostMessageResponse> {
+    const body: Record<string, unknown> = {
+      channel,
+      text,
+      unfurl_links: options?.unfurlLinks ?? false,
+    };
+
+    if (options?.blocks) {
+      body.blocks = options.blocks;
+    }
+
+    if (options?.threadTs) {
+      body.thread_ts = options.threadTs;
+    }
+
+    return this.slackApiCall<SlackPostMessageResponse>(
+      'chat.postMessage',
+      botToken,
+      body,
+    );
+  }
+
+  /**
+   * Post to a response URL (for slash commands and interactions).
+   */
+  async postToResponseUrl(
+    responseUrl: string,
+    payload: SlackResponsePayload,
+  ): Promise<void> {
+    const response = await fetch(responseUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      this.logger.error(`Failed to post to response URL: ${text}`);
+      throw new Error(`Failed to post to response URL: ${response.status}`);
+    }
+  }
+
+  /**
+   * Post run result back to Slack.
+   */
+  async postRunResult(
+    runId: string,
+    result: {
+      success: boolean;
+      outputs?: Record<string, unknown>;
+      error?: string;
+      receiptUrl?: string;
+    },
+    context: SlackRunContext,
+  ): Promise<void> {
+    const installation = await this.installations.findByTeamId(context.teamId);
+
+    if (!installation) {
+      this.logger.error(`No installation found for team ${context.teamId}`);
+      return;
+    }
+
+    const blocks = this.buildResultBlocks(runId, result);
+
+    // Post to response URL if available (preferred for slash commands)
+    if (context.responseUrl) {
+      await this.postToResponseUrl(context.responseUrl, {
+        response_type: 'in_channel',
+        replace_original: false,
+        blocks,
+        text: result.success
+          ? `✅ Run completed: ${runId}`
+          : `❌ Run failed: ${result.error ?? 'Unknown error'}`,
+      });
+    } else {
+      // Fall back to direct message
+      await this.postMessage(
+        installation.bot_access_token,
+        context.channelId,
+        result.success ? '✅ Run completed' : '❌ Run failed',
+        {
+          blocks,
+          threadTs: context.threadTs,
+        },
+      );
+    }
+
+    // Update event status
+    const recentEvents = await this.events.findRecentByTeam(context.teamId, 10);
+    const matchingEvent = recentEvents.find((e) => e.run_id === runId);
+    if (matchingEvent) {
+      await this.events.updateStatus(
+        String(matchingEvent.event_id),
+        result.success ? 'completed' : 'failed',
+        result.error ? { error_message: result.error } : undefined,
+      );
+    }
+  }
+
+  // ==========================================================================
+  // Helper Install Management
+  // ==========================================================================
+
+  /**
+   * Configure a helper for a Slack installation.
+   */
+  async configureHelper(
+    slackInstallationId: string,
+    helperId: string,
+    config: {
+      slashCommand?: string;
+      defaultChannelId?: string;
+      isDefault?: boolean;
+    },
+  ): Promise<SlackHelperInstall> {
+    const installation = await this.installations.findById(slackInstallationId);
+    if (!installation) {
+      throw new NotFoundException(`Slack installation ${slackInstallationId} not found`);
+    }
+
+    // Verify helper exists
+    await this.helpersRepository.findLatest(helperId);
+
+    // Check if already installed
+    const existing = await this.helperInstalls.findByInstallationAndHelper(
+      slackInstallationId,
+      helperId,
+    );
+
+    if (existing) {
+      // Update existing
+      const updated = await this.helperInstalls.update(existing.slack_helper_install_id, {
+        slash_command: config.slashCommand ?? existing.slash_command,
+        default_channel_id: config.defaultChannelId ?? existing.default_channel_id,
+        is_default: config.isDefault ?? existing.is_default,
+      });
+      return this.toHelperInstallDomain(updated!);
+    }
+
+    // Create base install record
+    const baseInstall = await this.installsRepository.create({
+      installId: `inst_slack_${cryptoRandomBytes(8).toString('hex')}`,
+      tenantId: installation.tenant_id,
+      helperId,
+      surface: RunSurface.Slack,
+    });
+
+    // Create Slack helper install
+    const helperInstall = await this.helperInstalls.create({
+      slack_installation_id: slackInstallationId,
+      install_id: baseInstall.install_id,
+      helper_id: helperId,
+      slash_command: config.slashCommand ?? null,
+      default_channel_id: config.defaultChannelId ?? null,
+      is_default: config.isDefault ?? false,
+    });
+
+    return this.toHelperInstallDomain(helperInstall);
+  }
+
+  /**
+   * List helpers configured for a Slack installation.
+   */
+  async listHelpers(slackInstallationId: string): Promise<SlackHelperInstall[]> {
+    const installs = await this.helperInstalls.findByInstallation(slackInstallationId);
+    return installs.map(this.toHelperInstallDomain);
+  }
+
+  /**
+   * Get installation for a tenant.
+   */
+  async getInstallationForTenant(tenantId: string): Promise<SlackInstallation | null> {
+    const installations = await this.installations.findByTenantId(tenantId);
+    if (installations.length === 0) return null;
+    return this.toInstallationDomain(installations[0]);
+  }
+
+  /**
+   * List all installations for a tenant.
+   */
+  async listInstallations(tenantId: string): Promise<SlackInstallation[]> {
+    const installations = await this.installations.findByTenantId(tenantId);
+    return installations.map(this.toInstallationDomain);
+  }
+
+  // ==========================================================================
+  // Private Helpers
+  // ==========================================================================
+
+  private async exchangeCode(code: string): Promise<SlackOAuthResponse> {
+    const params = new URLSearchParams({
+      client_id: this.clientId,
+      client_secret: this.clientSecret,
+      code,
+      redirect_uri: this.redirectUri,
+    });
+
+    const response = await fetch(`${SLACK_API_BASE}/oauth.v2.access`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+
+    return response.json() as Promise<SlackOAuthResponse>;
+  }
+
+  private async slackApiCall<T>(
+    method: string,
+    token: string,
+    body: Record<string, unknown>,
+  ): Promise<T> {
+    const response = await fetch(`${SLACK_API_BASE}/${method}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+
+    const result = (await response.json()) as T & { ok: boolean; error?: string };
+
+    if (!result.ok) {
+      throw new Error(`Slack API error: ${result.error}`);
+    }
+
+    return result;
+  }
+
+  private encodeState(state: SlackOAuthState): string {
+    const json = JSON.stringify(state);
+    const hmac = createHmac('sha256', this.stateSecret)
+      .update(json)
+      .digest('hex');
+    const payload = Buffer.from(json).toString('base64url');
+    return `${payload}.${hmac}`;
+  }
+
+  private decodeState(state: string): SlackOAuthState | null {
+    try {
+      const parts = state.split('.');
+      if (parts.length !== 2) return null;
+
+      const [payload, hmac] = parts;
+      if (!payload || !hmac) return null;
+
+      const json = Buffer.from(payload, 'base64url').toString('utf8');
+      const expectedHmac = createHmac('sha256', this.stateSecret)
+        .update(json)
+        .digest('hex');
+
+      if (!timingSafeEqual(Buffer.from(hmac, 'utf8'), Buffer.from(expectedHmac, 'utf8'))) {
+        return null;
+      }
+
+      return JSON.parse(json) as SlackOAuthState;
+    } catch {
+      return null;
+    }
+  }
+
+  private parseInputs(
+    text: string,
+    manifest: { inputs?: Record<string, unknown> },
+  ): Record<string, unknown> {
+    // Simple parsing: treat entire text as 'prompt' or 'text' input
+    // TODO: Implement more sophisticated parsing based on manifest schema
+    const inputKeys = Object.keys(manifest.inputs ?? {});
+
+    if (inputKeys.length === 0) {
+      return { text };
+    }
+
+    // If there's a 'prompt', 'text', or 'input' field, use that
+    const primaryKey = inputKeys.find((k) =>
+      ['prompt', 'text', 'input', 'query', 'message'].includes(k.toLowerCase()),
+    );
+
+    if (primaryKey) {
+      return { [primaryKey]: text };
+    }
+
+    // Otherwise use first input
+    const firstKey = inputKeys[0];
+    return firstKey ? { [firstKey]: text } : { text };
+  }
+
+  private sanitizePayload(payload: unknown): unknown {
+    // Remove sensitive data before storing
+    const sanitized = JSON.parse(JSON.stringify(payload));
+    delete sanitized.token;
+    delete sanitized.response_url;
+    return sanitized;
+  }
+
+  private buildRunningBlocks(runId: string): SlackBlock[] {
+    return [
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: '🚀 *Running helper...*',
+        },
+      },
+      {
+        type: 'context',
+        elements: [
+          {
+            type: 'mrkdwn' as const,
+            text: `Run ID: \`${runId}\``,
+          },
+        ],
+      },
+    ];
+  }
+
+  private buildResultBlocks(
+    runId: string,
+    result: {
+      success: boolean;
+      outputs?: Record<string, unknown>;
+      error?: string;
+      receiptUrl?: string;
+    },
+  ): SlackBlock[] {
+    const blocks: SlackBlock[] = [];
+
+    if (result.success) {
+      blocks.push({
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: '✅ *Run completed successfully*',
+        },
+      });
+
+      // Add outputs
+      if (result.outputs) {
+        const outputText = this.formatOutputs(result.outputs);
+        if (outputText) {
+          blocks.push({
+            type: 'section',
+            text: {
+              type: 'mrkdwn',
+              text: outputText,
+            },
+          });
+        }
+      }
+
+      // Add receipt link
+      if (result.receiptUrl) {
+        blocks.push({
+          type: 'actions',
+          elements: [
+            {
+              type: 'button',
+              text: {
+                type: 'plain_text',
+                text: '📄 View Receipt',
+                emoji: true,
+              },
+              url: result.receiptUrl,
+              action_id: 'view_receipt',
+            },
+          ],
+        });
+      }
+    } else {
+      blocks.push({
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: `❌ *Run failed*\n${result.error ?? 'Unknown error'}`,
+        },
+      });
+    }
+
+    blocks.push({
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn' as const,
+          text: `Run ID: \`${runId}\``,
+        },
+      ],
+    });
+
+    return blocks;
+  }
+
+  private formatOutputs(outputs: Record<string, unknown>): string {
+    const parts: string[] = [];
+
+    for (const [key, value] of Object.entries(outputs)) {
+      if (typeof value === 'string') {
+        parts.push(`*${key}:* ${value}`);
+      } else if (value !== null && value !== undefined) {
+        parts.push(`*${key}:* \`${JSON.stringify(value)}\``);
+      }
+    }
+
+    return parts.join('\n');
+  }
+
+  private handleBlockActions(payload: SlackInteractionPayload): SlackResponsePayload | null {
+    // Handle button clicks and other block actions
+    const action = payload.actions?.[0];
+
+    if (!action) return null;
+
+    this.logger.debug(`Block action: ${action.action_id}`);
+
+    // For now, just acknowledge
+    return null;
+  }
+
+  private handleViewSubmission(payload: SlackInteractionPayload): SlackResponsePayload | null {
+    // Handle modal submissions
+    const view = payload.view;
+
+    if (!view) return null;
+
+    this.logger.debug(`View submission: ${view.callback_id}`);
+
+    // TODO: Implement modal submission handling based on callback_id
+    return null;
+  }
+
+  private toInstallationDomain(
+    row: Awaited<ReturnType<SlackInstallationsRepository['findById']>>,
+  ): SlackInstallation {
+    if (!row) throw new NotFoundException('Installation not found');
+
+    return {
+      slackInstallationId: row.slack_installation_id,
+      teamId: row.team_id,
+      teamName: row.team_name,
+      botUserId: row.bot_user_id,
+      botAccessToken: row.bot_access_token,
+      installedByUserId: row.installed_by_user_id,
+      appId: row.app_id,
+      scopes: row.scopes,
+      tenantId: row.tenant_id,
+      isActive: row.is_active,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+    };
+  }
+
+  private toHelperInstallDomain(
+    row: Awaited<ReturnType<SlackHelperInstallsRepository['findById']>>,
+  ): SlackHelperInstall {
+    if (!row) throw new NotFoundException('Helper install not found');
+
+    return {
+      slackHelperInstallId: row.slack_helper_install_id,
+      slackInstallationId: row.slack_installation_id,
+      installId: row.install_id,
+      helperId: row.helper_id,
+      slashCommand: row.slash_command,
+      defaultChannelId: row.default_channel_id,
+      isDefault: row.is_default,
+      isActive: row.is_active,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+    };
+  }
+}
+

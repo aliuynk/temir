@@ -15,7 +15,7 @@ export type RunLifecycleStatus =
   | 'cancelled'
   | 'refunded';
 
-export type ConnectionMode = 'idle' | 'polling';
+export type ConnectionMode = 'idle' | 'polling' | 'sse';
 
 export interface RunResult {
   run: CreateRunResponse | GetRunResponse['run'];

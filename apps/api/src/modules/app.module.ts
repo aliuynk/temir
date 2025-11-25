@@ -14,6 +14,9 @@ import { PaymentsModule } from './payments/payments.module';
 import { PolicyModule } from './policy/policy.module';
 import { ReceiptModule } from './receipt/receipt.module';
 import { RunsModule } from './runs/runs.module';
+import { SlackModule } from './slack';
+import { TenantModule } from './tenant';
+import { UploadsModule } from './uploads';
 
 @Module({
   imports: [
@@ -31,6 +34,7 @@ import { RunsModule } from './runs/runs.module';
     }),
     DatabaseModule,
     AuthModule,
+    TenantModule,
     HealthModule,
     IdentityModule,
     CatalogModule,
@@ -40,6 +44,8 @@ import { RunsModule } from './runs/runs.module';
     LedgerModule,
     RunsModule,
     PaymentsModule,
+    SlackModule,
+    UploadsModule,
   ],
 })
 export class AppModule { }

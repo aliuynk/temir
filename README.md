@@ -15,8 +15,14 @@ Working Name: Agent Commons (rename any time)
    - Safe sandbox for third‑party AI logic: external workflows and models run inside our controlled hosts and Tool Proxies with signed receipts, so companies can adopt them without pulling unknown code into their own infra.
 
    **Status vs. Spec (Web/Console/Hosted)**
-   - Implemented: Manifest-driven forms and outputs; shared run engine across Console and Hosted/Embed; catalog-backed marketplace list/detail; receipts/ledger in the run path; OpenAPI-derived client types with runtime validation for runs/catalog/hosted; seeds for console/hosted installs.
-   - In progress/planned: Slack/Notion surfaces, resale/install flows in UI, refunds/quarantine UI, file upload orchestration with presigned URLs/redaction, SSE/WebSocket for run updates, ranking/reputation, broader OpenAPI coverage across all endpoints.
+   - **Implemented (Core)**: Manifest-driven forms and outputs; shared run engine across Console and Hosted/Embed; catalog-backed marketplace list/detail; receipts/ledger in the run path; OpenAPI-derived client types with runtime validation for runs/catalog/hosted; seeds for console/hosted installs.
+   - **Implemented (Nov 2024)**:
+     - ✅ **Tenant Isolation & RBAC** — Multi-tenancy with role-based access control (owner/admin/member/viewer), TenantGuard, permission decorators. See `docs/tenant-isolation.md`.
+     - ✅ **Slack Surface** — Full OAuth install flow, slash commands, app mentions, DMs, interactive messages, button actions. See `docs/slack-integration.md`.
+     - ✅ **SSE for Runs** — Real-time status updates via Server-Sent Events, per-run and tenant-wide streams, heartbeat mechanism. See `docs/sse-run-events.md`.
+     - ✅ **File Upload Pipeline** — S3 presigned URLs, direct client upload, SHA-256 integrity hashes, tenant-scoped storage. See `docs/file-uploads.md`.
+   - **In progress/planned**: Notion surface, payment integration (Stripe/LemonSqueezy TBD), resale/install flows in UI, refunds/quarantine UI, ranking/reputation, broader OpenAPI coverage across all endpoints.
+   - **Implementation tracking**: See `docs/implementation-status.md` for the single source of truth on what's built, in progress, and planned.
    - **Observability direction**: OpenTelemetry traces across API/Temporal/host-agent, structured logs with correlation IDs (`run_id`, `install_id`, `helper_id`, `surface`, `host_id`, `trace_id`), Prometheus/OTEL metrics for run health, and receipts as user-facing audit. See `docs/observability.md` for standards and checklist.
 
 1. Goals & Non‑Goals

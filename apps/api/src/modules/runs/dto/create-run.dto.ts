@@ -34,6 +34,15 @@ export class ResaleConfigDto {
 }
 
 export class CreateRunDto {
+  /**
+   * Tenant ID for the run. Used for tenant isolation.
+   * Must match the install's tenant.
+   */
+  @IsString()
+  @MaxLength(64)
+  @Transform(({ value, obj }) => value ?? obj.tenant_id)
+  tenantId!: string;
+
   @IsString()
   @MaxLength(64)
   @Transform(({ value, obj }) => value ?? obj.install_id)

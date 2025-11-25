@@ -105,6 +105,115 @@ export interface RefundsTable {
   created_at: ColumnType<Date, Date | undefined, never>;
 }
 
+/**
+ * User-tenant membership for multi-tenancy isolation.
+ * Each user can belong to multiple tenants with different roles.
+ */
+export interface UserTenantsTable {
+  user_id: string;
+  tenant_id: string;
+  role: 'owner' | 'admin' | 'member' | 'viewer';
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+
+export type TenantRole = UserTenantsTable['role'];
+
+/**
+ * Slack workspace installations.
+ * Each row represents a Slack app installation in a workspace.
+ */
+export interface SlackInstallationsTable {
+  slack_installation_id: string;
+  team_id: string;
+  team_name: string;
+  bot_user_id: string;
+  bot_access_token: string;
+  installed_by_user_id: string;
+  app_id: string;
+  scopes: string[];
+  tenant_id: string;
+  is_active: boolean;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+
+/**
+ * Helpers installed in Slack workspaces.
+ * Links helpers to Slack installations with optional slash commands.
+ */
+export interface SlackHelperInstallsTable {
+  slack_helper_install_id: string;
+  slack_installation_id: string;
+  install_id: string;
+  helper_id: string;
+  slash_command: string | null;
+  default_channel_id: string | null;
+  is_default: boolean;
+  is_active: boolean;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+
+/**
+ * Slack event audit log.
+ */
+export interface SlackEventsTable {
+  event_id: ColumnType<string, string | undefined, never>;
+  team_id: string;
+  event_type: string;
+  event_ts: string | null;
+  payload: unknown;
+  status: 'received' | 'processing' | 'completed' | 'failed';
+  error_message: string | null;
+  run_id: string | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+}
+
+export type SlackEventStatus = SlackEventsTable['status'];
+
+/**
+ * File uploads for helper inputs.
+ * Supports presigned URL workflow with direct S3 upload.
+ */
+export interface UploadsTable {
+  upload_id: string;
+  tenant_id: string;
+  created_by_user_id: string | null;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  storage_bucket: string;
+  storage_key: string;
+  storage_region: string | null;
+  sha256_hash: string | null;
+  status: 'pending' | 'uploading' | 'ready' | 'expired' | 'deleted';
+  run_id: string | null;
+  input_name: string | null;
+  presign_expires_at: Date;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  confirmed_at: Date | null;
+  deleted_at: Date | null;
+}
+
+export type UploadStatus = UploadsTable['status'];
+
+/**
+ * File outputs produced by runs.
+ */
+export interface RunOutputsTable {
+  run_output_id: string;
+  run_id: string;
+  output_name: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number | null;
+  storage_bucket: string;
+  storage_key: string;
+  sha256_hash: string | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+}
+
 export interface AppControlDatabase {
   tenants: TenantsTable;
   helpers: HelpersTable;
@@ -115,4 +224,10 @@ export interface AppControlDatabase {
   run_events: RunEventsTable;
   receipts: ReceiptsTable;
   refunds: RefundsTable;
+  user_tenants: UserTenantsTable;
+  slack_installations: SlackInstallationsTable;
+  slack_helper_installs: SlackHelperInstallsTable;
+  slack_events: SlackEventsTable;
+  uploads: UploadsTable;
+  run_outputs: RunOutputsTable;
 }

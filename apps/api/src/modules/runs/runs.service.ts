@@ -20,6 +20,7 @@ import {
 } from './repositories/runs.repository';
 import { RunTokenService } from './run-token.service';
 import { TemporalClient } from './temporal.client';
+import { RunEventsEmitter } from './run-events.emitter';
 
 @Injectable()
 export class RunsService {
@@ -36,6 +37,7 @@ export class RunsService {
     private readonly controlDb: Kysely<AppControlDatabase>,
     private readonly temporal: TemporalClient,
     private readonly runTokens: RunTokenService,
+    private readonly eventsEmitter: RunEventsEmitter,
   ) {}
 
   async createRun(dto: CreateRunDto) {
@@ -134,6 +136,14 @@ export class RunsService {
         return created;
       });
 
+    // Emit SSE event for pending status
+    this.eventsEmitter.emit({
+      runId: run.runId,
+      status: RunStatus.Pending,
+      tenantId: run.tenantId,
+      timestamp: run.createdAt,
+    });
+
     try {
       await this.temporal.startRunWorkflow({
         runId,
@@ -165,6 +175,16 @@ export class RunsService {
         );
         await this.runsRepository.appendEvent(runId, RunStatus.Failed, dispatchError, tx);
       });
+
+      // Emit SSE event for dispatch failure
+      this.eventsEmitter.emit({
+        runId,
+        status: RunStatus.Failed,
+        tenantId: install.tenant_id,
+        timestamp: new Date(),
+        error: dispatchError,
+      });
+
       this.logger.error(`Failed to dispatch run workflow for ${runId}`, error as Error);
       throw error;
     }
@@ -206,6 +226,20 @@ export class RunsService {
     if (input.status === RunStatus.Succeeded) {
       await this.recordLedger(run);
     }
+
+    // Emit SSE event for real-time updates
+    this.eventsEmitter.emit({
+      runId: run.runId,
+      status: run.status,
+      tenantId: run.tenantId,
+      timestamp: run.updatedAt,
+      outputs: run.outputs,
+      error: run.error,
+      receiptId: run.receiptId,
+      detail: input.error ?? null,
+    });
+
+    this.logger.debug(`Emitted SSE event for run ${run.runId}: ${run.status}`);
 
     return this.presentRun(run);
   }
