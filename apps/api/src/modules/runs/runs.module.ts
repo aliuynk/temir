@@ -38,6 +38,6 @@ import { TemporalClient } from './temporal.client';
     RunEventsEmitter,
     InternalTokenGuard,
   ],
-  exports: [RunsRepository, HelpersRepository, RunsService, RunEventsEmitter],
+  exports: [RunsRepository, HelpersRepository, RunsService, RunEventsEmitter, InstallsRepository],
 })
 export class RunsModule {}

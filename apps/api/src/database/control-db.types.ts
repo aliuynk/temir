@@ -34,6 +34,9 @@ export interface InstallsTable {
   tenant_id: string;
   helper_id: string;
   surface: string;
+  install_pricing: unknown;
+  trial_runs_used: number;
+  trial_credits_used_minor: number;
   created_at: ColumnType<Date, Date | undefined, never>;
 }
 

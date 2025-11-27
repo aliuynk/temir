@@ -26,7 +26,15 @@ export class InstallsRepository {
 
     const row = await q
       .selectFrom('installs')
-      .select(['install_id', 'tenant_id', 'helper_id', 'surface'])
+      .select([
+        'install_id',
+        'tenant_id',
+        'helper_id',
+        'surface',
+        'install_pricing',
+        'trial_runs_used',
+        'trial_credits_used_minor',
+      ])
       .where('install_id', '=', installId)
       .limit(1)
       .executeTakeFirst();
@@ -52,5 +60,21 @@ export class InstallsRepository {
       .executeTakeFirstOrThrow();
 
     return row as InstallRow;
+  }
+
+  async incrementTrialUsage(
+    installId: string,
+    delta: { runs?: number; creditsMinor?: number },
+    executor?: DbOrTx,
+  ): Promise<void> {
+    const q = (executor ?? this.db).withSchema('app_control');
+    await q
+      .updateTable('installs')
+      .set((eb) => ({
+        trial_runs_used: eb('trial_runs_used', '+', delta.runs ?? 0),
+        trial_credits_used_minor: eb('trial_credits_used_minor', '+', delta.creditsMinor ?? 0),
+      }))
+      .where('install_id', '=', installId)
+      .executeTakeFirst();
   }
 }

@@ -293,6 +293,9 @@ s3://ac-uploads/
 |-------|-----------|---------|
 | `ledger_accounts` | V7 | Account definitions |
 | `ledger_entries` | V7 | Double-entry transactions |
+| `installs.install_pricing` | V14 | Per-install pricing config (mode, trial limits) |
+| `installs.trial_runs_used` | V14 | Trial runs consumed |
+| `installs.trial_credits_used_minor` | V14 | Trial credits consumed |
 
 ---
 
@@ -332,12 +335,28 @@ apps/web/src/features/
 
 ---
 
+## Security & Proxies (Recent)
+
+- **Host Agent**: Enforces Run Token surface/currency/budget and blocks outbound webhook domains not in `allow_domains`.
+- **Slack Proxy**: Verifies Run Tokens via JWKS, requires Slack connector permission, enforces Slack-domain allowlist, strips internal headers before forwarding.
+- **HTTP Proxy (new)**: A generic external HTTP Tool Proxy that verifies Run Tokens, enforces `allow_domains`, requires HTTPS (unless explicitly allowed), strips internal headers, caps body size, and times out requests.
+- **Dependency**: `apps/proxies/slack-proxy` and `apps/proxies/http-proxy` depend on `jose` for JWT/JWKS verification.
+
+## Pricing Modes (New)
+
+- Install-level pricing configuration (`install_pricing` jsonb) supports modes: `free`, `trial`, `paid`.
+- Policy computes `charged_price_minor` per run based on mode, trial limits, builder resale floor, and platform floor.
+- Trials track usage via `trial_runs_used` and `trial_credits_used_minor`; trial-eligible runs are charged 0, otherwise price is enforced above floors.
+
+---
+
 ## Configuration Requirements
 
 ### Environment Variables (New)
 
 ```bash
 # Slack Integration
+SLACK_ENABLED=true                     # set to false to disable; auto-disables if required vars are missing
 SLACK_CLIENT_ID=xxx
 SLACK_CLIENT_SECRET=xxx
 SLACK_SIGNING_SECRET=xxx
@@ -350,6 +369,19 @@ S3_ENDPOINT=                    # For S3-compatible services
 S3_FORCE_PATH_STYLE=false
 S3_ACCESS_KEY_ID=xxx
 S3_SECRET_ACCESS_KEY=xxx
+
+# Internal Auth / Run Tokens (API, host-agent, proxies)
+INTERNAL_API_TOKEN=dev-internal-token          # override in all environments
+RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
+
+# Host Agent
+HOST_AGENT_ID=host-local
+N8N_HMAC_SECRET=dev-n8n-hmac-secret
+
+# HTTP Proxy (External HTTP tool proxy)
+ALLOW_INSECURE_HTTP=false          # set true only in trusted dev networks
+MAX_BODY_BYTES=1000000             # cap request/response bodies
+DEFAULT_TIMEOUT_MS=10000           # per-request cap inside proxy
 ```
 
 ---
@@ -380,4 +412,3 @@ S3_SECRET_ACCESS_KEY=xxx
 | Date | Change |
 |------|--------|
 | Nov 2024 | Initial document covering Week 1-4 implementations |
-

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import type { HelperManifest, InstallPricing } from '@ac/schemas';
+
 export interface PriceFloorPolicyConfig {
   platformMinUsd: number; // minimum price for platform-hosted runs
   allowZeroOnPlatformHosted: boolean; // (optional) allow $0 with quotas/caps
@@ -26,5 +28,119 @@ export class PolicyService {
       return Math.max(this.platformMinMinor, resale);
     }
     return resale;
+  }
+
+  /**
+   * Compute charged price and pricing mode for a run.
+   *
+   * - listPriceMinor: derived from manifest.pricing (per_run / hybrid / credit_bucket)
+   * - enforcedMinMinor: max(builder resale floor, platform floor)
+   * - chargedPriceMinor: what we will actually charge (0 for free/trial; >= floor for paid)
+   */
+  computeRunPricing(input: {
+    surface: PolicySurface;
+    manifestPricing: HelperManifest['pricing'];
+    resaleMinMinor?: number;
+    installPricing?: InstallPricing | null;
+    trialUsage?: { runsUsed: number; creditsUsedMinor: number };
+    now?: Date;
+  }): {
+    mode: 'free' | 'trial' | 'paid';
+    chargedPriceMinor: number;
+    listPriceMinor: number;
+    enforcedMinMinor: number;
+    trialApplied: boolean;
+    trialDeltas: { runsDelta: number; creditsDeltaMinor: number };
+  } {
+    const now = input.now ?? new Date();
+    const installPricing = input.installPricing ?? { mode: 'paid', currency: 'USD' };
+    const mode = installPricing.mode ?? 'paid';
+    const listPriceMinor = this.deriveListPriceMinor(input.manifestPricing);
+
+    const platformMinMinor =
+      input.surface === 'hosted' ? Math.max(this.platformMinMinor, 0) : 0;
+    const enforcedMinMinor = Math.max(input.resaleMinMinor ?? 0, platformMinMinor);
+
+    const defaultResult = {
+      mode: 'paid' as const,
+      chargedPriceMinor: Math.max(
+        installPricing.paid_price_minor ?? listPriceMinor,
+        enforcedMinMinor,
+      ),
+      listPriceMinor,
+      enforcedMinMinor,
+      trialApplied: false,
+      trialDeltas: { runsDelta: 0, creditsDeltaMinor: 0 },
+    };
+
+    // Free mode
+    if (mode === 'free') {
+      if (this.disallowZeroForSurface(input.surface)) {
+        return defaultResult;
+      }
+      return {
+        mode: 'free',
+        chargedPriceMinor: 0,
+        listPriceMinor,
+        enforcedMinMinor,
+        trialApplied: false,
+        trialDeltas: { runsDelta: 0, creditsDeltaMinor: 0 },
+      };
+    }
+
+    // Trial mode
+    if (mode === 'trial') {
+      const trial = installPricing.trial ?? {};
+      const usage = input.trialUsage ?? { runsUsed: 0, creditsUsedMinor: 0 };
+
+      const withinRuns =
+        typeof trial.runs_limit === 'number' ? usage.runsUsed < trial.runs_limit : true;
+      const withinCredits =
+        typeof trial.credits_limit_minor === 'number'
+          ? usage.creditsUsedMinor + listPriceMinor <= trial.credits_limit_minor
+          : true;
+      const withinTime =
+        trial.until != null ? now.getTime() <= new Date(trial.until).getTime() : true;
+
+      const eligible = withinRuns && withinCredits && withinTime && !this.disallowZeroForSurface(input.surface);
+
+      if (eligible) {
+        return {
+          mode: 'trial',
+          chargedPriceMinor: 0,
+          listPriceMinor,
+          enforcedMinMinor,
+          trialApplied: true,
+          trialDeltas: {
+            runsDelta: withinRuns ? 1 : 0,
+            creditsDeltaMinor: withinCredits ? listPriceMinor : 0,
+          },
+        };
+      }
+    }
+
+    // Paid (default) path
+    return defaultResult;
+  }
+
+  private deriveListPriceMinor(pricing: HelperManifestPricing): number {
+    switch (pricing.model) {
+      case 'per_run':
+        return pricing.amount_minor;
+      case 'hybrid':
+        return pricing.per_run_minor;
+      case 'credit_bucket':
+        if (pricing.overage_minor) return pricing.overage_minor;
+        if (pricing.credits > 0) {
+          return Math.max(Math.ceil(pricing.package_minor / pricing.credits), 1);
+        }
+        return pricing.package_minor;
+      default:
+        return 0;
+    }
+  }
+
+  private disallowZeroForSurface(surface: PolicySurface): boolean {
+    return surface === 'hosted' && !this.cfg.allowZeroOnPlatformHosted;
   }
 }

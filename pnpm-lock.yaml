@@ -215,6 +215,21 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0
 
+  apps/proxies/http-proxy:
+    dependencies:
+      '@fastify/rate-limit':
+        specifier: ^10.1.0
+        version: 10.3.0
+      fastify:
+        specifier: ^5.0.0
+        version: 5.6.1
+      jose:
+        specifier: ^5.9.2
+        version: 5.10.0
+      undici:
+        specifier: ^6.19.8
+        version: 6.22.0
+
   apps/proxies/slack-proxy:
     dependencies:
       '@fastify/rate-limit':
@@ -223,6 +238,9 @@ importers:
       fastify:
         specifier: ^5.0.0
         version: 5.6.1
+      jose:
+        specifier: ^5.9.2
+        version: 5.10.0
       undici:
         specifier: ^6.19.8
         version: 6.22.0

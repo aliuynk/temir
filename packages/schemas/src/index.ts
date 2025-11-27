@@ -437,6 +437,24 @@ export const LedgerPostingSchema = z.object({
 });
 
 /**
+ * Install-level pricing configuration
+ */
+export const InstallPricingSchema = z.object({
+  mode: z.enum(['free', 'trial', 'paid']).default('paid'),
+  paid_price_minor: MinorCurrencySchema.optional(),
+  currency: CurrencyCodeSchema.default('USD'),
+  trial: z
+    .object({
+      runs_limit: z.number().int().min(1).optional(),
+      credits_limit_minor: MinorCurrencySchema.optional(),
+      until: IsoDateTimeSchema.optional(),
+    })
+    .optional(),
+});
+
+export type InstallPricing = z.infer<typeof InstallPricingSchema>;
+
+/**
  * Run/Receipt API Contracts (UI-facing)
  */
 const SurfaceSchema = z.enum(['slack', 'notion', 'hosted', 'embed', 'api', 'console']);

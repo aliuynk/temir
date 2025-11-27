@@ -778,6 +778,8 @@ OEM/Resale: Builders can allow resale (min price floor). White‑label app and e
 
 Example split (illustrative): A $0.25 run → $0.18 helper author, $0.04 PDF reader, $0.03 connector; platform applies take (e.g., included in pricing).
 
+Hosting (future phase): For platform‑hosted helpers, builders will buy hosting credits (a credit_bucket product) that are debited by the platform’s actual infra cost per run (platform_cost_minor). End‑user helper pricing and revenue splits stay separate from hosting credits; receipts and ledgers expose list price, charged price, and platform cost for transparent “you charged X, hosting cost Y, net Z” accounting.
+
 18. Security & Compliance
     Isolation: gVisor/Kata; network default‑deny; only proxies reachable.
 

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"strings"
 )
 
 var (
@@ -163,6 +165,30 @@ func writeError(
 	})
 }
 
+// isDomainAllowed verifies the provided host against the allow_domains list
+// using exact or suffix match. For long-term safety, hosts must be explicitly
+// declared in helper manifests and propagated via Run Token claims.
+func isDomainAllowed(host string, allowDomains []string) bool {
+	if host == "" {
+		return false
+	}
+	host = strings.ToLower(host)
+	for _, allowed := range allowDomains {
+		allowed = strings.ToLower(allowed)
+		if host == allowed {
+			return true
+		}
+		if strings.HasPrefix(host, ".") {
+			// avoid malformed
+			continue
+		}
+		if strings.HasSuffix(host, "."+allowed) {
+			return true
+		}
+	}
+	return false
+}
+
 func main() {
 	prometheus.MustRegister(runsStarted, runsSucceeded, runsFailed, n8nLatencyMs)
 
@@ -222,6 +248,28 @@ func main() {
 		// Ensure the token aligns with the request body
 		if claims.InstallID != req.InstallId || claims.HelperID != req.HelperId || claims.TenantID != ptrOrEmpty(req.TenantId) {
 			writeError(c, http.StatusUnauthorized, "unauthorized", "Run token does not match request payload", false, nil)
+			return
+		}
+
+		if claims.Surface != stringPtr(req.Surface) {
+			writeError(c, http.StatusUnauthorized, "unauthorized", "Run token surface does not match request payload", false, nil)
+			return
+		}
+
+		if claims.Currency != req.Currency {
+			writeError(c, http.StatusBadRequest, "invalid_request", "Currency mismatch with run token", false, nil)
+			return
+		}
+
+		if claims.MaxBudgetMinor > 0 && req.PriceMinor > claims.MaxBudgetMinor {
+			writeError(
+				c,
+				http.StatusForbidden,
+				"budget_exceeded",
+				fmt.Sprintf("Requested price %d exceeds max budget %d", req.PriceMinor, claims.MaxBudgetMinor),
+				false,
+				nil,
+			)
 			return
 		}
 
@@ -359,6 +407,16 @@ func invokeN8n(req api.RunRequest, claims *RunTokenClaims, hostID string) (map[s
 	maxDuration := time.Duration(claims.MaxDurationMs) * time.Millisecond
 	if maxDuration <= 0 {
 		maxDuration = 30 * time.Second
+	}
+
+	parsedWebhook, err := url.Parse(webhookURL)
+	if err != nil || parsedWebhook.Host == "" {
+		return nil, fmt.Errorf("invalid N8N_WEBHOOK_URL: %s", webhookURL)
+	}
+
+	// Enforce domain allow-list from Run Token to prevent arbitrary egress.
+	if len(claims.AllowDomains) > 0 && !isDomainAllowed(parsedWebhook.Hostname(), claims.AllowDomains) {
+		return nil, fmt.Errorf("webhook domain %s not allowed by run token", parsedWebhook.Hostname())
 	}
 
 	// Map API request to n8n payload

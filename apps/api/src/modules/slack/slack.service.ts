@@ -42,6 +42,7 @@ export class SlackService {
   private readonly signingSecret: string;
   private readonly redirectUri: string;
   private readonly stateSecret: string;
+  private readonly enabled: boolean;
 
   constructor(
     private readonly config: ConfigService,
@@ -52,10 +53,37 @@ export class SlackService {
     private readonly installsRepository: InstallsRepository,
     private readonly helpersRepository: HelpersRepository,
   ) {
-    this.clientId = this.config.getOrThrow('SLACK_CLIENT_ID');
-    this.clientSecret = this.config.getOrThrow('SLACK_CLIENT_SECRET');
-    this.signingSecret = this.config.getOrThrow('SLACK_SIGNING_SECRET');
-    this.redirectUri = this.config.getOrThrow('SLACK_REDIRECT_URI');
+    const envEnabled = (this.config.get<string>('SLACK_ENABLED') ?? 'true') !== 'false';
+    const clientId = this.config.get<string>('SLACK_CLIENT_ID');
+    const clientSecret = this.config.get<string>('SLACK_CLIENT_SECRET');
+    const signingSecret = this.config.get<string>('SLACK_SIGNING_SECRET');
+    const redirectUri = this.config.get<string>('SLACK_REDIRECT_URI');
+
+    // Auto-disable if flagged off or required config is missing.
+    if (!envEnabled || !clientId || !clientSecret || !signingSecret || !redirectUri) {
+      this.enabled = false;
+      this.clientId = '';
+      this.clientSecret = '';
+      this.signingSecret = '';
+      this.redirectUri = '';
+      this.stateSecret = '';
+      const missing = [];
+      if (!clientId) missing.push('SLACK_CLIENT_ID');
+      if (!clientSecret) missing.push('SLACK_CLIENT_SECRET');
+      if (!signingSecret) missing.push('SLACK_SIGNING_SECRET');
+      if (!redirectUri) missing.push('SLACK_REDIRECT_URI');
+      this.logger.warn(
+        `Slack integration disabled (${envEnabled ? 'missing config' : 'SLACK_ENABLED=false'}).` +
+          (missing.length ? ` Missing: ${missing.join(', ')}` : ''),
+      );
+      return;
+    }
+
+    this.enabled = true;
+    this.clientId = clientId;
+    this.clientSecret = clientSecret;
+    this.signingSecret = signingSecret;
+    this.redirectUri = redirectUri;
     this.stateSecret = this.config.get('SLACK_STATE_SECRET') || cryptoRandomBytes(32).toString('hex');
   }
 
@@ -67,6 +95,7 @@ export class SlackService {
    * Generate OAuth authorization URL for Slack app installation.
    */
   generateAuthUrl(tenantId: string, userId: string): string {
+    this.assertEnabled();
     const state = this.encodeState({
       tenantId,
       userId,
@@ -100,6 +129,7 @@ export class SlackService {
    * Handle OAuth callback and complete installation.
    */
   async handleOAuthCallback(code: string, state: string): Promise<SlackInstallation> {
+    this.assertEnabled();
     // Verify state
     const stateData = this.decodeState(state);
     if (!stateData || stateData.expiresAt < Date.now()) {
@@ -146,6 +176,7 @@ export class SlackService {
     timestamp: string,
     body: string,
   ): boolean {
+    if (!this.enabled) return false;
     const fiveMinutesAgo = Math.floor(Date.now() / 1000) - 60 * 5;
 
     // Prevent replay attacks
@@ -179,6 +210,7 @@ export class SlackService {
    * Handle a slash command from Slack.
    */
   async handleSlashCommand(command: SlackSlashCommand): Promise<SlackResponsePayload> {
+    this.assertEnabled();
     const installation = await this.installations.findByTeamId(command.team_id);
 
     if (!installation) {
@@ -272,6 +304,7 @@ export class SlackService {
    * Handle interactive payloads (button clicks, modal submissions).
    */
   async handleInteraction(payload: SlackInteractionPayload): Promise<SlackResponsePayload | null> {
+    this.assertEnabled();
     this.logger.debug(`Handling interaction: ${payload.type}`);
 
     const installation = await this.installations.findByTeamId(payload.team.id);
@@ -317,6 +350,7 @@ export class SlackService {
     inputText: string,
     context: SlackRunContext,
   ) {
+    this.assertEnabled();
     if (!installation || !helperInstall) {
       throw new NotFoundException('Installation or helper not found');
     }
@@ -367,6 +401,7 @@ export class SlackService {
       unfurlLinks?: boolean;
     },
   ): Promise<SlackPostMessageResponse> {
+    this.assertEnabled();
     const body: Record<string, unknown> = {
       channel,
       text,
@@ -395,6 +430,7 @@ export class SlackService {
     responseUrl: string,
     payload: SlackResponsePayload,
   ): Promise<void> {
+    this.assertEnabled();
     const response = await fetch(responseUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -661,6 +697,12 @@ export class SlackService {
     return sanitized;
   }
 
+  private assertEnabled() {
+    if (!this.enabled) {
+      throw new UnauthorizedException('Slack integration is disabled');
+    }
+  }
+
   private buildRunningBlocks(runId: string): SlackBlock[] {
     return [
       {
@@ -835,4 +877,3 @@ export class SlackService {
     };
   }
 }
-

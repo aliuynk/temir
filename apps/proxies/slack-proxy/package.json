@@ -10,6 +10,7 @@
   "dependencies": {
     "fastify": "^5.0.0",
     "@fastify/rate-limit": "^10.1.0",
+    "jose": "^5.9.2",
     "undici": "^6.19.8"
   }
 }

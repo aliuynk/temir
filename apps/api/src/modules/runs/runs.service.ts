@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 
 import type { Kysely, Transaction } from 'kysely';
 
+import { InstallPricingSchema, type InstallPricing } from '@ac/schemas';
+
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
 import { LedgerService } from '../ledger/ledger.service';
 import { PolicyService, PolicySurface } from '../policy/policy.service';
@@ -54,6 +56,7 @@ export class RunsService {
     );
 
     const surface = (dto.surface ?? install.surface) as RunSurface;
+    const policySurface = (surface === RunSurface.Console ? 'api' : surface) as PolicySurface;
 
     if (dto.surface && dto.surface !== install.surface) {
       throw new BadRequestException(
@@ -65,14 +68,21 @@ export class RunsService {
     const payloadResaleMinMinor = dto.resale?.minPriceMinor ?? null;
     const resaleMinMinor = payloadResaleMinMinor ?? manifestResaleMinMinor ?? undefined;
 
-    const enforcedMinMinor = this.policy.getEnforcedMinMinor({
-      surface: (surface === RunSurface.Console ? 'api' : surface) as PolicySurface,
+    const installPricing = this.parseInstallPricing(install.install_pricing);
+    const pricingDecision = this.policy.computeRunPricing({
+      surface: policySurface,
+      manifestPricing: helperVersion.manifest.pricing,
       resaleMinMinor,
+      installPricing,
+      trialUsage: {
+        runsUsed: install.trial_runs_used ?? 0,
+        creditsUsedMinor: install.trial_credits_used_minor ?? 0,
+      },
     });
 
-    if (dto.priceMinor < enforcedMinMinor) {
+    if (dto.priceMinor < pricingDecision.chargedPriceMinor) {
       throw new BadRequestException(
-        `Price floor violation: requested ${dto.priceMinor} < enforced minimum ${enforcedMinMinor} minor units`,
+        `Price floor violation: requested ${dto.priceMinor} < enforced price ${pricingDecision.chargedPriceMinor}`,
       );
     }
 
@@ -81,10 +91,18 @@ export class RunsService {
     const inputs = dto.inputs ?? {};
     const now = new Date();
     const policySnapshotBase = {
-      enforcedMinMinor,
+      enforcedMinMinor: pricingDecision.enforcedMinMinor,
       requestedPriceMinor: dto.priceMinor,
       manifestResaleMinMinor,
       payloadResaleMinMinor,
+      pricing: {
+        mode: pricingDecision.mode,
+        chargedPriceMinor: pricingDecision.chargedPriceMinor,
+        listPriceMinor: pricingDecision.listPriceMinor,
+        enforcedMinMinor: pricingDecision.enforcedMinMinor,
+        trialApplied: pricingDecision.trialApplied,
+      },
+      installPricing,
     };
 
     const runToken = await this.runTokens.mintToken({
@@ -95,7 +113,7 @@ export class RunsService {
       tenantId: install.tenant_id,
       surface,
       currency,
-      priceMinor: dto.priceMinor,
+      priceMinor: pricingDecision.chargedPriceMinor,
       manifest: helperVersion.manifest,
       metadata: dto.metadata ?? undefined,
     });
@@ -113,7 +131,7 @@ export class RunsService {
       helperVersion: helperVersion.version,
       surface,
       status: RunStatus.Pending,
-      priceMinor: dto.priceMinor,
+      priceMinor: pricingDecision.chargedPriceMinor,
       currency,
       inputs,
       policySnapshot,
@@ -123,6 +141,16 @@ export class RunsService {
     const run = await this.controlDb
       .transaction()
       .execute(async (tx: Transaction<AppControlDatabase>) => {
+        if (pricingDecision.trialApplied) {
+          await this.installsRepository.incrementTrialUsage(
+            install.install_id,
+            {
+              runs: pricingDecision.trialDeltas.runsDelta,
+              creditsMinor: pricingDecision.trialDeltas.creditsDeltaMinor,
+            },
+            tx,
+          );
+        }
         const created = await this.runsRepository.create(createRecord, tx);
         await this.runsRepository.appendEvent(
           created.runId,
@@ -281,5 +309,17 @@ export class RunsService {
     } catch {
       return null;
     }
+  }
+
+  private parseInstallPricing(raw: unknown): InstallPricing {
+    const parsed = InstallPricingSchema.safeParse(raw ?? {});
+    if (!parsed.success) {
+      this.logger.warn(
+        { err: parsed.error.format() },
+        'Install pricing failed validation; falling back to paid mode',
+      );
+      return { mode: 'paid', currency: 'USD' };
+    }
+    return parsed.data;
   }
 }
