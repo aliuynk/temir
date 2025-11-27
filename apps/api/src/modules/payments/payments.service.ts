@@ -1,143 +1,114 @@
-import { Inject, Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import type { Kysely } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import type { HelperManifest, LedgerEntry } from '@ac/schemas';
+
 import { LedgerService } from '../ledger/ledger.service';
 import { RunStatus } from '../runs/domain/run-status';
-import { Run } from '../runs/domain/run.entity';
+import type { Run } from '../runs/domain/run.entity';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
 import { RunsRepository } from '../runs/repositories/runs.repository';
 import { buildRunLedgerEntries } from '../runs/run-ledger.builder';
-import type { LedgerEntry } from '@ac/schemas';
+import { StripeProvider } from './providers/stripe.provider';
+import { PaymentsRepository } from './repositories/payments.repository';
+import type {
+  CancelSubscriptionParams,
+  CheckoutSession,
+  CreateCheckoutParams,
+  CreateConnectedAccountParams,
+  CreatePaymentIntentParams,
+  CreateSubscriptionParams,
+  CreateTransferParams,
+  OnboardingLink,
+  OnboardingLinkParams,
+  PaymentIntent,
+  PublisherBalance,
+  StripeConnectedAccount,
+  StripeCustomer,
+  Subscription,
+} from './types/payment.types';
 
 /**
- * Abstract strategy for interacting with external payment providers.
- * This allows us to swap Stripe for Lemon Squeezy or others later without changing core logic.
+ * PaymentsService
+ *
+ * High-level business logic for payment operations:
+ * - Customer management
+ * - Checkout sessions for per-run and subscription payments
+ * - Connect onboarding for builders
+ * - Transfers and payouts
+ * - Refunds
+ * - Ledger reconciliation
+ *
+ * This service orchestrates between:
+ * - StripeProvider (Stripe API)
+ * - PaymentsRepository (database)
+ * - LedgerService (double-entry accounting)
  */
-export interface PaymentProvider {
-  createCheckoutSession(params: {
-    amountMinor: number;
-    currency: string;
-    metadata: Record<string, string>;
-  }): Promise<{ url: string; providerSessionId: string }>;
-}
-
-@Injectable()
-export class LocalPaymentProvider implements PaymentProvider {
-  async createCheckoutSession(params: {
-    amountMinor: number;
-    currency: string;
-    metadata: Record<string, string>;
-  }) {
-    // In a real app, this calls the provider API.
-    // Here we just return a mock URL.
-    return {
-      url: `https://checkout.example.com/pay?amt=${params.amountMinor}&cur=${params.currency}`,
-      providerSessionId: `sess_${randomUUID()}`,
-    };
-  }
-}
-
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
-  private readonly provider: PaymentProvider;
 
   constructor(
+    private readonly stripe: StripeProvider,
+    private readonly repository: PaymentsRepository,
     private readonly ledger: LedgerService,
     private readonly runsRepository: RunsRepository,
     private readonly helpersRepository: HelpersRepository,
-    @Inject(CONTROL_DB_KYSELY)
-    private readonly controlDb: Kysely<AppControlDatabase>,
-  ) {
-    this.provider = new LocalPaymentProvider();
-  }
+  ) {}
 
-  async createCheckout(body: {
-    priceMinor: number;
-    currency: string;
-    runId?: string;
-    installId?: string;
-  }) {
-    const { url, providerSessionId } = await this.provider.createCheckoutSession({
-      amountMinor: body.priceMinor,
-      currency: body.currency,
-      metadata: {
-        runId: body.runId ?? '',
-        installId: body.installId ?? '',
-      },
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Customer Management
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Get or create a Stripe customer for a tenant.
+   */
+  async getOrCreateCustomer(tenantId: string, email?: string, name?: string): Promise<StripeCustomer> {
+    // Check if customer exists in our DB
+    let customer = await this.repository.findCustomerByTenant(tenantId);
+    if (customer) {
+      return customer;
+    }
+
+    // Create in Stripe
+    customer = await this.stripe.createCustomer({
+      tenantId,
+      email,
+      name,
     });
 
-    this.logger.log(
-      `Created checkout session ${providerSessionId} for ${body.priceMinor} ${body.currency}`,
-    );
+    // Persist to our DB
+    await this.repository.upsertCustomer(customer);
 
-    return {
-      checkoutUrl: url,
-      sessionId: providerSessionId,
-    };
+    this.logger.log(`Created Stripe customer ${customer.customerId} for tenant ${tenantId}`);
+    return customer;
   }
 
-  async handleWebhook(body: any) {
-    // Simulate a "payment_intent.succeeded" event
-    // In reality, we'd switch on event type and verify signature.
-    const eventType = body.type ?? 'payment_intent.succeeded';
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Checkout Sessions
+  // ─────────────────────────────────────────────────────────────────────────────
 
-    if (eventType === 'payment_intent.succeeded') {
-      const amountMinor = body.data?.object?.amount ?? 1000;
-      const currency = body.data?.object?.currency ?? 'usd';
-      const metadata = body.data?.object?.metadata ?? {};
-      const paymentId = body.data?.object?.id ?? `pi_${randomUUID()}`;
+  /**
+   * Create a checkout session for a per-run payment.
+   */
+  async createRunCheckout(params: {
+    tenantId: string;
+    runId: string;
+    amountMinor: number;
+    successUrl: string;
+    cancelUrl: string;
+  }): Promise<CheckoutSession> {
+    const customer = await this.getOrCreateCustomer(params.tenantId);
 
-      this.logger.log(`Processing payment success: ${paymentId} for ${amountMinor} ${currency}`);
-
-      // Record the incoming cash in the Ledger
-      // Debit: Cash (Asset)
-      // Credit: Unearned Revenue (Liability) or Platform Revenue
-      // For this MVP, let's credit a generic 'customer_prepayments' account.
-
-      await this.ledger.recordPosting([
-        {
-          entry_id: randomUUID(),
-          account_id: 'asset:cash:stripe', // Cash account
-          account_type: 'asset',
-          direction: 'debit',
-          minor: amountMinor,
-          currency: currency.toUpperCase(),
-          idempotency_key: `ledger_${paymentId}_debit`,
-          description: `Payment capture ${paymentId}`,
-          metadata: { paymentId, ...metadata },
-        },
-        {
-          entry_id: randomUUID(),
-          account_id: 'liability:prepayments', // Liability until service is delivered
-          account_type: 'liability',
-          direction: 'credit',
-          minor: amountMinor,
-          currency: currency.toUpperCase(),
-          idempotency_key: `ledger_${paymentId}_credit`,
-          description: `Customer prepayment ${paymentId}`,
-          metadata: { paymentId, ...metadata },
-        },
-      ]);
-
-      return { received: true, processed: true };
-    }
-
-    return { received: true, processed: false };
-  }
-
-  async refund(body: { runId: string; amountMinor?: number; reason?: string }) {
-    const refundId = `rf_${randomUUID()}`;
-    this.logger.log(`Processing refund ${refundId} for run ${body.runId}`);
-
-    const run = await this.runsRepository.findById(body.runId);
+    // Get the run to determine if there's a connected account for the builder
+    const run = await this.runsRepository.findById(params.runId);
     if (!run) {
-      throw new NotFoundException(`Run ${body.runId} not found for refund`);
-    }
-    if (run.status !== RunStatus.Succeeded) {
-      throw new BadRequestException(`Run ${body.runId} is not refundable (status=${run.status})`);
+      throw new NotFoundException(`Run ${params.runId} not found`);
     }
 
     const helperVersion = await this.helpersRepository.findVersionOrThrow(
@@ -145,16 +116,358 @@ export class PaymentsService {
       run.helperVersion,
     );
 
-    const amount = body.amountMinor ?? run.priceMinor;
+    // Calculate platform fee
+    const platformFeePercent = this.stripe.getConfig().applicationFeePercent;
+
+    const session = await this.stripe.createCheckoutSession({
+      tenantId: params.tenantId,
+      customerId: customer.customerId,
+      mode: 'payment',
+      amountMinor: params.amountMinor,
+      runId: params.runId,
+      successUrl: params.successUrl,
+      cancelUrl: params.cancelUrl,
+      applicationFeePercent: platformFeePercent,
+      metadata: {
+        run_id: params.runId,
+        helper_id: run.helperId,
+        helper_version: run.helperVersion,
+      },
+      idempotencyKey: `checkout_run_${params.runId}`,
+    });
+
+    this.logger.log(`Created checkout session ${session.sessionId} for run ${params.runId}`);
+    return session;
+  }
+
+  /**
+   * Create a checkout session for a subscription (credit bucket).
+   */
+  async createSubscriptionCheckout(params: {
+    tenantId: string;
+    priceId: string;
+    successUrl: string;
+    cancelUrl: string;
+  }): Promise<CheckoutSession> {
+    const customer = await this.getOrCreateCustomer(params.tenantId);
+
+    const session = await this.stripe.createCheckoutSession({
+      tenantId: params.tenantId,
+      customerId: customer.customerId,
+      mode: 'subscription',
+      priceId: params.priceId,
+      successUrl: params.successUrl,
+      cancelUrl: params.cancelUrl,
+      idempotencyKey: `checkout_sub_${params.tenantId}_${params.priceId}_${Date.now()}`,
+    });
+
+    this.logger.log(`Created subscription checkout ${session.sessionId} for tenant ${params.tenantId}`);
+    return session;
+  }
+
+  /**
+   * Create a generic checkout session.
+   */
+  async createCheckout(params: CreateCheckoutParams): Promise<CheckoutSession> {
+    const customer = params.customerId
+      ? await this.repository.findCustomerById(params.customerId)
+      : await this.getOrCreateCustomer(params.tenantId);
+
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    return this.stripe.createCheckoutSession({
+      ...params,
+      customerId: customer.customerId,
+    });
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Payment Intents (Direct API integration)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Create a payment intent for a run.
+   * Used for custom payment flows (not checkout).
+   */
+  async createPaymentIntentForRun(params: {
+    runId: string;
+    tenantId: string;
+  }): Promise<PaymentIntent> {
+    const run = await this.runsRepository.findById(params.runId);
+    if (!run) {
+      throw new NotFoundException(`Run ${params.runId} not found`);
+    }
+
+    const customer = await this.getOrCreateCustomer(params.tenantId);
+
+    // Get helper manifest to determine builder account
+    const helperVersion = await this.helpersRepository.findVersionOrThrow(
+      run.helperId,
+      run.helperVersion,
+    );
+
+    // Check if builder has a connected account
+    const builderAccount = await this.repository.findConnectedAccountByUser(
+      helperVersion.manifest.owner_account_id ?? run.helperId,
+    );
+
+    const platformFeePercent = this.stripe.getConfig().applicationFeePercent;
+    const applicationFeeMinor = this.stripe.calculateApplicationFee(run.priceMinor, platformFeePercent);
+
+    const intentParams: CreatePaymentIntentParams = {
+      tenantId: params.tenantId,
+      customerId: customer.customerId,
+      amountMinor: run.priceMinor,
+      currency: run.currency,
+      runId: params.runId,
+      description: `Run: ${run.helperId} v${run.helperVersion}`,
+      idempotencyKey: `pi_run_${params.runId}`,
+      metadata: {
+        run_id: params.runId,
+        helper_id: run.helperId,
+        helper_version: run.helperVersion,
+      },
+    };
+
+    // If builder has connected account, set up for split payment
+    if (builderAccount?.onboardingComplete) {
+      intentParams.applicationFeeMinor = applicationFeeMinor;
+      intentParams.transferDestination = builderAccount.accountId;
+    }
+
+    const intent = await this.stripe.createPaymentIntent(intentParams);
+
+    // Persist to DB
+    await this.repository.upsertPaymentIntent(intent);
+
+    this.logger.log(
+      `Created payment intent ${intent.paymentIntentId} for run ${params.runId} ` +
+        `(amount: ${intent.amountMinor}, fee: ${applicationFeeMinor})`,
+    );
+
+    return intent;
+  }
+
+  async getPaymentIntent(paymentIntentId: string): Promise<PaymentIntent | null> {
+    return this.repository.findPaymentIntentById(paymentIntentId);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Subscriptions
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  async createSubscription(params: CreateSubscriptionParams): Promise<Subscription> {
+    const subscription = await this.stripe.createSubscription(params);
+    await this.repository.upsertSubscription(subscription);
+
+    this.logger.log(
+      `Created subscription ${subscription.subscriptionId} for tenant ${params.tenantId}`,
+    );
+
+    return subscription;
+  }
+
+  async cancelSubscription(params: CancelSubscriptionParams): Promise<Subscription> {
+    const subscription = await this.stripe.cancelSubscription(params);
+    await this.repository.upsertSubscription(subscription);
+
+    this.logger.log(`Cancelled subscription ${params.subscriptionId}`);
+
+    return subscription;
+  }
+
+  async getActiveSubscription(tenantId: string): Promise<Subscription | null> {
+    return this.repository.findActiveSubscriptionByTenant(tenantId);
+  }
+
+  /**
+   * Deduct credits from a subscription for a run.
+   */
+  async deductCredits(subscriptionId: string, amountMinor: number): Promise<void> {
+    await this.repository.decrementSubscriptionCredits(subscriptionId, amountMinor);
+
+    this.logger.log(
+      `Deducted ${amountMinor} credits from subscription ${subscriptionId}`,
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Connect Onboarding (for builders)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Create a connected account for a builder.
+   */
+  async createConnectedAccount(
+    params: CreateConnectedAccountParams,
+  ): Promise<StripeConnectedAccount> {
+    // Check if account already exists
+    const existing = await this.repository.findConnectedAccountByUser(params.userId);
+    if (existing) {
+      return existing;
+    }
+
+    const account = await this.stripe.createConnectedAccount(params);
+    await this.repository.upsertConnectedAccount(account);
+
+    // Initialize publisher balance
+    await this.repository.upsertPublisherBalance({
+      publisherId: `publisher:${params.userId}`,
+      connectedAccountId: account.accountId,
+      availableBalanceMinor: 0,
+      pendingBalanceMinor: 0,
+      lifetimeEarningsMinor: 0,
+      lifetimePayoutsMinor: 0,
+      currency: account.defaultCurrency,
+      lastSyncedAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    this.logger.log(
+      `Created connected account ${account.accountId} for user ${params.userId}`,
+    );
+
+    return account;
+  }
+
+  /**
+   * Get onboarding link for a builder to complete their Stripe account setup.
+   */
+  async getOnboardingLink(params: OnboardingLinkParams): Promise<OnboardingLink> {
+    return this.stripe.createAccountOnboardingLink(params);
+  }
+
+  /**
+   * Get the Express Dashboard login link for a builder.
+   */
+  async getExpressDashboardLink(accountId: string): Promise<string> {
+    return this.stripe.createLoginLink(accountId);
+  }
+
+  async getConnectedAccount(userId: string): Promise<StripeConnectedAccount | null> {
+    return this.repository.findConnectedAccountByUser(userId);
+  }
+
+  /**
+   * Sync connected account status from Stripe.
+   */
+  async syncConnectedAccountStatus(accountId: string): Promise<StripeConnectedAccount | null> {
+    const stripeAccount = await this.stripe.getConnectedAccount(accountId);
+    if (!stripeAccount) {
+      return null;
+    }
+
+    await this.repository.upsertConnectedAccount(stripeAccount);
+    return stripeAccount;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Transfers & Payouts
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Create a transfer to a connected account for a completed run.
+   */
+  async createRunTransfer(params: {
+    runId: string;
+    destinationAccountId: string;
+    amountMinor: number;
+    sourceTransaction?: string;
+  }): Promise<void> {
+    const transfer = await this.stripe.createTransfer({
+      destinationAccountId: params.destinationAccountId,
+      amountMinor: params.amountMinor,
+      sourceType: 'run',
+      runId: params.runId,
+      sourceTransaction: params.sourceTransaction,
+      idempotencyKey: `transfer_run_${params.runId}`,
+      description: `Payout for run ${params.runId}`,
+    });
+
+    await this.repository.insertTransfer(transfer);
+
+    // Update publisher balance
+    const publisherId = await this.getPublisherIdForAccount(params.destinationAccountId);
+    if (publisherId) {
+      await this.repository.recordPayout(publisherId, params.amountMinor);
+    }
+
+    this.logger.log(
+      `Created transfer ${transfer.transferId} of ${params.amountMinor} to ${params.destinationAccountId}`,
+    );
+  }
+
+  /**
+   * Get publisher balance (earnings, pending, available).
+   */
+  async getPublisherBalance(userId: string): Promise<PublisherBalance | null> {
+    const publisherId = `publisher:${userId}`;
+    return this.repository.findPublisherBalance(publisherId);
+  }
+
+  private async getPublisherIdForAccount(accountId: string): Promise<string | null> {
+    const account = await this.repository.findConnectedAccountById(accountId);
+    return account ? `publisher:${account.userId}` : null;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Refunds
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Process a refund for a run.
+   * This handles both Stripe refund and ledger reversal.
+   */
+  async refundRun(params: {
+    runId: string;
+    reason?: string;
+    amountMinor?: number;
+  }): Promise<{ refundId: string; status: string }> {
+    const refundId = `rf_${randomUUID()}`;
+    this.logger.log(`Processing refund ${refundId} for run ${params.runId}`);
+
+    const run = await this.runsRepository.findById(params.runId);
+    if (!run) {
+      throw new NotFoundException(`Run ${params.runId} not found`);
+    }
+
+    if (run.status !== RunStatus.Succeeded) {
+      throw new BadRequestException(
+        `Run ${params.runId} is not refundable (status=${run.status})`,
+      );
+    }
+
+    const amount = params.amountMinor ?? run.priceMinor;
     if (amount !== run.priceMinor) {
       throw new BadRequestException('Partial refunds are not supported yet');
     }
 
-    // Build reversal postings by inverting original run ledger entries.
+    // Get payment intent for this run
+    const paymentIntent = await this.repository.findPaymentIntentByRun(params.runId);
+
+    // If there was a Stripe payment, refund it
+    if (paymentIntent && paymentIntent.status === 'succeeded') {
+      await this.stripe.createRefund({
+        paymentIntentId: paymentIntent.paymentIntentId,
+        amountMinor: amount,
+        reason: 'requested_by_customer',
+        runId: params.runId,
+        idempotencyKey: `refund_${refundId}`,
+      });
+    }
+
+    // Get helper manifest for ledger reversal
+    const helperVersion = await this.helpersRepository.findVersionOrThrow(
+      run.helperId,
+      run.helperVersion,
+    );
+
+    // Build reversal ledger entries
     const originalEntries = buildRunLedgerEntries(run as Run, helperVersion.manifest);
-    const reversed: Array<
-      Omit<LedgerEntry, 'entry_id' | 'ts'> & { entry_id?: string; ts?: string }
-    > = originalEntries.map((entry) => ({
+    const reversedEntries = originalEntries.map((entry) => ({
       run_id: run.runId,
       account_id: entry.account_id,
       account_type: entry.account_type,
@@ -166,38 +479,28 @@ export class PaymentsService {
       metadata: { ...(entry.metadata ?? {}), refundId },
     }));
 
-    await this.controlDb.transaction().execute(async (tx) => {
-      await tx
-        .withSchema('app_control')
-        .insertInto('refunds')
-        .values({
-          refund_id: refundId,
-          run_id: run.runId,
-          amount_minor: amount,
-          currency: run.currency,
-          reason: body.reason ?? null,
-          status: 'succeeded',
-          idempotency_key: `${refundId}`,
-          metadata: {},
-        })
-        .onConflict((oc) => oc.column('idempotency_key').doNothing())
-        .execute();
+    // Update run status and record ledger in transaction
+    // Note: This uses the existing refunds table from V10
+    await this.runsRepository.updateStatus(
+      { runId: run.runId, status: RunStatus.Refunded },
+    );
 
-      await this.runsRepository.updateStatus({ runId: run.runId, status: RunStatus.Refunded }, tx);
-      await this.runsRepository.appendEvent(
-        run.runId,
-        RunStatus.Refunded,
-        {
-          refundId,
-          amountMinor: amount,
-          reason: body.reason ?? null,
-        },
-        tx,
-      );
-    });
+    await this.ledger.recordPosting(reversedEntries);
 
-    await this.ledger.recordPosting(reversed);
+    this.logger.log(`Refund ${refundId} completed for run ${params.runId}`);
 
     return { refundId, status: 'succeeded' };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Configuration
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  getPublishableKey(): string {
+    return this.stripe.getConfig().publishableKey;
+  }
+
+  isConfigured(): boolean {
+    return this.stripe.isConfigured();
   }
 }

@@ -3,9 +3,9 @@ import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 import { RUNS_TASK_QUEUE } from '@ac/temporal-contracts';
 
 import * as activities from './activities';
+import { temporalLogger } from './observability/logger';
 import { shutdownObservability, startObservability } from './observability/otel';
 import { shutdownSentry, startSentry } from './observability/sentry';
-import { temporalLogger } from './observability/logger';
 
 async function run() {
   await startSentry();

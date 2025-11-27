@@ -120,7 +120,298 @@ The web app does not call `fetch` directly for backend APIs. Instead it uses a s
 
 Feature modules in `apps/web` (Console, Hosted, Embed, future Marketplace) should import from `@ac/api-client` (via thin feature-specific wrappers) instead of issuing their own `fetch` calls. This keeps the web surfaces contract-driven and reduces drift as the API evolves.
 
-## 3. Development Tooling
+## 5. State Management (Zustand)
+
+The application uses **Zustand** for lightweight, TypeScript-first client-side state management. Zustand was chosen over Redux/Context for its minimal boilerplate, excellent TypeScript support, and built-in persistence middleware.
+
+### Store Architecture
+
+```
+apps/web/src/stores/
+├── index.ts           # Re-exports all stores
+├── auth-store.ts      # Authentication & tenant context
+├── ui-store.ts        # UI state (sidebar, command menu)
+└── run-store.ts       # Active runs & SSE event state
+```
+
+### Stores
+
+| Store          | Purpose                              | Persistence     |
+| -------------- | ------------------------------------ | --------------- |
+| `useAuthStore` | Current tenant, user role            | ✅ localStorage |
+| `useUiStore`   | Sidebar collapsed, command menu open | ❌ Session only |
+| `useRunStore`  | Active runs, SSE events by runId     | ❌ Session only |
+
+### `useAuthStore`
+
+Manages tenant context and user authentication state:
+
+```typescript
+interface AuthState {
+  currentTenant: TenantInfo | null;
+  setCurrentTenant: (tenant: TenantInfo | null) => void;
+}
+
+// Usage
+const { currentTenant, setCurrentTenant } = useAuthStore();
+```
+
+Persisted to `localStorage` via Zustand's `persist` middleware so tenant selection survives page refresh.
+
+### `useUiStore`
+
+Manages ephemeral UI state:
+
+```typescript
+interface UiState {
+  isSidebarOpen: boolean;
+  isCommandMenuOpen: boolean;
+  toggleSidebar: () => void;
+  setSidebarOpen: (isOpen: boolean) => void;
+  toggleCommandMenu: () => void;
+  setCommandMenuOpen: (isOpen: boolean) => void;
+}
+
+// Usage
+const { isSidebarOpen, toggleSidebar, isCommandMenuOpen } = useUiStore();
+```
+
+### `useRunStore`
+
+Manages active run state and SSE events:
+
+```typescript
+interface RunState {
+  activeRuns: Record<string, { run: RunResponse; events: RunEvent[] }>;
+  addRun: (runId: string, run: RunResponse) => void;
+  updateRun: (runId: string, run: RunResponse) => void;
+  addRunEvent: (runId: string, event: RunEvent) => void;
+  removeRun: (runId: string) => void;
+}
+
+// Usage with SSE hook
+const { activeRuns, addRunEvent } = useRunStore();
+useRunSse(runId, (event) => addRunEvent(runId, event));
+```
+
+### Best Practices
+
+1. **Selector Functions**: Use selectors to avoid unnecessary re-renders:
+
+   ```typescript
+   const isSidebarOpen = useUiStore((state) => state.isSidebarOpen);
+   ```
+
+2. **Actions in Store**: Keep state mutations inside the store, not in components.
+
+3. **Derived State**: Compute derived values in selectors, not in store state.
+
+---
+
+## 6. Application Providers
+
+All global providers are centralized in `src/components/providers.tsx` to ensure consistent initialization order and avoid prop drilling.
+
+### Provider Hierarchy
+
+```tsx
+<ErrorBoundary>
+  <ClerkProvider>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+      <QueryClientProvider client={queryClient}>
+        <CommandMenuProvider>
+          {children}
+          <Toaster />
+        </CommandMenuProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
+  </ClerkProvider>
+</ErrorBoundary>
+```
+
+### Provider Responsibilities
+
+| Provider              | Package                 | Purpose                                          |
+| --------------------- | ----------------------- | ------------------------------------------------ |
+| `ErrorBoundary`       | Local                   | Catches unhandled React errors with fallback UI  |
+| `ClerkProvider`       | `@clerk/nextjs`         | Authentication context, session management       |
+| `ThemeProvider`       | `next-themes`           | Light/dark mode with system preference detection |
+| `QueryClientProvider` | `@tanstack/react-query` | Server state caching, background refetching      |
+| `CommandMenuProvider` | Local                   | ⌘K command palette state                         |
+| `Toaster`             | `sonner`                | Toast notification rendering                     |
+
+### Usage
+
+The `Providers` component wraps the entire application in `app/layout.tsx`:
+
+```tsx
+// app/layout.tsx
+import { Providers } from '@/components/providers';
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}
+```
+
+---
+
+## 7. Error Handling
+
+### Global Error Boundary
+
+Located at `src/components/error-boundary.tsx`, the global error boundary:
+
+- Catches unhandled React errors anywhere in the component tree
+- Displays a user-friendly fallback UI with reload option
+- Logs errors to console (Sentry integration planned)
+- Prevents full-page crashes
+
+```tsx
+class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('Uncaught error:', error, errorInfo);
+    this.props.onError?.(error, errorInfo);
+    // TODO: Log to Sentry
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback || <DefaultErrorFallback error={this.state.error} />;
+    }
+    return this.props.children;
+  }
+}
+```
+
+### Feature Error Boundary
+
+For isolated error handling within features, use `FeatureErrorBoundary`:
+
+```tsx
+import { FeatureErrorBoundary } from '@/components/error-boundary';
+
+<FeatureErrorBoundary featureName="Runs List">
+  <RunsTable />
+</FeatureErrorBoundary>;
+```
+
+This shows a feature-specific error message without crashing the entire page.
+
+### Error Handling Strategy
+
+| Layer   | Handler                      | Fallback                    |
+| ------- | ---------------------------- | --------------------------- |
+| Global  | `ErrorBoundary` in Providers | Full-page error with reload |
+| Feature | `FeatureErrorBoundary`       | Inline error with retry     |
+| API     | `react-query` error state    | Toast notification          |
+| Form    | `react-hook-form`            | Field-level error messages  |
+
+---
+
+## 8. Console Layout & Shell
+
+The Console uses a shell layout providing consistent navigation and structure across all authenticated pages.
+
+### Layout Structure
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Sidebar (collapsible)  │  Header                            │
+│ ┌───────────────────┐  │  ┌─────────────────────────────────┐
+│ │ Logo              │  │  │ Breadcrumb                      │
+│ │                   │  │  └─────────────────────────────────┘
+│ │ Navigation        │  │  ┌─────────────────────────────────┐
+│ │ - Dashboard       │  │  │                                 │
+│ │ - Helpers         │  │  │  PageShell                      │
+│ │ - Runs            │  │  │    └── Page Content             │
+│ │ - Receipts        │  │  │                                 │
+│ │ - Settings        │  │  │                                 │
+│ │                   │  │  │                                 │
+│ │ Footer            │  │  │                                 │
+│ └───────────────────┘  │  └─────────────────────────────────┘
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Components
+
+| Component       | Location                                    | Purpose                      |
+| --------------- | ------------------------------------------- | ---------------------------- |
+| `ConsoleLayout` | `src/components/console/console-layout.tsx` | Shell wrapper with sidebar   |
+| `Sidebar`       | `@ac/ui`                                    | Collapsible navigation panel |
+| `SidebarNav`    | `@ac/ui`                                    | Navigation links with icons  |
+| `Breadcrumb`    | `@ac/ui`                                    | Route-based breadcrumb trail |
+| `PageShell`     | `@ac/ui`                                    | Consistent content padding   |
+| `CommandMenu`   | `@ac/ui`                                    | ⌘K quick navigation          |
+
+### Console Navigation Items
+
+```typescript
+const consoleNavItems = [
+  { href: '/console', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/console/helpers', label: 'Helpers', icon: Bot },
+  { href: '/console/runs', label: 'Runs', icon: Play },
+  { href: '/console/receipts', label: 'Receipts', icon: Receipt },
+  { href: '/console/billing', label: 'Billing', icon: CreditCard },
+  { href: '/console/settings', label: 'Settings', icon: Settings },
+];
+```
+
+### Command Menu (⌘K)
+
+The command palette provides quick navigation and actions:
+
+- **Navigation**: Jump to any console page
+- **Actions**: Create helper, start run, view receipts
+- **Search**: Find helpers, runs, receipts by ID
+
+Keyboard shortcut: `⌘K` (Mac) / `Ctrl+K` (Windows/Linux)
+
+---
+
+## 9. Console Pages
+
+### Dashboard (`/console`)
+
+Overview page with key metrics and recent activity:
+
+- **Stats Cards**: Total revenue, active helpers, runs today, success rate
+- **Recent Runs**: Last 5 runs with status badges
+- **Quick Actions**: Create helper, view all runs
+
+### Runs List (`/console/runs`)
+
+Paginated data table of all runs:
+
+- **Columns**: Run ID, Helper, Status, Cost, Date
+- **Features**: Sorting, filtering, search, pagination
+- **Actions**: View details, re-run, export
+
+### Run Details (`/console/runs/[runId]`)
+
+Detailed view of a single run:
+
+- **Status**: Current status with timeline
+- **Inputs/Outputs**: Collapsible JSON viewers
+- **Events**: SSE event timeline
+- **Receipt**: Link to receipt viewer
+
+### Receipts (`/console/receipts`)
+
+List of all receipts with download options.
+
+---
+
+## 10. Development Tooling
 
 ### Storybook (`packages/ui`)
 
@@ -132,3 +423,26 @@ We use **Storybook** for developing and documenting shared UI components in isol
 - **Purpose**: Develop, test, and document UI components without running the full Next.js application
 
 See `packages/ui/README.md` and `docs/local-development.md` for detailed Storybook usage.
+
+---
+
+## 11. Design System Integration
+
+The web application consumes the `@ac/ui` design system package. See [design-system.md](./design-system.md) for complete component documentation.
+
+### Key Integration Points
+
+1. **Global Styles**: `app/globals.css` imports design tokens from `@ac/ui`
+2. **Tailwind Config**: Extends `@ac/ui/tailwind.config.ts`
+3. **Component Imports**: All UI components from `@ac/ui`
+4. **Theme Provider**: Uses `ThemeProvider` from `@ac/ui`
+
+### Import Pattern
+
+```tsx
+// ✅ Correct: Import from @ac/ui
+import { Button, Card, DataTable, toast } from '@ac/ui';
+
+// ❌ Avoid: Creating local UI components
+import { Button } from '@/components/ui/button';
+```

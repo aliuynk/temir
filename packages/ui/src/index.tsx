@@ -1,17 +1,108 @@
-export * from './components/filter-group';
-export * from './components/mode-toggle';
-export * from './components/theme-provider';
-export * from './components/theme-switcher';
-export * from './components/ui/button';
+/**
+ * Agent Commons Design System
+ * 
+ * A production-grade component library built on Radix UI primitives
+ * with Tailwind CSS styling.
+ * 
+ * @packageDocumentation
+ */
+
+// ============================================================================
+// UTILITIES
+// ============================================================================
 export * from './utils';
 
-// Core UI Components
-export * from './components/ui/badge';
+// ============================================================================
+// THEME
+// ============================================================================
+export * from './components/theme-provider';
+export * from './components/mode-toggle';
+export * from './components/theme-switcher';
+
+// ============================================================================
+// PRIMITIVES - Core Radix-based components
+// ============================================================================
+
+// Dialog/Modal
+export * from './components/ui/dialog';
+
+// Dropdown Menu
+export * from './components/ui/dropdown-menu';
+
+// Popover
+export * from './components/ui/popover';
+
+// Tooltip
+export * from './components/ui/tooltip';
+
+// Select
+export * from './components/ui/select';
+
+// Checkbox
+export * from './components/ui/checkbox';
+
+// Switch
+export * from './components/ui/switch';
+
+// Radio Group
+export * from './components/ui/radio-group';
+
+// Accordion
+export * from './components/ui/accordion';
+
+// Collapsible
+export * from './components/ui/collapsible';
+
+// Scroll Area
+export * from './components/ui/scroll-area';
+
+// Sheet (Drawer)
+export * from './components/ui/sheet';
+
+// ============================================================================
+// FORM COMPONENTS
+// ============================================================================
 export * from './components/ui/button';
-export * from './components/ui/card';
 export * from './components/ui/input';
 export * from './components/ui/label';
-export * from './components/ui/separator';
+export * from './components/ui/textarea';
+export * from './components/ui/form';
+
+// ============================================================================
+// DATA DISPLAY
+// ============================================================================
+export * from './components/ui/badge';
+export * from './components/ui/card';
 export * from './components/ui/table';
 export * from './components/ui/tabs';
+export * from './components/ui/separator';
+export * from './components/ui/avatar';
+export * from './components/ui/data-table';
+export * from './components/ui/progress';
+export * from './components/ui/status-badge';
 
+// ============================================================================
+// FEEDBACK
+// ============================================================================
+export * from './components/ui/alert';
+export * from './components/ui/skeleton';
+export * from './components/ui/spinner';
+export * from './components/ui/sonner';
+export * from './components/ui/empty-state';
+
+// ============================================================================
+// NAVIGATION
+// ============================================================================
+export * from './components/ui/breadcrumb';
+export * from './components/ui/sidebar';
+export * from './components/ui/command';
+
+// ============================================================================
+// LAYOUT
+// ============================================================================
+export * from './components/ui/page';
+
+// ============================================================================
+// LEGACY/UTILITIES (to be deprecated)
+// ============================================================================
+export * from './components/filter-group';

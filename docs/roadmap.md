@@ -2,27 +2,52 @@
 
 Status: Active
 Owner: Platform
+Last Updated: November 2025
 
 This document captures the current platform roadmap derived from the product spec and codebase state. It is deliberately high‑level and focused on significant capabilities rather than individual tickets.
 
+---
+
+## Completed ✅
+
+| Item                         | Status  | Reference                                                                                |
+| ---------------------------- | ------- | ---------------------------------------------------------------------------------------- |
+| Tenant Isolation & RBAC      | ✅ Done | [implementation-status.md](./implementation-status.md#1-tenant-isolation--multi-tenancy) |
+| Slack Surface Integration    | ✅ Done | [slack-integration.md](./slack-integration.md)                                           |
+| SSE for Run Events           | ✅ Done | [sse-run-events.md](./sse-run-events.md)                                                 |
+| Redis Pub/Sub Scaling        | ✅ Done | [sse-run-events.md](./sse-run-events.md#horizontal-scaling-redis-pubsub)                 |
+| File Upload Pipeline         | ✅ Done | [file-uploads.md](./file-uploads.md)                                                     |
+| Temporal Workflow Hardening  | ✅ Done | Retry policies, heartbeats, cancellation                                                 |
+| CI/CD Pipeline               | ✅ Done | `.github/workflows/ci.yml`, `deploy.yml`                                                 |
+| Terraform Infrastructure     | ✅ Done | `infra/terraform/`                                                                       |
+| Policy & Ledger Unit Tests   | ✅ Done | `policy.service.spec.ts`, `run-ledger.builder.spec.ts`                                   |
+| Stripe Payment Integration   | ✅ Done | [payments.md](./payments.md)                                                             |
+| **Web UI Design System**     | ✅ Done | [design-system.md](./design-system.md) — 36 production components                        |
+| **Zustand State Management** | ✅ Done | [web-architecture.md](./web-architecture.md#5-state-management-zustand)                  |
+| **App Infrastructure**       | ✅ Done | Providers, Error Boundaries, Console Layout                                              |
+| **Console Core Pages**       | ✅ Done | Dashboard, Runs list with DataTable                                                      |
+
+---
+
 ## 1. Control Plane & Catalog
 
-- Extend catalog APIs beyond basic list/detail to support search, filtering, and ranking by quality score, refunds, and usage.
-- Implement identity and RBAC for tenants, builders, and host operators; persist organization‑level policies instead of relying on env/config only.
-- Build install flows for priority surfaces (Console, Slack, API, Notion) including budgets, secrets, and policy constraints; add Notion/Hosted/Embed later as Phase‑2 surfaces.
+- ✅ Implement identity and RBAC for tenants, builders, and host operators
+- 🔄 Extend catalog APIs beyond basic list/detail to support search, filtering, and ranking by quality score, refunds, and usage.
+- 🔄 Build install flows for priority surfaces (Console, Slack, API, Notion) including budgets, secrets, and policy constraints; add Notion/Hosted/Embed later as Phase‑2 surfaces.
 
-## 2. Run Orchestration & Surfaces (Near‑Term Focus)
+## 2. Run Orchestration & Surfaces
 
-- Harden Console Runner as the primary builder surface: reliable runs, rich events/receipts, and usable run history.
-- Complete Slack integration as the first external surface, reusing the same run/receipt/ledger pipeline as Console.
-- Implement cancellation and refund flows in the run lifecycle, including status transitions and UI affordances in Console and Slack.
-- Add streaming updates for runs (SSE/WebSocket) to complement the current polling model used by the web run engine.
+- ✅ Complete Slack integration as the first external surface
+- ✅ Add streaming updates for runs (SSE) with Redis scaling
+- ✅ Harden Temporal workflows with retry policies and heartbeats
+- 🔄 Harden Console Runner as the primary builder surface: reliable runs, rich events/receipts, and usable run history.
+- 🔄 Implement cancellation and refund flows in the run lifecycle, including status transitions and UI affordances in Console and Slack.
 
 ## 3. Receipts, Ledger, and Payments
 
 - Finish the receipt pipeline end‑to‑end: signed JSON receipts, durable storage, PDF rendering, and robust retrieval APIs.
 - Extend ledger postings to cover platform take, royalties per part/helper, and payout scheduling with idempotent reversals.
-- Integrate a payments provider (e.g., Stripe) for checkout, webhooks, and reconciliation against ledger entries and receipts.
+- ✅ Integrate Stripe for checkout, webhooks, Connect (builder payouts), and reconciliation against ledger entries and receipts. See [payments.md](./payments.md).
 
 ## 4. Hosted Apps, Embed, and Resale (Phase 2 / Long‑Term)
 

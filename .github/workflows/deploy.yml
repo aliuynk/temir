@@ -1,0 +1,246 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
+  EKS_CLUSTER_NAME: ac-cluster
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Determine Environment
+  # ─────────────────────────────────────────────────────────────────────────────
+  setup:
+    name: Setup
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.env.outputs.environment }}
+      image_tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Determine environment
+        id: env
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+          else
+            echo "environment=staging" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Generate image tag
+        id: tag
+        run: |
+          echo "tag=${{ github.sha }}" >> $GITHUB_OUTPUT
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Run Migrations
+  # ─────────────────────────────────────────────────────────────────────────────
+  migrate:
+    name: Run Migrations
+    runs-on: ubuntu-latest
+    needs: [setup]
+    environment: ${{ needs.setup.outputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java (for Flyway)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Install Flyway
+        run: |
+          wget -qO- https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline/10.10.0/flyway-commandline-10.10.0-linux-x64.tar.gz | tar xz
+          sudo mv flyway-10.10.0 /opt/flyway
+          sudo ln -s /opt/flyway/flyway /usr/local/bin/flyway
+
+      - name: Run control migrations
+        run: |
+          flyway -url="${{ secrets.CONTROL_DB_URL }}" \
+            -user="${{ secrets.DB_USER }}" \
+            -password="${{ secrets.DB_PASSWORD }}" \
+            -locations="filesystem:db/migrations" \
+            -schemas=app_control \
+            -baselineOnMigrate=true \
+            migrate
+
+      - name: Run ledger migrations
+        run: |
+          flyway -url="${{ secrets.LEDGER_DB_URL }}" \
+            -user="${{ secrets.DB_USER }}" \
+            -password="${{ secrets.DB_PASSWORD }}" \
+            -locations="filesystem:db/migrations" \
+            -schemas=app_ledger \
+            -baselineOnMigrate=true \
+            migrate
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Build & Push Images
+  # ─────────────────────────────────────────────────────────────────────────────
+  build-images:
+    name: Build Images
+    runs-on: ubuntu-latest
+    needs: [setup]
+    strategy:
+      matrix:
+        include:
+          - service: api
+            dockerfile: Dockerfile.api
+          - service: temporal-worker
+            dockerfile: Dockerfile.api
+            build_args: --build-arg SERVICE=temporal-worker
+          - service: host-agent
+            dockerfile: Dockerfile.host-agent
+          - service: slack-proxy
+            dockerfile: Dockerfile.slack-proxy
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ${{ env.ECR_REGISTRY }}/ac-${{ matrix.service }}:${{ needs.setup.outputs.image_tag }}
+            ${{ env.ECR_REGISTRY }}/ac-${{ matrix.service }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Deploy to Kubernetes
+  # ─────────────────────────────────────────────────────────────────────────────
+  deploy:
+    name: Deploy to ${{ needs.setup.outputs.environment }}
+    runs-on: ubuntu-latest
+    needs: [setup, migrate, build-images]
+    environment: ${{ needs.setup.outputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Update kubeconfig
+        run: |
+          aws eks update-kubeconfig --name ${{ env.EKS_CLUSTER_NAME }} --region ${{ env.AWS_REGION }}
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: '3.14.0'
+
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install ac-platform ./infra/helm \
+            --namespace ac-${{ needs.setup.outputs.environment }} \
+            --create-namespace \
+            --set image.tag=${{ needs.setup.outputs.image_tag }} \
+            --set environment=${{ needs.setup.outputs.environment }} \
+            --set-string "api.secrets.controlDbUrl=${{ secrets.CONTROL_DB_URL }}" \
+            --set-string "api.secrets.ledgerDbUrl=${{ secrets.LEDGER_DB_URL }}" \
+            --set-string "api.secrets.clerkSecretKey=${{ secrets.CLERK_SECRET_KEY }}" \
+            --set-string "api.secrets.internalApiToken=${{ secrets.INTERNAL_API_TOKEN }}" \
+            --wait \
+            --timeout 10m
+
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/ac-api -n ac-${{ needs.setup.outputs.environment }}
+          kubectl rollout status deployment/ac-temporal-worker -n ac-${{ needs.setup.outputs.environment }}
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Post-Deploy Verification
+  # ─────────────────────────────────────────────────────────────────────────────
+  verify:
+    name: Verify Deployment
+    runs-on: ubuntu-latest
+    needs: [setup, deploy]
+    environment: ${{ needs.setup.outputs.environment }}
+    steps:
+      - name: Health check API
+        run: |
+          for i in {1..10}; do
+            if curl -sf "${{ vars.API_URL }}/v1/health"; then
+              echo "API is healthy"
+              exit 0
+            fi
+            echo "Attempt $i failed, retrying..."
+            sleep 5
+          done
+          echo "Health check failed"
+          exit 1
+
+      - name: Notify Slack on success
+        if: success()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "Deployment to ${{ needs.setup.outputs.environment }} succeeded",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": ":white_check_mark: *Deployment Successful*\n*Environment:* ${{ needs.setup.outputs.environment }}\n*Commit:* `${{ github.sha }}`\n*By:* ${{ github.actor }}"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify Slack on failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "Deployment to ${{ needs.setup.outputs.environment }} failed",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": ":x: *Deployment Failed*\n*Environment:* ${{ needs.setup.outputs.environment }}\n*Commit:* `${{ github.sha }}`\n*By:* ${{ github.actor }}\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Logs>"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

@@ -1,7 +1,9 @@
+import { Context } from '@temporalio/activity';
+
 import type {
-  RunWorkflowDispatchResult,
-  RunWorkflowError,
-  RunWorkflowInput,
+    RunWorkflowDispatchResult,
+    RunWorkflowError,
+    RunWorkflowInput,
 } from '@ac/temporal-contracts';
 
 import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
@@ -12,6 +14,7 @@ const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
 const USING_DEFAULT_INTERNAL_TOKEN = !process.env.INTERNAL_API_TOKEN;
 const HOST_AGENT_URL = process.env.HOST_AGENT_URL ?? 'http://localhost:4200';
 const HOST_AGENT_TIMEOUT_MS = Number(process.env.HOST_AGENT_TIMEOUT_MS ?? '45000');
+const HEARTBEAT_INTERVAL_MS = 10_000; // 10 seconds
 
 if (USING_DEFAULT_INTERNAL_TOKEN) {
   // eslint-disable-next-line no-console
@@ -161,15 +164,56 @@ function buildDispatchError(
   };
 }
 
+/**
+ * Dispatch run to host agent.
+ *
+ * This activity:
+ * 1. Sends heartbeats while waiting for host response
+ * 2. Respects activity cancellation via AbortController
+ * 3. Validates host response against schema
+ *
+ * Heartbeats are sent every 10 seconds to:
+ * - Keep the activity alive during long host operations
+ * - Enable quick cancellation detection by the workflow
+ * - Provide visibility into activity progress
+ */
 export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowDispatchResult> {
   const log = withRun(input);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), HOST_AGENT_TIMEOUT_MS);
   const url = `${HOST_AGENT_URL.replace(/\/$/, '')}/runs`;
+
+  // Set up heartbeat interval
+  let heartbeatCount = 0;
+  const heartbeatInterval = setInterval(() => {
+    heartbeatCount += 1;
+    try {
+      // Send heartbeat with progress info
+      Context.current().heartbeat({
+        runId: input.runId,
+        stage: 'dispatching',
+        heartbeats: heartbeatCount,
+        elapsedMs: heartbeatCount * HEARTBEAT_INTERVAL_MS,
+      });
+      log.debug({ heartbeats: heartbeatCount }, 'Activity heartbeat sent');
+    } catch (error) {
+      // If heartbeat fails, activity may have been cancelled
+      log.warn({ err: error }, 'Heartbeat failed - activity may be cancelled');
+      controller.abort();
+    }
+  }, HEARTBEAT_INTERVAL_MS);
+
+  // Set up timeout
+  const timeout = setTimeout(() => {
+    log.warn({ timeoutMs: HOST_AGENT_TIMEOUT_MS }, 'Host agent request timing out');
+    controller.abort();
+  }, HOST_AGENT_TIMEOUT_MS);
 
   log.info({ host: url }, 'Dispatching run to host agent');
 
   try {
+    // Check for cancellation before starting
+    Context.current().heartbeat({ runId: input.runId, stage: 'starting' });
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -196,6 +240,9 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
       signal: controller.signal,
     });
 
+    // Heartbeat after response received
+    Context.current().heartbeat({ runId: input.runId, stage: 'response_received' });
+
     const rawBody = await response.text();
 
     if (!response.ok) {
@@ -220,11 +267,14 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
     }
 
     const result = toDispatchResult(input.runId, json);
-    log.info({ status: result.status, hostId: json.hostId }, 'Host dispatch completed');
+    log.info(
+      { status: result.status, hostId: json.hostId, heartbeats: heartbeatCount },
+      'Host dispatch completed',
+    );
     return result;
   } catch (error) {
     if ((error as Error).name === 'AbortError') {
-      log.error({ timeoutMs: HOST_AGENT_TIMEOUT_MS }, 'Host agent request timed out');
+      log.error({ timeoutMs: HOST_AGENT_TIMEOUT_MS }, 'Host agent request timed out or cancelled');
       return buildDispatchError('host_timeout', 'Host agent request timed out');
     }
 
@@ -233,6 +283,7 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
       message: (error as Error).message,
     });
   } finally {
+    clearInterval(heartbeatInterval);
     clearTimeout(timeout);
   }
 }

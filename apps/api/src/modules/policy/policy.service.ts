@@ -123,7 +123,7 @@ export class PolicyService {
     return defaultResult;
   }
 
-  private deriveListPriceMinor(pricing: HelperManifestPricing): number {
+  private deriveListPriceMinor(pricing: HelperManifest['pricing']): number {
     switch (pricing.model) {
       case 'per_run':
         return pricing.amount_minor;

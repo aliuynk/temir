@@ -1,55 +1,31 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { EventEmitter } from 'events';
+import { Inject, Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 
-import type { RunStatus } from './domain/run-status';
+import { InMemoryRunEventBus } from './event-bus/in-memory-event-bus';
+import {
+    IRunEventBus,
+    RUN_EVENT_BUS,
+    RunEventListener,
+    RunStatusEvent,
+} from './event-bus/run-event-bus.interface';
 
-/**
- * Event payload emitted when a run's status changes.
- */
-export interface RunStatusEvent {
-  /** Run identifier */
-  runId: string;
-  /** New status */
-  status: RunStatus;
-  /** Tenant that owns the run */
-  tenantId: string;
-  /** Timestamp of the event */
-  timestamp: Date;
-  /** Additional event details */
-  detail?: Record<string, unknown> | null;
-  /** Outputs (only on success) */
-  outputs?: Record<string, unknown>;
-  /** Error info (only on failure) */
-  error?: Record<string, unknown> | null;
-  /** Receipt ID (only on success) */
-  receiptId?: string | null;
-}
-
-/**
- * Listener function for run events.
- */
-export type RunEventListener = (event: RunStatusEvent) => void;
+// Re-export types for backward compatibility
+export type { RunEventListener, RunStatusEvent };
 
 /**
  * Service for emitting and subscribing to run status events.
  *
- * This is the core abstraction for real-time run updates. Currently uses
- * Node.js EventEmitter for in-process communication.
+ * This service is a facade over the configurable IRunEventBus implementation.
+ * By default, it uses an in-memory event bus. When REDIS_URL is configured,
+ * it automatically switches to Redis pub/sub for horizontal scaling.
  *
- * ## Scalability Path
+ * ## Configuration
  *
- * For horizontal scaling across multiple API instances, this service can be
- * extended to use Redis pub/sub:
- *
- * 1. **emit()** publishes to Redis channel `run:${runId}`
- * 2. **subscribe()** subscribes to Redis channel
- * 3. Local EventEmitter bridges Redis → local subscribers
- *
- * The public interface remains unchanged, making this a drop-in upgrade.
+ * - In-memory (default): No configuration needed. Works for single-instance.
+ * - Redis: Set `REDIS_URL=redis://host:6379` for multi-instance deployments.
  *
  * ## Event Channels
  *
- * Events are emitted on two channels:
+ * Events are published on two channels:
  * - `run:${runId}` - Per-run channel for specific run subscriptions
  * - `tenant:${tenantId}` - Tenant-wide channel for dashboard views
  *
@@ -67,21 +43,33 @@ export type RunEventListener = (event: RunStatusEvent) => void;
 @Injectable()
 export class RunEventsEmitter implements OnModuleDestroy {
   private readonly logger = new Logger(RunEventsEmitter.name);
-  private readonly emitter = new EventEmitter();
+  private readonly eventBus: IRunEventBus;
+  private readonly ownsEventBus: boolean;
 
-  /**
-   * Maximum listeners per event to avoid memory leak warnings.
-   * Each SSE connection is one listener.
-   */
-  private static readonly MAX_LISTENERS_PER_RUN = 100;
-
-  constructor() {
-    // Increase max listeners since each SSE connection adds one
-    this.emitter.setMaxListeners(1000);
+  constructor(
+    @Optional()
+    @Inject(RUN_EVENT_BUS)
+    eventBus?: IRunEventBus,
+  ) {
+    // If no event bus is injected, create a fallback in-memory one
+    // This maintains backward compatibility for tests and modules that
+    // don't import EventBusModule
+    if (eventBus) {
+      this.eventBus = eventBus;
+      this.ownsEventBus = false;
+      this.logger.log('Using injected event bus');
+    } else {
+      this.eventBus = new InMemoryRunEventBus();
+      this.ownsEventBus = true;
+      this.logger.log('Created fallback in-memory event bus');
+    }
   }
 
-  onModuleDestroy() {
-    this.emitter.removeAllListeners();
+  async onModuleDestroy(): Promise<void> {
+    // Only shut down if we own the event bus
+    if (this.ownsEventBus) {
+      await this.eventBus.shutdown();
+    }
   }
 
   /**
@@ -90,18 +78,13 @@ export class RunEventsEmitter implements OnModuleDestroy {
    * Called by RunsService when status transitions occur.
    */
   emit(event: RunStatusEvent): void {
-    const runChannel = this.runChannel(event.runId);
-    const tenantChannel = this.tenantChannel(event.tenantId);
-
-    // Emit to run-specific channel
-    this.emitter.emit(runChannel, event);
-
-    // Emit to tenant-wide channel
-    this.emitter.emit(tenantChannel, event);
-
-    this.logger.debug(
-      `Emitted event for run ${event.runId}: ${event.status} (listeners: run=${this.emitter.listenerCount(runChannel)}, tenant=${this.emitter.listenerCount(tenantChannel)})`,
-    );
+    // Fire and forget - don't block on publish
+    this.eventBus.publish(event).catch((error) => {
+      this.logger.error(
+        { err: error, runId: event.runId },
+        'Failed to publish run event',
+      );
+    });
   }
 
   /**
@@ -110,19 +93,7 @@ export class RunEventsEmitter implements OnModuleDestroy {
    * @returns Unsubscribe function
    */
   subscribe(runId: string, listener: RunEventListener): () => void {
-    const channel = this.runChannel(runId);
-    this.emitter.on(channel, listener);
-
-    this.logger.debug(
-      `New subscriber for run ${runId} (total: ${this.emitter.listenerCount(channel)})`,
-    );
-
-    return () => {
-      this.emitter.off(channel, listener);
-      this.logger.debug(
-        `Subscriber removed for run ${runId} (remaining: ${this.emitter.listenerCount(channel)})`,
-      );
-    };
+    return this.eventBus.subscribeToRun(runId, listener);
   }
 
   /**
@@ -133,41 +104,21 @@ export class RunEventsEmitter implements OnModuleDestroy {
    * @returns Unsubscribe function
    */
   subscribeToTenant(tenantId: string, listener: RunEventListener): () => void {
-    const channel = this.tenantChannel(tenantId);
-    this.emitter.on(channel, listener);
-
-    this.logger.debug(
-      `New tenant subscriber for ${tenantId} (total: ${this.emitter.listenerCount(channel)})`,
-    );
-
-    return () => {
-      this.emitter.off(channel, listener);
-      this.logger.debug(
-        `Tenant subscriber removed for ${tenantId} (remaining: ${this.emitter.listenerCount(channel)})`,
-      );
-    };
+    return this.eventBus.subscribeToTenant(tenantId, listener);
   }
 
   /**
    * Get subscriber count for a run.
    */
   getSubscriberCount(runId: string): number {
-    return this.emitter.listenerCount(this.runChannel(runId));
+    return this.eventBus.getRunSubscriberCount(runId);
   }
 
   /**
    * Get subscriber count for a tenant.
    */
   getTenantSubscriberCount(tenantId: string): number {
-    return this.emitter.listenerCount(this.tenantChannel(tenantId));
-  }
-
-  private runChannel(runId: string): string {
-    return `run:${runId}`;
-  }
-
-  private tenantChannel(tenantId: string): string {
-    return `tenant:${tenantId}`;
+    return this.eventBus.getTenantSubscriberCount(tenantId);
   }
 }
 

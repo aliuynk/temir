@@ -1,0 +1,20 @@
+# Spectral configuration for OpenAPI validation
+extends: [[spectral:oas, all]]
+
+rules:
+  # Customize severity
+  operation-operationId: warn
+  operation-tags: warn
+  info-contact: off
+  info-license: off
+  oas3-api-servers: warn
+
+  # Custom rules for Agent Commons
+  operation-description:
+    description: Operations should have a description
+    severity: warn
+    given: "$.paths[*][*]"
+    then:
+      field: description
+      function: truthy
+

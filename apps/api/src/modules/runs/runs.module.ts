@@ -5,6 +5,7 @@ import { LedgerModule } from '../ledger/ledger.module';
 import { PolicyModule } from '../policy/policy.module';
 import { ReceiptModule } from '../receipt/receipt.module';
 import { TenantModule } from '../tenant';
+import { EventBusModule, RUN_EVENT_BUS } from './event-bus';
 import { ExternalHttpService } from './external-http.service';
 import { HuggingFaceService } from './huggingface.service';
 import { N8nService } from './n8n.service';
@@ -15,9 +16,9 @@ import { RunsRepository } from './repositories/runs.repository';
 import { RunEventsEmitter } from './run-events.emitter';
 import { RunTokenKeysController } from './run-token.controller';
 import { RunTokenService } from './run-token.service';
+import { RunsSseController } from './runs-sse.controller';
 import { RunsController } from './runs.controller';
 import { RunsInternalController } from './runs.internal.controller';
-import { RunsSseController } from './runs-sse.controller';
 import { RunsService } from './runs.service';
 import { TemporalClient } from './temporal.client';
 
@@ -25,6 +26,8 @@ import { TemporalClient } from './temporal.client';
   imports: [PolicyModule, ReceiptModule, LedgerModule, AuthModule, TenantModule],
   controllers: [RunsController, RunsInternalController, RunsSseController, RunTokenKeysController],
   providers: [
+    // Event bus provider - auto-selects memory or Redis based on config
+    ...EventBusModule.providers,
     OpenAIService,
     ExternalHttpService,
     HuggingFaceService,
@@ -38,6 +41,13 @@ import { TemporalClient } from './temporal.client';
     RunEventsEmitter,
     InternalTokenGuard,
   ],
-  exports: [RunsRepository, HelpersRepository, RunsService, RunEventsEmitter, InstallsRepository],
+  exports: [
+    RunsRepository,
+    HelpersRepository,
+    RunsService,
+    RunEventsEmitter,
+    InstallsRepository,
+    RUN_EVENT_BUS,
+  ],
 })
 export class RunsModule {}

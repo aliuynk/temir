@@ -1,21 +1,16 @@
-# Node & pnpm
+# Node / pnpm / Turbo / Next
 node_modules/
 .pnpm-store/
 .pnp.cjs
 .pnp.loader.mjs
-
-# Build artifacts
-dist/
-build/
+.pnp.*
 .turbo/
 .next/
-coverage/
-
-# Env & local
-.env
-.env.*
-!.env.example
-.DS_Store
+out/
+dist/
+build/
+.eslintcache
+*.tsbuildinfo
 
 # Logs
 *.log
@@ -23,13 +18,37 @@ logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
-# TypeScript
-*.tsbuildinfo
+# Env & local config
+.env
+.env.*
+!.env.example
+.envrc
+.direnv
+.DS_Store
+Thumbs.db
+.vercel/
 
-# Editor
+# Tests & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+**/.nyc_output/
+
+# Storybook / docs builds
+storybook-static/
+
+# Generated
+openapi/generated/
+
+# Editors
 .idea/
 .vscode/
+*.iml
+*.swp
+*.swo
 
 # Python
 **/__pycache__/
@@ -39,7 +58,7 @@ yarn-error.log*
 **/bin/
 **/vendor/
 
-# Generated
-openapi/generated/
-
-
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*

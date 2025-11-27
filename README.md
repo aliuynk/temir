@@ -16,12 +16,19 @@ Working Name: Agent Commons (rename any time)
 
    **Status vs. Spec (Web/Console/Hosted)**
    - **Implemented (Core)**: Manifest-driven forms and outputs; shared run engine across Console and Hosted/Embed; catalog-backed marketplace list/detail; receipts/ledger in the run path; OpenAPI-derived client types with runtime validation for runs/catalog/hosted; seeds for console/hosted installs.
-   - **Implemented (Nov 2024)**:
+   - **Implemented (Nov 2024 — Phase 1)**:
      - ✅ **Tenant Isolation & RBAC** — Multi-tenancy with role-based access control (owner/admin/member/viewer), TenantGuard, permission decorators. See `docs/tenant-isolation.md`.
      - ✅ **Slack Surface** — Full OAuth install flow, slash commands, app mentions, DMs, interactive messages, button actions. See `docs/slack-integration.md`.
      - ✅ **SSE for Runs** — Real-time status updates via Server-Sent Events, per-run and tenant-wide streams, heartbeat mechanism. See `docs/sse-run-events.md`.
      - ✅ **File Upload Pipeline** — S3 presigned URLs, direct client upload, SHA-256 integrity hashes, tenant-scoped storage. See `docs/file-uploads.md`.
-   - **In progress/planned**: Notion surface, payment integration (Stripe/LemonSqueezy TBD), resale/install flows in UI, refunds/quarantine UI, ranking/reputation, broader OpenAPI coverage across all endpoints.
+- **Implemented (Nov 2024 — Phase 2)**:
+    - ✅ **Redis Pub/Sub for SSE** — Horizontal scaling via Redis event bus; auto-fallback to in-memory. See `docs/sse-run-events.md#horizontal-scaling-redis-pubsub`.
+    - ✅ **Temporal Hardening** — Workflow retry policies, heartbeats, graceful cancellation, exponential backoff with jitter.
+    - ✅ **CI/CD Pipeline** — GitHub Actions with lint, typecheck, tests, schema validation, Docker builds, Helm deploys. See `.github/workflows/`.
+    - ✅ **Terraform Infrastructure** — Production-ready modules for VPC, EKS, RDS, Redis. See `infra/terraform/`.
+    - ✅ **Unit Test Coverage** — PolicyService (29 tests), Ledger Builder (25 tests), RunsService (lifecycle tests). See `docs/testing.md`.
+    - ✅ **Stripe Payment Integration** — Full Stripe Connect for marketplace payouts, per-run payments, subscriptions, webhook handling, ledger reconciliation. See `docs/payments.md`.
+   - **In progress/planned**: Notion surface, resale/install flows in UI, refunds/quarantine UI, ranking/reputation, broader OpenAPI coverage across all endpoints.
    - **Implementation tracking**: See `docs/implementation-status.md` for the single source of truth on what's built, in progress, and planned.
    - **Observability direction**: OpenTelemetry traces across API/Temporal/host-agent, structured logs with correlation IDs (`run_id`, `install_id`, `helper_id`, `surface`, `host_id`, `trace_id`), Prometheus/OTEL metrics for run health, and receipts as user-facing audit. See `docs/observability.md` for standards and checklist.
 

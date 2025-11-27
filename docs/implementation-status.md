@@ -16,7 +16,7 @@ This document tracks the implementation status of all major platform features ag
 | **Week 2** | Slack Surface Integration | ✅ Complete | [slack-integration.md](./slack-integration.md) |
 | **Week 3** | SSE for Run Events | ✅ Complete | [sse-run-events.md](./sse-run-events.md) |
 | **Week 4** | File Upload Pipeline | ✅ Complete | [file-uploads.md](./file-uploads.md) |
-| Deferred | Payment Integration | 🔄 Deferred | Stripe vs LemonSqueezy TBD |
+| **Phase 2** | Stripe Payment Integration | ✅ Complete | [payments.md](./payments.md) |
 
 ---
 
@@ -122,14 +122,18 @@ DELETE /v1/tenants/:tenantId/members/:userId  # Remove member
 
 ## 3. SSE for Run Events
 
-**Status:** ✅ Complete  
+**Status:** ✅ Complete (with Redis Scaling Support)  
 **Spec Reference:** Roadmap §2 (Run Orchestration & Surfaces)
 
 ### What Was Built
 
 | Component | Location | Description |
 |-----------|----------|-------------|
-| `RunEventsEmitter` | `apps/api/src/modules/runs/run-events.emitter.ts` | EventEmitter-based pub/sub |
+| `IRunEventBus` | `apps/api/src/modules/runs/event-bus/run-event-bus.interface.ts` | Abstract event bus interface |
+| `InMemoryRunEventBus` | `apps/api/src/modules/runs/event-bus/in-memory-event-bus.ts` | Local EventEmitter impl (single instance) |
+| `RedisRunEventBus` | `apps/api/src/modules/runs/event-bus/redis-event-bus.ts` | Redis pub/sub impl (horizontal scaling) |
+| `EventBusModule` | `apps/api/src/modules/runs/event-bus/event-bus.module.ts` | Auto-configuring module |
+| `RunEventsEmitter` | `apps/api/src/modules/runs/run-events.emitter.ts` | Facade over event bus |
 | `RunsSseController` | `apps/api/src/modules/runs/runs-sse.controller.ts` | SSE streaming endpoints |
 | `useRunSse` hook | `apps/web/src/features/run-engine/use-run-sse.ts` | React hook for single run |
 | `useTenantRunSse` hook | Same file | React hook for tenant-wide events |
@@ -150,7 +154,10 @@ RunsService.transitionStatus()
     └──► RunEventsEmitter.emit()
               │
               ▼
-        SSE Subscribers
+        IRunEventBus (Memory or Redis)
+              │
+              ▼
+        SSE Subscribers (any API instance)
               │
               ▼
         GET /runs/:id/events (client)
@@ -171,14 +178,32 @@ GET /v1/runs/events?tenantId=xxx          # Tenant-wide stream
 | `complete` | Run reached terminal state |
 | `connected` | Tenant stream connected |
 
-### Scalability Path
+### Horizontal Scaling (Redis Pub/Sub)
 
-Current: In-memory EventEmitter (single instance)  
-Future: Redis pub/sub for horizontal scaling
+The event bus now supports Redis pub/sub for horizontal scaling across multiple API instances:
+
+```bash
+# Auto mode (default): Uses Redis if REDIS_URL is set
+EVENT_BUS_MODE=auto
+
+# Force Redis
+REDIS_URL=redis://localhost:6379
+EVENT_BUS_MODE=redis
+
+# Force in-memory (for local dev)
+EVENT_BUS_MODE=memory
+```
+
+**Redis Channel Structure:**
+- `ac:run:{runId}` - Per-run events
+- `ac:tenant:{tenantId}` - Tenant-wide events
+
+**Fallback Behavior:** If Redis connection fails, the bus gracefully falls back to local-only delivery and logs warnings.
 
 ### Alignment with Spec
 
-✅ **Roadmap §2**: "Add streaming updates for runs (SSE/WebSocket) to complement the current polling model"
+✅ **Roadmap §2**: "Add streaming updates for runs (SSE/WebSocket) to complement the current polling model"  
+✅ **Scalability**: Redis pub/sub enables SSE across multiple API pods
 
 ---
 
@@ -245,23 +270,136 @@ s3://ac-uploads/
 
 ---
 
-## 5. Payment Integration
+## 5. Payment Integration (Stripe)
 
-**Status:** 🔄 Deferred  
-**Reason:** Stripe vs LemonSqueezy decision pending
+**Status:** ✅ Complete  
+**Spec Reference:** README §17 (Monetization), Roadmap §3 (Payments)
 
-### Planned Implementation
+### What Was Built
 
-- Payment provider integration (Stripe/LemonSqueezy)
-- Checkout flow for credits/subscriptions
-- Webhook handling for payment events
-- Reconciliation with ledger entries
-- Builder payout scheduling
+| Component | Location | Description |
+|-----------|----------|-------------|
+| `stripe_customers` table | `db/migrations/V15__stripe_payments.sql` | Tenant↔Stripe customer mapping |
+| `stripe_connected_accounts` table | Same migration | Builder Connect accounts |
+| `payment_intents` table | Same migration | Per-run payments |
+| `subscriptions` table | Same migration | Credit bucket subscriptions |
+| `stripe_transfers` table | Same migration | Builder payouts |
+| `stripe_webhook_events` table | Same migration | Idempotent webhook processing |
+| `publisher_balances` table | Same migration | Cached balance for builders |
+| `StripeProvider` | `apps/api/src/modules/payments/providers/stripe.provider.ts` | Low-level Stripe SDK wrapper |
+| `PaymentsService` | `apps/api/src/modules/payments/payments.service.ts` | Business logic orchestration |
+| `PaymentsRepository` | `apps/api/src/modules/payments/repositories/payments.repository.ts` | Data access layer |
+| `StripeWebhookHandler` | `apps/api/src/modules/payments/stripe-webhook.handler.ts` | Webhook processing |
+| `PaymentsController` | `apps/api/src/modules/payments/payments.controller.ts` | REST API |
+| DTOs | `apps/api/src/modules/payments/dto/payments.dto.ts` | Request/response validation |
+| Types | `apps/api/src/modules/payments/types/payment.types.ts` | Comprehensive type definitions |
 
-### Spec Reference
+### Payment Flows
 
-✅ **README §17**: "Pricing models: per‑run; subscription (credit buckets); hybrid"  
-✅ **Roadmap §3**: "Integrate a payments provider for checkout, webhooks, and reconciliation"
+**Per-Run Payment:**
+```
+1. POST /payments/checkout/run → Stripe Checkout Session
+2. User pays on Stripe-hosted page
+3. Webhook: payment_intent.succeeded
+   → Record in ledger
+   → If builder has Connect account: transfer calculated
+4. Run proceeds
+```
+
+**Subscription (Credit Bucket):**
+```
+1. POST /payments/checkout/subscription → Checkout for subscription
+2. Webhook: customer.subscription.created → Record subscription
+3. Webhook: invoice.paid → Replenish credits
+4. Runs deduct from credits_remaining
+```
+
+**Connect Onboarding (Builders):**
+```
+1. POST /payments/connect/accounts → Create Express account
+2. POST /payments/connect/accounts/me/onboarding-link → Get Stripe-hosted onboarding URL
+3. Builder completes onboarding on Stripe
+4. Webhook: account.updated → Update onboarding_complete
+5. Transfers enabled when chargesEnabled && payoutsEnabled
+```
+
+### API Endpoints
+
+```
+# Checkout
+POST /payments/checkout/run           # Create run checkout
+POST /payments/checkout/subscription  # Create subscription checkout
+
+# Payment Intents (Custom Flow)
+POST /payments/intents                # Create payment intent
+GET  /payments/intents/:id            # Get payment intent
+
+# Subscriptions
+GET  /payments/subscriptions/active   # Get active subscription
+POST /payments/subscriptions/:id/cancel
+
+# Connect (Builders)
+POST /payments/connect/accounts                   # Create connected account
+GET  /payments/connect/accounts/me                # Get own account
+POST /payments/connect/accounts/me/onboarding-link
+GET  /payments/connect/accounts/me/dashboard-link
+GET  /payments/connect/accounts/me/balance
+
+# Webhooks
+POST /payments/webhooks/stripe         # Main webhook
+POST /payments/webhooks/stripe/connect # Connect webhook
+
+# Refunds
+POST /payments/refunds
+
+# Config
+GET  /payments/config                  # Get publishable key
+```
+
+### Webhook Events Handled
+
+| Event | Handler |
+|-------|---------|
+| `payment_intent.succeeded` | Record payment, update ledger |
+| `payment_intent.payment_failed` | Mark payment failed |
+| `checkout.session.completed` | Log completion |
+| `customer.subscription.created/updated` | Sync subscription |
+| `customer.subscription.deleted` | Mark canceled |
+| `invoice.paid` | Replenish credits |
+| `invoice.payment_failed` | Log failure |
+| `account.updated` | Sync Connect account status |
+| `transfer.created` | Record transfer |
+| `charge.refunded` | Update payment status |
+
+### Ledger Integration
+
+```
+# Payment Received
+Debit:  asset:cash:stripe          $10.00
+Credit: receivables:tenant:abc     $10.00
+
+# Refund
+Credit: asset:cash:stripe          $10.00
+Debit:  [original entries reversed]
+```
+
+### Configuration
+
+```bash
+STRIPE_SECRET_KEY=sk_xxx
+STRIPE_PUBLISHABLE_KEY=pk_xxx
+STRIPE_WEBHOOK_SECRET=whsec_xxx
+STRIPE_CONNECT_WEBHOOK_SECRET=whsec_xxx
+STRIPE_APPLICATION_FEE_PERCENT=20
+STRIPE_ENABLE_CONNECT=true
+STRIPE_ENABLE_SUBSCRIPTIONS=true
+```
+
+### Alignment with Spec
+
+✅ **README §17**: "Pricing models: per‑run; subscription (credit buckets)"  
+✅ **README §17**: "Royalty splits... Stripe Connect payouts"  
+✅ **Roadmap §3**: "Integrate a payments provider... checkout, webhooks, reconciliation"
 
 ---
 
@@ -352,36 +490,93 @@ apps/web/src/features/
 
 ## Configuration Requirements
 
-### Environment Variables (New)
+### Environment Variables
 
 ```bash
+# ─────────────────────────────────────────────────────────────────────────
+# Core Services
+# ─────────────────────────────────────────────────────────────────────────
+
+# Database
+CONTROL_DB_URL=postgres://user:pass@host:5432/app_control
+LEDGER_DB_URL=postgres://user:pass@host:5432/app_ledger
+
+# Redis (SSE horizontal scaling)
+REDIS_URL=redis://localhost:6379       # Optional: enables Redis event bus
+EVENT_BUS_MODE=auto                     # auto | redis | memory
+
+# ─────────────────────────────────────────────────────────────────────────
 # Slack Integration
-SLACK_ENABLED=true                     # set to false to disable; auto-disables if required vars are missing
+# ─────────────────────────────────────────────────────────────────────────
+SLACK_ENABLED=true                     # set to false to disable
 SLACK_CLIENT_ID=xxx
 SLACK_CLIENT_SECRET=xxx
 SLACK_SIGNING_SECRET=xxx
 SLACK_REDIRECT_URI=https://api.example.com/v1/slack/oauth/callback
 
+# ─────────────────────────────────────────────────────────────────────────
 # S3 Storage
+# ─────────────────────────────────────────────────────────────────────────
 S3_BUCKET=ac-uploads
 S3_REGION=us-east-1
-S3_ENDPOINT=                    # For S3-compatible services
+S3_ENDPOINT=                           # For S3-compatible services
 S3_FORCE_PATH_STYLE=false
 S3_ACCESS_KEY_ID=xxx
 S3_SECRET_ACCESS_KEY=xxx
 
-# Internal Auth / Run Tokens (API, host-agent, proxies)
-INTERNAL_API_TOKEN=dev-internal-token          # override in all environments
+# ─────────────────────────────────────────────────────────────────────────
+# Internal Auth / Run Tokens
+# ─────────────────────────────────────────────────────────────────────────
+INTERNAL_API_TOKEN=dev-internal-token  # Override in all environments!
 RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
 
+# ─────────────────────────────────────────────────────────────────────────
+# Temporal Worker
+# ─────────────────────────────────────────────────────────────────────────
+TEMPORAL_ADDRESS=localhost:7233
+RUNS_API_BASE_URL=http://localhost:4000
+HOST_AGENT_URL=http://localhost:4200
+HOST_AGENT_TIMEOUT_MS=45000
+
+# ─────────────────────────────────────────────────────────────────────────
 # Host Agent
+# ─────────────────────────────────────────────────────────────────────────
 HOST_AGENT_ID=host-local
 N8N_HMAC_SECRET=dev-n8n-hmac-secret
 
-# HTTP Proxy (External HTTP tool proxy)
-ALLOW_INSECURE_HTTP=false          # set true only in trusted dev networks
-MAX_BODY_BYTES=1000000             # cap request/response bodies
-DEFAULT_TIMEOUT_MS=10000           # per-request cap inside proxy
+# ─────────────────────────────────────────────────────────────────────────
+# HTTP Proxy
+# ─────────────────────────────────────────────────────────────────────────
+ALLOW_INSECURE_HTTP=false              # true only in trusted dev networks
+MAX_BODY_BYTES=1000000
+DEFAULT_TIMEOUT_MS=10000
+
+# ─────────────────────────────────────────────────────────────────────────
+# Policy
+# ─────────────────────────────────────────────────────────────────────────
+POLICY_PLATFORM_MIN_USD=0.10           # Minimum price on hosted surface
+POLICY_ALLOW_ZERO_PLATFORM_HOSTED=false
+```
+
+### CI/CD Secrets (GitHub Actions)
+
+```bash
+# Required for CI
+TURBO_TOKEN=xxx                        # Turbo remote cache
+TURBO_TEAM=xxx
+
+# Required for Deploy
+AWS_ACCESS_KEY_ID=xxx
+AWS_SECRET_ACCESS_KEY=xxx
+AWS_ACCOUNT_ID=xxx
+CLERK_SECRET_KEY=xxx
+SLACK_WEBHOOK_URL=xxx                  # Deploy notifications
+
+# Per-environment secrets (staging/production)
+CONTROL_DB_URL=xxx
+LEDGER_DB_URL=xxx
+DB_USER=xxx
+DB_PASSWORD=xxx
 ```
 
 ---
@@ -390,20 +585,282 @@ DEFAULT_TIMEOUT_MS=10000           # per-request cap inside proxy
 
 | Feature | Unit Tests | Integration Tests |
 |---------|------------|-------------------|
-| Tenant Isolation | ✅ tenant.guard.spec.ts | ⏳ Planned |
+| Tenant Isolation | ✅ tenant.guard.spec.ts, tenant.service.spec.ts | ⏳ Planned |
+| Policy Service | ✅ policy.service.spec.ts (29 tests) | — |
+| Ledger Builder | ✅ run-ledger.builder.spec.ts (25 tests) | — |
+| Runs Service | ✅ runs.service.spec.ts (lifecycle tests) | ⏳ E2E planned |
 | Slack Integration | ⏳ Planned | ⏳ Planned |
-| SSE Events | ⏳ Planned | ⏳ Planned |
+| SSE Events | ✅ Covered via RunsService tests | ⏳ Planned |
 | File Uploads | ⏳ Planned | ⏳ Planned |
+
+### Test Details
+
+**PolicyService Tests** (`apps/api/src/modules/policy/policy.service.spec.ts`):
+- Price floor enforcement (platform minimum, resale floors)
+- Paid/Free/Trial mode transitions
+- Surface-specific restrictions
+- Trial limits (runs, credits, time)
+- Edge cases (null inputs, rounding)
+
+**Ledger Builder Tests** (`apps/api/src/modules/runs/run-ledger.builder.spec.ts`):
+- Double-entry balance invariant (debits = credits)
+- Platform take calculation
+- Helper owner accrual
+- Dependency royalty splits with normalization
+- Idempotency key uniqueness
+- Rounding error correction
+
+**RunsService Tests** (`apps/api/src/modules/runs/runs.service.spec.ts`):
+- Run creation with validation
+- Price floor enforcement
+- Token minting and Temporal dispatch
+- Status transitions (pending → running → succeeded/failed)
+- Ledger recording on success only
+- SSE event emission
+
+---
+
+## 6. CI/CD Pipeline
+
+**Status:** ✅ Complete  
+**Files:** `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`
+
+### CI Pipeline (ci.yml)
+
+| Job | Description |
+|-----|-------------|
+| `lint` | ESLint + Prettier check |
+| `typecheck` | TypeScript compilation |
+| `test-api` | Jest unit tests for API |
+| `test-web` | Vitest unit tests for Web |
+| `test-packages` | Tests for shared packages |
+| `test-host-agent` | Go tests for Host Agent |
+| `validate-schema` | Flyway migration validation |
+| `validate-openapi` | Spectral OpenAPI linting |
+| `build` | Build all apps and packages |
+| `docker` | Build and push Docker images |
+| `e2e` | Playwright E2E tests |
+
+**Features:**
+- Parallel job execution
+- Turbo remote caching
+- Docker layer caching
+- Codecov integration
+- Artifact uploads
+
+### Deploy Pipeline (deploy.yml)
+
+| Stage | Description |
+|-------|-------------|
+| `migrate` | Run Flyway migrations |
+| `build-images` | Build multi-service Docker images |
+| `deploy` | Helm deployment to EKS |
+| `verify` | Health check + Slack notification |
+
+**Environments:**
+- `staging` (auto-deploy on push to main)
+- `production` (manual workflow dispatch)
+
+---
+
+## 7. Terraform Infrastructure
+
+**Status:** ✅ Complete  
+**Location:** `infra/terraform/`
+
+### Module Structure
+
+```
+infra/terraform/
+├── main.tf                          # Root configuration
+├── modules/
+│   ├── vpc/main.tf                  # VPC with 3-tier subnets
+│   ├── rds/main.tf                  # PostgreSQL with Multi-AZ
+│   └── redis/main.tf                # ElastiCache Redis
+└── environments/
+    └── staging/main.tf              # Complete staging environment
+```
+
+### VPC Module
+
+| Resource | Description |
+|----------|-------------|
+| VPC | /16 CIDR with DNS support |
+| Public Subnets | 3 AZs, ALB/NAT |
+| Private Subnets | 3 AZs, EKS nodes |
+| Database Subnets | 3 AZs, RDS/Redis |
+| NAT Gateway | Single NAT for staging |
+| VPC Flow Logs | CloudWatch logging |
+
+### RDS Module
+
+| Feature | Configuration |
+|---------|---------------|
+| Engine | PostgreSQL 16.3 |
+| Instance | db.t3.medium (configurable) |
+| Storage | gp3 with autoscaling |
+| Encryption | At rest enabled |
+| Backups | 7-day retention, PITR |
+| Monitoring | Performance Insights + Enhanced |
+| Secrets | Secrets Manager integration |
+
+### Redis Module
+
+| Feature | Configuration |
+|---------|---------------|
+| Engine | Redis 7.1 |
+| Nodes | Configurable (1 for staging) |
+| Encryption | At rest + in transit |
+| Failover | Automatic (when > 1 node) |
+| Eviction | volatile-lru |
+
+### Staging Environment
+
+Provisions complete infrastructure:
+- VPC with all subnets
+- EKS cluster with managed node groups
+- RDS PostgreSQL (single-AZ for cost)
+- ElastiCache Redis (single node)
+- S3 buckets for uploads/receipts
+
+**Usage:**
+```bash
+cd infra/terraform/environments/staging
+terraform init
+terraform plan
+terraform apply
+```
+
+---
+
+## 8. Temporal Workflow Hardening
+
+**Status:** ✅ Complete  
+**Files:** `apps/temporal-worker/src/workflows/run.ts`, `apps/temporal-worker/src/activities/run.ts`
+
+### Workflow Improvements
+
+| Feature | Description |
+|---------|-------------|
+| Retry Policies | Separate policies for short/long activities |
+| Cancellation | `cancelRunSignal` for graceful stop |
+| Backoff | Exponential with jitter (5s → 30s) |
+| Error Classification | Non-retryable: BadRequest, NotFound, etc. |
+| Visibility | `ApplicationFailure` for Temporal UI |
+
+### Activity Heartbeats
+
+| Feature | Description |
+|---------|-------------|
+| Interval | Every 10 seconds during dispatch |
+| Payload | Progress tracking (stage, elapsed time) |
+| Cancellation | Detected via heartbeat failure |
+| Timeout | 30s heartbeat timeout |
+
+---
+
+## 9. Web UI Design System & Infrastructure
+
+**Status:** ✅ Complete (Phase 1)  
+**Spec Reference:** Roadmap §4 (Web UI), README §5 (Surfaces)
+
+### What Was Built
+
+#### Design System (`packages/ui`)
+
+| Component Category | Count | Examples |
+|--------------------|-------|----------|
+| Primitives (Radix) | 14 | Dialog, DropdownMenu, Popover, Tooltip, Select, Checkbox, Switch, RadioGroup, Accordion, Collapsible, ScrollArea, Sheet, Tabs, Progress |
+| Form Components | 8 | Button, Input, Textarea, Label, Form, FormField, FormItem, FormMessage |
+| Data Display | 8 | Badge, Card, Table, DataTable, Avatar, StatusBadge, Separator, EmptyState |
+| Feedback | 5 | Alert, Skeleton, Spinner, Toaster (Sonner), Progress |
+| Navigation | 3 | Breadcrumb, Sidebar, Command (⌘K) |
+| Layout | 5 | Page, PageHeader, PageTitle, PageShell, PageActions |
+
+**Total: 36 production-ready components**
+
+#### State Management (`apps/web/src/stores`)
+
+| Store | File | Purpose |
+|-------|------|---------|
+| `useAuthStore` | `auth-store.ts` | Tenant context, persisted to localStorage |
+| `useUiStore` | `ui-store.ts` | Sidebar state, command menu |
+| `useRunStore` | `run-store.ts` | Active runs, SSE events |
+
+#### Application Infrastructure
+
+| Component | Location | Purpose |
+|-----------|----------|---------|
+| `Providers` | `src/components/providers.tsx` | Centralized provider hierarchy |
+| `ErrorBoundary` | `src/components/error-boundary.tsx` | Global error catching |
+| `FeatureErrorBoundary` | Same file | Feature-isolated error handling |
+| `ConsoleLayout` | `src/components/console/console-layout.tsx` | Console shell with sidebar |
+
+#### Console Pages
+
+| Page | Route | Features |
+|------|-------|----------|
+| Dashboard | `/console` | Stats cards, recent runs, quick actions |
+| Runs List | `/console/runs` | DataTable with sorting, filtering, pagination |
+| Run Details | `/console/runs/[runId]` | Status, I/O viewers, event timeline |
+
+### Design Tokens
+
+```css
+/* Primary Brand (Deep Violet) */
+--primary: 262 83% 58%;
+
+/* Semantic Colors */
+--success: 142 76% 36%;
+--warning: 38 92% 50%;
+--destructive: 0 84% 60%;
+
+/* Glass Effects */
+--glass-bg: 0 0% 100% / 0.7;
+--glass-border: 0 0% 100% / 0.1;
+
+/* Brand Gradient */
+--brand-gradient-start: 263 70% 50%;
+--brand-gradient-end: 280 65% 45%;
+```
+
+### Provider Stack
+
+```
+ErrorBoundary
+  └── ClerkProvider
+        └── ThemeProvider
+              └── QueryClientProvider
+                    └── CommandMenuProvider
+                          └── {children}
+                          └── Toaster
+```
+
+### Documentation
+
+| Document | Content |
+|----------|---------|
+| `docs/design-system.md` | Complete component API, usage examples, theming |
+| `docs/web-architecture.md` | State management, providers, error handling, console layout |
+
+### Alignment with Spec
+
+✅ **Roadmap §4**: "Production-grade web UI with design system"  
+✅ **README §5.1**: "Console: Dense, functional, dashboard-style"  
+✅ **README §11**: "Feature-based architecture, shared UI components"
 
 ---
 
 ## Next Steps (Prioritized)
 
-1. **Payment Integration** — Once Stripe vs LemonSqueezy decided
-2. **Hosted Apps & Embed** — Phase 2 per roadmap
-3. **Tool Proxies** — Level-1 n8n/external HTTP
-4. **Quality Gates** — Acceptance tests, canary, ranking
-5. **Builder Console** — Helper creation UI
+1. **Marketplace UI** — Search, filters, install flows (Phase 3)
+2. **Payments UI** — Checkout, billing, Connect onboarding (Phase 4)
+3. **Hosted Apps & Embed** — Phase 2 per roadmap
+4. **Tool Proxies** — Level-1 n8n/external HTTP
+5. **Quality Gates** — Acceptance tests, canary, ranking
+6. **Builder Console** — Helper creation UI
+7. **Production Terraform** — Multi-AZ RDS, Redis cluster, production sizing
+8. **Stripe Testing** — Add unit tests for PaymentsService, webhook handler
 
 ---
 
@@ -412,3 +869,6 @@ DEFAULT_TIMEOUT_MS=10000           # per-request cap inside proxy
 | Date | Change |
 |------|--------|
 | Nov 2024 | Initial document covering Week 1-4 implementations |
+| Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, Terraform, test coverage |
+| Nov 2024 | Added: Stripe payment integration with Connect for builder payouts |
+| Nov 2025 | Added: Web UI Design System (36 components), Zustand stores, providers, error boundaries, console layout |

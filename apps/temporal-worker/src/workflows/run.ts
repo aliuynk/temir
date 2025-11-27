@@ -1,12 +1,30 @@
-import { proxyActivities, sleep } from '@temporalio/workflow';
+import {
+    ApplicationFailure,
+    condition,
+    defineSignal,
+    proxyActivities,
+    setHandler,
+    workflowInfo
+} from '@temporalio/workflow';
 
 import type {
-  RunWorkflowDispatchResult,
-  RunWorkflowError,
-  RunWorkflowInput,
-  RunWorkflowResult,
+    RunWorkflowDispatchResult,
+    RunWorkflowError,
+    RunWorkflowInput,
+    RunWorkflowResult,
 } from '@ac/temporal-contracts';
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Signals for external control
+// ─────────────────────────────────────────────────────────────────────────────
+/**
+ * Signal to request cancellation of a running workflow.
+ */
+export const cancelRunSignal = defineSignal('cancelRun');
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Activity Interface
+// ─────────────────────────────────────────────────────────────────────────────
 interface RunActivities {
   markRunAsRunning(input: RunWorkflowInput): Promise<void>;
   dispatchRun(input: RunWorkflowInput): Promise<
@@ -32,36 +50,159 @@ interface RunActivities {
   }): Promise<void>;
 }
 
-const activities = proxyActivities<RunActivities>({
-  startToCloseTimeout: '2 minutes',
+// ─────────────────────────────────────────────────────────────────────────────
+// Activity Configuration with Retry Policies
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Short activities (status transitions, finalization).
+ * Fast timeout with limited retries for idempotent operations.
+ */
+const shortActivities = proxyActivities<Pick<RunActivities, 'markRunAsRunning' | 'finalizeRun'>>({
+  startToCloseTimeout: '30s',
+  retry: {
+    initialInterval: '1s',
+    backoffCoefficient: 2,
+    maximumInterval: '10s',
+    maximumAttempts: 5,
+    nonRetryableErrorTypes: ['BadRequest', 'NotFound'],
+  },
 });
 
-async function dispatchWithRetry(input: RunWorkflowInput): Promise<
+/**
+ * Long-running dispatch activity.
+ * Extended timeout with heartbeats for host agent calls.
+ */
+const dispatchActivities = proxyActivities<Pick<RunActivities, 'dispatchRun'>>({
+  startToCloseTimeout: '2m',
+  heartbeatTimeout: '30s',
+  retry: {
+    initialInterval: '2s',
+    backoffCoefficient: 2,
+    maximumInterval: '30s',
+    maximumAttempts: 3,
+    // Only retry transient failures
+    nonRetryableErrorTypes: [
+      'BadRequest',
+      'NotFound',
+      'InvalidInput',
+      'BudgetExceeded',
+      'Unauthorized',
+    ],
+  },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Retry Logic with Backoff
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface DispatchAttemptResult {
+  success: boolean;
+  result?: RunWorkflowDispatchResult & { hostId?: string };
+  error?: RunWorkflowError;
+  retryable: boolean;
+}
+
+async function attemptDispatch(input: RunWorkflowInput): Promise<DispatchAttemptResult> {
+  try {
+    const result = await dispatchActivities.dispatchRun(input);
+
+    if (result.status === 'succeeded') {
+      return {
+        success: true,
+        result: result as RunWorkflowDispatchResult & { hostId?: string },
+        retryable: false,
+      };
+    }
+
+    return {
+      success: false,
+      error: result.error,
+      retryable: result.error.retryable ?? false,
+    };
+  } catch (error) {
+    // Handle Temporal-level failures (timeouts, activity failures)
+    const message = error instanceof Error ? error.message : 'Unknown dispatch error';
+    return {
+      success: false,
+      error: {
+        reason: 'dispatch_failure',
+        message,
+        retryable: true,
+      },
+      retryable: true,
+    };
+  }
+}
+
+/**
+ * Dispatch with application-level retry and exponential backoff.
+ *
+ * This is on top of Temporal's built-in activity retry to handle
+ * application-level retryable errors (e.g., host busy, rate limits).
+ */
+async function dispatchWithRetry(
+  input: RunWorkflowInput,
+  isCancelled: () => boolean,
+): Promise<
   | {
       status: 'succeeded';
       outputs: Record<string, unknown>;
       receiptId?: string;
       receiptUrl?: string;
+      hostId?: string;
     }
   | {
       status: 'failed';
       error: RunWorkflowError;
     }
+  | {
+      status: 'cancelled';
+    }
 > {
   const maxAttempts = 3;
   const initialDelayMs = 5_000;
+  const maxDelayMs = 30_000;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const result = await activities.dispatchRun(input);
-    if (result.status === 'failed') {
-      if (result.error.retryable && attempt < maxAttempts) {
-        const delay = initialDelayMs * 2 ** (attempt - 1);
-        await sleep(delay);
-        continue;
-      }
-      return result;
+    // Check for cancellation before each attempt
+    if (isCancelled()) {
+      return { status: 'cancelled' };
     }
-    return result;
+
+    const attemptResult = await attemptDispatch(input);
+
+    if (attemptResult.success && attemptResult.result) {
+      return {
+        status: 'succeeded',
+        outputs: attemptResult.result.outputs ?? {},
+        receiptId: attemptResult.result.receiptId,
+        receiptUrl: attemptResult.result.receiptUrl,
+        hostId: attemptResult.result.hostId,
+      };
+    }
+
+    // Check if we should retry
+    if (!attemptResult.retryable || attempt >= maxAttempts) {
+      return {
+        status: 'failed',
+        error: attemptResult.error ?? {
+          reason: 'unknown_error',
+          message: 'Dispatch failed without error details',
+        },
+      };
+    }
+
+    // Exponential backoff with jitter
+    const baseDelay = Math.min(initialDelayMs * 2 ** (attempt - 1), maxDelayMs);
+    const jitter = Math.random() * 0.2 * baseDelay; // ±10% jitter
+    const delay = Math.floor(baseDelay + jitter);
+
+    // Wait, but check for cancellation
+    const cancelled = await condition(() => isCancelled(), delay);
+    if (cancelled) {
+      return { status: 'cancelled' };
+    }
   }
 
   return {
@@ -73,21 +214,97 @@ async function dispatchWithRetry(input: RunWorkflowInput): Promise<
   };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Main Workflow
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Run Orchestrator Workflow
+ *
+ * Orchestrates a helper run from dispatch through to completion.
+ *
+ * ## Lifecycle
+ *
+ * 1. Mark run as "running" in the control plane
+ * 2. Dispatch to host agent with retry and exponential backoff
+ * 3. Finalize run status (succeeded/failed/cancelled)
+ *
+ * ## Cancellation
+ *
+ * Supports graceful cancellation via the `cancelRun` signal. When cancelled:
+ * - Current dispatch attempt is allowed to complete or timeout
+ * - Run is marked as "cancelled" in the control plane
+ *
+ * ## Retry Behavior
+ *
+ * - Status transitions: 5 attempts, 1s-10s backoff
+ * - Dispatch: 3 attempts, 2s-30s backoff + application retry
+ * - Non-retryable: BadRequest, NotFound, InvalidInput, BudgetExceeded
+ *
+ * ## Observability
+ *
+ * - Workflow ID follows pattern: `run:{runId}`
+ * - Activities emit heartbeats for long-running operations
+ * - All errors include structured context for debugging
+ */
 export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<RunWorkflowResult> {
-  await activities.markRunAsRunning(input);
+  // Cancellation state
+  let cancelRequested = false;
+
+  // Set up cancellation signal handler
+  setHandler(cancelRunSignal, () => {
+    cancelRequested = true;
+  });
+
+  const isCancelled = () => cancelRequested;
+
+  // Get workflow info for logging context
+  const { workflowId, runId: temporalRunId } = workflowInfo();
 
   try {
-    const dispatchResult = await dispatchWithRetry(input);
+    // Step 1: Mark run as running
+    await shortActivities.markRunAsRunning(input);
+
+    // Check for early cancellation
+    if (isCancelled()) {
+      await shortActivities.finalizeRun({
+        runId: input.runId,
+        status: 'cancelled',
+        error: { reason: 'cancelled', message: 'Run cancelled before dispatch' },
+      });
+      return {
+        runId: input.runId,
+        status: 'failed',
+        error: { reason: 'cancelled', message: 'Run cancelled before dispatch' },
+      };
+    }
+
+    // Step 2: Dispatch to host with retry
+    const dispatchResult = await dispatchWithRetry(input, isCancelled);
+
+    // Step 3: Handle result
+    if (dispatchResult.status === 'cancelled') {
+      await shortActivities.finalizeRun({
+        runId: input.runId,
+        status: 'cancelled',
+        error: { reason: 'cancelled', message: 'Run cancelled during dispatch' },
+      });
+      return {
+        runId: input.runId,
+        status: 'failed',
+        error: { reason: 'cancelled', message: 'Run cancelled during dispatch' },
+      };
+    }
 
     if (dispatchResult.status === 'succeeded') {
-      const hostAwareResult = dispatchResult as RunWorkflowDispatchResult & { hostId?: string };
-      await activities.finalizeRun({
+      await shortActivities.finalizeRun({
         runId: input.runId,
         status: 'succeeded',
         outputs: dispatchResult.outputs,
         receiptId: dispatchResult.receiptId,
-        hostId: hostAwareResult.hostId ?? null,
+        hostId: dispatchResult.hostId ?? null,
       });
+
       return {
         runId: input.runId,
         status: 'succeeded',
@@ -97,23 +314,42 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
       };
     }
 
-    await activities.finalizeRun({
+    // Failed
+    await shortActivities.finalizeRun({
       runId: input.runId,
       status: 'failed',
       error: dispatchResult.error,
     });
+
     return {
       runId: input.runId,
       status: 'failed',
       error: dispatchResult.error,
     };
   } catch (error) {
+    // Unexpected workflow-level failure
     const runError: RunWorkflowError = {
       reason: 'workflow_failure',
-      message: (error as Error).message,
+      message: error instanceof Error ? error.message : 'Unknown workflow error',
+      details: {
+        workflowId,
+        temporalRunId,
+      },
     };
 
-    await activities.finalizeRun({ runId: input.runId, status: 'failed', error: runError });
-    throw error;
+    // Best-effort finalization
+    try {
+      await shortActivities.finalizeRun({
+        runId: input.runId,
+        status: 'failed',
+        error: runError,
+      });
+    } catch (finalizeError) {
+      // Log but don't mask the original error
+      // The control plane will eventually detect orphaned runs
+    }
+
+    // Re-throw as ApplicationFailure for Temporal visibility
+    throw ApplicationFailure.nonRetryable(runError.message, 'WorkflowFailure', runError);
   }
 }

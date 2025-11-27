@@ -248,42 +248,115 @@ All SSE endpoints enforce tenant isolation:
 2. `TenantGuard` verifies user has access to tenant
 3. Run ownership verified against tenant
 
-## Scalability Path
+## Horizontal Scaling (Redis Pub/Sub)
 
-Current implementation uses in-process EventEmitter. For horizontal scaling:
+**Status:** ✅ Implemented
 
-### Phase 1: Redis Pub/Sub
+The event bus now supports Redis pub/sub for horizontal scaling across multiple API instances.
 
-```typescript
-// RunEventsEmitter with Redis backend
-class RedisRunEventsEmitter {
-  private redis: Redis;
-  private subscriber: Redis;
-  private localEmitter = new EventEmitter();
+### Architecture
 
-  async emit(event: RunStatusEvent) {
-    // Publish to Redis
-    await this.redis.publish(`run:${event.runId}`, JSON.stringify(event));
-    await this.redis.publish(`tenant:${event.tenantId}`, JSON.stringify(event));
-  }
-
-  subscribe(runId: string, listener: RunEventListener) {
-    // Subscribe to Redis channel
-    this.subscriber.subscribe(`run:${runId}`);
-    
-    // Bridge to local emitter
-    this.subscriber.on('message', (channel, message) => {
-      if (channel === `run:${runId}`) {
-        listener(JSON.parse(message));
-      }
-    });
-  }
-}
 ```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    Redis Pub/Sub Architecture                           │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│  API Instance 1                         API Instance 2                   │
+│  ┌─────────────────┐                   ┌─────────────────┐              │
+│  │ RunEventsEmitter│                   │ RunEventsEmitter│              │
+│  └────────┬────────┘                   └────────┬────────┘              │
+│           │                                      │                       │
+│           ▼                                      ▼                       │
+│  ┌─────────────────┐                   ┌─────────────────┐              │
+│  │  IRunEventBus   │                   │  IRunEventBus   │              │
+│  │  (Redis impl)   │                   │  (Redis impl)   │              │
+│  └────────┬────────┘                   └────────┬────────┘              │
+│           │                                      │                       │
+│           └──────────────┬───────────────────────┘                       │
+│                          │                                               │
+│                          ▼                                               │
+│              ┌───────────────────────┐                                  │
+│              │    Redis Pub/Sub      │                                  │
+│              │  ac:run:{runId}       │                                  │
+│              │  ac:tenant:{tenantId} │                                  │
+│              └───────────────────────┘                                  │
+│                          │                                               │
+│           ┌──────────────┴──────────────┐                               │
+│           │                             │                                │
+│           ▼                             ▼                                │
+│  ┌─────────────────┐           ┌─────────────────┐                      │
+│  │ Local Emitter   │           │ Local Emitter   │                      │
+│  └────────┬────────┘           └────────┬────────┘                      │
+│           │                             │                                │
+│           ▼                             ▼                                │
+│     SSE Clients                   SSE Clients                            │
+│                                                                          │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+### Configuration
+
+```bash
+# Environment Variables
+
+# Auto mode (default): Uses Redis if REDIS_URL is set, otherwise in-memory
+EVENT_BUS_MODE=auto
+
+# Force Redis (for production with horizontal scaling)
+REDIS_URL=redis://localhost:6379
+EVENT_BUS_MODE=redis
+
+# Force in-memory (for local development)
+EVENT_BUS_MODE=memory
+
+# Optional: Custom key prefix (default: "ac")
+EVENT_BUS_KEY_PREFIX=myapp
+```
+
+### Implementation
+
+The event bus is abstracted via `IRunEventBus` interface with two implementations:
+
+**InMemoryRunEventBus** (single instance):
+```typescript
+// Uses Node.js EventEmitter
+// Channels: run:{runId}, tenant:{tenantId}
+```
+
+**RedisRunEventBus** (horizontal scaling):
+```typescript
+// Uses Redis pub/sub with local bridge
+// Channels: ac:run:{runId}, ac:tenant:{tenantId}
+// Graceful fallback if Redis unavailable
+```
+
+### Redis Channel Structure
+
+| Channel | Description |
+|---------|-------------|
+| `ac:run:{runId}` | Events for a specific run |
+| `ac:tenant:{tenantId}` | All events for a tenant |
+
+### Fallback Behavior
+
+If Redis connection fails:
+1. Events are still delivered locally (within same instance)
+2. Warning logged for each failed publish
+3. Automatic reconnection attempts
+4. No impact on API health
+
+### Dependency
+
+```bash
+# Add ioredis for Redis support
+cd apps/api && pnpm add ioredis
+```
+
+If `ioredis` is not installed, the bus automatically falls back to in-memory mode with a warning.
 
 ### Phase 2: Dedicated SSE Service
 
-For very high scale:
+For very high scale (>10k concurrent connections):
 - Separate SSE service with WebSocket internally
 - API publishes to message queue (Redis/Kafka)
 - SSE service consumes and broadcasts
