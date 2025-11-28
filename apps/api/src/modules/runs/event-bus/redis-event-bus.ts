@@ -309,11 +309,12 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
 
   private async loadRedisClient(): Promise<any> {
     try {
-      const module = await import('ioredis');
+      // Use require so this remains optional in environments without Redis.
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const module = require('ioredis');
       return module.default || module;
     } catch {
       return null;
     }
   }
 }
-

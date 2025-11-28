@@ -13,7 +13,7 @@ import type { RunStatus } from '../modules/runs/domain/run-status';
 export interface TenantsTable {
   tenant_id: string;
   name: string;
-  created_at: Date;
+  created_at: ColumnType<Date, Date | undefined, never>;
 }
 
 export interface HelpersTable {
@@ -34,9 +34,10 @@ export interface InstallsTable {
   tenant_id: string;
   helper_id: string;
   surface: string;
-  install_pricing: unknown;
-  trial_runs_used: number;
-  trial_credits_used_minor: number;
+  // Defaults are applied in SQL (V14__install_pricing.sql); mark insert types optional so DB defaults are used.
+  install_pricing: ColumnType<unknown, unknown | undefined, unknown>;
+  trial_runs_used: ColumnType<number, number | undefined, number>;
+  trial_credits_used_minor: ColumnType<number, number | undefined, number>;
   created_at: ColumnType<Date, Date | undefined, never>;
 }
 
@@ -217,6 +218,27 @@ export interface RunOutputsTable {
   created_at: ColumnType<Date, Date | undefined, never>;
 }
 
+/**
+ * Tenant invitations for onboarding new members.
+ */
+export interface TenantInvitationsTable {
+  invite_id: string;
+  tenant_id: string;
+  email: string;
+  role: TenantRole;
+  token_hash: string;
+  invited_by_user_id: string;
+  message: string | null;
+  status: 'pending' | 'accepted' | 'expired' | 'revoked';
+  expires_at: Date;
+  accepted_by_user_id: string | null;
+  accepted_at: Date | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+
+export type InviteStatus = TenantInvitationsTable['status'];
+
 export interface AppControlDatabase {
   tenants: TenantsTable;
   helpers: HelpersTable;
@@ -228,6 +250,7 @@ export interface AppControlDatabase {
   receipts: ReceiptsTable;
   refunds: RefundsTable;
   user_tenants: UserTenantsTable;
+  tenant_invitations: TenantInvitationsTable;
   slack_installations: SlackInstallationsTable;
   slack_helper_installs: SlackHelperInstallsTable;
   slack_events: SlackEventsTable;

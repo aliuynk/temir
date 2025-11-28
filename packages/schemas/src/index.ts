@@ -218,6 +218,37 @@ export const HostRequirementSchema = z.object({
   runtime: z.string().optional(),
 });
 
+/**
+ * Onboarding configuration for automatic installation.
+ * Controls how the helper is installed when a new tenant is created.
+ */
+export const ManifestOnboardingSchema = z
+  .object({
+    /**
+     * Whether this helper should be auto-installed for new tenants.
+     * Default: false (must be explicitly enabled in manifest)
+     */
+    auto_install: z.boolean().default(false),
+    /**
+     * Which surfaces to auto-install for.
+     * If not specified and auto_install is true, uses platform defaults.
+     */
+    auto_install_surfaces: z.array(z.enum(['console', 'hosted', 'embed', 'api', 'slack', 'notion'])).optional(),
+    /**
+     * Whether this helper should be featured in the marketplace.
+     */
+    featured: z.boolean().default(false),
+    /**
+     * Custom onboarding instructions shown during install.
+     */
+    setup_instructions: z.string().max(2000).optional(),
+    /**
+     * URL to external setup documentation.
+     */
+    setup_url: UrlSchema.optional(),
+  })
+  .optional();
+
 export const HelperManifestSchema = z.object({
   schema: z.literal('ac.manifest.v1'),
   name: SlugSchema,
@@ -253,6 +284,10 @@ export const HelperManifestSchema = z.object({
     })
     .optional(),
   resale_terms_url: UrlSchema.optional(),
+  /**
+   * Onboarding configuration for automatic installation.
+   */
+  onboarding: ManifestOnboardingSchema,
   created_at: IsoDateTimeSchema.optional(),
   updated_at: IsoDateTimeSchema.optional(),
 });

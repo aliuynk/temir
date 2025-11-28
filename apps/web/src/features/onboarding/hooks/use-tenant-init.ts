@@ -1,0 +1,260 @@
+'use client';
+
+import { useAuth } from '@clerk/nextjs';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { getOnboardingStatus, listTenants, type OnboardingStatus } from '@ac/api-client';
+
+import { useAuthStore, type TenantInfo } from '@/stores';
+
+interface UseTenantInitOptions {
+  /** If true, redirect to onboarding if user has no tenants */
+  requireTenant?: boolean;
+  /** If true, skip initialization (useful for public pages) */
+  skip?: boolean;
+}
+
+interface UseTenantInitResult {
+  /** Whether initialization is in progress */
+  loading: boolean;
+  /** Error message if initialization failed */
+  error: string | null;
+  /** Whether the user has at least one tenant */
+  hasTenant: boolean;
+  /** Manually refresh tenant data */
+  refresh: () => Promise<void>;
+}
+
+// Singleton to track if we've already fetched onboarding status
+let onboardingStatusCache: {
+  status: OnboardingStatus | null;
+  fetchedAt: number;
+  userId: string | null;
+} = {
+  status: null,
+  fetchedAt: 0,
+  userId: null,
+};
+
+const CACHE_TTL_MS = 30000; // 30 seconds
+
+/**
+ * Hook to initialize tenant context on app load.
+ *
+ * This hook:
+ * 1. Fetches the user's tenants from the API
+ * 2. Populates the auth store with tenant data
+ * 3. Optionally redirects to onboarding if no tenants exist
+ *
+ * @example
+ * ```tsx
+ * function ConsoleLayout({ children }) {
+ *   const { loading, hasTenant } = useTenantInit({ requireTenant: true });
+ *
+ *   if (loading) return <LoadingSpinner />;
+ *   if (!hasTenant) return null; // Will redirect to onboarding
+ *
+ *   return <>{children}</>;
+ * }
+ * ```
+ */
+export function useTenantInit(options: UseTenantInitOptions = {}): UseTenantInitResult {
+  const { requireTenant = false, skip = false } = options;
+  const { isLoaded, isSignedIn, getToken, userId } = useAuth();
+  const router = useRouter();
+  const { tenants, setTenants } = useAuthStore();
+
+  const [loading, setLoading] = useState(!skip);
+  const [error, setError] = useState<string | null>(null);
+  const [initialized, setInitialized] = useState(false);
+
+  const fetchTenants = useCallback(async () => {
+    if (skip) return;
+    if (!isLoaded || !isSignedIn) return;
+
+    try {
+      const token = await getToken();
+      if (!token) {
+        if (requireTenant) {
+          router.push('/sign-in');
+        }
+        return;
+      }
+
+      setLoading(true);
+      setError(null);
+
+      const tenantList = await listTenants(token);
+
+      // Convert to TenantInfo format
+      const tenantInfos: TenantInfo[] = tenantList.map((t) => ({
+        id: t.tenantId,
+        name: t.name,
+        slug: t.tenantId,
+        role: t.role,
+      }));
+
+      setTenants(tenantInfos);
+
+      // If no tenants and we require one, redirect to onboarding
+      if (tenantInfos.length === 0 && requireTenant) {
+        router.push('/onboarding');
+        return;
+      }
+
+      setInitialized(true);
+    } catch (err) {
+      console.error('Failed to initialize tenant context:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load workspace data');
+    } finally {
+      setLoading(false);
+    }
+  }, [isLoaded, isSignedIn, getToken, setTenants, requireTenant, router, skip]);
+
+  useEffect(() => {
+    // Only fetch if we haven't already and auth is ready
+    if (!initialized && isLoaded && isSignedIn && !skip) {
+      fetchTenants();
+    } else if (!isSignedIn && isLoaded && !skip) {
+      setLoading(false);
+    }
+  }, [isLoaded, isSignedIn, initialized, fetchTenants, skip]);
+
+  return {
+    loading,
+    error,
+    hasTenant: tenants.length > 0,
+    refresh: fetchTenants,
+  };
+}
+
+interface UseOnboardingCheckResult {
+  /** Whether the check is in progress */
+  loading: boolean;
+  /** Whether user needs to complete onboarding (no tenants) */
+  needsOnboarding: boolean;
+  /** Whether user has pending invitations */
+  hasPendingInvites: boolean;
+  /** Full onboarding status (null if not loaded) */
+  status: OnboardingStatus | null;
+  /** Force refresh the status */
+  refresh: () => Promise<void>;
+}
+
+/**
+ * Centralized hook to check if user needs onboarding.
+ *
+ * This is the single source of truth for onboarding state.
+ * Use this instead of checking tenants.length === 0 directly.
+ *
+ * Features:
+ * - Caches results to avoid redundant API calls
+ * - Returns pending invites count
+ * - Works across components
+ *
+ * @example
+ * ```tsx
+ * function AppShell({ children }) {
+ *   const { loading, needsOnboarding } = useOnboardingCheck();
+ *
+ *   if (loading) return <Spinner />;
+ *   if (needsOnboarding) {
+ *     redirect('/onboarding');
+ *   }
+ *
+ *   return <>{children}</>;
+ * }
+ * ```
+ */
+export function useOnboardingCheck(): UseOnboardingCheckResult {
+  const { isLoaded, isSignedIn, getToken, userId } = useAuth();
+  const { tenants, setTenants } = useAuthStore();
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<OnboardingStatus | null>(null);
+
+  const fetchStatus = useCallback(async () => {
+    if (!isLoaded || !isSignedIn) {
+      setLoading(false);
+      return;
+    }
+
+    // Check cache
+    const now = Date.now();
+    if (
+      onboardingStatusCache.status &&
+      onboardingStatusCache.userId === userId &&
+      now - onboardingStatusCache.fetchedAt < CACHE_TTL_MS
+    ) {
+      setStatus(onboardingStatusCache.status);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const token = await getToken();
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      const onboardingStatus = await getOnboardingStatus(token);
+
+      // Update cache
+      onboardingStatusCache = {
+        status: onboardingStatus,
+        fetchedAt: now,
+        userId: userId ?? null,
+      };
+
+      setStatus(onboardingStatus);
+
+      // Also update tenant store if we have tenants
+      if (onboardingStatus.tenants.length > 0) {
+        const tenantInfos: TenantInfo[] = onboardingStatus.tenants.map((t) => ({
+          id: t.tenantId,
+          name: t.name,
+          slug: t.tenantId,
+          role: t.role,
+        }));
+        setTenants(tenantInfos);
+      }
+    } catch (err) {
+      console.error('Failed to check onboarding status:', err);
+      // On error, assume no onboarding needed to avoid blocking
+      setStatus({
+        hasAnyTenant: tenants.length > 0,
+        tenants: [],
+        pendingInvites: [],
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [isLoaded, isSignedIn, getToken, userId, tenants.length, setTenants]);
+
+  useEffect(() => {
+    fetchStatus();
+  }, [fetchStatus]);
+
+  return {
+    loading,
+    needsOnboarding: status ? !status.hasAnyTenant : false,
+    hasPendingInvites: status ? status.pendingInvites.length > 0 : false,
+    status,
+    refresh: fetchStatus,
+  };
+}
+
+/**
+ * Simple hook that just returns whether onboarding is needed.
+ * Returns null while loading.
+ *
+ * @deprecated Use useOnboardingCheck for more control
+ */
+export function useNeedsOnboarding(): boolean | null {
+  const { loading, needsOnboarding } = useOnboardingCheck();
+
+  if (loading) return null;
+  return needsOnboarding;
+}
+

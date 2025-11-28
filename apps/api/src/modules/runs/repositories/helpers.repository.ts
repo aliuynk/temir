@@ -115,4 +115,19 @@ export class HelpersRepository {
 
     return Array.from(latestByHelper.values());
   }
+
+  /**
+   * Get all unique helpers (just the helper_id, not versions).
+   * Used for auto-install on tenant creation.
+   */
+  async findAll(executor?: DbOrTx): Promise<{ helper_id: string; owner_tenant_id: string | null }[]> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const rows = await q
+      .selectFrom('helpers')
+      .select(['helper_id', 'owner_tenant_id'])
+      .execute();
+
+    return rows;
+  }
 }

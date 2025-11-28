@@ -36,6 +36,7 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  Skeleton,
   UserAvatar,
 } from '@ac/ui';
 import { useAuth, useUser } from '@clerk/nextjs';
@@ -59,7 +60,10 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect } from 'react';
+
+import { TenantSwitcher } from '@/features/onboarding';
+import { useTenantInit } from '@/features/onboarding/hooks/use-tenant-init';
 import { useUIStore } from '@/stores/ui-store';
 
 interface ConsoleLayoutProps {
@@ -142,7 +146,10 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
   const { user } = useUser();
   const { signOut } = useAuth();
   const { commandOpen, setCommandOpen } = useUIStore();
-  
+
+  // Initialize tenant context
+  const { loading: tenantLoading, hasTenant } = useTenantInit({ requireTenant: true });
+
   // Keyboard shortcut for command palette
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -151,13 +158,30 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
         setCommandOpen(!commandOpen);
       }
     };
-    
+
     document.addEventListener('keydown', down);
     return () => document.removeEventListener('keydown', down);
   }, [commandOpen, setCommandOpen]);
 
   // Generate breadcrumbs from pathname
   const breadcrumbs = generateBreadcrumbs(pathname);
+
+  // Show loading state while initializing tenant
+  if (tenantLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-muted-foreground">Loading workspace...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // If no tenant after loading, the hook will redirect to onboarding
+  if (!hasTenant) {
+    return null;
+  }
 
   return (
     <SidebarProvider>
@@ -178,6 +202,10 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
+          {/* Tenant Switcher */}
+          <div className="px-2 py-2">
+            <TenantSwitcher />
+          </div>
         </SidebarHeader>
 
         <SidebarContent>

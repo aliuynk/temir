@@ -1,10 +1,16 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo } from 'react';
+
+import { Alert, AlertDescription, AlertTitle } from '@ac/ui';
+import { TriangleAlert } from 'lucide-react';
 
 import { serializeManifestInputs } from '@/features/manifest-form';
 import { formatPriceLabel, useRunEngine } from '@/features/run-engine';
-import { useMemo } from 'react';
+import { useCurrentTenantId } from '@/stores/auth-store';
+
 import {
   createRun,
   getRun,
@@ -24,11 +30,33 @@ interface HelperRunnerProps {
 
 export default function HelperRunner({ helper }: HelperRunnerProps) {
   const { getToken } = useAuth();
+  const router = useRouter();
+  const tenantId = useCurrentTenantId();
+
+  // Redirect to onboarding if no tenant is selected
+  useEffect(() => {
+    if (tenantId === null) {
+      router.push('/onboarding');
+    }
+  }, [tenantId, router]);
+
+  // Show error if no tenant (shouldn't happen with proper onboarding)
+  if (!tenantId) {
+    return (
+      <Alert variant="destructive">
+        <TriangleAlert className="h-4 w-4" />
+        <AlertTitle>No workspace selected</AlertTitle>
+        <AlertDescription>
+          Please select or create a workspace to run helpers.
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   const buildPayload = useMemo(
     () => (values: Record<string, unknown>): CreateRunPayload =>
-      buildCreateRunPayload(helper, values),
-    [helper],
+      buildCreateRunPayload(helper, values, tenantId),
+    [helper, tenantId],
   );
 
   const { status, result, error, events, run } = useRunEngine({
@@ -77,6 +105,7 @@ export default function HelperRunner({ helper }: HelperRunnerProps) {
 function buildCreateRunPayload(
   helper: ConsoleHelper,
   values: Record<string, unknown>,
+  tenantId: string,
 ): CreateRunPayload {
   const priceMinor =
     helper.manifest.pricing?.model === 'per_run'
@@ -84,9 +113,10 @@ function buildCreateRunPayload(
       : helper.manifest.pricing?.model === 'hybrid'
         ? helper.manifest.pricing.base_minor + helper.manifest.pricing.per_run_minor
         : helper.manifest.pricing?.model === 'credit_bucket'
-          ? helper.manifest.pricing.package_minor
-          : 0;
+      ? helper.manifest.pricing.package_minor
+      : 0;
   return {
+    tenantId,
     installId: helper.installId,
     helperId: helper.helperId,
     helperVersion: helper.version,

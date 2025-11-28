@@ -2,6 +2,9 @@ export { customFetch } from './custom-fetch';
 export * from './generated/api';
 export * from './generated/model';
 
+// Tenant API
+export * from './tenant';
+
 // Backward compatibility aliases
 import type { RunRequest, RunRequestSource, RunResponse } from './generated/model';
 

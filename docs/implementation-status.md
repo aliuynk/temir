@@ -17,6 +17,8 @@ This document tracks the implementation status of all major platform features ag
 | **Week 3** | SSE for Run Events | ✅ Complete | [sse-run-events.md](./sse-run-events.md) |
 | **Week 4** | File Upload Pipeline | ✅ Complete | [file-uploads.md](./file-uploads.md) |
 | **Phase 2** | Stripe Payment Integration | ✅ Complete | [payments.md](./payments.md) |
+| **Phase 2** | Tenant Onboarding System | ✅ Complete | [tenant-onboarding.md](./tenant-onboarding.md) |
+| **Phase 2** | Web UI Design System | ✅ Complete | [design-system.md](./design-system.md) |
 
 ---
 
@@ -65,6 +67,93 @@ DELETE /v1/tenants/:tenantId/members/:userId  # Remove member
 ✅ **README §11**: "RBAC for tenants, builders, and host operators"  
 ✅ **README §12**: "Clear architecture, DI, decorators" (NestJS)  
 ✅ **Roadmap §1**: "Implement identity and RBAC for tenants"
+
+---
+
+## 1b. Tenant Onboarding System
+
+**Status:** ✅ Complete  
+**Spec Reference:** README §2 (Core Concepts), Roadmap §1
+
+### What Was Built
+
+| Component | Location | Description |
+|-----------|----------|-------------|
+| `tenant_invitations` table | `db/migrations/V16__tenant_invitations.sql` | Invitation tracking |
+| `TenantsRepository` | `apps/api/src/modules/tenant/tenants.repository.ts` | Tenant CRUD |
+| `InvitationsRepository` | `apps/api/src/modules/tenant/invitations.repository.ts` | Invitation management |
+| `OnboardingService` | `apps/api/src/modules/tenant/onboarding.service.ts` | Onboarding business logic |
+| `OnboardingController` | `apps/api/src/modules/tenant/onboarding.controller.ts` | REST API |
+| `UserEmail` decorator | `apps/api/src/modules/auth/user-email.decorator.ts` | Extract email from JWT |
+| Tenant API Client | `packages/api-client/src/tenant.ts` | Frontend API client |
+| Onboarding Page | `apps/web/src/app/onboarding/page.tsx` | Onboarding UI |
+| OnboardingFlow | `apps/web/src/features/onboarding/components/` | Create/join tenant UI |
+| TenantSwitcher | Same directory | Workspace dropdown |
+| Team Settings | `apps/web/src/app/console/settings/team/page.tsx` | Member management |
+| useTenantInit hook | `apps/web/src/features/onboarding/hooks/` | Tenant initialization |
+
+### API Endpoints
+
+```
+GET    /v1/onboarding/status                           # Onboarding status
+POST   /v1/onboarding/tenants                          # Create tenant
+GET    /v1/onboarding/tenants                          # List user's tenants
+GET    /v1/onboarding/tenants/:tenantId                # Tenant details
+POST   /v1/onboarding/tenants/:tenantId/invites        # Invite member
+GET    /v1/onboarding/tenants/:tenantId/invites        # List invitations
+DELETE /v1/onboarding/tenants/:tenantId/invites/:id    # Revoke invitation
+POST   /v1/onboarding/invites/accept                   # Accept invitation
+```
+
+### User Flows
+
+1. **New User**: Signs up → Redirected to `/onboarding` → Creates workspace → Owner
+2. **Invited User**: Receives invite → Signs up → Accepts invite → Member
+3. **Existing User**: Opens console → Tenant auto-selected from store
+
+### Alignment with Spec
+
+✅ **README §2**: "Tenants: Organizations that purchase and install helpers"  
+✅ **Roadmap §1**: "Implement identity and RBAC for tenants"  
+✅ **Multi-tenant**: Users can belong to multiple tenants with different roles
+
+---
+
+## 1c. Install System
+
+**Status:** ✅ Complete  
+**Spec Reference:** README §2 (Core Concepts), §5 (Surfaces)
+
+### What Was Built
+
+| Component | Location | Description |
+|-----------|----------|-------------|
+| `InstallsController` | `apps/api/src/modules/install/installs.controller.ts` | CRUD API for installs |
+| `TenantInstallService` | `apps/api/src/modules/install/tenant-install.service.ts` | Auto-install on tenant creation |
+| Install API Client | `packages/api-client/src/tenant.ts` | Frontend API functions |
+| `useInstalls` hook | `apps/web/src/features/console/hooks/use-installs.ts` | Install state management |
+
+### API Endpoints
+
+```
+GET    /v1/installs?tenantId=xxx                    # List installs
+GET    /v1/installs/:installId?tenantId=xxx         # Get install
+POST   /v1/installs                                 # Create install
+DELETE /v1/installs/:installId?tenantId=xxx         # Delete install
+```
+
+### Key Features
+
+1. **Auto-Install**: When a tenant is created, all catalog helpers are automatically installed for the console surface
+2. **Tenant Isolation**: Installs are scoped to tenants; RunsController verifies `install.tenant_id === ctx.tenantId`
+3. **No Hardcoding**: Removed `DEFAULT_INSTALLS` mapping; installs are fetched from API
+4. **Demo-Tenant Removal**: Removed all fallbacks to `demo-tenant`
+
+### Alignment with Spec
+
+✅ **README §5**: "Installs bridge catalog helpers to tenant workspaces"  
+✅ **Multi-surface**: Installs support console, slack, hosted, embed, api surfaces  
+✅ **RBAC**: `manage_installs` permission required for create/delete
 
 ---
 
@@ -871,4 +960,10 @@ ErrorBoundary
 | Nov 2024 | Initial document covering Week 1-4 implementations |
 | Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, Terraform, test coverage |
 | Nov 2024 | Added: Stripe payment integration with Connect for builder payouts |
+| Nov 2025 | Added Web UI Design System section |
+| Nov 2025 | Added Tenant Onboarding & Install Management section |
+| Nov 2025 | Added invite preview endpoint and refined invite UX |
+| Nov 2025 | Added manifest `onboarding` schema for auto-install control |
+| Nov 2025 | Added production auto-install policy |
+| Nov 2025 | Added Marketplace "Add to Workspace" flow |
 | Nov 2025 | Added: Web UI Design System (36 components), Zustand stores, providers, error boundaries, console layout |

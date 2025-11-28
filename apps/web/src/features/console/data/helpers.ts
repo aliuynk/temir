@@ -17,31 +17,71 @@ export interface ConsoleHelper {
   updatedAt?: string;
 }
 
-const DEFAULT_INSTALLS: Record<string, string> = {
-  'invoice-helper': 'inst_console_invoice',
-  'slack-summarizer': 'inst_console_slack_summarizer',
-};
+/**
+ * Infer helper source from manifest or helper ID.
+ */
+function inferHelperSource(helperId: string, manifest?: HelperManifest): HelperSource {
+  // Check manifest source if available
+  if (manifest?.source?.type) {
+    const type = manifest.source.type.toLowerCase();
+    if (type === 'n8n') return 'n8n';
+    if (type === 'openai' || type === 'openai_assistant') return 'openai';
+    if (type === 'external_http' || type === 'http') return 'external_http';
+    if (type === 'huggingface' || type === 'hf') return 'huggingface';
+  }
+  
+  // Fallback: infer from helper ID naming conventions
+  if (helperId.includes('slack') || helperId.includes('summarizer')) {
+    return 'external_http';
+  }
+  
+  return 'n8n'; // Default
+}
 
-const DEFAULT_SOURCE: Record<string, HelperSource> = {
-  'invoice-helper': 'n8n',
-  'slack-summarizer': 'external_http',
-};
-
-export async function getConsoleHelpers(): Promise<ConsoleHelper[]> {
+/**
+ * Get console helpers with their install IDs.
+ * 
+ * This function fetches helpers from the catalog and matches them
+ * with the provided install mapping for the current tenant.
+ * 
+ * @param installMapping Map of helperId -> installId for the current tenant
+ */
+export async function getConsoleHelpersWithInstalls(
+  installMapping: Map<string, string>,
+): Promise<ConsoleHelper[]> {
   const { data: helpers } = await getCatalogHelpers();
+  
   return helpers
-    .map(mapCatalogHelperToConsole)
+    .map((helper) => mapCatalogHelperToConsole(helper, installMapping))
     .filter((helper): helper is ConsoleHelper => helper !== null);
 }
 
-export async function getConsoleHelper(id: string): Promise<ConsoleHelper | undefined> {
-  const response = await getCatalogHelper(id).catch(() => undefined);
+/**
+ * Get a single console helper with its install ID.
+ * 
+ * @param helperId The helper ID
+ * @param installId The install ID for this helper in the current tenant
+ */
+export async function getConsoleHelperWithInstall(
+  helperId: string,
+  installId: string,
+): Promise<ConsoleHelper | undefined> {
+  const response = await getCatalogHelper(helperId).catch(() => undefined);
   if (!response) return undefined;
-  return mapCatalogHelperToConsole(response.data) ?? undefined;
+  
+  // Create a mapping with just this helper
+  const mapping = new Map([[helperId, installId]]);
+  return mapCatalogHelperToConsole(response.data, mapping) ?? undefined;
 }
 
-function mapCatalogHelperToConsole(helper: CatalogHelper): ConsoleHelper | null {
-  const installId = DEFAULT_INSTALLS[helper.helperId ?? ''];
+function mapCatalogHelperToConsole(
+  helper: CatalogHelper,
+  installMapping: Map<string, string>,
+): ConsoleHelper | null {
+  const helperId = helper.helperId ?? '';
+  const installId = installMapping.get(helperId);
+  
+  // No install for this helper in the current tenant
   if (!installId) {
     return null;
   }
@@ -49,11 +89,11 @@ function mapCatalogHelperToConsole(helper: CatalogHelper): ConsoleHelper | null 
   const manifest = helper.manifest as unknown as HelperManifest;
 
   return {
-    helperId: helper.helperId ?? '',
+    helperId,
     version: helper.version ?? '0.0.0',
-    name: manifest?.name ?? '',
+    name: manifest?.name ?? helperId,
     description: manifest?.description ?? '',
-    source: DEFAULT_SOURCE[helper.helperId ?? ''] ?? 'n8n',
+    source: inferHelperSource(helperId, manifest),
     surfaces: Array.from(new Set<HelperSurface>(['console', ...(manifest?.surfaces ?? [])])),
     manifest: manifest,
     installId,

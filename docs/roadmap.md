@@ -26,12 +26,15 @@ This document captures the current platform roadmap derived from the product spe
 | **Zustand State Management** | ✅ Done | [web-architecture.md](./web-architecture.md#5-state-management-zustand)                  |
 | **App Infrastructure**       | ✅ Done | Providers, Error Boundaries, Console Layout                                              |
 | **Console Core Pages**       | ✅ Done | Dashboard, Runs list with DataTable                                                      |
+| **Tenant Onboarding**        | ✅ Done | [tenant-onboarding.md](./tenant-onboarding.md) — Create, invite, switch tenants          |
+| **Team Settings UI**         | ✅ Done | Member management, invitations, role changes                                             |
 
 ---
 
 ## 1. Control Plane & Catalog
 
 - ✅ Implement identity and RBAC for tenants, builders, and host operators
+- ✅ Implement tenant onboarding: create tenant, invitations, accept flow
 - 🔄 Extend catalog APIs beyond basic list/detail to support search, filtering, and ranking by quality score, refunds, and usage.
 - 🔄 Build install flows for priority surfaces (Console, Slack, API, Notion) including budgets, secrets, and policy constraints; add Notion/Hosted/Embed later as Phase‑2 surfaces.
 
