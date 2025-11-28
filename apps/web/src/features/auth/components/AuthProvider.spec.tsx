@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { AuthProvider } from './AuthProvider';
 
 // Mock ClerkProvider since we don't want to test Clerk's internals
+import { vi } from 'vitest';
+
 vi.mock('@clerk/nextjs', () => ({
     ClerkProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));

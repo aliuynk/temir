@@ -20,10 +20,13 @@ export interface ConsoleHelper {
 /**
  * Infer helper source from manifest or helper ID.
  */
+type ManifestWithSource = HelperManifest & { source?: { type?: string } };
+
 function inferHelperSource(helperId: string, manifest?: HelperManifest): HelperSource {
+  const typedManifest = manifest as ManifestWithSource | undefined;
   // Check manifest source if available
-  if (manifest?.source?.type) {
-    const type = manifest.source.type.toLowerCase();
+  if (typedManifest?.source?.type) {
+    const type = typedManifest.source.type.toLowerCase();
     if (type === 'n8n') return 'n8n';
     if (type === 'openai' || type === 'openai_assistant') return 'openai';
     if (type === 'external_http' || type === 'http') return 'external_http';

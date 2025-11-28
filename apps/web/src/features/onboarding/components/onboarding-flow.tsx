@@ -615,6 +615,14 @@ function InviteErrorState({
         ? `You've already accepted the invitation to ${tenantName}. Go to console to access it.`
         : 'This invitation has already been accepted.',
     },
+    pending: {
+      icon: Clock,
+      iconColor: 'text-muted-foreground',
+      bgColor: 'bg-muted',
+      title: 'Pending invitation',
+      description:
+        'This invitation is pending. Please accept it from your workspace dashboard or request a new link if it appears invalid.',
+    },
     expired: {
       icon: Clock,
       iconColor: 'text-amber-600 dark:text-amber-400',

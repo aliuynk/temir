@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   createInstall,
@@ -63,13 +63,17 @@ export function useInstalls(surface: RunSurface = 'console'): UseInstallsResult 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Build the mapping
-  const installMapping = new Map<string, string>();
-  for (const install of installs) {
-    if (install.surface === surface) {
-      installMapping.set(install.helperId, install.installId);
+  // Build a stable mapping keyed by helperId for the requested surface.
+  // Memoize to avoid recreating the Map on every render (prevents effect churn).
+  const installMapping = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const install of installs) {
+      if (install.surface === surface) {
+        map.set(install.helperId, install.installId);
+      }
     }
-  }
+    return map;
+  }, [installs, surface]);
 
   const fetchInstalls = useCallback(async () => {
     if (!currentTenant) {
@@ -187,4 +191,3 @@ export function useInstallId(helperId: string, surface: RunSurface = 'console'):
     error,
   };
 }
-

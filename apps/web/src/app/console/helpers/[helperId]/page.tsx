@@ -81,14 +81,14 @@ function HelperRunnerPageContent({ helperId }: { helperId: string }) {
         }
 
         // Build ConsoleHelper object
-        const manifest = catalogHelper.manifest as unknown as HelperManifest | undefined;
+  const manifest = catalogHelper.manifest as unknown as HelperManifest | undefined;
 
-        const consoleHelper: ConsoleHelper = {
-          helperId: catalogHelper.helperId ?? helperId,
-          version: catalogHelper.version ?? '0.0.0',
-          name: manifest?.name ?? helperId,
-          description: manifest?.description ?? '',
-          source: inferSource(helperId, manifest),
+  const consoleHelper: ConsoleHelper = {
+    helperId: catalogHelper.helperId ?? helperId,
+    version: catalogHelper.version ?? '0.0.0',
+    name: manifest?.name ?? helperId,
+    description: manifest?.description ?? '',
+    source: inferSource(helperId, manifest),
           surfaces: (manifest?.surfaces ?? ['console']) as ConsoleHelper['surfaces'],
           manifest: manifest!,
           installId,
@@ -222,9 +222,12 @@ export default function HelperRunnerPage({
   );
 }
 
+type ManifestWithSource = HelperManifest & { source?: { type?: string } };
+
 function inferSource(helperId: string, manifest?: HelperManifest): ConsoleHelper['source'] {
-  if (manifest?.source?.type) {
-    const type = manifest.source.type.toLowerCase();
+  const typedManifest = manifest as ManifestWithSource | undefined;
+  if (typedManifest?.source?.type) {
+    const type = typedManifest.source.type.toLowerCase();
     if (type === 'n8n') return 'n8n';
     if (type === 'openai' || type === 'openai_assistant') return 'openai';
     if (type === 'external_http' || type === 'http') return 'external_http';

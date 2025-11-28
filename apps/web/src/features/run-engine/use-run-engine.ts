@@ -1,8 +1,9 @@
 import type {
   CreateRunPayload,
   CreateRunResponse,
-  GetRunResponse,
   RunEvent,
+  RunResponse,
+  ReceiptSummary,
 } from '@ac/api-client';
 import type { HelperManifest } from '@ac/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,8 +19,8 @@ export type RunLifecycleStatus =
 export type ConnectionMode = 'idle' | 'polling' | 'sse';
 
 export interface RunResult {
-  run: CreateRunResponse | GetRunResponse['run'];
-  receipt?: GetRunResponse['receipt'];
+  run: RunResponse;
+  receipt?: ReceiptSummary;
   events: RunEvent[];
 }
 
@@ -29,7 +30,7 @@ interface UseRunEngineOptions {
     payload: CreateRunPayload,
     options?: RequestInit,
   ) => Promise<{ data: CreateRunResponse }>;
-  getRun: (runId: string, options?: RequestInit) => Promise<{ data: GetRunResponse }>;
+  getRun: (runId: string, options?: RequestInit) => Promise<{ data: RunApiResponse }>;
   getAuthToken?: () => Promise<string | null | undefined>;
   pollIntervalMs?: number;
   maxIntervalMs?: number;
@@ -96,19 +97,21 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
         const { data: snapshot } = await getRun(runId, options);
         if (session !== sessionRef.current) return;
 
-        setEvents(snapshot.events ?? []);
+        const normalized = normalizeRunResponse(snapshot);
+
+        setEvents(normalized.events ?? []);
         setResult({
-          run: snapshot.run,
-          receipt: snapshot.receipt,
-          events: snapshot.events ?? [],
+          run: normalized.run,
+          receipt: normalized.receipt,
+          events: normalized.events ?? [],
         });
 
-        const snapshotStatus = snapshot.run.status as RunLifecycleStatus;
+        const snapshotStatus = normalized.run.status as RunLifecycleStatus;
         if (terminalStatuses.has(snapshotStatus)) {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           if (snapshotStatus !== 'succeeded') {
             setError(
-              (snapshot.events?.at(-1)?.detail as { message?: string } | undefined)
+              (normalized.events?.at(-1)?.detail as { message?: string } | undefined)
                 ?.message ?? 'Run failed',
             );
           }
@@ -166,13 +169,14 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
         const options = token ? { headers: { Authorization: `Bearer ${token}` } } : undefined;
         const { data: snapshot } = await getRun(runId, options);
         if (session !== sessionRef.current) return;
-        setEvents(snapshot.events ?? []);
+        const normalized = normalizeRunResponse(snapshot);
+        setEvents(normalized.events ?? []);
         setResult({
-          run: snapshot.run,
-          receipt: snapshot.receipt,
-          events: snapshot.events ?? [],
+          run: normalized.run,
+          receipt: normalized.receipt,
+          events: normalized.events ?? [],
         });
-        const snapshotStatus = snapshot.run.status as RunLifecycleStatus;
+        const snapshotStatus = normalized.run.status as RunLifecycleStatus;
         if (snapshotStatus === 'succeeded' || snapshotStatus === 'failed' || snapshotStatus === 'cancelled' || snapshotStatus === 'refunded') {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           setConnection('idle');
@@ -247,4 +251,28 @@ function classifyError(err: unknown): { message: string; kind: 'network' | 'serv
     return { message: msg, kind: 'server' };
   }
   return { message: 'Unknown error', kind: 'unknown' };
+}
+
+/**
+ * Normalize API responses for runs. The API returns a flat RunResponse for createRun,
+ * and an object with { run, receipt, events } for getRun. This helper standardizes
+ * the shape so the UI can treat it uniformly.
+ */
+type RunApiResponse = RunResponse | { run: RunResponse; receipt?: ReceiptSummary; events?: RunEvent[] };
+
+function normalizeRunResponse(
+  data: RunApiResponse,
+): { run: RunResponse; receipt?: ReceiptSummary; events?: RunEvent[] } {
+  if ((data as any).run) {
+    return {
+      run: (data as any).run as RunResponse,
+      receipt: (data as any).receipt,
+      events: (data as any).events,
+    };
+  }
+  return {
+    run: data as RunResponse,
+    receipt: undefined,
+    events: undefined,
+  };
 }

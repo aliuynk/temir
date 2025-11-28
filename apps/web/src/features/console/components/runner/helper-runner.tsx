@@ -2,7 +2,7 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useCallback } from 'react';
 
 import { Alert, AlertDescription, AlertTitle } from '@ac/ui';
 import { TriangleAlert } from 'lucide-react';
@@ -59,10 +59,17 @@ export default function HelperRunner({ helper }: HelperRunnerProps) {
     [helper, tenantId],
   );
 
+  // Ensure tenantId is always sent when fetching run snapshots
+  const getRunWithTenant = useCallback(
+    (runId: string, options?: RequestInit) =>
+      getRun(`${runId}?tenantId=${encodeURIComponent(tenantId)}`, options),
+    [tenantId],
+  );
+
   const { status, result, error, events, run } = useRunEngine({
     buildPayload,
     createRun,
-    getRun,
+    getRun: getRunWithTenant,
     getAuthToken: getToken,
   });
 

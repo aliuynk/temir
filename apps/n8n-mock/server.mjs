@@ -18,12 +18,19 @@ const server = http.createServer((req, res) => {
         return;
       }
 
-      const vendor = payload.inputs?.vendor_name ?? 'ACME';
+      const vendor =
+        payload.inputs?.vendor_name ??
+        payload.inputs?.['vendor-name'] ??
+        'ACME';
       const currency = payload.inputs?.currency ?? 'USD';
       const outputs = {
         draft_bill_id: `D-${Math.floor(Math.random() * 10000)}`,
         amount_total: 1250.0,
         confidence: 0.92,
+        line_items: [
+          { description: 'Line 1', amount: 1000.0 },
+          { description: 'VAT', amount: 250.0 },
+        ],
         vendor_name: vendor,
         currency,
       };
@@ -49,4 +56,3 @@ server.listen(PORT, () => {
   // eslint-disable-next-line no-console
   console.log(`n8n mock listening on :${PORT}`);
 });
-
