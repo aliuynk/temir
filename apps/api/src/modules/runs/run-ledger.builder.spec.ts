@@ -25,6 +25,7 @@ describe('buildRunLedgerEntries', () => {
     updatedAt: new Date(),
     receiptId: null,
     hostId: null,
+    platformCostMinor: 0,
     error: null,
     ...overrides,
   });
@@ -384,20 +385,32 @@ describe('buildRunLedgerEntries', () => {
   });
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // Tenant Receivable
+  // Tenant Balance (Prepaid)
   // ─────────────────────────────────────────────────────────────────────────────
-  describe('tenant receivable', () => {
-    it('should debit tenant receivable for full run price', () => {
+  describe('tenant balance', () => {
+    it('should debit tenant balance for full run price', () => {
       const run = makeRun({ priceMinor: 250, tenantId: 'acme-corp' });
       const manifest = makeManifest();
 
       const entries = buildRunLedgerEntries(run, manifest);
-      const receivableEntry = entries.find((e) => e.account_id === 'receivables:tenant:acme-corp');
+      const balanceEntry = entries.find((e) => e.account_id === 'balance:tenant:acme-corp');
 
-      expect(receivableEntry).toBeDefined();
-      expect(receivableEntry!.minor).toBe(250);
-      expect(receivableEntry!.direction).toBe('debit');
-      expect(receivableEntry!.account_type).toBe('asset');
+      expect(balanceEntry).toBeDefined();
+      expect(balanceEntry!.minor).toBe(250);
+      expect(balanceEntry!.direction).toBe('debit');
+      expect(balanceEntry!.account_type).toBe('liability');
+    });
+
+    it('should record zero-amount debit for free/trial runs', () => {
+      const run = makeRun({ priceMinor: 0, tenantId: 'acme-corp' });
+      const manifest = makeManifest();
+
+      const entries = buildRunLedgerEntries(run, manifest);
+      const balanceEntry = entries.find((e) => e.account_id === 'balance:tenant:acme-corp');
+
+      expect(balanceEntry).toBeDefined();
+      expect(balanceEntry!.minor).toBe(0);
+      expect(balanceEntry!.direction).toBe('debit');
     });
   });
 
@@ -572,7 +585,7 @@ describe('buildRunLedgerEntries', () => {
   // Entry Count Validation
   // ─────────────────────────────────────────────────────────────────────────────
   describe('entry structure', () => {
-    it('should always have exactly one debit entry (receivable)', () => {
+    it('should always have exactly one debit entry (tenant balance)', () => {
       const run = makeRun({ priceMinor: 1000 });
       const manifest = makeManifest({
         dependencies: [
@@ -585,7 +598,7 @@ describe('buildRunLedgerEntries', () => {
       const debits = entries.filter((e) => e.direction === 'debit');
 
       expect(debits).toHaveLength(1);
-      expect(debits[0]!.account_id).toMatch(/^receivables:tenant:/);
+      expect(debits[0]!.account_id).toMatch(/^balance:tenant:/);
     });
 
     it('should have at least 2 credit entries (platform + owner)', () => {
@@ -599,4 +612,3 @@ describe('buildRunLedgerEntries', () => {
     });
   });
 });
-

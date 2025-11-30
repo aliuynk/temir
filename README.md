@@ -500,13 +500,13 @@ Refunds & quality
 - external_flow (n8n) exec=64217 3.1s created draft bill
   Result: Draft bill D‑8821 (€1,240)
   Cost: $0.25 Split: $0.25 Helper Owner
-  Privacy: file redacted
+ Privacy: file redacted
   Signature: host_eu1_2025_09 ✔
 
 9. Royalty & Ledger — Double‑Entry Model
-   Accounts: platform_revenue, publisher:<id>, coauthor:<id>, refunds, receivables:tenant:<id>.
-   Per‑run booking (illustrative $0.25):
-   Debit receivables:tenant:acme +25
+   Accounts: platform_revenue, publisher:<id>, coauthor:<id>, refunds, balance:tenant:<id> (legacy alias receivables:tenant via compat view).
+   Per‑run booking (illustrative $0.25, consuming prepaid balance):
+   Debit balance:tenant:acme +25
    Credit platform_revenue −(platform take, e.g., 20% = 5)
    Credit publisher:helper_owner −20 (or split to co‑authors per static splits)
    Refund: reverse entries linked to run_id + refund reason.
@@ -788,6 +788,7 @@ Example split (illustrative): A $0.25 run → $0.18 helper author, $0.04 PDF rea
 White‑label hosted apps: No separate “hosting fee” by default; hosted apps are billed per run using the same pricing engine (free/trial/paid modes with builder and platform floors), plus an application‑fee commission on end‑consumer payments. Frontend hosting (domains, TLS, static assets) is treated as platform overhead unless we introduce higher‑tier plans later.
 
 Hosting (future phase): For platform‑hosted helpers, builders will buy hosting credits (a credit_bucket product) that are debited by the platform’s actual infra cost per run (platform_cost_minor). End‑user helper pricing and revenue splits stay separate from hosting credits; receipts and ledgers expose list price, charged price, and platform cost for transparent “you charged X, hosting cost Y, net Z” accounting.
+Current implementation: runs now record `platform_cost_minor` and post hosting debits (`hosting:tenant:<builder>` → `platform_cost_recovery`) alongside normal revenue splits; hosting credits are a dedicated balance distinct from buyer credits and builder earnings.
 
 18. Security & Compliance
     Isolation: gVisor/Kata; network default‑deny; only proxies reachable.

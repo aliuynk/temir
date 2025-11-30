@@ -68,6 +68,7 @@ export interface RunsTable {
   price_minor: number;
   currency: string;
   inputs: unknown;
+  platform_cost_minor: number;
   error: unknown | null;
   policy_snapshot: unknown | null;
   outputs: unknown;

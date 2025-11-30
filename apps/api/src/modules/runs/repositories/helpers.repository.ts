@@ -130,4 +130,16 @@ export class HelpersRepository {
 
     return rows;
   }
+
+  async findOwnerTenantId(helperId: string, executor?: DbOrTx): Promise<string | null> {
+    const q = (executor ?? this.db).withSchema('app_control');
+    const row = await q
+      .selectFrom('helpers')
+      .select(['owner_tenant_id'])
+      .where('helper_id', '=', helperId)
+      .limit(1)
+      .executeTakeFirst();
+
+    return row?.owner_tenant_id ?? null;
+  }
 }

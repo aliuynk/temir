@@ -255,10 +255,10 @@ POST /payments/refunds
    - Update payment intent status
    - Record in ledger:
      - Debit: asset:cash:stripe
-     - Credit: receivables:tenant:{tenantId}
+     - Credit: balance:tenant:{tenantId} (liability; increases prepaid balance)
 6. Run proceeds with payment confirmed
 7. On run completion:
-   - Debit: receivables:tenant:{tenantId}
+   - Debit: balance:tenant:{tenantId} (consume prepaid balance)
    - Credit: revenue:runs
    - Credit: revenue:platform_take
    - Debit: liability:builder_payables
@@ -319,12 +319,12 @@ All payment events create double-entry ledger postings:
 ### Payment Received
 ```
 Debit:  asset:cash:stripe          $10.00
-Credit: receivables:tenant:abc     $10.00
+Credit: balance:tenant:abc         $10.00
 ```
 
 ### Run Revenue Recognition
 ```
-Debit:  receivables:tenant:abc     $10.00
+Debit:  balance:tenant:abc         $10.00
 Credit: revenue:runs               $8.00
 Credit: revenue:platform_take      $2.00
 ```
@@ -473,4 +473,3 @@ describe('PaymentsService', () => {
 - [ ] Stripe Billing portal
 - [ ] Advanced fraud detection
 - [ ] Split payments to dependencies
-

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Kysely, Transaction } from 'kysely';
 
-import { InstallPricingSchema, type InstallPricing } from '@ac/schemas';
+import { InstallPricingSchema, type HelperManifest, type InstallPricing } from '@ac/schemas';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
 import { TenantBalanceService } from '../ledger/tenant-balance.service';
@@ -12,7 +12,7 @@ import { PolicyService, PolicySurface } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
 import { RunStatus } from './domain/run-status';
 import { Run } from './domain/run.entity';
-import { buildRunLedgerEntries } from './run-ledger.builder';
+import { buildRunLedgerEntries, type LedgerEntryInput } from './run-ledger.builder';
 import { CreateRunDto, RunSurface } from './dto/create-run.dto';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
@@ -143,7 +143,6 @@ export class RunsService {
       tenantId: install.tenant_id,
       surface,
       currency,
-      priceMinor: pricingDecision.chargedPriceMinor,
       priceMinor: chargedPriceMinor,
       manifest: helperVersion.manifest,
       metadata: dto.metadata ?? undefined,
@@ -162,7 +161,7 @@ export class RunsService {
       helperVersion: helperVersion.version,
       surface,
       status: RunStatus.Pending,
-      priceMinor: pricingDecision.chargedPriceMinor,
+      priceMinor: chargedPriceMinor,
       currency,
       inputs,
       policySnapshot,
@@ -211,8 +210,7 @@ export class RunsService {
         helperVersion: helperVersion.version,
         tenantId: install.tenant_id,
         surface,
-      priceMinor: pricingDecision.chargedPriceMinor,
-      priceMinor: chargedPriceMinor,
+        priceMinor: chargedPriceMinor,
         currency,
         source: dto.source,
         inputs,
@@ -310,6 +308,7 @@ export class RunsService {
       status: run.status,
       currency: run.currency,
       priceMinor: run.priceMinor,
+      platformCostMinor: run.platformCostMinor,
       surface: run.surface,
       outputs: run.outputs ?? {},
       receiptId: run.receiptId,
@@ -323,8 +322,76 @@ export class RunsService {
       run.helperId,
       run.helperVersion,
     );
-    const entries = buildRunLedgerEntries(run, helperVersion.manifest);
+    const entries: LedgerEntryInput[] = buildRunLedgerEntries(run, helperVersion.manifest);
+
+    const hostingEntries = await this.buildHostingCostEntries(run, helperVersion.manifest);
+    if (hostingEntries.length > 0) {
+      entries.push(...hostingEntries);
+    }
+
     await this.ledger.recordPosting(entries);
+  }
+
+  /**
+   * Build hosting cost ledger entries for platform-hosted helpers.
+   * Debit builder hosting credits and credit platform cost recovery.
+   */
+  private async buildHostingCostEntries(
+    run: Run,
+    manifest: HelperManifest,
+  ): Promise<LedgerEntryInput[]> {
+    const platformCostMinor = run.platformCostMinor ?? 0;
+    if (platformCostMinor <= 0) {
+      return [];
+    }
+
+    // Only apply to platform-hosted helpers. BYOH/partner-hosted should not be charged here.
+    const hostProfile =
+      (manifest.host_requirements &&
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (manifest.host_requirements as any).profile) ||
+      'platform_hosted';
+    if (hostProfile !== 'platform_hosted') {
+      return [];
+    }
+
+    const ownerTenantId = await this.helpersRepository.findOwnerTenantId(run.helperId);
+    if (!ownerTenantId) {
+      this.logger.warn(
+        { runId: run.runId, helperId: run.helperId },
+        'Skipping hosting cost posting because helper owner_tenant_id is missing',
+      );
+      return [];
+    }
+
+    const hostingAccount = `hosting:tenant:${ownerTenantId}`;
+    const currency = run.currency;
+
+    const debit: LedgerEntryInput = {
+      run_id: run.runId,
+      account_id: hostingAccount,
+      account_type: 'liability',
+      direction: 'debit',
+      minor: platformCostMinor,
+      currency,
+      description: 'Platform hosting cost',
+      idempotency_key: `${run.runId}:hosting:${ownerTenantId}`,
+      metadata: { helperId: run.helperId },
+    };
+
+    const credit: LedgerEntryInput = {
+      run_id: run.runId,
+      account_id: 'platform_cost_recovery',
+      account_type: 'revenue',
+      direction: 'credit',
+      minor: platformCostMinor,
+      currency,
+      description: 'Platform hosting cost recovery',
+      idempotency_key: `${run.runId}:platform_cost_recovery`,
+      metadata: { helperId: run.helperId },
+    };
+
+    return [debit, credit];
   }
 
   private async safeGetReceipt(run: Run) {

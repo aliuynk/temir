@@ -21,6 +21,7 @@ export interface CreateRunRecord {
   status: RunStatus;
   priceMinor: number;
   currency: string;
+  platformCostMinor?: number;
   inputs: Record<string, unknown>;
   policySnapshot: Record<string, unknown> | null;
   createdAt: Date;
@@ -34,6 +35,7 @@ export interface UpdateRunStatusInput {
   outputs?: Record<string, unknown> | null;
   receiptId?: string | null;
   hostId?: string | null;
+  platformCostMinor?: number | null;
 }
 
 @Injectable()
@@ -55,6 +57,7 @@ export class RunsRepository {
         status: record.status,
         price_minor: record.priceMinor,
         currency: record.currency,
+        platform_cost_minor: record.platformCostMinor ?? 0,
         inputs: record.inputs,
         policy_snapshot: record.policySnapshot ?? null,
         outputs: '{}',
@@ -88,6 +91,9 @@ export class RunsRepository {
     }
     if (input.hostId !== undefined) {
       update.host_id = input.hostId ?? null;
+    }
+    if (input.platformCostMinor !== undefined) {
+      update.platform_cost_minor = input.platformCostMinor ?? 0;
     }
 
     const row = await q
@@ -177,6 +183,7 @@ export class RunsRepository {
       hostId: row.host_id ?? null,
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
+      platformCostMinor: row.platform_cost_minor ?? 0,
     };
   }
 }

@@ -7,6 +7,7 @@ import type { HelperManifest } from '@ac/schemas';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
 import { LedgerService } from '../ledger/ledger.service';
+import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { PolicyService } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
 import { RunStatus } from './domain/run-status';
@@ -28,6 +29,7 @@ describe('RunsService', () => {
   let runsRepository: RunsRepository;
   let receiptsService: ReceiptService;
   let ledgerService: LedgerService;
+  let tenantBalanceService: TenantBalanceService;
   let temporalClient: TemporalClient;
   let runTokenService: RunTokenService;
   let eventsEmitter: RunEventsEmitter;
@@ -101,6 +103,7 @@ describe('RunsService', () => {
     inputs: { query: 'test' },
     outputs: {},
     policySnapshot: {},
+    platformCostMinor: 0,
     createdAt: new Date('2024-01-01T00:00:00Z'),
     updatedAt: new Date('2024-01-01T00:00:00Z'),
     receiptId: null,
@@ -121,6 +124,9 @@ describe('RunsService', () => {
   };
 
   beforeEach(async () => {
+    process.env.TENANT_BALANCE_ENFORCEMENT_ENABLED = 'false';
+    jest.clearAllMocks();
+
     // Create mock transaction
     const mockTransaction = createMockTransaction();
 
@@ -156,6 +162,7 @@ describe('RunsService', () => {
           provide: HelpersRepository,
           useValue: {
             findVersionOrThrow: jest.fn().mockResolvedValue(mockHelperVersion),
+            findOwnerTenantId: jest.fn().mockResolvedValue('builder_tenant'),
           },
         },
         {
@@ -178,6 +185,12 @@ describe('RunsService', () => {
           provide: LedgerService,
           useValue: {
             recordPosting: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: TenantBalanceService,
+          useValue: {
+            getBalanceMinor: jest.fn().mockResolvedValue(1_000_000),
           },
         },
         {
@@ -212,6 +225,7 @@ describe('RunsService', () => {
     runsRepository = module.get<RunsRepository>(RunsRepository);
     receiptsService = module.get<ReceiptService>(ReceiptService);
     ledgerService = module.get<LedgerService>(LedgerService);
+    tenantBalanceService = module.get<TenantBalanceService>(TenantBalanceService);
     temporalClient = module.get<TemporalClient>(TemporalClient);
     runTokenService = module.get<RunTokenService>(RunTokenService);
     eventsEmitter = module.get<RunEventsEmitter>(RunEventsEmitter);
@@ -265,6 +279,40 @@ describe('RunsService', () => {
 
       await expect(service.createRun(lowPriceDto)).rejects.toThrow(BadRequestException);
       await expect(service.createRun(lowPriceDto)).rejects.toThrow(/Price floor violation/);
+    });
+
+    it('should enforce tenant balance when enabled and price > balance', async () => {
+      process.env.TENANT_BALANCE_ENFORCEMENT_ENABLED = 'true';
+      jest.spyOn(tenantBalanceService, 'getBalanceMinor').mockResolvedValue(50);
+
+      await expect(service.createRun(validDto)).rejects.toThrow(BadRequestException);
+      expect(tenantBalanceService.getBalanceMinor).toHaveBeenCalledWith('tenant_abc');
+    });
+
+    it('should allow run when balance covers charge under enforcement', async () => {
+      process.env.TENANT_BALANCE_ENFORCEMENT_ENABLED = 'true';
+      jest.spyOn(tenantBalanceService, 'getBalanceMinor').mockResolvedValue(200);
+
+      const result = await service.createRun(validDto);
+
+      expect(result.runId).toBeDefined();
+      expect(tenantBalanceService.getBalanceMinor).toHaveBeenCalledWith('tenant_abc');
+    });
+
+    it('should skip balance check for zero-priced runs (trial/free)', async () => {
+      process.env.TENANT_BALANCE_ENFORCEMENT_ENABLED = 'true';
+      jest.spyOn(policyService, 'computeRunPricing').mockReturnValue({
+        mode: 'trial',
+        chargedPriceMinor: 0,
+        listPriceMinor: 100,
+        enforcedMinMinor: 0,
+        trialApplied: true,
+        trialDeltas: { runsDelta: 1, creditsDeltaMinor: 100 },
+      });
+
+      await service.createRun({ ...validDto, priceMinor: 0 });
+
+      expect(tenantBalanceService.getBalanceMinor).not.toHaveBeenCalled();
     });
 
     it('should mint run token with correct parameters', async () => {
@@ -467,6 +515,63 @@ describe('RunsService', () => {
           status: RunStatus.Succeeded,
           outputs: { result: 'success' },
         }),
+      );
+    });
+
+    it('should record hosting cost debits when platformCostMinor is set', async () => {
+      const succeededRun = {
+        ...mockRun,
+        status: RunStatus.Succeeded,
+        platformCostMinor: 40,
+      };
+      jest.spyOn(runsRepository, 'updateStatus').mockResolvedValue(succeededRun);
+
+      await service.transitionStatus({
+        runId: 'run_test_123',
+        status: RunStatus.Succeeded,
+        outputs: { result: 'success' },
+        platformCostMinor: 40,
+      });
+
+      expect(ledgerService.recordPosting).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            account_id: 'hosting:tenant:builder_tenant',
+            direction: 'debit',
+            minor: 40,
+          }),
+          expect.objectContaining({
+            account_id: 'platform_cost_recovery',
+            direction: 'credit',
+            minor: 40,
+          }),
+        ]),
+      );
+    });
+
+    it('should debit tenant balance account in ledger postings', async () => {
+      const succeededRun = {
+        ...mockRun,
+        status: RunStatus.Succeeded,
+        outputs: { result: 'success' },
+      };
+      jest.spyOn(runsRepository, 'updateStatus').mockResolvedValue(succeededRun);
+
+      await service.transitionStatus({
+        runId: 'run_test_123',
+        status: RunStatus.Succeeded,
+        outputs: { result: 'success' },
+      });
+
+      expect(ledgerService.recordPosting).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            account_id: 'balance:tenant:tenant_abc',
+            account_type: 'liability',
+            direction: 'debit',
+            minor: 100,
+          }),
+        ]),
       );
     });
 

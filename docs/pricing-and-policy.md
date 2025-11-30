@@ -20,10 +20,19 @@ For now, we assume **USD as the primary currency**. All pricing/floor logic expe
 The platform uses a **single payer model**: the tenant (project/customer) that installs and runs helpers is the entity that pays for usage. Builders never pay infra directly; they only receive revenue from runs.
 
 - **Tenant balance (credit bucket)**  
-  - Each tenant has a logical balance account in the ledger, e.g. `balance:tenant:<tenant_id>`.  
+  - Canonical ledger account: `balance:tenant:<tenant_id>` (liability; credits add funds, debits consume).  
+  - Legacy alias: `receivables:tenant:<tenant_id>` is still exposed for compatibility via `app_ledger.vw_tenant_receivables_compat`.  
+  - Materialized helper: `app_ledger.ledger_account_balances` holds pre-aggregated per-account totals (refresh via cron/Temporal).  
   - Inflows: successful payments via Stripe/LemonSqueezy credit this account.  
   - Outflows: each paid run debits this account by `chargedPriceMinor`.  
    - Enforcement: tenant balances are strictly **prepaid**. We do not allow negative balances. For any billable run (`chargedPriceMinor > 0`), run creation must ensure `tenant_balance >= chargedPriceMinor` or reject the run. Only truly free/trial helpers may run when balance is zero, subject to their own quotas and policy limits. Enforcement is gated behind the `TENANT_BALANCE_ENFORCEMENT_ENABLED` flag to allow phased rollout.
+
+- **Hosting credits (platform-hosted helper infra)**  
+  - Canonical ledger account: `hosting:tenant:<builder_tenant_id>` (liability; credits add prepaid hosting capacity, debits consume infra).  
+  - Inflows: builder purchases “Hosting Credits” (Stripe product) → credit `hosting:tenant:<builder_tenant_id>`.  
+  - Outflows: each platform-hosted run debits this account by `platform_cost_minor` and credits `platform_cost_recovery`.  
+  - Enforcement: future flag `HOSTING_BALANCE_ENFORCEMENT_ENABLED` will prevent platform-hosted runs when hosting credits are insufficient; today we record debits and expose `platform_cost_minor` on runs.  
+  - Visibility: surfaced to builders as “Hosting credits” (separate from buyer credits and builder earnings).
 
 - **Builders as revenue recipients**  
   - Builders have **payout accounts** (e.g. `publisher:<builder_id>`, `coauthor:<id>`).  
@@ -273,10 +282,13 @@ Today:
 
 - On a successful run, `RunsService.transitionStatus` calls `recordLedger(run)`:
   - `buildRunLedgerEntries` uses `run.priceMinor` and the manifest to:
-    - Debit `receivables:tenant:<id>` by `chargedPriceMinor`.
+    - Debit `balance:tenant:<id>` (liability; prepaid balance) by `chargedPriceMinor` (legacy alias: `receivables:tenant:<id>` is still exposed via `vw_tenant_receivables_compat`).
     - Credit:
       - `platform_revenue` by `platform_take_minor` (based on manifest `platform_take_pct`),
       - `publisher:<helper_owner>` and dependency accounts by their royalty shares.
+  - If `platform_cost_minor > 0` (platform-hosted runs), we also:
+    - Debit `hosting:tenant:<builder_tenant>` by `platform_cost_minor`
+    - Credit `platform_cost_recovery` by the same amount.
 - Receipts:
   - Currently store the run’s charged amount (`run_minor`) and detailed steps.
   - Future work (aligned with our design):

@@ -9,7 +9,7 @@ export type LedgerEntryInput = Omit<LedgerEntry, 'entry_id' | 'ts'> & {
 
 /**
  * Build double-entry postings for a successful run:
- * - Debit tenant receivable
+ * - Debit tenant balance (prepaid liability bucket)
  * - Credit platform revenue (platform take % on per_run)
  * - Credit helper owner (remaining after platform take and dependency splits)
  * - Credit dependencies (royalties) per manifest split_pct, normalized if >100%
@@ -17,6 +17,7 @@ export type LedgerEntryInput = Omit<LedgerEntry, 'entry_id' | 'ts'> & {
 export function buildRunLedgerEntries(run: Run, manifest: HelperManifest): LedgerEntryInput[] {
   const priceMinor = run.priceMinor;
   const currency = run.currency;
+  const tenantBalanceAccount = `balance:tenant:${run.tenantId}`;
 
   const platformTakePct =
     manifest.pricing.model === 'per_run' ? (manifest.pricing.platform_take_pct ?? 20) : 0;
@@ -85,8 +86,8 @@ export function buildRunLedgerEntries(run: Run, manifest: HelperManifest): Ledge
 
   const debit: LedgerEntryInput = {
     run_id: run.runId,
-    account_id: `receivables:tenant:${run.tenantId}`,
-    account_type: 'asset',
+    account_id: tenantBalanceAccount,
+    account_type: 'liability',
     direction: 'debit',
     minor: priceMinor,
     currency,

@@ -10,6 +10,7 @@ export interface Run {
   status: RunStatus;
   priceMinor: number;
   currency: string;
+  platformCostMinor: number;
   inputs: Record<string, unknown>;
   policySnapshot: Record<string, unknown> | null;
   error: Record<string, unknown> | null;

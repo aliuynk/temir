@@ -465,7 +465,7 @@ GET  /payments/config                  # Get publishable key
 ```
 # Payment Received
 Debit:  asset:cash:stripe          $10.00
-Credit: receivables:tenant:abc     $10.00
+Credit: balance:tenant:abc         $10.00
 
 # Refund
 Credit: asset:cash:stripe          $10.00

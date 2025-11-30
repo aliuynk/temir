@@ -17,6 +17,7 @@ export class RunsInternalController {
       outputs: body.outputs,
       receiptId: body.receiptId,
       hostId: body.hostId,
+      platformCostMinor: body.platformCostMinor,
       error: body.error
         ? {
           reason: body.error.reason,

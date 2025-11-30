@@ -237,8 +237,8 @@ export class StripeWebhookHandler {
       },
       {
         run_id: runId || undefined,
-        account_id: runId ? `receivables:tenant:${tenantId}` : 'liability:prepayments',
-        account_type: runId ? 'asset' : 'liability',
+        account_id: runId ? `balance:tenant:${tenantId}` : 'liability:prepayments',
+        account_type: 'liability',
         direction: 'credit',
         minor: intent.amount,
         currency: intent.currency.toUpperCase(),
@@ -504,4 +504,3 @@ export class StripeWebhookHandler {
     this.logger.log(`Charge ${charge.id} refunded: ${amountRefunded}`);
   }
 }
-
