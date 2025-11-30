@@ -183,7 +183,7 @@ Pricing & Commission
 End consumer pays the platform user (Stripe Connect). We take a commission on this sale (application fee). Separately, each run books platform take and royalties per manifest (double‑entry ledger). Sale commission is distinct from run platform take.
 
 Policy: Price Floors and Free Runs
-Enforce resale.min_price_usd from manifest and a platform‑hosted minimum (e.g., POLICY_PLATFORM_MIN_USD). Optional: allow $0 on platform‑hosted with strict quotas/caps (commission only applies if the platform user charges the end consumer).
+Enforce resale.min_price_usd from manifest and a platform‑hosted minimum (e.g., POLICY_PLATFORM_MIN_USD). Optional: allow $0 on platform‑hosted via install‑level pricing modes and trial limits (POLICY_ALLOW_ZERO_PLATFORM_HOSTED=true). Free and trial runs are always builder‑sponsored: the per‑run price may be 0, but the helper still has a declared list price and the platform may still apply floors on other surfaces.
 
 Execution Flow (Hosted)
 End consumer submits form → (if priced) checkout → Run Orchestrator mints Run Token → Host executes helper via Tool Proxies → signed receipt stored → UI shows outputs + receipt link.
@@ -208,7 +208,7 @@ GET /v1/runs/{id} — outputs + receipt link.
 Config & Policy Flags
 POLICY_PLATFORM_MIN_USD: platform‑hosted minimum price (USD).
 POLICY_ALLOW_ZERO_PLATFORM_HOSTED: allow $0 hosted runs (requires quotas/caps).
-Quotas: per‑install daily/monthly free‑run caps enforced before issuing Run Tokens.
+Quotas: implemented via per‑install pricing mode (`install_pricing.mode = free|trial|paid`) and trial usage counters (`trial_runs_used`, `trial_credits_used_minor`) enforced before issuing Run Tokens.
 
 Ledger Examples
 Sale (end consumer → platform user): debit receivables:consumer; credit publisher revenue; credit platform application_fee.
@@ -784,6 +784,8 @@ Payouts: Stripe Connect; periodic; statements show runs, platform take, splits, 
 OEM/Resale: Builders can allow resale (min price floor). White‑label app and embed support this.
 
 Example split (illustrative): A $0.25 run → $0.18 helper author, $0.04 PDF reader, $0.03 connector; platform applies take (e.g., included in pricing).
+
+White‑label hosted apps: No separate “hosting fee” by default; hosted apps are billed per run using the same pricing engine (free/trial/paid modes with builder and platform floors), plus an application‑fee commission on end‑consumer payments. Frontend hosting (domains, TLS, static assets) is treated as platform overhead unless we introduce higher‑tier plans later.
 
 Hosting (future phase): For platform‑hosted helpers, builders will buy hosting credits (a credit_bucket product) that are debited by the platform’s actual infra cost per run (platform_cost_minor). End‑user helper pricing and revenue splits stay separate from hosting credits; receipts and ledgers expose list price, charged price, and platform cost for transparent “you charged X, hosting cost Y, net Z” accounting.
 

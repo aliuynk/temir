@@ -1,14 +1,14 @@
 import { Transform } from 'class-transformer';
 import {
-  IsBoolean,
-  IsEmail,
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUrl,
-  MaxLength,
-  Min,
+    IsBoolean,
+    IsEmail,
+    IsEnum,
+    IsInt,
+    IsOptional,
+    IsString,
+    IsUrl,
+    MaxLength,
+    Min,
 } from 'class-validator';
 
 // ─────────────────────────────────────────────────────────────────────────────

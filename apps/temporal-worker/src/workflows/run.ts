@@ -172,7 +172,7 @@ async function dispatchWithRetry(
 
     const attemptResult = await attemptDispatch(input);
 
-    if (attemptResult.success && attemptResult.result) {
+    if (attemptResult.success && attemptResult.result?.status === 'succeeded') {
       return {
         status: 'succeeded',
         outputs: attemptResult.result.outputs ?? {},

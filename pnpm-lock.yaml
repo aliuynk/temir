@@ -283,7 +283,13 @@ importers:
       '@sentry/node':
         specifier: 10.27.0
         version: 10.27.0
+      '@temporalio/activity':
+        specifier: ^1.13.2
+        version: 1.13.2
       '@temporalio/client':
+        specifier: ^1.13.2
+        version: 1.13.2
+      '@temporalio/common':
         specifier: ^1.13.2
         version: 1.13.2
       '@temporalio/worker':

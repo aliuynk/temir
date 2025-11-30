@@ -212,10 +212,18 @@ export const ManifestDependencySchema = z.object({
   required: z.boolean().default(true),
 });
 
+const HostProfileSchema = z.enum([
+  'container_small',
+  'container_medium',
+  'container_large',
+  'job_medium',
+]);
+
 export const HostRequirementSchema = z.object({
   level: z.enum(['L1', 'L2', 'L3']).default('L1'),
   regions: z.array(NonEmptyStringSchema).optional(),
   runtime: z.string().optional(),
+  profile: HostProfileSchema.optional(),
 });
 
 /**

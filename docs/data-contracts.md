@@ -22,7 +22,7 @@ Describes what a helper is allowed to do, the surfaces it runs on, and how it sh
 | `resale`                           | Allows/blocks white-label resale; optional minimum resale price in minor units.                                                                                                                  |
 | `dependencies[]`                   | Parts/helpers consumed with required flag and royalty split pct (must sum ≤100 across manifest).                                                                                                 |
 | `guardrails`                       | Budget caps, declared data classes, dry-run support flag.                                                                                                                                        |
-| `host_requirements`                | Required host trust level (`L1` signed receipts → `L3` platform-hosted) plus region/runtime hints.                                                                                               |
+| `host_requirements`                | Required host trust level (`L1` signed receipts → `L3` platform-hosted) plus region/runtime hints and optional host `profile` (e.g., `container_small`, `container_medium`).                     |
 | `receipt.redact[]`                 | List of manifest paths to omit from receipts.                                                                                                                                                    |
 
 ## Receipt — `ac.receipt.v1`
@@ -84,3 +84,25 @@ Double-entry accounting record for every charge, refund, and payout allocation.
 | `metadata`                    | Structured extras (Stripe ids, payout ids, etc.).                                                                                                  |
 
 Use `LedgerPostingSchema` when inserting multiple entries at once—it refuses to validate unless debits and credits net to zero.
+
+## Install Pricing — `install_pricing`
+
+Per-install pricing configuration that controls how a helper is sold and billed on a specific tenant/surface.
+
+Source: `InstallPricingSchema` in `@ac/schemas`. Stored as `app_control.installs.install_pricing` with usage counters `trial_runs_used` and `trial_credits_used_minor`.
+
+| Field                     | Description                                                                                                      |
+|---------------------------|------------------------------------------------------------------------------------------------------------------|
+| `mode`                    | One of `free`, `trial`, `paid` (default `paid`).                                                                |
+| `paid_price_minor`        | Optional per-install paid price override (minor units). Must be ≥ enforced floor if set.                        |
+| `currency`                | ISO 3-letter code; currently expected to be `USD` across manifest, install, and run.                            |
+| `trial.runs_limit`        | Optional max count of free trial runs for this install.                                                         |
+| `trial.credits_limit_minor` | Optional max sum of list-price credits (minor units) granted for trials.                                      |
+| `trial.until`             | Optional ISO timestamp; trials apply only while `now <= until`.                                                |
+
+Runtime accounting:
+
+- `trial_runs_used` — number of trial runs already consumed for this install.
+- `trial_credits_used_minor` — sum of list-price minor units consumed under trial.
+
+These counters are updated transactionally with run creation to prevent double-spending of trial capacity.

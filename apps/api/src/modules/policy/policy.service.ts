@@ -16,6 +16,13 @@ export class PolicyService {
     allowZeroOnPlatformHosted: process.env.POLICY_ALLOW_ZERO_PLATFORM_HOSTED === 'true',
   };
 
+  private readonly containerProfileFloorsMinor: Record<string, number> = {
+    container_small: Number(process.env.POLICY_PLATFORM_FLOOR_CONTAINER_SMALL_MINOR ?? 0),
+    container_medium: Number(process.env.POLICY_PLATFORM_FLOOR_CONTAINER_MEDIUM_MINOR ?? 0),
+    container_large: Number(process.env.POLICY_PLATFORM_FLOOR_CONTAINER_LARGE_MINOR ?? 0),
+    job_medium: Number(process.env.POLICY_PLATFORM_FLOOR_CONTAINER_JOB_MEDIUM_MINOR ?? 0),
+  };
+
   private get platformMinMinor(): number {
     return Math.round(this.cfg.platformMinUsd * 100);
   }
@@ -44,6 +51,7 @@ export class PolicyService {
     installPricing?: InstallPricing | null;
     trialUsage?: { runsUsed: number; creditsUsedMinor: number };
     now?: Date;
+    hostProfile?: string | null;
   }): {
     mode: 'free' | 'trial' | 'paid';
     chargedPriceMinor: number;
@@ -57,8 +65,10 @@ export class PolicyService {
     const mode = installPricing.mode ?? 'paid';
     const listPriceMinor = this.deriveListPriceMinor(input.manifestPricing);
 
-    const platformMinMinor =
-      input.surface === 'hosted' ? Math.max(this.platformMinMinor, 0) : 0;
+    const platformMinMinor = this.resolvePlatformMinMinor(
+      input.surface,
+      input.hostProfile ?? null,
+    );
     const enforcedMinMinor = Math.max(input.resaleMinMinor ?? 0, platformMinMinor);
 
     const defaultResult = {
@@ -142,5 +152,15 @@ export class PolicyService {
 
   private disallowZeroForSurface(surface: PolicySurface): boolean {
     return surface === 'hosted' && !this.cfg.allowZeroOnPlatformHosted;
+  }
+
+  private resolvePlatformMinMinor(surface: PolicySurface, hostProfile: string | null): number {
+    if (hostProfile && this.containerProfileFloorsMinor[hostProfile] != null) {
+      return Math.max(this.containerProfileFloorsMinor[hostProfile] ?? 0, 0);
+    }
+    if (surface === 'hosted') {
+      return Math.max(this.platformMinMinor, 0);
+    }
+    return 0;
   }
 }

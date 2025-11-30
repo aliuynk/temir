@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { NodeSDK } from '@opentelemetry/sdk-node';
 
 async function load(moduleName: string): Promise<any> {
   // Dynamic import with variable specifier to avoid hard dependency when OTEL packages are absent.
@@ -73,7 +74,7 @@ export async function startObservability(): Promise<NodeSDK | undefined> {
     };
     diag.setLogger(new DiagConsoleLogger(), diagLevelMap[logLevel]);
 
-    sdk = new NodeSDK({
+    const instance = new NodeSDK({
       resource,
       traceExporter,
       metricReader: metricExporter
@@ -89,8 +90,9 @@ export async function startObservability(): Promise<NodeSDK | undefined> {
       }),
     });
 
-    await sdk.start();
-    return sdk;
+    await instance.start();
+    sdk = instance;
+    return instance;
   } catch (err) {
     // eslint-disable-next-line no-console
     console.warn('OTEL disabled: failed to initialize exporters', err);
@@ -99,8 +101,9 @@ export async function startObservability(): Promise<NodeSDK | undefined> {
 }
 
 export async function shutdownObservability(): Promise<void> {
-  if (!sdk) return;
-  await sdk.shutdown().catch((err) => {
+  const currentSdk = sdk;
+  if (!currentSdk) return;
+  await currentSdk.shutdown().catch((err: unknown) => {
     // eslint-disable-next-line no-console
     console.error('Failed to shutdown OTEL SDK', err);
   });

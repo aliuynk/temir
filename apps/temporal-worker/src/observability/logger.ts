@@ -19,7 +19,6 @@ const levelMap: Record<LogLevel, pino.Level> = {
   INFO: 'info',
   WARN: 'warn',
   ERROR: 'error',
-  FATAL: 'fatal',
 };
 
 export const temporalLogger: TemporalLogger = {

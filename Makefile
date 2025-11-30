@@ -1,6 +1,21 @@
 SHELL := /bin/sh
 
-.PHONY: bootstrap install build dev lint format typecheck clean migrate migrate_info migrate_clean migrate_baseline seed-console seed-hosted generate
+.PHONY: \
+	bootstrap \
+	install \
+	build \
+	dev dev-api dev-web dev-worker \
+	lint \
+	format format-check \
+	typecheck \
+	test test-web test-api \
+	ci \
+	clean \
+	infra-up infra-down infra-logs \
+	migrate migrate_info migrate_clean migrate_baseline \
+	db-reset \
+	seed-console seed-hosted \
+	generate
 
 bootstrap:
 	@corepack enable && corepack prepare pnpm@10.22.0 --activate
@@ -15,17 +30,50 @@ build:
 dev:
 	@pnpm dev
 
+dev-api:
+	@pnpm --filter @ac/api dev
+
+dev-web:
+	@pnpm --filter @ac/web dev
+
+dev-worker:
+	@pnpm --filter @ac/temporal-worker dev
+
 lint:
 	@pnpm lint
 
 typecheck:
 	@pnpm typecheck
 
+test:
+	@pnpm test
+
+test-web:
+	@pnpm --filter @ac/web test
+
+test-api:
+	@pnpm --filter @ac/api test
+
+ci:
+	@pnpm run ci:check
+
 format:
 	@pnpm format
 
+format-check:
+	@pnpm exec prettier --check .
+
 clean:
 	@pnpm clean
+
+infra-up:
+	@docker compose up -d
+
+infra-down:
+	@docker compose down
+
+infra-logs:
+	@docker compose logs -f
 
 migrate:
 	@docker run --rm -v $(PWD)/db/migrations:/flyway/sql flyway/flyway:11 \
@@ -60,6 +108,18 @@ migrate_baseline:
 	-user=postgres -password=postgres \
 	-schemas=public,app_control,app_ledger \
 	-connectRetries=10 -baselineVersion=0 baseline
+
+db-reset:
+	@echo "WARNING: db-reset will DROP and RECREATE all objects in 'postgres' locally." && \
+	read -p "Type 'reset' to continue: " CONFIRM && \
+	if [ "$$CONFIRM" = "reset" ]; then \
+		$(MAKE) migrate_clean && \
+		$(MAKE) migrate && \
+		$(MAKE) seed-console && \
+		$(MAKE) seed-hosted ; \
+	else \
+		echo "Aborted."; \
+	fi
 
 seed-console:
 	@docker exec -i agentcommons-postgres-1 psql -U postgres -d postgres < db/seeds/console-demo.sql

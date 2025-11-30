@@ -6,6 +6,7 @@ import type { Kysely, Transaction } from 'kysely';
 import { InstallPricingSchema, type InstallPricing } from '@ac/schemas';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { PolicyService, PolicySurface } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
@@ -35,6 +36,7 @@ export class RunsService {
     private readonly runsRepository: RunsRepository,
     private readonly receipts: ReceiptService,
     private readonly ledger: LedgerService,
+    private readonly tenantBalance: TenantBalanceService,
     @Inject(CONTROL_DB_KYSELY)
     private readonly controlDb: Kysely<AppControlDatabase>,
     private readonly temporal: TemporalClient,
@@ -69,6 +71,11 @@ export class RunsService {
     const resaleMinMinor = payloadResaleMinMinor ?? manifestResaleMinMinor ?? undefined;
 
     const installPricing = this.parseInstallPricing(install.install_pricing);
+    const hostProfile =
+      (helperVersion.manifest.host_requirements &&
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (helperVersion.manifest.host_requirements as any).profile) ||
+      null;
     const pricingDecision = this.policy.computeRunPricing({
       surface: policySurface,
       manifestPricing: helperVersion.manifest.pricing,
@@ -78,16 +85,39 @@ export class RunsService {
         runsUsed: install.trial_runs_used ?? 0,
         creditsUsedMinor: install.trial_credits_used_minor ?? 0,
       },
+      hostProfile,
     });
 
-    if (dto.priceMinor < pricingDecision.chargedPriceMinor) {
+    if (dto.priceMinor > 0 && dto.priceMinor < pricingDecision.chargedPriceMinor) {
       throw new BadRequestException(
         `Price floor violation: requested ${dto.priceMinor} < enforced price ${pricingDecision.chargedPriceMinor}`,
       );
     }
 
+    const chargedPriceMinor = pricingDecision.chargedPriceMinor;
+
+    if (chargedPriceMinor > 0 && process.env.TENANT_BALANCE_ENFORCEMENT_ENABLED === 'true') {
+      const balanceMinor = await this.tenantBalance.getBalanceMinor(install.tenant_id);
+      if (balanceMinor < chargedPriceMinor) {
+        throw new BadRequestException(
+          `Insufficient tenant balance: required ${chargedPriceMinor}, available ${balanceMinor}`,
+        );
+      }
+    }
+
     const runId = `run_${randomUUID()}`;
-    const currency = (dto.currency ?? 'USD').toUpperCase();
+    const manifestCurrency = helperVersion.manifest.pricing.currency ?? 'USD';
+    const installCurrency = installPricing.currency ?? manifestCurrency;
+    const currency = (dto.currency ?? installCurrency).toUpperCase();
+
+    if (
+      manifestCurrency.toUpperCase() !== currency ||
+      installCurrency.toUpperCase() !== currency
+    ) {
+      throw new BadRequestException(
+        `Currency mismatch: manifest=${manifestCurrency}, install=${installCurrency}, run=${currency}`,
+      );
+    }
     const inputs = dto.inputs ?? {};
     const now = new Date();
     const policySnapshotBase = {
@@ -97,7 +127,7 @@ export class RunsService {
       payloadResaleMinMinor,
       pricing: {
         mode: pricingDecision.mode,
-        chargedPriceMinor: pricingDecision.chargedPriceMinor,
+        chargedPriceMinor,
         listPriceMinor: pricingDecision.listPriceMinor,
         enforcedMinMinor: pricingDecision.enforcedMinMinor,
         trialApplied: pricingDecision.trialApplied,
@@ -114,6 +144,7 @@ export class RunsService {
       surface,
       currency,
       priceMinor: pricingDecision.chargedPriceMinor,
+      priceMinor: chargedPriceMinor,
       manifest: helperVersion.manifest,
       metadata: dto.metadata ?? undefined,
     });
@@ -180,7 +211,8 @@ export class RunsService {
         helperVersion: helperVersion.version,
         tenantId: install.tenant_id,
         surface,
-        priceMinor: dto.priceMinor,
+      priceMinor: pricingDecision.chargedPriceMinor,
+      priceMinor: chargedPriceMinor,
         currency,
         source: dto.source,
         inputs,

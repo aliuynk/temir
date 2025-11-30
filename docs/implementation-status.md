@@ -572,8 +572,10 @@ apps/web/src/features/
 ## Pricing Modes (New)
 
 - Install-level pricing configuration (`install_pricing` jsonb) supports modes: `free`, `trial`, `paid`.
-- Policy computes `charged_price_minor` per run based on mode, trial limits, builder resale floor, and platform floor.
+- Policy computes `charged_price_minor` per run based on mode, trial limits, builder resale floor, and platform floor (currently USD-only).
 - Trials track usage via `trial_runs_used` and `trial_credits_used_minor`; trial-eligible runs are charged 0, otherwise price is enforced above floors.
+- Control plane snapshots both the requested price and enforced pricing decision into `runs.policy_snapshot` for audit.
+- See `docs/pricing-and-policy.md` for the full pricing and policy specification (list price vs charged price, surfaces, and hosted app behaviour).
 
 ---
 
