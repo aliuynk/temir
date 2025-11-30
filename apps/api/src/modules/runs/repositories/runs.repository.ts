@@ -1,9 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Kysely, Selectable, Transaction } from 'kysely';
+import { sql } from 'kysely';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
 import { RunStatus } from '../domain/run-status';
 import { Run, RunEvent } from '../domain/run.entity';
+import type { ListRunsQueryDto, RunSummaryDto } from '../dto/list-runs.dto';
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
 
@@ -161,6 +163,271 @@ export class RunsRepository {
       status: row.status,
       detail: (row.detail as Record<string, unknown>) ?? null,
       createdAt: new Date(row.created_at),
+    }));
+  }
+
+  /**
+   * List runs for a tenant with pagination and filtering.
+   */
+  async listForTenant(
+    query: ListRunsQueryDto,
+    executor?: DbOrTx,
+  ): Promise<{ runs: RunSummaryDto[]; total: number }> {
+    const q = (executor ?? this.db).withSchema('app_control');
+    const limit = query.limit ?? 20;
+    const offset = query.offset ?? 0;
+
+    // Build base query with tenant filter
+    let baseQuery = q
+      .selectFrom('runs')
+      .where('tenant_id', '=', query.tenantId);
+
+    // Apply filters
+    if (query.helperId) {
+      baseQuery = baseQuery.where('helper_id', '=', query.helperId);
+    }
+    if (query.installId) {
+      baseQuery = baseQuery.where('install_id', '=', query.installId);
+    }
+    if (query.status) {
+      baseQuery = baseQuery.where('status', '=', query.status);
+    }
+    if (query.surface) {
+      baseQuery = baseQuery.where('surface', '=', query.surface);
+    }
+    if (query.startDate) {
+      baseQuery = baseQuery.where('created_at', '>=', new Date(query.startDate));
+    }
+    if (query.endDate) {
+      baseQuery = baseQuery.where('created_at', '<=', new Date(query.endDate));
+    }
+
+    // Get total count
+    const countResult = await baseQuery
+      .select((eb) => eb.fn.countAll().as('count'))
+      .executeTakeFirst();
+    const total = Number(countResult?.count ?? 0);
+
+    // Get paginated results with sorting
+    const sortColumn = query.sortBy === 'updatedAt' ? 'updated_at' :
+                       query.sortBy === 'status' ? 'status' : 'created_at';
+    const sortOrder = query.sortOrder === 'asc' ? 'asc' : 'desc';
+
+    const rows = await baseQuery
+      .selectAll()
+      .orderBy(sortColumn, sortOrder)
+      .limit(limit)
+      .offset(offset)
+      .execute();
+
+    const runs: RunSummaryDto[] = rows.map((row) => {
+      const createdAt = new Date(row.created_at);
+      const updatedAt = new Date(row.updated_at);
+      const durationMs = updatedAt.getTime() - createdAt.getTime();
+
+      return {
+        runId: row.run_id,
+        tenantId: row.tenant_id,
+        installId: row.install_id,
+        helperId: row.helper_id,
+        helperVersion: row.helper_version,
+        surface: row.surface,
+        status: row.status,
+        priceMinor: row.price_minor,
+        currency: row.currency,
+        receiptId: row.receipt_id ?? null,
+        createdAt: createdAt.toISOString(),
+        updatedAt: updatedAt.toISOString(),
+        durationMs: row.status !== 'pending' && row.status !== 'running' ? durationMs : undefined,
+        error: row.error ? {
+          code: (row.error as Record<string, unknown>).code as string | undefined,
+          message: (row.error as Record<string, unknown>).message as string | undefined,
+        } : null,
+      };
+    });
+
+    return { runs, total };
+  }
+
+  /**
+   * Get aggregated stats for a tenant's runs.
+   */
+  async getStats(
+    tenantId: string,
+    startDate?: Date,
+    endDate?: Date,
+    executor?: DbOrTx,
+  ): Promise<{
+    totalRuns: number;
+    successfulRuns: number;
+    failedRuns: number;
+    pendingRuns: number;
+    runningRuns: number;
+    cancelledRuns: number;
+    totalSpendMinor: number;
+    avgDurationMs: number;
+  }> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    let baseQuery = q
+      .selectFrom('runs')
+      .where('tenant_id', '=', tenantId);
+
+    if (startDate) {
+      baseQuery = baseQuery.where('created_at', '>=', startDate);
+    }
+    if (endDate) {
+      baseQuery = baseQuery.where('created_at', '<=', endDate);
+    }
+
+    const result = await baseQuery
+      .select([
+        sql<number>`COUNT(*)`.as('total_runs'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'succeeded')`.as('successful_runs'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'failed')`.as('failed_runs'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'pending')`.as('pending_runs'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'running')`.as('running_runs'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'cancelled')`.as('cancelled_runs'),
+        sql<number>`COALESCE(SUM(price_minor), 0)`.as('total_spend_minor'),
+        sql<number>`COALESCE(AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000) FILTER (WHERE status IN ('succeeded', 'failed')), 0)`.as('avg_duration_ms'),
+      ])
+      .executeTakeFirst();
+
+    return {
+      totalRuns: Number(result?.total_runs ?? 0),
+      successfulRuns: Number(result?.successful_runs ?? 0),
+      failedRuns: Number(result?.failed_runs ?? 0),
+      pendingRuns: Number(result?.pending_runs ?? 0),
+      runningRuns: Number(result?.running_runs ?? 0),
+      cancelledRuns: Number(result?.cancelled_runs ?? 0),
+      totalSpendMinor: Number(result?.total_spend_minor ?? 0),
+      avgDurationMs: Math.round(Number(result?.avg_duration_ms ?? 0)),
+    };
+  }
+
+  /**
+   * Get daily run stats for trend charts.
+   */
+  async getDailyStats(
+    tenantId: string,
+    days: number = 7,
+    executor?: DbOrTx,
+  ): Promise<Array<{
+    date: string;
+    runs: number;
+    successful: number;
+    failed: number;
+    spendMinor: number;
+  }>> {
+    const q = (executor ?? this.db).withSchema('app_control');
+    
+    // Calculate the date N days ago
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+
+    const results = await q
+      .selectFrom('runs')
+      .where('tenant_id', '=', tenantId)
+      .where('created_at', '>=', startDate)
+      .select([
+        sql<string>`DATE(created_at)`.as('date'),
+        sql<number>`COUNT(*)`.as('runs'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'succeeded')`.as('successful'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'failed')`.as('failed'),
+        sql<number>`COALESCE(SUM(price_minor), 0)`.as('spend_minor'),
+      ])
+      .groupBy(sql`DATE(created_at)`)
+      .orderBy(sql`DATE(created_at)`, 'asc')
+      .execute();
+
+    return results.map((row) => ({
+      date: String(row.date),
+      runs: Number(row.runs),
+      successful: Number(row.successful),
+      failed: Number(row.failed),
+      spendMinor: Number(row.spend_minor),
+    }));
+  }
+
+  /**
+   * Get recent runs for a tenant (for dashboard).
+   */
+  async getRecent(
+    tenantId: string,
+    limit: number = 5,
+    executor?: DbOrTx,
+  ): Promise<RunSummaryDto[]> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const rows = await q
+      .selectFrom('runs')
+      .selectAll()
+      .where('tenant_id', '=', tenantId)
+      .orderBy('created_at', 'desc')
+      .limit(limit)
+      .execute();
+
+    return rows.map((row) => {
+      const createdAt = new Date(row.created_at);
+      const updatedAt = new Date(row.updated_at);
+      const durationMs = updatedAt.getTime() - createdAt.getTime();
+
+      return {
+        runId: row.run_id,
+        tenantId: row.tenant_id,
+        installId: row.install_id,
+        helperId: row.helper_id,
+        helperVersion: row.helper_version,
+        surface: row.surface,
+        status: row.status,
+        priceMinor: row.price_minor,
+        currency: row.currency,
+        receiptId: row.receipt_id ?? null,
+        createdAt: createdAt.toISOString(),
+        updatedAt: updatedAt.toISOString(),
+        durationMs: row.status !== 'pending' && row.status !== 'running' ? durationMs : undefined,
+        error: row.error ? {
+          code: (row.error as Record<string, unknown>).code as string | undefined,
+          message: (row.error as Record<string, unknown>).message as string | undefined,
+        } : null,
+      };
+    });
+  }
+
+  /**
+   * Get helper run counts for a tenant.
+   */
+  async getHelperStats(
+    tenantId: string,
+    limit: number = 5,
+    executor?: DbOrTx,
+  ): Promise<Array<{
+    helperId: string;
+    runCount: number;
+    successCount: number;
+    spendMinor: number;
+  }>> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const results = await q
+      .selectFrom('runs')
+      .where('tenant_id', '=', tenantId)
+      .select([
+        'helper_id',
+        sql<number>`COUNT(*)`.as('run_count'),
+        sql<number>`COUNT(*) FILTER (WHERE status = 'succeeded')`.as('success_count'),
+        sql<number>`COALESCE(SUM(price_minor), 0)`.as('spend_minor'),
+      ])
+      .groupBy('helper_id')
+      .orderBy(sql`COUNT(*)`, 'desc')
+      .limit(limit)
+      .execute();
+
+    return results.map((row) => ({
+      helperId: row.helper_id,
+      runCount: Number(row.run_count),
+      successCount: Number(row.success_count),
+      spendMinor: Number(row.spend_minor),
     }));
   }
 

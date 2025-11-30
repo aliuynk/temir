@@ -464,6 +464,59 @@ describe('PaymentsService', () => {
 - Connected account disabled
 - Balance discrepancies
 
+## Credits Top-Up Flow
+
+### Overview
+
+Credits top-up allows tenants to prepay for runs with optional bonus credits.
+
+### Flow Diagram
+
+```
+1. User clicks "Add Credits" on billing page
+2. CreditsTopUpDialog opens with package options
+3. User selects package or enters custom amount
+4. POST /v1/credits/checkout creates Stripe Session
+5. User redirected to Stripe Checkout
+6. User completes payment
+7. Webhook: payment_intent.succeeded
+8. Webhook handler credits balance:tenant:{tenantId}
+9. User redirected to ?credits=success
+10. Success banner shown
+```
+
+### Credit Packages
+
+| Package | Amount | Bonus | Total |
+|---------|--------|-------|-------|
+| Starter | $10 | 0% | $10 |
+| Pro | $50 | 10% | $55 |
+| Business | $200 | 15% | $230 |
+| Enterprise | $1000 | 20% | $1,200 |
+
+### Ledger Entries (Pro Package)
+
+| Account | Direction | Amount |
+|---------|-----------|--------|
+| `asset:cash:stripe` | Debit | $50 |
+| `balance:tenant:xxx` | Credit | $55 |
+| `expense:promotions` | Debit | $5 |
+| `liability:promotional_credits` | Credit | $5 |
+
+See [billing-and-credits.md](./billing-and-credits.md) for full documentation.
+
+---
+
+## Builder Earnings & Connect
+
+See [billing-and-credits.md](./billing-and-credits.md) for comprehensive builder earnings documentation including:
+- Stripe Connect onboarding flow
+- Earnings dashboard
+- Transfer history
+- Helper performance analytics
+
+---
+
 ## Future Enhancements
 
 - [ ] Multi-currency support

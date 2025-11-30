@@ -30,6 +30,11 @@ This directory contains the core engineering and product documentation for the p
 - **Slack Integration** (`slack-integration.md`) — OAuth, commands, events, bot responses
 - **SSE Run Events** (`sse-run-events.md`) — Real-time status updates via Server-Sent Events
 - **File Uploads** (`file-uploads.md`) — Presigned URLs, S3 storage, integrity hashes
+- **Payments** (`payments.md`) — Stripe integration, checkout, webhooks, Connect
+- **Billing & Credits** (`billing-and-credits.md`) — Credits top-up, builder earnings, install pricing
+- **Tenant Onboarding** (`tenant-onboarding.md`) — Tenant creation, invitations, member management
+- **Pricing & Policy** (`pricing-and-policy.md`) — Pricing models, trial configuration, policy resolution
+- **Design System** (`design-system.md`) — UI components, theme, patterns
 
 ### Active — Development
 

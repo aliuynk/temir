@@ -43,6 +43,7 @@ import { useAuth, useUser } from '@clerk/nextjs';
 import {
   ChevronsUpDown,
   CreditCard,
+  DollarSign,
   FileText,
   HelpCircle,
   History,
@@ -50,6 +51,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  Plug,
   Play,
   Plus,
   Search,
@@ -62,6 +64,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Fragment, type ReactNode, useEffect } from 'react';
 
+import { BalanceWidget } from '@/features/billing';
 import { TenantSwitcher } from '@/features/onboarding';
 import { useTenantInit } from '@/features/onboarding/hooks/use-tenant-init';
 import { useUIStore } from '@/stores/ui-store';
@@ -112,6 +115,16 @@ const settingsItems = [
     title: 'Billing',
     url: '/console/settings/billing',
     icon: CreditCard,
+  },
+  {
+    title: 'Earnings',
+    url: '/console/settings/earnings',
+    icon: DollarSign,
+  },
+  {
+    title: 'Installs',
+    url: '/console/settings/installs',
+    icon: Plug,
   },
   {
     title: 'Settings',
@@ -278,6 +291,11 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
+
+        {/* Balance Widget - Shows before user menu */}
+        <div className="border-t">
+          <BalanceWidget variant="sidebar" />
+        </div>
 
         <SidebarFooter>
           <SidebarMenu>

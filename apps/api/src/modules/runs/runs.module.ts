@@ -20,11 +20,12 @@ import { RunsSseController } from './runs-sse.controller';
 import { RunsController } from './runs.controller';
 import { RunsInternalController } from './runs.internal.controller';
 import { RunsService } from './runs.service';
+import { StatsController } from './stats.controller';
 import { TemporalClient } from './temporal.client';
 
 @Module({
   imports: [PolicyModule, ReceiptModule, LedgerModule, AuthModule, TenantModule],
-  controllers: [RunsController, RunsInternalController, RunsSseController, RunTokenKeysController],
+  controllers: [RunsController, RunsInternalController, RunsSseController, RunTokenKeysController, StatsController],
   providers: [
     // Event bus provider - auto-selects memory or Redis based on config
     ...EventBusModule.providers,

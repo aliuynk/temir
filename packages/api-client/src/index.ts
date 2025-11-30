@@ -5,6 +5,21 @@ export * from './generated/model';
 // Tenant API
 export * from './tenant';
 
+// Runs API
+export * from './runs';
+
+// Receipts API
+export * from './receipts';
+
+// Billing API
+export * from './billing';
+
+// Credits API
+export * from './credits';
+
+// Builder API
+export * from './builder';
+
 // Backward compatibility aliases
 import type { RunRequest, RunRequestSource, RunResponse } from './generated/model';
 

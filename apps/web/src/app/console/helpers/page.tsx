@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { getCatalogHelpers, type CatalogHelper } from '@ac/api-client';
 import type { HelperManifest } from '@ac/types';
@@ -40,7 +40,17 @@ interface ConsoleHelper {
 export default function ConsoleHelpersPage() {
   const { getToken } = useAuth();
   const { currentTenant } = useAuthStore();
-  const { installs, installMapping, loading: installsLoading, error: installsError } = useInstalls('console');
+  const { data: installsData, isLoading: installsLoading, error: installsError } = useInstalls({ surface: 'console' });
+  
+  // Derive installs and mapping from query result
+  const installs = installsData?.installs ?? [];
+  const installMapping = useMemo(() => {
+    const mapping = new Map<string, string>();
+    for (const install of installs) {
+      mapping.set(install.helperId, install.installId);
+    }
+    return mapping;
+  }, [installs]);
 
   const [helpers, setHelpers] = useState<ConsoleHelper[]>([]);
   const [catalogHelpers, setCatalogHelpers] = useState<CatalogHelper[]>([]);
@@ -136,7 +146,7 @@ export default function ConsoleHelpersPage() {
       <Alert variant="destructive">
         <TriangleAlert className="h-4 w-4" />
         <AlertTitle>Failed to load helpers</AlertTitle>
-        <AlertDescription>{error || installsError}</AlertDescription>
+        <AlertDescription>{error || installsError?.message || 'Unknown error'}</AlertDescription>
       </Alert>
     );
   }

@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Kysely } from 'kysely';
+import { sql } from 'kysely';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
 import { ReceiptSigner } from './receipt.signer';
@@ -21,6 +22,31 @@ export interface ReceiptRecord {
   signatureKid: string | null;
   signatureJws: string | null;
   createdAt: Date;
+}
+
+export interface ReceiptSummary {
+  receiptId: string;
+  runId: string;
+  hostId: string;
+  helperId: string;
+  helperName?: string;
+  helperVersion: string;
+  status: string;
+  priceMinor: number;
+  currency: string;
+  surface: string;
+  verified: boolean;
+  pdfUrl: string | null;
+  createdAt: string;
+}
+
+export interface ListReceiptsParams {
+  tenantId: string;
+  helperId?: string;
+  startDate?: Date;
+  endDate?: Date;
+  limit?: number;
+  offset?: number;
 }
 
 type ReceiptDbRow = {
@@ -93,6 +119,95 @@ export class ReceiptService {
     }
 
     return this.mapRow(row as ReceiptDbRow);
+  }
+
+  async getById(receiptId: string): Promise<ReceiptRecord> {
+    const row = await this.db
+      .withSchema('app_control')
+      .selectFrom('receipts')
+      .selectAll()
+      .where('receipt_id', '=', receiptId)
+      .limit(1)
+      .executeTakeFirst();
+
+    if (!row) {
+      throw new NotFoundException(`Receipt ${receiptId} not found`);
+    }
+
+    return this.mapRow(row as ReceiptDbRow);
+  }
+
+  /**
+   * List receipts for a tenant with pagination and filtering.
+   * Joins with runs table to get helper info and verify tenant access.
+   */
+  async listForTenant(
+    params: ListReceiptsParams,
+  ): Promise<{ receipts: ReceiptSummary[]; total: number }> {
+    const limit = params.limit ?? 20;
+    const offset = params.offset ?? 0;
+
+    // Base query joining receipts with runs for tenant filtering
+    let baseQuery = this.db
+      .withSchema('app_control')
+      .selectFrom('receipts')
+      .innerJoin('runs', 'receipts.run_id', 'runs.run_id')
+      .where('runs.tenant_id', '=', params.tenantId);
+
+    // Apply filters
+    if (params.helperId) {
+      baseQuery = baseQuery.where('runs.helper_id', '=', params.helperId);
+    }
+    if (params.startDate) {
+      baseQuery = baseQuery.where('receipts.created_at', '>=', params.startDate);
+    }
+    if (params.endDate) {
+      baseQuery = baseQuery.where('receipts.created_at', '<=', params.endDate);
+    }
+
+    // Get total count
+    const countResult = await baseQuery
+      .select((eb) => eb.fn.countAll().as('count'))
+      .executeTakeFirst();
+    const total = Number(countResult?.count ?? 0);
+
+    // Get paginated results
+    const rows = await baseQuery
+      .select([
+        'receipts.receipt_id',
+        'receipts.run_id',
+        'receipts.host_id',
+        'receipts.pdf_url',
+        'receipts.signature_alg',
+        'receipts.created_at',
+        'runs.helper_id',
+        'runs.helper_version',
+        'runs.status',
+        'runs.price_minor',
+        'runs.currency',
+        'runs.surface',
+      ])
+      .orderBy('receipts.created_at', 'desc')
+      .limit(limit)
+      .offset(offset)
+      .execute();
+
+    const receipts: ReceiptSummary[] = rows.map((row) => ({
+      receiptId: row.receipt_id,
+      runId: row.run_id,
+      hostId: row.host_id,
+      helperId: row.helper_id,
+      helperVersion: row.helper_version,
+      status: row.status,
+      priceMinor: row.price_minor,
+      currency: row.currency,
+      surface: row.surface,
+      verified: !!row.signature_alg,
+      pdfUrl: row.pdf_url,
+      createdAt: new Date(row.created_at).toISOString(),
+    }));
+
+    return { receipts, total };
   }
 
   private mapRow(row: ReceiptDbRow): ReceiptRecord {

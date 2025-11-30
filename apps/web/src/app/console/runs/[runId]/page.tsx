@@ -1,113 +1,512 @@
 'use client';
 
-import type { GetRunResponse } from '@/features/console/api';
-import { getRun } from '@/features/console/api';
-import { EventsTimeline } from '@/features/console/components/runner/events-timeline';
-import { RunStatus } from '@/features/console/components/runner/run-status';
-import { Button } from '@ac/ui';
-import { useAuth } from '@clerk/nextjs';
-import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
 
-export default function RunDetailsPage() {
-  const params = useParams<{ runId: string }>();
-  const runId = params.runId;
-  const { getToken } = useAuth();
+import type { RunStatus } from '@ac/api-client';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  PageHeader,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@ac/ui';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Play,
+  RefreshCw,
+  XCircle,
+} from 'lucide-react';
+import { toast } from '@ac/ui';
 
-  const [data, setData] = useState<GetRunResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+import { useActiveRun } from '@/features/console/hooks/use-runs';
+import { useAuthStore } from '@/stores';
 
-  useEffect(() => {
-    let cancelled = false;
+// ============================================================================
+// Status Configuration
+// ============================================================================
 
-    const fetchRun = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const token = await getToken();
-        const options = token ? { headers: { Authorization: `Bearer ${token}` } } : undefined;
-        const response = await getRun(runId, options);
-        if (!cancelled) {
-          setData(response.data);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError((err as Error).message);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    };
+const statusConfig: Record<RunStatus, {
+  icon: React.ReactNode;
+  variant: 'default' | 'secondary' | 'destructive' | 'outline';
+  label: string;
+  description: string;
+}> = {
+  pending: {
+    icon: <Clock className="h-4 w-4" />,
+    variant: 'secondary',
+    label: 'Pending',
+    description: 'Waiting to start execution',
+  },
+  running: {
+    icon: <Loader2 className="h-4 w-4 animate-spin" />,
+    variant: 'default',
+    label: 'Running',
+    description: 'Currently executing',
+  },
+  succeeded: {
+    icon: <CheckCircle2 className="h-4 w-4" />,
+    variant: 'outline',
+    label: 'Succeeded',
+    description: 'Completed successfully',
+  },
+  failed: {
+    icon: <XCircle className="h-4 w-4" />,
+    variant: 'destructive',
+    label: 'Failed',
+    description: 'Execution failed',
+  },
+  cancelled: {
+    icon: <AlertCircle className="h-4 w-4" />,
+    variant: 'secondary',
+    label: 'Cancelled',
+    description: 'Execution was cancelled',
+  },
+};
 
-    if (runId) {
-      fetchRun();
-    }
+// ============================================================================
+// Helpers
+// ============================================================================
 
-    return () => {
-      cancelled = true;
-    };
-  }, [getToken, runId]);
+function formatDateTime(dateString: string): string {
+  return new Date(dateString).toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  });
+}
+
+function formatDuration(ms: number): string {
+  if (ms < 1000) return `${ms}ms`;
+  if (ms < 60000) return `${(ms / 1000).toFixed(2)}s`;
+  const mins = Math.floor(ms / 60000);
+  const secs = Math.floor((ms % 60000) / 1000);
+  return `${mins}m ${secs}s`;
+}
+
+function formatPrice(minor: number, currency: string): string {
+  if (minor === 0) return 'Free';
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+  }).format(minor / 100);
+}
+
+function JsonViewer({ data, title }: { data: unknown; title: string }) {
+  const json = JSON.stringify(data, null, 2);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(json);
+    toast.success('Copied to clipboard');
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" asChild>
-              <Link href="/console/helpers">
-                <ArrowLeft className="h-4 w-4" />
-                <span className="sr-only">Back</span>
-              </Link>
-            </Button>
-            <h1 className="text-2xl font-bold tracking-tight">Run Details</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Inspect run status, outputs, events, and receipt.
-          </p>
-        </div>
-        <div className="hidden text-xs font-mono text-muted-foreground md:block">
-          Run ID: <span className="truncate">{runId}</span>
-        </div>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <h4 className="text-sm font-medium">{title}</h4>
+        <Button variant="ghost" size="sm" onClick={handleCopy}>
+          <Copy className="h-3 w-3 mr-1" />
+          Copy
+        </Button>
       </div>
-
-      {isLoading && (
-        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Loading run details…
-        </div>
-      )}
-
-      {!isLoading && error && (
-        <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-
-      {!isLoading && data && (
-        <div className="grid gap-6 lg:grid-cols-[400px_1fr]">
-          <div className="space-y-6">
-            <RunStatus run={data} receipt={data.receipt ?? undefined} error={error} />
-
-            <div className="rounded-lg border bg-card p-4">
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
-                Outputs (raw)
-              </h3>
-              <pre className="mt-2 max-h-[260px] overflow-auto rounded bg-background p-3 text-[11px] text-muted-foreground">
-                {JSON.stringify(data.outputs ?? {}, null, 2)}
-              </pre>
-            </div>
-          </div>
-
-          <div className="space-y-6">
-            <EventsTimeline events={data.events ?? []} />
-          </div>
-        </div>
-      )}
+      <pre className="p-4 rounded-lg bg-muted overflow-x-auto text-xs font-mono max-h-96">
+        {json}
+      </pre>
     </div>
   );
 }
 
+// ============================================================================
+// Page Component
+// ============================================================================
+
+export default function RunDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const runId = params.runId as string;
+  const { currentTenant } = useAuthStore();
+
+  const { data: run, isLoading, error, refetch, isRefetching } = useActiveRun(runId);
+
+  if (!currentTenant) {
+    return (
+      <div className="space-y-8">
+        <PageHeader title="Run Details" />
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>No workspace selected</AlertTitle>
+          <AlertDescription>
+            Please select a workspace to view run details.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-8">
+        <PageHeader
+          title="Run Details"
+          actions={
+            <Button variant="outline" size="sm" onClick={() => router.back()}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Button>
+          }
+        />
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Error loading run</AlertTitle>
+          <AlertDescription>
+            {error.message}
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-4"
+              onClick={() => refetch()}
+            >
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-8">
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-4 w-48" />
+          </div>
+          <Skeleton className="h-10 w-24" />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardHeader className="pb-2">
+                <Skeleton className="h-4 w-20" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-6 w-24" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-32" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-64 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!run) {
+    return (
+      <div className="space-y-8">
+        <PageHeader
+          title="Run Not Found"
+          actions={
+            <Button variant="outline" size="sm" onClick={() => router.back()}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Button>
+          }
+        />
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Run not found</AlertTitle>
+          <AlertDescription>
+            The run you're looking for doesn't exist or you don't have access to it.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  const statusInfo = statusConfig[run.status];
+  const duration = run.updatedAt && run.createdAt
+    ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
+    : 0;
+  const isActive = run.status === 'pending' || run.status === 'running';
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <PageHeader
+        title={
+          <div className="flex items-center gap-3">
+            <span>Run</span>
+            <code className="text-lg font-mono text-muted-foreground">
+              {run.runId.substring(0, 12)}...
+            </code>
+          </div>
+        }
+        description={`Helper: ${run.helperId} v${run.helperVersion}`}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => refetch()}
+              disabled={isRefetching}
+            >
+              {isRefetching ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="mr-2 h-4 w-4" />
+              )}
+              Refresh
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => router.back()}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Status Banner */}
+      <Card className={`border-l-4 ${
+        run.status === 'succeeded' ? 'border-l-green-500' :
+        run.status === 'failed' ? 'border-l-red-500' :
+        run.status === 'running' ? 'border-l-blue-500' :
+        'border-l-muted-foreground'
+      }`}>
+        <CardContent className="flex items-center justify-between py-4">
+          <div className="flex items-center gap-4">
+            <Badge variant={statusInfo.variant} className="gap-1.5 px-3 py-1.5 text-sm">
+              {statusInfo.icon}
+              {statusInfo.label}
+            </Badge>
+            <span className="text-muted-foreground">{statusInfo.description}</span>
+            {isActive && (
+              <span className="text-xs text-muted-foreground animate-pulse">
+                • Auto-refreshing
+              </span>
+            )}
+          </div>
+          {run.receiptId && (
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/console/receipts/${run.receiptId}`}>
+                <FileText className="mr-2 h-4 w-4" />
+                View Receipt
+              </Link>
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Metrics Grid */}
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Surface
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Badge variant="outline" className="capitalize text-base">
+              {run.surface}
+            </Badge>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Cost
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {formatPrice(run.priceMinor, run.currency)}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Duration
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold tabular-nums">
+              {isActive ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Running...
+                </span>
+              ) : (
+                formatDuration(duration)
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Created
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-sm font-medium">
+              {formatDateTime(run.createdAt)}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Error Display */}
+      {run.error && Object.keys(run.error).length > 0 && (
+        <Alert variant="destructive">
+          <XCircle className="h-4 w-4" />
+          <AlertTitle>Execution Error</AlertTitle>
+          <AlertDescription>
+            <pre className="mt-2 text-sm whitespace-pre-wrap">
+              {JSON.stringify(run.error, null, 2)}
+            </pre>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Inputs/Outputs Tabs */}
+      <Card>
+        <Tabs defaultValue="outputs">
+          <CardHeader className="pb-0">
+            <TabsList>
+              <TabsTrigger value="outputs">Outputs</TabsTrigger>
+              <TabsTrigger value="inputs">Inputs</TabsTrigger>
+              {run.events && run.events.length > 0 && (
+                <TabsTrigger value="events">Events ({run.events.length})</TabsTrigger>
+              )}
+            </TabsList>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <TabsContent value="outputs" className="mt-0">
+              {run.outputs && Object.keys(run.outputs).length > 0 ? (
+                <JsonViewer data={run.outputs} title="Run Outputs" />
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <Play className="h-8 w-8 text-muted-foreground mb-3" />
+                  <p className="text-muted-foreground">
+                    {isActive ? 'Waiting for outputs...' : 'No outputs available'}
+                  </p>
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="inputs" className="mt-0">
+              {run.inputs && Object.keys(run.inputs).length > 0 ? (
+                <JsonViewer data={run.inputs} title="Run Inputs" />
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <p className="text-muted-foreground">No inputs provided</p>
+                </div>
+              )}
+            </TabsContent>
+
+            {run.events && run.events.length > 0 && (
+              <TabsContent value="events" className="mt-0">
+                <div className="space-y-4">
+                  <h4 className="text-sm font-medium">Event Timeline</h4>
+                  <div className="relative border-l-2 border-muted pl-4 space-y-6">
+                    {run.events.map((event, index) => (
+                      <div key={event.eventId} className="relative">
+                        <div className="absolute -left-[21px] w-4 h-4 rounded-full bg-background border-2 border-primary" />
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="capitalize">
+                              {event.status}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {formatDateTime(event.createdAt)}
+                            </span>
+                          </div>
+                          {event.detail && Object.keys(event.detail).length > 0 && (
+                            <pre className="text-xs font-mono text-muted-foreground bg-muted p-2 rounded overflow-x-auto">
+                              {JSON.stringify(event.detail, null, 2)}
+                            </pre>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </TabsContent>
+            )}
+          </CardContent>
+        </Tabs>
+      </Card>
+
+      {/* Metadata */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Run Metadata</CardTitle>
+          <CardDescription>Technical details about this run</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Run ID</dt>
+              <dd className="mt-1 font-mono text-sm">{run.runId}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Install ID</dt>
+              <dd className="mt-1 font-mono text-sm">{run.installId}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Helper</dt>
+              <dd className="mt-1 font-mono text-sm">{run.helperId}@{run.helperVersion}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Tenant</dt>
+              <dd className="mt-1 font-mono text-sm">{run.tenantId}</dd>
+            </div>
+            {run.hostId && (
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Host</dt>
+                <dd className="mt-1 font-mono text-sm">{run.hostId}</dd>
+              </div>
+            )}
+            {run.receiptId && (
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Receipt</dt>
+                <dd className="mt-1 font-mono text-sm">{run.receiptId}</dd>
+              </div>
+            )}
+          </dl>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

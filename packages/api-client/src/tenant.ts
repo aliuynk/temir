@@ -360,6 +360,22 @@ export async function removeTenantMember(
 
 export type RunSurface = 'console' | 'hosted' | 'embed' | 'slack' | 'api';
 
+export interface InstallPricing {
+  mode: 'free' | 'trial' | 'paid';
+  paidPriceMinor?: number;
+  currency: string;
+  trial?: {
+    runsLimit?: number;
+    creditsLimitMinor?: number;
+    until?: string;
+  };
+}
+
+export interface TrialUsage {
+  runsUsed: number;
+  creditsUsedMinor: number;
+}
+
 export interface Install {
   installId: string;
   tenantId: string;
@@ -367,6 +383,8 @@ export interface Install {
   helperVersion: string;
   surface: RunSurface;
   helperName: string;
+  pricing?: InstallPricing;
+  trialUsage?: TrialUsage;
   createdAt: string;
 }
 
@@ -378,6 +396,17 @@ export interface InstallListResponse {
 export interface CreateInstallRequest {
   helperId: string;
   surface: RunSurface;
+}
+
+export interface UpdateInstallPricingRequest {
+  mode: 'free' | 'trial' | 'paid';
+  paidPriceMinor?: number;
+  currency?: string;
+  trial?: {
+    runsLimit?: number;
+    creditsLimitMinor?: number;
+    until?: string;
+  };
 }
 
 /**
@@ -437,4 +466,100 @@ export async function deleteInstall(
     { method: 'DELETE' },
     token,
   );
+}
+
+/**
+ * Update install pricing configuration.
+ */
+export async function updateInstallPricing(
+  installId: string,
+  tenantId: string,
+  data: UpdateInstallPricingRequest,
+  token: string,
+): Promise<Install> {
+  return authFetch<Install>(
+    `/installs/${installId}/pricing?tenantId=${encodeURIComponent(tenantId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    },
+    token,
+  );
+}
+
+/**
+ * Reset trial usage for an install.
+ */
+export async function resetInstallTrialUsage(
+  installId: string,
+  tenantId: string,
+  token: string,
+): Promise<{ success: boolean }> {
+  return authFetch<{ success: boolean }>(
+    `/installs/${installId}/trial/reset?tenantId=${encodeURIComponent(tenantId)}`,
+    { method: 'POST' },
+    token,
+  );
+}
+
+// ============================================================================
+// Install Helpers
+// ============================================================================
+
+/**
+ * Format pricing mode to display format.
+ */
+export function formatPricingMode(mode: 'free' | 'trial' | 'paid'): string {
+  switch (mode) {
+    case 'free':
+      return 'Free';
+    case 'trial':
+      return 'Trial';
+    case 'paid':
+      return 'Paid';
+    default:
+      return mode;
+  }
+}
+
+/**
+ * Get pricing mode badge variant.
+ */
+export function getPricingModeVariant(
+  mode: 'free' | 'trial' | 'paid',
+): 'success' | 'warning' | 'default' {
+  switch (mode) {
+    case 'free':
+      return 'success';
+    case 'trial':
+      return 'warning';
+    case 'paid':
+      return 'default';
+    default:
+      return 'default';
+  }
+}
+
+/**
+ * Calculate trial usage percentage.
+ */
+export function calculateTrialProgress(
+  usage: TrialUsage,
+  pricing?: InstallPricing,
+): { runsPercent: number | null; creditsPercent: number | null } {
+  if (!pricing?.trial) {
+    return { runsPercent: null, creditsPercent: null };
+  }
+
+  const runsPercent =
+    pricing.trial.runsLimit !== undefined
+      ? (usage.runsUsed / pricing.trial.runsLimit) * 100
+      : null;
+
+  const creditsPercent =
+    pricing.trial.creditsLimitMinor !== undefined
+      ? (usage.creditsUsedMinor / pricing.trial.creditsLimitMinor) * 100
+      : null;
+
+  return { runsPercent, creditsPercent };
 }

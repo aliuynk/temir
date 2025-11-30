@@ -16,9 +16,11 @@ import {
   type TenantContextPayload,
 } from '../tenant';
 import { CreateRunDto } from './dto/create-run.dto';
+import { ListRunsQueryDto, type ListRunsResponseDto } from './dto/list-runs.dto';
 import { InstallsRepository } from './repositories/installs.repository';
 import { RunsRepository } from './repositories/runs.repository';
 import { RunsService } from './runs.service';
+import { HelpersRepository } from './repositories/helpers.repository';
 
 /**
  * RunsController handles run creation and retrieval with tenant isolation.
@@ -38,7 +40,59 @@ export class RunsController {
     private readonly runs: RunsService,
     private readonly installsRepo: InstallsRepository,
     private readonly runsRepo: RunsRepository,
+    private readonly helpersRepo: HelpersRepository,
   ) {}
+
+  /**
+   * List runs for a tenant with pagination and filtering.
+   * Supports filtering by helper, install, status, surface, and date range.
+   */
+  @Get()
+  @TenantParam('tenantId')
+  async listRuns(
+    @Query() query: ListRunsQueryDto,
+    @TenantContext() ctx: TenantContextPayload,
+  ): Promise<ListRunsResponseDto> {
+    // Ensure tenant context matches the query
+    if (query.tenantId !== ctx.tenantId) {
+      throw new ForbiddenException('Tenant mismatch');
+    }
+
+    const { runs, total } = await this.runsRepo.listForTenant(query);
+
+    // Enrich with helper names
+    const helperIds = [...new Set(runs.map((r) => r.helperId))];
+    const helperNames = new Map<string, string>();
+
+    for (const helperId of helperIds) {
+      try {
+        const helper = await this.helpersRepo.findLatest(helperId);
+        if (helper?.manifest) {
+          const manifest = helper.manifest as { name?: string };
+          helperNames.set(helperId, manifest.name ?? helperId);
+        }
+      } catch {
+        // Fallback to helperId if not found
+        helperNames.set(helperId, helperId);
+      }
+    }
+
+    const enrichedRuns = runs.map((run) => ({
+      ...run,
+      helperName: helperNames.get(run.helperId) ?? run.helperId,
+    }));
+
+    const limit = query.limit ?? 20;
+    const offset = query.offset ?? 0;
+
+    return {
+      runs: enrichedRuns,
+      total,
+      limit,
+      offset,
+      hasMore: offset + runs.length < total,
+    };
+  }
 
   /**
    * Create a new run for a helper.

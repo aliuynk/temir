@@ -352,10 +352,27 @@ Key properties of this design:
   - Currency mismatches are detected and rejected early.
   - Trial usage is updated transactionally with run creation.
 
-Next recommended steps:
+## Related Documentation
 
-- Expose install pricing configuration (mode / trial limits / paid overrides) in the Builder Console UI.
-- Start computing and storing `platform_cost_minor` per run for cost analytics and future hosting-credit billing.
-- Extend receipts with explicit pricing details (list vs charged price, pricing mode).
+- **[Billing & Credits](./billing-and-credits.md)** — Complete billing system documentation including:
+  - Credits top-up flow with Stripe Checkout
+  - Builder earnings dashboard and Connect onboarding
+  - Install pricing configuration UI (`PricingConfigDialog`)
+  - React Query hooks for billing data
+
+---
+
+## Implementation Status
+
+✅ **Completed:**
+- Install pricing configuration exposed in Builder Console UI (`/console/settings/installs`)
+- `PricingConfigDialog` for configuring free/trial/paid modes
+- Trial usage tracking and reset functionality
+- Credits top-up flow with bonus credits
+
+**Next recommended steps:**
+- Start computing and storing `platform_cost_minor` per run for cost analytics and future hosting-credit billing
+- Extend receipts with explicit pricing details (list vs charged price, pricing mode)
+- Multi-currency support
 
 This will take the current solid policy implementation and make it fully transparent and controllable for builders, buyers, and the platform team.

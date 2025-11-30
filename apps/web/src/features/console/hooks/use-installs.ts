@@ -1,116 +1,70 @@
-'use client';
+/**
+ * Installs Query Hooks
+ *
+ * React Query hooks for managing helper installations and pricing.
+ */
 
 import { useAuth } from '@clerk/nextjs';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import {
-  createInstall,
-  deleteInstall,
   listInstalls,
+  getInstall,
+  createInstall,
+  updateInstallPricing,
+  resetInstallTrialUsage,
+  deleteInstall,
   type Install,
+  type InstallListResponse,
+  type CreateInstallRequest,
+  type UpdateInstallPricingRequest,
   type RunSurface,
 } from '@ac/api-client';
-
 import { useAuthStore } from '@/stores';
 
-interface UseInstallsResult {
-  /** All installs for the current tenant */
-  installs: Install[];
-  /** Map of helperId -> installId for quick lookup */
-  installMapping: Map<string, string>;
-  /** Whether installs are loading */
-  loading: boolean;
-  /** Error message if fetch failed */
-  error: string | null;
-  /** Refresh installs from API */
-  refresh: () => Promise<void>;
-  /** Add a helper to the workspace */
-  addHelper: (helperId: string, surface?: RunSurface) => Promise<Install>;
-  /** Remove a helper from the workspace */
-  removeHelper: (installId: string) => Promise<void>;
-  /** Get install ID for a helper (null if not installed) */
-  getInstallId: (helperId: string) => string | null;
+// ============================================================================
+// Query Keys
+// ============================================================================
+
+export const installsKeys = {
+  all: ['installs'] as const,
+  lists: () => [...installsKeys.all, 'list'] as const,
+  list: (tenantId: string, params?: { surface?: RunSurface; helperId?: string }) =>
+    [...installsKeys.lists(), tenantId, params] as const,
+  details: () => [...installsKeys.all, 'detail'] as const,
+  detail: (installId: string) => [...installsKeys.details(), installId] as const,
+};
+
+// ============================================================================
+// Types
+// ============================================================================
+
+export interface UseInstallsOptions {
+  enabled?: boolean;
+  refetchInterval?: number | false;
 }
 
+export interface UseInstallsParams {
+  surface?: RunSurface;
+  helperId?: string;
+}
+
+// ============================================================================
+// List Hooks
+// ============================================================================
+
 /**
- * Hook to manage helper installs for the current tenant.
- *
- * Provides:
- * - List of all installs
- * - Helper -> Install ID mapping for run creation
- * - Add/remove helper functionality
- *
- * @example
- * ```tsx
- * function HelpersPage() {
- *   const { installs, installMapping, addHelper, loading } = useInstalls();
- *
- *   // Get helpers with their install IDs
- *   const helpers = await getConsoleHelpersWithInstalls(installMapping);
- *
- *   // Add a new helper
- *   const handleAdd = async (helperId: string) => {
- *     await addHelper(helperId);
- *   };
- * }
- * ```
+ * Fetch all installs for the current tenant.
  */
-export function useInstalls(surface: RunSurface = 'console'): UseInstallsResult {
+export function useInstalls(params: UseInstallsParams = {}, options: UseInstallsOptions = {}) {
   const { getToken } = useAuth();
   const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
 
-  const [installs, setInstalls] = useState<Install[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Build a stable mapping keyed by helperId for the requested surface.
-  // Memoize to avoid recreating the Map on every render (prevents effect churn).
-  const installMapping = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const install of installs) {
-      if (install.surface === surface) {
-        map.set(install.helperId, install.installId);
-      }
-    }
-    return map;
-  }, [installs, surface]);
-
-  const fetchInstalls = useCallback(async () => {
-    if (!currentTenant) {
-      setInstalls([]);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const token = await getToken();
-      if (!token) {
-        setError('Not authenticated');
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      setError(null);
-
-      const response = await listInstalls(currentTenant.id, token, { surface });
-      setInstalls(response.installs);
-    } catch (err) {
-      console.error('Failed to fetch installs:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch installs');
-    } finally {
-      setLoading(false);
-    }
-  }, [currentTenant, getToken, surface]);
-
-  // Fetch on mount and when tenant changes
-  useEffect(() => {
-    fetchInstalls();
-  }, [fetchInstalls]);
-
-  const addHelper = useCallback(
-    async (helperId: string, installSurface: RunSurface = surface): Promise<Install> => {
-      if (!currentTenant) {
+  return useQuery<InstallListResponse, Error>({
+    queryKey: installsKeys.list(tenantId ?? '', params),
+    queryFn: async () => {
+      if (!tenantId) {
         throw new Error('No tenant selected');
       }
 
@@ -119,75 +73,184 @@ export function useInstalls(surface: RunSurface = 'console'): UseInstallsResult 
         throw new Error('Not authenticated');
       }
 
-      const install = await createInstall(
-        currentTenant.id,
-        {
-          helperId,
-          surface: installSurface,
-        },
-        token,
-      );
-
-      // Update local state
-      setInstalls((prev) => [...prev, install]);
-
-      return install;
+      return listInstalls(tenantId, token, params);
     },
-    [currentTenant, getToken, surface],
-  );
-
-  const removeHelper = useCallback(
-    async (installId: string): Promise<void> => {
-      if (!currentTenant) {
-        throw new Error('No tenant selected');
-      }
-
-      const token = await getToken();
-      if (!token) {
-        throw new Error('Not authenticated');
-      }
-
-      await deleteInstall(installId, currentTenant.id, token);
-
-      // Update local state
-      setInstalls((prev) => prev.filter((i) => i.installId !== installId));
-    },
-    [currentTenant, getToken],
-  );
-
-  const getInstallId = useCallback(
-    (helperId: string): string | null => {
-      return installMapping.get(helperId) ?? null;
-    },
-    [installMapping],
-  );
-
-  return {
-    installs,
-    installMapping,
-    loading,
-    error,
-    refresh: fetchInstalls,
-    addHelper,
-    removeHelper,
-    getInstallId,
-  };
+    enabled: !!tenantId && options.enabled !== false,
+    staleTime: 60 * 1000, // 1 minute
+    refetchInterval: options.refetchInterval,
+  });
 }
 
 /**
- * Hook to get a single install ID for a helper.
- * Useful when you just need the install ID for running.
+ * Fetch a single install by ID.
  */
-export function useInstallId(helperId: string, surface: RunSurface = 'console'): {
-  installId: string | null;
-  loading: boolean;
-  error: string | null;
-} {
-  const { installMapping, loading, error } = useInstalls(surface);
+export function useInstall(installId: string | undefined, options: UseInstallsOptions = {}) {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
+
+  return useQuery<Install, Error>({
+    queryKey: installsKeys.detail(installId ?? ''),
+    queryFn: async () => {
+      if (!installId) {
+        throw new Error('No install ID provided');
+      }
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      return getInstall(installId, tenantId, token);
+    },
+    enabled: !!installId && !!tenantId && options.enabled !== false,
+    staleTime: 60 * 1000, // 1 minute
+  });
+}
+
+// ============================================================================
+// Mutation Hooks
+// ============================================================================
+
+/**
+ * Create a new install.
+ */
+export function useCreateInstall() {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (params: CreateInstallRequest) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      return createInstall(tenantId, params, token);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
+    },
+  });
+}
+
+/**
+ * Update install pricing configuration.
+ */
+export function useUpdateInstallPricing() {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      installId,
+      ...pricingData
+    }: UpdateInstallPricingRequest & { installId: string }) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      return updateInstallPricing(installId, tenantId, pricingData, token);
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: installsKeys.detail(data.installId) });
+    },
+  });
+}
+
+/**
+ * Reset trial usage for an install.
+ */
+export function useResetTrialUsage() {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (installId: string) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      return resetInstallTrialUsage(installId, tenantId, token);
+    },
+    onSuccess: (_, installId) => {
+      queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: installsKeys.detail(installId) });
+    },
+  });
+}
+
+/**
+ * Delete an install.
+ */
+export function useDeleteInstall() {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (installId: string) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      return deleteInstall(installId, tenantId, token);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
+    },
+  });
+}
+
+// ============================================================================
+// Invalidation
+// ============================================================================
+
+/**
+ * Invalidate installs cache.
+ */
+export function useInvalidateInstalls() {
+  const queryClient = useQueryClient();
 
   return {
-    installId: installMapping.get(helperId) ?? null,
-    loading,
-    error,
+    invalidateAll: () => {
+      queryClient.invalidateQueries({ queryKey: installsKeys.all });
+    },
+    invalidateLists: () => {
+      queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
+    },
+    invalidateInstall: (installId: string) => {
+      queryClient.invalidateQueries({ queryKey: installsKeys.detail(installId) });
+    },
   };
 }

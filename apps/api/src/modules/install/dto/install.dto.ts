@@ -1,4 +1,15 @@
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  MaxLength,
+  IsInt,
+  Min,
+  Max,
+  IsDateString,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 import { RunSurface } from '../../runs/dto/create-run.dto';
 
@@ -23,6 +34,73 @@ export class CreateInstallDto {
 }
 
 /**
+ * Trial configuration for install pricing.
+ */
+export class InstallTrialConfigDto {
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  @IsOptional()
+  runsLimit?: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(100000000) // $1M in cents
+  @IsOptional()
+  creditsLimitMinor?: number;
+
+  @IsDateString()
+  @IsOptional()
+  until?: string;
+}
+
+/**
+ * DTO for updating install pricing configuration.
+ */
+export class UpdateInstallPricingDto {
+  @IsEnum(['free', 'trial', 'paid'])
+  mode!: 'free' | 'trial' | 'paid';
+
+  @IsInt()
+  @Min(0)
+  @Max(100000000) // $1M in cents
+  @IsOptional()
+  paidPriceMinor?: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(3)
+  currency?: string;
+
+  @ValidateNested()
+  @Type(() => InstallTrialConfigDto)
+  @IsOptional()
+  trial?: InstallTrialConfigDto;
+}
+
+/**
+ * Install pricing as returned in responses.
+ */
+export interface InstallPricingResponse {
+  mode: 'free' | 'trial' | 'paid';
+  paidPriceMinor?: number;
+  currency: string;
+  trial?: {
+    runsLimit?: number;
+    creditsLimitMinor?: number;
+    until?: string;
+  };
+}
+
+/**
+ * Trial usage tracking.
+ */
+export interface TrialUsageResponse {
+  runsUsed: number;
+  creditsUsedMinor: number;
+}
+
+/**
  * Response for install creation.
  */
 export interface InstallResponse {
@@ -32,6 +110,8 @@ export interface InstallResponse {
   helperVersion: string;
   surface: RunSurface;
   helperName: string;
+  pricing?: InstallPricingResponse;
+  trialUsage?: TrialUsageResponse;
   createdAt: string;
 }
 

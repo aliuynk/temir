@@ -19,6 +19,7 @@ This document tracks the implementation status of all major platform features ag
 | **Phase 2** | Stripe Payment Integration | ✅ Complete | [payments.md](./payments.md) |
 | **Phase 2** | Tenant Onboarding System | ✅ Complete | [tenant-onboarding.md](./tenant-onboarding.md) |
 | **Phase 2** | Web UI Design System | ✅ Complete | [design-system.md](./design-system.md) |
+| **Phase 2B** | Billing & Pricing UI | ✅ Complete | [billing-and-credits.md](./billing-and-credits.md) |
 
 ---
 
@@ -489,6 +490,126 @@ STRIPE_ENABLE_SUBSCRIPTIONS=true
 ✅ **README §17**: "Pricing models: per‑run; subscription (credit buckets)"  
 ✅ **README §17**: "Royalty splits... Stripe Connect payouts"  
 ✅ **Roadmap §3**: "Integrate a payments provider... checkout, webhooks, reconciliation"
+
+---
+
+## 6. Phase 2B: Billing & Pricing UI
+
+**Status:** ✅ Complete  
+**Spec Reference:** README §9 (Pricing & Billing), Roadmap §3
+
+### What Was Built
+
+| Component | Location | Description |
+|-----------|----------|-------------|
+| `CreditsController` | `apps/api/src/modules/payments/credits.controller.ts` | Credits checkout and balance |
+| `BuilderController` | `apps/api/src/modules/payments/builder.controller.ts` | Builder earnings and Connect |
+| Credits API Client | `packages/api-client/src/credits.ts` | Frontend API client |
+| Builder API Client | `packages/api-client/src/builder.ts` | Builder API client |
+| TanStack Query Setup | `apps/web/src/lib/query-client.ts` | React Query configuration |
+| Credits Hooks | `apps/web/src/features/console/hooks/use-credits.ts` | Balance, packages, checkout |
+| Builder Hooks | `apps/web/src/features/console/hooks/use-builder.ts` | Earnings, Connect, transfers |
+| Billing Hooks | `apps/web/src/features/console/hooks/use-billing.ts` | Usage history and summary |
+| Install Hooks | `apps/web/src/features/console/hooks/use-installs.ts` | Install pricing management |
+| `CreditsTopUpDialog` | `apps/web/src/features/billing/components/credits-topup-dialog.tsx` | Package selection and checkout |
+| `BalanceWidget` | `apps/web/src/features/billing/components/balance-widget.tsx` | Sidebar balance display |
+| `EarningsDashboard` | `apps/web/src/features/builder/components/earnings-dashboard.tsx` | Builder earnings overview |
+| `ConnectOnboarding` | `apps/web/src/features/builder/components/connect-onboarding.tsx` | Stripe Connect wizard |
+| `PricingConfigDialog` | `apps/web/src/features/console/components/pricing-config-dialog.tsx` | Install pricing editor |
+| Billing Page | `apps/web/src/app/console/settings/billing/page.tsx` | Full billing management |
+| Earnings Page | `apps/web/src/app/console/settings/earnings/page.tsx` | Builder earnings page |
+| Installs Page | `apps/web/src/app/console/settings/installs/page.tsx` | Install management |
+| Runs List Page | `apps/web/src/app/console/runs/page.tsx` | Paginated runs table |
+| Run Detail Page | `apps/web/src/app/console/runs/[runId]/page.tsx` | Run detail with SSE |
+| Receipts Page | `apps/web/src/app/console/receipts/page.tsx` | Receipt listing |
+| Receipt Detail | `apps/web/src/app/console/receipts/[receiptId]/page.tsx` | Receipt viewer |
+
+### API Endpoints Added
+
+**Credits:**
+```
+GET    /v1/credits/balance?tenantId=xxx
+GET    /v1/credits/packages
+POST   /v1/credits/checkout
+```
+
+**Builder:**
+```
+GET    /v1/builder/account/status
+POST   /v1/builder/account/create
+POST   /v1/builder/account/onboarding-link
+GET    /v1/builder/account/dashboard-link
+GET    /v1/builder/earnings
+GET    /v1/builder/dashboard
+GET    /v1/builder/transfers
+```
+
+**Installs:**
+```
+PATCH  /v1/installs/:id/pricing?tenantId=xxx
+POST   /v1/installs/:id/trial/reset?tenantId=xxx
+```
+
+**Runs:**
+```
+GET    /v1/runs?tenantId=xxx&limit=20&offset=0
+```
+
+**Stats:**
+```
+GET    /v1/stats/dashboard?tenantId=xxx
+GET    /v1/stats/tenant?tenantId=xxx
+```
+
+**Billing:**
+```
+GET    /v1/billing/balance?tenantId=xxx
+GET    /v1/billing/usage/history?tenantId=xxx
+GET    /v1/billing/usage/summary?tenantId=xxx
+```
+
+### Webhook Handler Updates
+
+The `StripeWebhookHandler` was enhanced to properly handle credits top-up:
+
+```typescript
+// When payment_intent.succeeded with type=credits_topup:
+if (paymentType === 'credits_topup') {
+  // Credit tenant balance with total (base + bonus)
+  await this.ledger.recordPosting([
+    { account_id: 'asset:cash:stripe', direction: 'debit', minor: baseAmount },
+    { account_id: `balance:tenant:${tenantId}`, direction: 'credit', minor: totalCredits },
+  ]);
+  
+  // Record promotional credits separately if bonus > 0
+  if (bonusMinor > 0) {
+    await this.ledger.recordPosting([
+      { account_id: 'expense:promotions', direction: 'debit', minor: bonusMinor },
+      { account_id: 'liability:promotional_credits', direction: 'credit', minor: bonusMinor },
+    ]);
+  }
+}
+```
+
+### Console Navigation Updates
+
+Added new sidebar items:
+- **Earnings** (`/console/settings/earnings`) - Builder payouts
+- **Installs** (`/console/settings/installs`) - Install pricing
+
+### Data Fetching Migration
+
+Migrated from raw `useEffect` + `useState` to TanStack Query:
+- Consistent caching and stale-while-revalidate
+- Background refetching
+- Query key invalidation
+- 30s default polling for balances
+
+### Alignment with Spec
+
+✅ **README §9**: "Per-run billing, credit buckets, resale margins"  
+✅ **README §12**: "Builder earnings and Stripe Connect"  
+✅ **Roadmap §3**: "Production-grade billing UI"
 
 ---
 

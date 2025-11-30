@@ -16,9 +16,9 @@ const Page = React.forwardRef<
 Page.displayName = 'Page';
 
 // Page header with title, description, and actions
-interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
-  title: string;
-  description?: string;
+interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
+  title: React.ReactNode;
+  description?: React.ReactNode;
   actions?: React.ReactNode;
 }
 

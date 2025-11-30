@@ -538,4 +538,6 @@ Helpers can opt into auto-install by adding to their manifest:
 | Nov 2025 | Added manifest `onboarding` schema for auto-install control |
 | Nov 2025 | Added production auto-install policy (manifest flag required) |
 | Nov 2025 | Built Marketplace "Add to Workspace" flow |
+| Nov 2025 | Added billing page with credits top-up, usage history |
+| Nov 2025 | Added install pricing configuration (free/trial/paid modes) |
 

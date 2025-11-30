@@ -107,4 +107,143 @@ export class LedgerService {
       );
     }
   }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Analytics Queries
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Get total credits for an account within a date range.
+   * Used for period-over-period comparisons.
+   */
+  async getAccountTotalForPeriod(
+    accountId: string,
+    startDate: Date,
+    endDate: Date,
+  ): Promise<number> {
+    const result = await this.ledgerDb.query<{ total: string }>(
+      `
+        select coalesce(sum(
+          case 
+            when direction = 'credit' then minor
+            when direction = 'debit' then -minor
+            else 0
+          end
+        ), 0) as total
+        from app_ledger.ledger_entries
+        where account_id = $1
+          and ts >= $2
+          and ts < $3
+      `,
+      [accountId, startDate.toISOString(), endDate.toISOString()],
+    );
+
+    return Number(result.rows[0]?.total ?? 0);
+  }
+
+  /**
+   * Get earnings breakdown by helper for a publisher account.
+   * Groups ledger entries by helper_id from metadata.
+   */
+  async getPublisherEarningsByHelper(
+    publisherId: string,
+  ): Promise<Array<{
+    helperId: string;
+    helperName: string | null;
+    totalMinor: number;
+    count: number;
+    currency: string;
+  }>> {
+    const result = await this.ledgerDb.query<{
+      helper_id: string;
+      total_minor: string;
+      entry_count: string;
+      currency: string;
+    }>(
+      `
+        select 
+          coalesce(metadata->>'helperId', 'unknown') as helper_id,
+          sum(
+            case 
+              when direction = 'credit' then minor
+              when direction = 'debit' then -minor
+              else 0
+            end
+          ) as total_minor,
+          count(*) as entry_count,
+          currency
+        from app_ledger.ledger_entries
+        where account_id = $1
+          and direction = 'credit'
+        group by coalesce(metadata->>'helperId', 'unknown'), currency
+        order by total_minor desc
+        limit 10
+      `,
+      [publisherId],
+    );
+
+    return result.rows.map((row) => ({
+      helperId: row.helper_id,
+      helperName: null, // Would need to join with helpers table
+      totalMinor: Number(row.total_minor),
+      count: Number(row.entry_count),
+      currency: row.currency,
+    }));
+  }
+
+  /**
+   * Get recent ledger entries for an account.
+   */
+  async getRecentEntries(
+    accountId: string,
+    limit: number = 20,
+  ): Promise<Array<{
+    entryId: string;
+    runId: string | null;
+    direction: 'debit' | 'credit';
+    minor: number;
+    currency: string;
+    description: string | null;
+    ts: string;
+    metadata: Record<string, unknown>;
+  }>> {
+    const result = await this.ledgerDb.query<{
+      entry_id: string;
+      run_id: string | null;
+      direction: string;
+      minor: string;
+      currency: string;
+      description: string | null;
+      ts: string;
+      metadata: Record<string, unknown>;
+    }>(
+      `
+        select 
+          entry_id,
+          run_id,
+          direction,
+          minor,
+          currency,
+          description,
+          ts,
+          metadata
+        from app_ledger.ledger_entries
+        where account_id = $1
+        order by ts desc
+        limit $2
+      `,
+      [accountId, limit],
+    );
+
+    return result.rows.map((row) => ({
+      entryId: row.entry_id,
+      runId: row.run_id,
+      direction: row.direction as 'debit' | 'credit',
+      minor: Number(row.minor),
+      currency: row.currency,
+      description: row.description,
+      ts: row.ts,
+      metadata: row.metadata ?? {},
+    }));
+  }
 }

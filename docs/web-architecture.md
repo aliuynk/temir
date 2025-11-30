@@ -101,11 +101,6 @@ apps/web/src/
     - Always check `packages/ui` before building a new generic component.
 3.  **Colocation**: Keep code close to where it is used.
 
-## 4. Status vs. Spec
-
-- **Implemented**: Manifest-driven forms and outputs; shared run engine across Console/Hosted/Embed; catalog-backed marketplace list/detail; Clerk auth; theme system; OpenAPI-derived client types with runtime validation for runs/catalog/hosted.
-- **Planned/Not yet implemented**: File upload orchestration (presigned URLs + redaction), SSE/WebSocket streaming for run updates, Slack/Notion interactive surfaces, resale/install flows, refunds/quarantine UI, ranking/reputation, extending OpenAPI coverage and codegen across all public endpoints.
-
 ## 3. API Access & Contracts
 
 The web app does not call `fetch` directly for backend APIs. Instead it uses a shared API client:
@@ -120,7 +115,7 @@ The web app does not call `fetch` directly for backend APIs. Instead it uses a s
 
 Feature modules in `apps/web` (Console, Hosted, Embed, future Marketplace) should import from `@ac/api-client` (via thin feature-specific wrappers) instead of issuing their own `fetch` calls. This keeps the web surfaces contract-driven and reduces drift as the API evolves.
 
-## 5. State Management (Zustand)
+## 4. State Management (Zustand)
 
 The application uses **Zustand** for lightweight, TypeScript-first client-side state management. Zustand was chosen over Redux/Context for its minimal boilerplate, excellent TypeScript support, and built-in persistence middleware.
 
@@ -205,6 +200,132 @@ useRunSse(runId, (event) => addRunEvent(runId, event));
 2. **Actions in Store**: Keep state mutations inside the store, not in components.
 
 3. **Derived State**: Compute derived values in selectors, not in store state.
+
+---
+
+## 5. Data Fetching (TanStack Query)
+
+The application uses **TanStack Query (React Query)** for server state management. This provides caching, background refetching, optimistic updates, and stale-while-revalidate patterns.
+
+### Query Client Configuration
+
+```typescript
+// apps/web/src/lib/query-client.ts
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60 * 1000, // 1 minute
+      gcTime: 5 * 60 * 1000, // 5 minutes
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+```
+
+### Query Key Factory
+
+Consistent query key management for cache invalidation:
+
+```typescript
+export const queryKeys = {
+  runs: {
+    all: ['runs'] as const,
+    lists: () => [...queryKeys.runs.all, 'list'] as const,
+    list: (params: Record<string, unknown>) => [...queryKeys.runs.lists(), params] as const,
+    details: () => [...queryKeys.runs.all, 'detail'] as const,
+    detail: (id: string) => [...queryKeys.runs.details(), id] as const,
+  },
+  receipts: {
+    /* similar structure */
+  },
+  stats: {
+    /* similar structure */
+  },
+  credits: {
+    /* similar structure */
+  },
+  tenants: {
+    /* similar structure */
+  },
+};
+```
+
+### Hook Organization
+
+All React Query hooks are organized by domain in `apps/web/src/features/console/hooks/`:
+
+| File              | Purpose                              |
+| ----------------- | ------------------------------------ |
+| `use-runs.ts`     | Run listing, detail, SSE integration |
+| `use-stats.ts`    | Dashboard statistics                 |
+| `use-receipts.ts` | Receipt listing and detail           |
+| `use-credits.ts`  | Credit balance and checkout          |
+| `use-billing.ts`  | Usage history and summary            |
+| `use-builder.ts`  | Builder earnings and Connect         |
+| `use-installs.ts` | Install management and pricing       |
+
+### Example Hook Pattern
+
+```typescript
+export function useRuns(params: UseRunsParams = {}, options: UseRunsOptions = {}) {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
+
+  return useQuery<ListRunsResponse, Error>({
+    queryKey: queryKeys.runs.list({ tenantId, ...params }),
+    queryFn: async () => {
+      const token = await getToken();
+      if (!token) throw new Error('Not authenticated');
+      return listRuns({ tenantId: tenantId!, ...params }, token);
+    },
+    enabled: !!tenantId && options.enabled !== false,
+    staleTime: 30 * 1000,
+    refetchInterval: options.refetchInterval,
+  });
+}
+```
+
+### SSE Integration
+
+Runs with active SSE connections use a dynamic refetch interval:
+
+```typescript
+export function useActiveRun(runId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.runs.detail(runId ?? ''),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (!status) return false;
+      // Poll every 2s while run is active
+      return ['pending', 'running'].includes(status) ? 2000 : false;
+    },
+  });
+}
+```
+
+### Invalidation Patterns
+
+Hooks export invalidation helpers for manual cache control:
+
+```typescript
+export function useInvalidateRuns() {
+  const queryClient = useQueryClient();
+
+  return {
+    invalidateAll: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs.all });
+    },
+    invalidateLists: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs.lists() });
+    },
+    invalidateRun: (runId: string) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs.detail(runId) });
+    },
+  };
+}
+```
 
 ---
 

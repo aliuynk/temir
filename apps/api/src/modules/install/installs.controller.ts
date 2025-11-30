@@ -6,6 +6,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -14,7 +15,7 @@ import { nanoid } from 'nanoid';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
-import { InstallsRepository } from '../runs/repositories/installs.repository';
+import { InstallsRepository, type InstallRow } from '../runs/repositories/installs.repository';
 import {
   RequiresTenantAction,
   TenantContext,
@@ -25,8 +26,11 @@ import {
 import {
   CreateInstallDto,
   type InstallListResponse,
+  type InstallPricingResponse,
   type InstallResponse,
   ListInstallsQueryDto,
+  type TrialUsageResponse,
+  UpdateInstallPricingDto,
 } from './dto/install.dto';
 
 /**
@@ -181,11 +185,122 @@ export class InstallsController {
     return { success: true };
   }
 
+  /**
+   * Update install pricing configuration.
+   *
+   * PATCH /v1/installs/:installId/pricing?tenantId=xxx
+   * Body: { mode, paidPriceMinor?, currency?, trial? }
+   *
+   * Allows tenants to configure pricing overrides:
+   * - Free mode: Helper runs for free (subject to platform floors)
+   * - Trial mode: Limited free usage before paid mode kicks in
+   * - Paid mode: Custom price per run (must meet platform floor)
+   *
+   * Requires manage_installs permission.
+   */
+  @Patch(':installId/pricing')
+  @TenantParam('tenantId')
+  @RequiresTenantAction('manage_installs')
+  async updatePricing(
+    @Param('installId') installId: string,
+    @Query('tenantId') _tenantId: string,
+    @Body() dto: UpdateInstallPricingDto,
+    @TenantContext() ctx: TenantContextPayload,
+  ): Promise<InstallResponse> {
+    // Verify install exists and belongs to tenant
+    const install = await this.installsRepo.findById(installId);
+    if (install.tenant_id !== ctx.tenantId) {
+      throw new NotFoundException(`Install ${installId} not found`);
+    }
+
+    // Convert DTO to storage format (snake_case)
+    const pricingData: Record<string, unknown> = {
+      mode: dto.mode,
+      currency: dto.currency ?? 'USD',
+    };
+
+    if (dto.paidPriceMinor !== undefined) {
+      pricingData.paid_price_minor = dto.paidPriceMinor;
+    }
+
+    if (dto.trial) {
+      pricingData.trial = {
+        runs_limit: dto.trial.runsLimit,
+        credits_limit_minor: dto.trial.creditsLimitMinor,
+        until: dto.trial.until,
+      };
+    }
+
+    const updated = await this.installsRepo.updatePricing(installId, pricingData);
+    const helper = await this.helpersRepo.findLatest(updated.helper_id).catch(() => null);
+
+    return this.mapToResponse(updated, helper);
+  }
+
+  /**
+   * Reset trial usage counters for an install.
+   *
+   * POST /v1/installs/:installId/trial/reset?tenantId=xxx
+   *
+   * Requires manage_installs permission.
+   */
+  @Post(':installId/trial/reset')
+  @TenantParam('tenantId')
+  @RequiresTenantAction('manage_installs')
+  async resetTrialUsage(
+    @Param('installId') installId: string,
+    @Query('tenantId') _tenantId: string,
+    @TenantContext() ctx: TenantContextPayload,
+  ): Promise<{ success: boolean }> {
+    // Verify install exists and belongs to tenant
+    const install = await this.installsRepo.findById(installId);
+    if (install.tenant_id !== ctx.tenantId) {
+      throw new NotFoundException(`Install ${installId} not found`);
+    }
+
+    await this.installsRepo.resetTrialUsage(installId);
+
+    return { success: true };
+  }
+
   private mapToResponse(
-    install: { install_id: string; tenant_id: string; helper_id: string; surface: string; created_at?: Date },
+    install: InstallRow & { created_at?: Date },
     helper: { version: string; manifest: unknown } | null,
   ): InstallResponse {
     const manifest = helper?.manifest as { name?: string } | undefined;
+
+    // Parse install pricing
+    const rawPricing = install.install_pricing as Record<string, unknown> | null;
+    let pricing: InstallPricingResponse | undefined;
+
+    if (rawPricing && typeof rawPricing === 'object') {
+      pricing = {
+        mode: (rawPricing.mode as 'free' | 'trial' | 'paid') ?? 'paid',
+        currency: (rawPricing.currency as string) ?? 'USD',
+      };
+
+      if (rawPricing.paid_price_minor !== undefined) {
+        pricing.paidPriceMinor = rawPricing.paid_price_minor as number;
+      }
+
+      const trialRaw = rawPricing.trial as Record<string, unknown> | undefined;
+      if (trialRaw) {
+        pricing.trial = {
+          runsLimit: trialRaw.runs_limit as number | undefined,
+          creditsLimitMinor: trialRaw.credits_limit_minor as number | undefined,
+          until: trialRaw.until as string | undefined,
+        };
+      }
+    }
+
+    // Trial usage
+    let trialUsage: TrialUsageResponse | undefined;
+    if (install.trial_runs_used !== undefined || install.trial_credits_used_minor !== undefined) {
+      trialUsage = {
+        runsUsed: install.trial_runs_used ?? 0,
+        creditsUsedMinor: install.trial_credits_used_minor ?? 0,
+      };
+    }
 
     return {
       installId: install.install_id,
@@ -194,6 +309,8 @@ export class InstallsController {
       helperVersion: helper?.version ?? 'unknown',
       surface: install.surface as InstallResponse['surface'],
       helperName: manifest?.name ?? install.helper_id,
+      pricing,
+      trialUsage,
       createdAt: install.created_at?.toISOString() ?? new Date().toISOString(),
     };
   }

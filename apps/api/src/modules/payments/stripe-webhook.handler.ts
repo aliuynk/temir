@@ -183,6 +183,7 @@ export class StripeWebhookHandler {
   private async handlePaymentIntentSucceeded(intent: Stripe.PaymentIntent): Promise<void> {
     const tenantId = intent.metadata?.tenant_id;
     const runId = intent.metadata?.run_id;
+    const paymentType = intent.metadata?.type;
 
     if (!tenantId) {
       this.logger.warn(`Payment intent ${intent.id} missing tenant_id metadata`);
@@ -222,7 +223,103 @@ export class StripeWebhookHandler {
       updatedAt: new Date(),
     });
 
-    // Record in ledger
+    // ─────────────────────────────────────────────────────────────────────────
+    // Credits Top-Up Flow
+    // ─────────────────────────────────────────────────────────────────────────
+    // For credits_topup payments, credit the tenant's balance account with the
+    // total credits (base amount + bonus). The bonus is stored in metadata.
+    if (paymentType === 'credits_topup') {
+      // Metadata keys are snake_case as set by CreditsController
+      const totalCreditsMinor = parseInt(intent.metadata?.total_credits_minor ?? String(intent.amount), 10);
+      const bonusMinor = parseInt(intent.metadata?.bonus_minor ?? '0', 10);
+      const packageId = intent.metadata?.package_id ?? 'custom';
+
+      // Record cash asset debit (what Stripe received - base amount only)
+      await this.ledger.recordPosting([
+        {
+          account_id: 'asset:cash:stripe',
+          account_type: 'asset',
+          direction: 'debit',
+          minor: intent.amount, // Base amount charged
+          currency: intent.currency.toUpperCase(),
+          description: `Credits purchase ${intent.id}`,
+          idempotency_key: `ledger_${intent.id}_cash_debit`,
+          metadata: {
+            paymentIntentId: intent.id,
+            tenantId,
+            type: 'credits_topup',
+            packageId,
+          },
+        },
+        // Credit tenant balance with TOTAL credits (including bonus)
+        {
+          account_id: `balance:tenant:${tenantId}`,
+          account_type: 'liability',
+          direction: 'credit',
+          minor: totalCreditsMinor,
+          currency: intent.currency.toUpperCase(),
+          description: bonusMinor > 0
+            ? `Credits top-up: $${(intent.amount / 100).toFixed(2)} + $${(bonusMinor / 100).toFixed(2)} bonus`
+            : `Credits top-up: $${(intent.amount / 100).toFixed(2)}`,
+          idempotency_key: `ledger_${intent.id}_balance_credit`,
+          metadata: {
+            paymentIntentId: intent.id,
+            tenantId,
+            type: 'credits_topup',
+            packageId,
+            baseAmountMinor: intent.amount,
+            bonusMinor,
+            totalCreditsMinor,
+          },
+        },
+      ]);
+
+      // If there's a bonus, record it as a promotional credit (platform expense)
+      if (bonusMinor > 0) {
+        await this.ledger.recordPosting([
+          {
+            account_id: 'expense:promotions',
+            account_type: 'expense',
+            direction: 'debit',
+            minor: bonusMinor,
+            currency: intent.currency.toUpperCase(),
+            description: `Promotional credits bonus for ${packageId} package`,
+            idempotency_key: `ledger_${intent.id}_promo_expense`,
+            metadata: {
+              paymentIntentId: intent.id,
+              tenantId,
+              type: 'credits_bonus',
+              packageId,
+            },
+          },
+          {
+            account_id: 'liability:promotional_credits',
+            account_type: 'liability',
+            direction: 'credit',
+            minor: bonusMinor,
+            currency: intent.currency.toUpperCase(),
+            description: `Promotional credits issued for ${packageId} package`,
+            idempotency_key: `ledger_${intent.id}_promo_liability`,
+            metadata: {
+              paymentIntentId: intent.id,
+              tenantId,
+              type: 'credits_bonus',
+              packageId,
+            },
+          },
+        ]);
+      }
+
+      this.logger.log(
+        `Credits top-up ${intent.id} succeeded: $${(intent.amount / 100).toFixed(2)} paid, ` +
+        `$${(totalCreditsMinor / 100).toFixed(2)} credited to tenant ${tenantId}`,
+      );
+      return;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Standard Payment Flow (per-run or other payments)
+    // ─────────────────────────────────────────────────────────────────────────
     await this.ledger.recordPosting([
       {
         run_id: runId || undefined,
@@ -237,14 +334,14 @@ export class StripeWebhookHandler {
       },
       {
         run_id: runId || undefined,
-        account_id: runId ? `balance:tenant:${tenantId}` : 'liability:prepayments',
+        account_id: runId ? `balance:tenant:${tenantId}` : `balance:tenant:${tenantId}`,
         account_type: 'liability',
         direction: 'credit',
         minor: intent.amount,
         currency: intent.currency.toUpperCase(),
         description: runId
           ? `Payment received for run ${runId}`
-          : `Customer prepayment ${intent.id}`,
+          : `Payment received ${intent.id}`,
         idempotency_key: `ledger_${intent.id}_credit`,
         metadata: { paymentIntentId: intent.id, tenantId },
       },

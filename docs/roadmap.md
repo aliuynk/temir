@@ -28,6 +28,12 @@ This document captures the current platform roadmap derived from the product spe
 | **Console Core Pages**       | ✅ Done | Dashboard, Runs list with DataTable                                                      |
 | **Tenant Onboarding**        | ✅ Done | [tenant-onboarding.md](./tenant-onboarding.md) — Create, invite, switch tenants          |
 | **Team Settings UI**         | ✅ Done | Member management, invitations, role changes                                             |
+| **TanStack Query**           | ✅ Done | [web-architecture.md](./web-architecture.md#5-data-fetching-tanstack-query) — Caching, refetching |
+| **Credits Top-Up**           | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Stripe Checkout, bonus credits      |
+| **Builder Earnings**         | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Connect onboarding, dashboard       |
+| **Install Pricing**          | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Free/trial/paid modes               |
+| **Receipts UI**              | ✅ Done | Receipt listing, detail viewer with signature verification                              |
+| **Billing Page**             | ✅ Done | Balance, usage history, usage by helper                                                  |
 
 ---
 
@@ -48,9 +54,13 @@ This document captures the current platform roadmap derived from the product spe
 
 ## 3. Receipts, Ledger, and Payments
 
-- Finish the receipt pipeline end‑to‑end: signed JSON receipts, durable storage, PDF rendering, and robust retrieval APIs.
-- Extend ledger postings to cover platform take, royalties per part/helper, and payout scheduling with idempotent reversals.
-- ✅ Integrate Stripe for checkout, webhooks, Connect (builder payouts), and reconciliation against ledger entries and receipts. See [payments.md](./payments.md).
+- ✅ Build receipt listing and detail UI with signature verification
+- ✅ Implement credits top-up flow with Stripe Checkout and bonus credits
+- ✅ Create builder earnings dashboard with Connect onboarding
+- ✅ Add install-level pricing configuration (free/trial/paid modes)
+- ✅ Integrate Stripe for checkout, webhooks, Connect (builder payouts), and reconciliation. See [payments.md](./payments.md) and [billing-and-credits.md](./billing-and-credits.md).
+- 🔄 Finish receipt pipeline: PDF rendering, email notifications
+- 🔄 Extend ledger postings to cover platform take, royalties per part/helper, and payout scheduling with idempotent reversals
 
 ## 4. Hosted Apps, Embed, and Resale (Phase 2 / Long‑Term)
 

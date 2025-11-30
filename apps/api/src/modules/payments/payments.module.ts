@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
 
+import { AuthModule } from '../auth/auth.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { RunsModule } from '../runs/runs.module';
+import { TenantModule } from '../tenant';
+import { BuilderController } from './builder.controller';
+import { CreditsController } from './credits.controller';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { StripeProvider } from './providers/stripe.provider';
@@ -18,24 +22,28 @@ import { StripeWebhookHandler } from './stripe-webhook.handler';
  * - PaymentsRepository: Database persistence
  * - StripeWebhookHandler: Webhook processing with signature verification
  * - PaymentsController: REST API endpoints
+ * - CreditsController: Credits purchase and balance endpoints
+ * - BuilderController: Builder earnings and Stripe Connect endpoints
  *
  * Features:
  * - Per-run payments with checkout or payment intents
  * - Subscription management for credit buckets
  * - Stripe Connect for builder payouts
+ * - Credits top-up with bonus packages
+ * - Builder earnings dashboard
  * - Refund processing
  * - Idempotent webhook handling
  * - Double-entry ledger integration
  */
 @Module({
-  imports: [LedgerModule, RunsModule],
-  controllers: [PaymentsController],
+  imports: [AuthModule, TenantModule, LedgerModule, RunsModule],
+  controllers: [PaymentsController, CreditsController, BuilderController],
   providers: [
     StripeProvider,
     PaymentsRepository,
     PaymentsService,
     StripeWebhookHandler,
   ],
-  exports: [PaymentsService, StripeProvider],
+  exports: [PaymentsService, StripeProvider, PaymentsRepository],
 })
 export class PaymentsModule {}
