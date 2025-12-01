@@ -304,3 +304,4 @@ CREATE TRIGGER trg_publisher_balances_updated
     BEFORE UPDATE ON app_control.publisher_balances
     FOR EACH ROW EXECUTE FUNCTION app_control.update_stripe_updated_at();
 
+
