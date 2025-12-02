@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 import { DatabaseModule } from '../database';
 import { AuthModule } from './auth/auth.module';
+import { BillingModule } from './billing/billing.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
@@ -44,6 +45,7 @@ import { UploadsModule } from './uploads';
     LedgerModule,
     RunsModule,
     PaymentsModule,
+    BillingModule,
     SlackModule,
     UploadsModule,
   ],

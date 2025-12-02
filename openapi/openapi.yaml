@@ -217,6 +217,165 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UsageSummaryResponse'
+  /v1/billing/invoices:
+    get:
+      summary: List invoices
+      operationId: listInvoices
+      tags: [Billing]
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            default: 25
+        - in: query
+          name: startingAfter
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: endingBefore
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invoice list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListInvoicesResponse'
+  /v1/billing/invoices/upcoming:
+    get:
+      summary: Get upcoming invoice
+      operationId: getUpcomingInvoice
+      tags: [Billing]
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Upcoming invoice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpcomingInvoiceResponse'
+  /v1/billing/portal:
+    post:
+      summary: Create Stripe Customer Portal session
+      operationId: createPortalSession
+      tags: [Billing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePortalSessionDto'
+      responses:
+        '200':
+          description: Portal session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalSessionResponse'
+  /v1/billing/payment-methods:
+    get:
+      summary: List payment methods
+      operationId: listPaymentMethods
+      tags: [Billing]
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment methods
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListPaymentMethodsResponse'
+  /v1/billing/spend-alerts:
+    get:
+      summary: Get spend alerts configuration
+      operationId: getSpendAlerts
+      tags: [Billing]
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Spend alerts config
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpendAlertsConfig'
+    patch:
+      summary: Update spend alerts configuration
+      operationId: updateSpendAlerts
+      tags: [Billing]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSpendAlertsDto'
+      responses:
+        '200':
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpendAlertsConfig'
+  /v1/billing/usage/breakdown:
+    get:
+      summary: Get usage breakdown
+      operationId: getUsageBreakdown
+      tags: [Billing]
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: endDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: groupBy
+          required: false
+          schema:
+            type: string
+            enum: [helper, surface, day, week, month]
+      responses:
+        '200':
+          description: Usage breakdown
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageBreakdownResponse'
   /v1/credits/balance:
     get:
       summary: Get credits balance
@@ -2310,6 +2469,288 @@ components:
       properties:
         publishableKey:
           type: string
+    InvoiceLineItem:
+      type: object
+      properties:
+        id:
+          type: string
+        description:
+          type: string
+          nullable: true
+        amountMinor:
+          type: integer
+        currency:
+          type: string
+        quantity:
+          type: integer
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+    Invoice:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+        invoiceNumber:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [draft, open, paid, uncollectible, void]
+        amountDueMinor:
+          type: integer
+        amountPaidMinor:
+          type: integer
+        subtotalMinor:
+          type: integer
+        taxMinor:
+          type: integer
+        totalMinor:
+          type: integer
+        currency:
+          type: string
+        hostedInvoiceUrl:
+          type: string
+          nullable: true
+        invoicePdfUrl:
+          type: string
+          nullable: true
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        lineItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLineItem'
+        createdAt:
+          type: string
+          format: date-time
+    ListInvoicesResponse:
+      type: object
+      properties:
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+        hasMore:
+          type: boolean
+    UpcomingInvoiceResponse:
+      type: object
+      properties:
+        amountDueMinor:
+          type: integer
+        subtotalMinor:
+          type: integer
+        taxMinor:
+          type: integer
+        totalMinor:
+          type: integer
+        currency:
+          type: string
+        periodStart:
+          type: string
+          format: date-time
+        periodEnd:
+          type: string
+          format: date-time
+        lineItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLineItem'
+    CreatePortalSessionDto:
+      type: object
+      required:
+        - tenantId
+        - returnUrl
+      properties:
+        tenantId:
+          type: string
+        returnUrl:
+          type: string
+        flowType:
+          type: string
+          enum: [payment_method_update, subscription_cancel, subscription_update]
+    PortalSessionResponse:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PaymentMethodCard:
+      type: object
+      properties:
+        brand:
+          type: string
+        last4:
+          type: string
+        expMonth:
+          type: integer
+        expYear:
+          type: integer
+        fingerprint:
+          type: string
+    PaymentMethod:
+      type: object
+      properties:
+        paymentMethodId:
+          type: string
+        type:
+          type: string
+        isDefault:
+          type: boolean
+        card:
+          $ref: '#/components/schemas/PaymentMethodCard'
+        billingDetails:
+          type: object
+          properties:
+            name:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+            address:
+              type: object
+              nullable: true
+              properties:
+                city:
+                  type: string
+                  nullable: true
+                country:
+                  type: string
+                  nullable: true
+                postalCode:
+                  type: string
+                  nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    ListPaymentMethodsResponse:
+      type: object
+      properties:
+        paymentMethods:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentMethod'
+        defaultPaymentMethodId:
+          type: string
+          nullable: true
+    SpendAlertsConfig:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        enabled:
+          type: boolean
+        monthlyLimitMinor:
+          type: integer
+          nullable: true
+        warningThresholdPercent:
+          type: integer
+        currentMonthSpendMinor:
+          type: integer
+        percentUsed:
+          type: integer
+        hardLimit:
+          type: boolean
+        emailAlerts:
+          type: boolean
+        alertStatus:
+          type: string
+          enum: [ok, warning, exceeded]
+        updatedAt:
+          type: string
+          format: date-time
+    UpdateSpendAlertsDto:
+      type: object
+      required:
+        - tenantId
+        - enabled
+      properties:
+        tenantId:
+          type: string
+        enabled:
+          type: boolean
+        monthlyLimitMinor:
+          type: integer
+        warningThresholdPercent:
+          type: integer
+        hardLimit:
+          type: boolean
+        emailAlerts:
+          type: boolean
+    UsageBreakdownItem:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        runCount:
+          type: integer
+        successCount:
+          type: integer
+        failedCount:
+          type: integer
+        spendMinor:
+          type: integer
+        avgDurationMs:
+          type: number
+        percentOfTotal:
+          type: integer
+    UsageBreakdownResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        period:
+          type: object
+          properties:
+            startDate:
+              type: string
+              format: date-time
+            endDate:
+              type: string
+              format: date-time
+        groupBy:
+          type: string
+        totalSpendMinor:
+          type: integer
+        totalRuns:
+          type: integer
+        currency:
+          type: string
+        breakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageBreakdownItem'
+        comparison:
+          type: object
+          properties:
+            previousPeriodSpendMinor:
+              type: integer
+            spendChangePercent:
+              type: number
+            previousPeriodRuns:
+              type: integer
+            runsChangePercent:
+              type: number
     CreateTenantDto:
       type: object
       required:

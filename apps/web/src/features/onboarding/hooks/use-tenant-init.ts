@@ -10,6 +10,8 @@ import {
   type OnboardingStatusResponse,
 } from '@ac/api-client';
 
+import { useTenant } from '@/hooks/use-tenant';
+import { makeTenantUrl } from '@/lib/tenant-utils';
 import { useAuthStore, type TenantInfo } from '@/stores';
 
 interface UseTenantInitOptions {
@@ -65,9 +67,10 @@ const CACHE_TTL_MS = 30000; // 30 seconds
  */
 export function useTenantInit(options: UseTenantInitOptions = {}): UseTenantInitResult {
   const { requireTenant = false, skip = false } = options;
-  const { isLoaded, isSignedIn, getToken, userId } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const router = useRouter();
-  const { tenants, setTenants } = useAuthStore();
+  const tenantId = useTenant();
+  const { tenants, setTenants, setCurrentTenant } = useAuthStore();
 
   const [loading, setLoading] = useState(!skip);
   const [error, setError] = useState<string | null>(null);
@@ -103,20 +106,57 @@ export function useTenantInit(options: UseTenantInitOptions = {}): UseTenantInit
 
       setTenants(tenantInfos);
 
-      // If no tenants and we require one, redirect to onboarding
-      if (tenantInfos.length === 0 && requireTenant) {
-        router.push('/onboarding');
-        return;
+      // Resolve Tenant Context
+      if (tenantInfos.length > 0) {
+        // 1. If we are on a tenant subdomain
+        if (tenantId) {
+          const matched = tenantInfos.find((t) => t.id === tenantId);
+          if (matched) {
+            setCurrentTenant(matched);
+            setInitialized(true);
+          } else {
+            // Access denied or invalid tenant for this user.
+            // Redirect to their first available tenant.
+            const target = tenantInfos[0];
+            window.location.href = makeTenantUrl(target.id);
+            return;
+          }
+        } else {
+          // 2. No tenant in URL.
+          // If we require a tenant context (e.g. /console), redirect to the first one.
+          if (requireTenant) {
+            const target = tenantInfos[0];
+            window.location.href = makeTenantUrl(target.id);
+            return;
+          }
+          // If not required (e.g. /onboarding), do nothing.
+          setInitialized(true);
+        }
+      } else {
+        // No tenants found for user.
+        if (requireTenant) {
+          router.push('/onboarding');
+          return;
+        }
+        setInitialized(true);
       }
-
-      setInitialized(true);
     } catch (err) {
       console.error('Failed to initialize tenant context:', err);
       setError(err instanceof Error ? err.message : 'Failed to load workspace data');
     } finally {
       setLoading(false);
     }
-  }, [isLoaded, isSignedIn, getToken, setTenants, requireTenant, router, skip]);
+  }, [
+    isLoaded,
+    isSignedIn,
+    getToken,
+    setTenants,
+    setCurrentTenant,
+    requireTenant,
+    router,
+    skip,
+    tenantId,
+  ]);
 
   useEffect(() => {
     // Only fetch if we haven't already and auth is ready

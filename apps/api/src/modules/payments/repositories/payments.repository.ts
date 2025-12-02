@@ -79,6 +79,43 @@ export class PaymentsRepository {
     return row ? this.mapCustomerRow(row) : null;
   }
 
+  /**
+   * Alias for findCustomerByTenant - used by BillingService
+   */
+  async getCustomerByTenantId(tenantId: string): Promise<{ customerId: string } | null> {
+    const customer = await this.findCustomerByTenant(tenantId);
+    return customer ? { customerId: customer.customerId } : null;
+  }
+
+  /**
+   * Save a new customer record
+   */
+  async saveCustomer(params: {
+    customerId: string;
+    tenantId: string;
+    email?: string | null;
+    name?: string | null;
+  }): Promise<void> {
+    const now = new Date();
+    await this.upsertCustomer({
+      customerId: params.customerId,
+      tenantId: params.tenantId,
+      email: params.email ?? null,
+      name: params.name ?? null,
+      metadata: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  /**
+   * Get active subscription for a tenant - used by BillingService
+   */
+  async getActiveSubscription(tenantId: string): Promise<{ subscriptionId: string } | null> {
+    const subscription = await this.findActiveSubscriptionByTenant(tenantId);
+    return subscription ? { subscriptionId: subscription.subscriptionId } : null;
+  }
+
   async findCustomerById(customerId: string): Promise<StripeCustomer | null> {
     const row = await this.db
       .selectFrom('stripe_customers' as any)

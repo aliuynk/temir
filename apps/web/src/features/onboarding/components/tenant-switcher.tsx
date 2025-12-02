@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { listTenants } from '@ac/api-client';
+import { makeTenantUrl } from '@/lib/tenant-utils';
 import {
   Button,
   DropdownMenu,
@@ -58,9 +59,8 @@ export function TenantSwitcher() {
   }, [getToken, tenants.length, setTenants]);
 
   const handleSelectTenant = (tenant: TenantInfo) => {
-    setCurrentTenant(tenant);
-    // Optionally refresh the page to reload data for new tenant
-    router.refresh();
+    // Hard navigation to the new tenant subdomain
+    window.location.href = makeTenantUrl(tenant.id);
   };
 
   const handleCreateTenant = () => {

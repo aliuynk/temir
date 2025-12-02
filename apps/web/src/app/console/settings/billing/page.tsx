@@ -30,7 +30,14 @@ import {
   useCancelSubscription,
 } from '@/features/console/hooks/use-billing';
 import { useInvalidateCredits } from '@/features/console/hooks/use-credits';
-import { BalanceWidget, CreditsTopUpDialog } from '@/features/billing';
+import {
+  BalanceWidget,
+  CreditsTopUpDialog,
+  InvoiceHistory,
+  PaymentMethodsCard,
+  SpendAlertsConfig,
+  UsageBreakdownCard,
+} from '@/features/billing';
 import {
   ArrowUpRight,
   CreditCard,
@@ -46,6 +53,9 @@ import {
   RefreshCw,
   ExternalLink,
   Check,
+  Receipt,
+  Shield,
+  BarChart3,
 } from 'lucide-react';
 
 // ============================================================================
@@ -224,184 +234,77 @@ function SubscriptionCard() {
 }
 
 // ============================================================================
-// Usage Summary Component
+// Quick Stats Cards
 // ============================================================================
 
-function UsageSummaryCard() {
-  const [period, setPeriod] = useState<'7d' | '30d' | '90d'>('30d');
-
+function QuickStatsCards() {
   const startDate = new Date();
-  if (period === '7d') startDate.setDate(startDate.getDate() - 7);
-  else if (period === '30d') startDate.setDate(startDate.getDate() - 30);
-  else startDate.setDate(startDate.getDate() - 90);
+  startDate.setDate(startDate.getDate() - 30);
 
-  const { data: summary, isLoading, error } = useUsageSummary({
+  const { data: summary, isLoading } = useUsageSummary({
     startDate: startDate.toISOString(),
   });
 
   if (isLoading) {
     return (
-      <Card className="col-span-2">
-        <CardHeader>
-          <CardDescription>Usage Summary</CardDescription>
-        </CardHeader>
-        <CardContent className="flex items-center justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card className="col-span-2 border-destructive/50">
-        <CardHeader>
-          <CardDescription>Usage Summary</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col items-center justify-center py-8 text-center">
-          <AlertCircle className="h-8 w-8 text-destructive mb-2" />
-          <p className="text-sm text-muted-foreground">Failed to load usage data</p>
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 md:grid-cols-3">
+        {[1, 2, 3].map((i) => (
+          <Card key={i}>
+            <CardContent className="pt-6">
+              <div className="animate-pulse space-y-2">
+                <div className="h-4 w-20 bg-muted rounded" />
+                <div className="h-8 w-24 bg-muted rounded" />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     );
   }
 
   return (
-    <Card className="col-span-2">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle>Usage Summary</CardTitle>
-          <CardDescription>Your usage over the selected period.</CardDescription>
-        </div>
-        <div className="flex gap-1">
-          {(['7d', '30d', '90d'] as const).map((p) => (
-            <Button
-              key={p}
-              variant={period === p ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setPeriod(p)}
-            >
-              {p}
-            </Button>
-          ))}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {/* Stats Grid */}
-        <div className="grid gap-4 md:grid-cols-3 mb-6">
-          <div className="p-4 bg-muted/50 rounded-lg">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-muted-foreground">Total Spend</span>
-              <TrendingDown className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <p className="text-2xl font-bold font-mono">
-              {summary?.currency ?? 'USD'} {((summary?.totalSpendMinor ?? 0) / 100).toFixed(2)}
-            </p>
+    <div className="grid gap-4 md:grid-cols-3">
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-muted-foreground">30-Day Spend</span>
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           </div>
+          <p className="text-2xl font-bold font-mono">
+            ${((summary?.totalSpendMinor ?? 0) / 100).toFixed(2)}
+          </p>
+        </CardContent>
+      </Card>
 
-          <div className="p-4 bg-muted/50 rounded-lg">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-muted-foreground">Credits Added</span>
-              <TrendingUp className="h-4 w-4 text-success" />
-            </div>
-            <p className="text-2xl font-bold font-mono">
-              {summary?.currency ?? 'USD'} {((summary?.totalCreditsMinor ?? 0) / 100).toFixed(2)}
-            </p>
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-muted-foreground">Credits Added</span>
+            <TrendingUp className="h-4 w-4 text-success" />
           </div>
+          <p className="text-2xl font-bold font-mono">
+            ${((summary?.totalCreditsMinor ?? 0) / 100).toFixed(2)}
+          </p>
+        </CardContent>
+      </Card>
 
-          <div className="p-4 bg-muted/50 rounded-lg">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm text-muted-foreground">Total Runs</span>
-              <Activity className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <p className="text-2xl font-bold">{summary?.runCount?.toLocaleString() ?? 0}</p>
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-muted-foreground">Total Runs</span>
+            <Activity className="h-4 w-4 text-muted-foreground" />
           </div>
-        </div>
-
-        {/* Daily Usage Chart (simplified as bar representation) */}
-        {(() => {
-          const dailyUsage = summary?.dailyUsage ?? [];
-          if (dailyUsage.length === 0) return null;
-
-          const maxSpend = Math.max(
-            ...dailyUsage.map((d) => d.spendMinor ?? 0),
-            1,
-          );
-
-          return (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">Daily Usage</p>
-            <div className="flex items-end gap-1 h-24">
-              {dailyUsage.slice(-14).map((day, i) => {
-                const spendMinor = day.spendMinor ?? 0;
-                const height = (spendMinor / maxSpend) * 100;
-                return (
-                  <div
-                    key={day.date ?? i}
-                    className="flex-1 bg-primary/80 rounded-t hover:bg-primary transition-colors cursor-pointer"
-                    style={{ height: `${Math.max(height, 2)}%` }}
-                    title={`${day.date ?? ''}: ${(spendMinor / 100).toFixed(2)} (${day.runCount ?? 0} runs)`}
-                  />
-                );
-              })}
-            </div>
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>
-                {
-                  dailyUsage[Math.max(0, dailyUsage.length - 14)]
-                    ?.date ?? ''
-                }
-              </span>
-              <span>
-                {dailyUsage[dailyUsage.length - 1]?.date ?? ''}
-              </span>
-            </div>
-          </div>
-          );
-        })()}
-
-        <Separator className="my-6" />
-
-        {/* Usage by Helper */}
-        {(() => {
-          const byHelper = summary?.byHelper ?? [];
-          if (byHelper.length === 0) return null;
-
-          const maxSpend = Math.max(
-            ...byHelper.map((h) => h.spendMinor ?? 0),
-            1,
-          );
-
-          return (
-          <div className="space-y-3">
-            <p className="text-sm font-medium">Usage by Helper</p>
-            {byHelper.map((helper) => {
-              const spendMinor = helper.spendMinor ?? 0;
-              const percentage = (spendMinor / maxSpend) * 100;
-              return (
-                <div key={helper.helperId} className="space-y-1">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="truncate max-w-[200px]">
-                      {helper.helperName ?? helper.helperId}
-                    </span>
-                    <span className="font-mono">
-                      {(spendMinor / 100).toFixed(2)} ({helper.runCount ?? 0} runs)
-                    </span>
-                  </div>
-                  <Progress value={percentage} className="h-2" />
-                </div>
-              );
-            })}
-          </div>
-          );
-        })()}
-      </CardContent>
-    </Card>
+          <p className="text-2xl font-bold">
+            {(summary?.runCount ?? 0).toLocaleString()}
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
 // ============================================================================
-// Transaction History Component
+// Transaction History Component (Legacy - kept for Transactions tab)
 // ============================================================================
 
 function TransactionHistory() {
@@ -571,7 +474,7 @@ export default function BillingPage() {
     <div className="space-y-6">
       <PageHeader
         title="Billing & Usage"
-        description="Manage your credits, subscription, and view usage analytics."
+        description="Manage credits, view invoices, and configure spend limits."
         actions={<CreditsTopUpDialog />}
       />
 
@@ -579,26 +482,56 @@ export default function BillingPage() {
       {showSuccess && <SuccessBanner onDismiss={() => setShowSuccess(false)} />}
 
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="transactions">Transactions</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-grid">
+          <TabsTrigger value="overview" className="gap-2">
+            <DollarSign className="h-4 w-4" />
+            <span className="hidden sm:inline">Overview</span>
+          </TabsTrigger>
+          <TabsTrigger value="usage" className="gap-2">
+            <BarChart3 className="h-4 w-4" />
+            <span className="hidden sm:inline">Usage</span>
+          </TabsTrigger>
+          <TabsTrigger value="invoices" className="gap-2">
+            <Receipt className="h-4 w-4" />
+            <span className="hidden sm:inline">Invoices</span>
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="gap-2">
+            <Shield className="h-4 w-4" />
+            <span className="hidden sm:inline">Settings</span>
+          </TabsTrigger>
         </TabsList>
 
+        {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-6">
+          {/* Quick Stats */}
+          <QuickStatsCards />
+
           {/* Balance and Subscription */}
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2">
             <BalanceWidget variant="full" />
             <SubscriptionCard />
           </div>
 
-          {/* Usage Summary */}
-          <div className="grid gap-4 md:grid-cols-2">
-            <UsageSummaryCard />
-          </div>
+          {/* Recent Transactions */}
+          <TransactionHistory />
         </TabsContent>
 
-        <TabsContent value="transactions">
-          <TransactionHistory />
+        {/* Usage Tab */}
+        <TabsContent value="usage" className="space-y-6">
+          <UsageBreakdownCard />
+        </TabsContent>
+
+        {/* Invoices Tab */}
+        <TabsContent value="invoices" className="space-y-6">
+          <InvoiceHistory />
+        </TabsContent>
+
+        {/* Settings Tab */}
+        <TabsContent value="settings" className="space-y-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            <PaymentMethodsCard />
+            <SpendAlertsConfig />
+          </div>
         </TabsContent>
       </Tabs>
     </div>

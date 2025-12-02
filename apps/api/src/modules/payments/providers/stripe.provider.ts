@@ -726,5 +726,286 @@ export class StripeProvider implements OnModuleInit {
       stripeAccount: accountId,
     });
   }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Invoices
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  async listInvoices(params: {
+    customerId: string;
+    limit?: number;
+    startingAfter?: string;
+    endingBefore?: string;
+    status?: 'draft' | 'open' | 'paid' | 'uncollectible' | 'void';
+  }): Promise<{
+    invoices: Array<{
+      invoiceId: string;
+      invoiceNumber: string | null;
+      customerId: string;
+      subscriptionId: string | null;
+      status: 'draft' | 'open' | 'paid' | 'uncollectible' | 'void';
+      amountDueMinor: number;
+      amountPaidMinor: number;
+      subtotalMinor: number;
+      taxMinor: number;
+      totalMinor: number;
+      currency: string;
+      hostedInvoiceUrl: string | null;
+      invoicePdfUrl: string | null;
+      periodStart: Date;
+      periodEnd: Date;
+      dueDate: Date | null;
+      paidAt: Date | null;
+      lineItems: Array<{
+        id: string;
+        description: string | null;
+        amountMinor: number;
+        currency: string;
+        quantity: number;
+        periodStart: Date;
+        periodEnd: Date;
+      }>;
+      metadata: Record<string, unknown>;
+      createdAt: Date;
+    }>;
+    hasMore: boolean;
+  }> {
+    const invoices = await this.stripe.invoices.list({
+      customer: params.customerId,
+      limit: params.limit ?? 25,
+      starting_after: params.startingAfter,
+      ending_before: params.endingBefore,
+      status: params.status,
+      expand: ['data.lines'],
+    });
+
+    return {
+      invoices: invoices.data.map((inv) => ({
+        invoiceId: inv.id,
+        invoiceNumber: inv.number,
+        customerId: typeof inv.customer === 'string' ? inv.customer : inv.customer?.id ?? '',
+        subscriptionId: typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id ?? null,
+        status: inv.status as 'draft' | 'open' | 'paid' | 'uncollectible' | 'void',
+        amountDueMinor: inv.amount_due,
+        amountPaidMinor: inv.amount_paid,
+        subtotalMinor: inv.subtotal,
+        taxMinor: inv.tax ?? 0,
+        totalMinor: inv.total,
+        currency: inv.currency.toUpperCase(),
+        hostedInvoiceUrl: inv.hosted_invoice_url,
+        invoicePdfUrl: inv.invoice_pdf,
+        periodStart: new Date((inv.period_start ?? inv.created) * 1000),
+        periodEnd: new Date((inv.period_end ?? inv.created) * 1000),
+        dueDate: inv.due_date ? new Date(inv.due_date * 1000) : null,
+        paidAt: inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : null,
+        lineItems: (inv.lines?.data ?? []).map((line) => ({
+          id: line.id,
+          description: line.description,
+          amountMinor: line.amount,
+          currency: line.currency.toUpperCase(),
+          quantity: line.quantity ?? 1,
+          periodStart: new Date((line.period?.start ?? inv.created) * 1000),
+          periodEnd: new Date((line.period?.end ?? inv.created) * 1000),
+        })),
+        metadata: inv.metadata as Record<string, unknown>,
+        createdAt: new Date(inv.created * 1000),
+      })),
+      hasMore: invoices.has_more,
+    };
+  }
+
+  async getUpcomingInvoice(customerId: string): Promise<{
+    amountDueMinor: number;
+    subtotalMinor: number;
+    taxMinor: number;
+    totalMinor: number;
+    currency: string;
+    periodStart: Date;
+    periodEnd: Date;
+    lineItems: Array<{
+      id: string;
+      description: string | null;
+      amountMinor: number;
+      currency: string;
+      quantity: number;
+      periodStart: Date;
+      periodEnd: Date;
+    }>;
+  } | null> {
+    try {
+      const inv = await this.stripe.invoices.retrieveUpcoming({
+        customer: customerId,
+      });
+
+      return {
+        amountDueMinor: inv.amount_due,
+        subtotalMinor: inv.subtotal,
+        taxMinor: inv.tax ?? 0,
+        totalMinor: inv.total,
+        currency: inv.currency.toUpperCase(),
+        periodStart: new Date((inv.period_start ?? Date.now() / 1000) * 1000),
+        periodEnd: new Date((inv.period_end ?? Date.now() / 1000) * 1000),
+        lineItems: (inv.lines?.data ?? []).map((line) => ({
+          id: line.id,
+          description: line.description,
+          amountMinor: line.amount,
+          currency: line.currency.toUpperCase(),
+          quantity: line.quantity ?? 1,
+          periodStart: new Date((line.period?.start ?? Date.now() / 1000) * 1000),
+          periodEnd: new Date((line.period?.end ?? Date.now() / 1000) * 1000),
+        })),
+      };
+    } catch (error) {
+      if ((error as Stripe.errors.StripeError).code === 'invoice_upcoming_none') {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Customer Portal
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  async createPortalSession(params: {
+    customerId: string;
+    returnUrl: string;
+    flowType?: 'payment_method_update' | 'subscription_cancel' | 'subscription_update';
+    subscriptionId?: string;
+  }): Promise<{
+    sessionId: string;
+    url: string;
+    returnUrl: string;
+    expiresAt: Date;
+    createdAt: Date;
+  }> {
+    const sessionParams: Stripe.BillingPortal.SessionCreateParams = {
+      customer: params.customerId,
+      return_url: params.returnUrl,
+    };
+
+    // Add flow data if specified
+    if (params.flowType) {
+      const flowData: Stripe.BillingPortal.SessionCreateParams.FlowData = {
+        type: params.flowType,
+      };
+
+      if (params.flowType === 'subscription_cancel' && params.subscriptionId) {
+        flowData.subscription_cancel = {
+          subscription: params.subscriptionId,
+        };
+      } else if (params.flowType === 'subscription_update' && params.subscriptionId) {
+        flowData.subscription_update = {
+          subscription: params.subscriptionId,
+        };
+      }
+
+      sessionParams.flow_data = flowData;
+    }
+
+    const session = await this.stripe.billingPortal.sessions.create(sessionParams);
+
+    return {
+      sessionId: session.id,
+      url: session.url,
+      returnUrl: session.return_url,
+      // Portal sessions don't have explicit expiry - use 1 hour from now
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      createdAt: new Date(session.created * 1000),
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Payment Methods
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  async listPaymentMethods(customerId: string): Promise<Array<{
+    paymentMethodId: string;
+    customerId: string | null;
+    type: string;
+    card: {
+      brand: string;
+      last4: string;
+      expMonth: number;
+      expYear: number;
+      fingerprint: string;
+    } | null;
+    billingDetails: {
+      name: string | null;
+      email: string | null;
+      address: {
+        city: string | null;
+        country: string | null;
+        postalCode: string | null;
+      } | null;
+    };
+    isDefault: boolean;
+    createdAt: Date;
+  }>> {
+    const paymentMethods = await this.stripe.paymentMethods.list({
+      customer: customerId,
+      type: 'card',
+    });
+
+    // Get customer to determine default payment method
+    const customer = await this.stripe.customers.retrieve(customerId) as Stripe.Customer;
+    const defaultPmId = typeof customer.invoice_settings?.default_payment_method === 'string'
+      ? customer.invoice_settings.default_payment_method
+      : customer.invoice_settings?.default_payment_method?.id;
+
+    return paymentMethods.data.map((pm) => ({
+      paymentMethodId: pm.id,
+      customerId: typeof pm.customer === 'string' ? pm.customer : pm.customer?.id ?? null,
+      type: pm.type,
+      card: pm.card ? {
+        brand: pm.card.brand,
+        last4: pm.card.last4,
+        expMonth: pm.card.exp_month,
+        expYear: pm.card.exp_year,
+        fingerprint: pm.card.fingerprint ?? '',
+      } : null,
+      billingDetails: {
+        name: pm.billing_details.name,
+        email: pm.billing_details.email,
+        address: pm.billing_details.address ? {
+          city: pm.billing_details.address.city,
+          country: pm.billing_details.address.country,
+          postalCode: pm.billing_details.address.postal_code,
+        } : null,
+      },
+      isDefault: pm.id === defaultPmId,
+      createdAt: new Date(pm.created * 1000),
+    }));
+  }
+
+  /**
+   * Get customer with extended information including default payment method.
+   */
+  async getCustomerExtended(customerId: string): Promise<{
+    customerId: string;
+    email: string | null;
+    name: string | null;
+    defaultPaymentMethodId: string | null;
+  } | null> {
+    try {
+      const customer = await this.stripe.customers.retrieve(customerId) as Stripe.Customer;
+      if (customer.deleted) return null;
+
+      const defaultPm = customer.invoice_settings?.default_payment_method;
+      const defaultPaymentMethodId = typeof defaultPm === 'string' ? defaultPm : defaultPm?.id ?? null;
+
+      return {
+        customerId: customer.id,
+        email: customer.email,
+        name: customer.name,
+        defaultPaymentMethodId,
+      };
+    } catch (error) {
+      if ((error as Stripe.errors.StripeError).code === 'resource_missing') {
+        return null;
+      }
+      throw error;
+    }
+  }
 }
 
