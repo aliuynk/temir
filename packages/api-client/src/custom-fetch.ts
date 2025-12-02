@@ -17,6 +17,13 @@ export const customFetch = async <T>(
     });
 
     if (!response.ok) {
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+            const json = await response.json();
+            // Try to extract a meaningful error message
+            const errorMessage = json.message || json.error || json.detail || JSON.stringify(json);
+            throw new Error(errorMessage);
+        }
         const text = await response.text();
         throw new Error(text || `Request failed with status ${response.status}`);
     }

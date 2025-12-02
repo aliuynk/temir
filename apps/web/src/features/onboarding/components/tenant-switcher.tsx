@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { listTenants, type TenantSummary } from '@ac/api-client';
+import { listTenants } from '@ac/api-client';
 import {
   Button,
   DropdownMenu,
@@ -32,7 +32,9 @@ export function TenantSwitcher() {
         if (!token) return;
 
         setLoading(true);
-        const tenantList = await listTenants(token);
+        const { data: tenantList } = await listTenants({
+          headers: { Authorization: `Bearer ${token}` },
+        });
 
         // Convert to TenantInfo format
         const tenantInfos: TenantInfo[] = tenantList.map((t) => ({

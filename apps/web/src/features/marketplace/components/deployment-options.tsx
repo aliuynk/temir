@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { createInstall, listInstalls, type RunSurface } from '@ac/api-client';
+import { createInstall, listInstalls } from '@ac/api-client';
 import {
     Button,
     Card,
@@ -227,20 +227,38 @@ function InstallRow({
       const token = await getToken();
       if (!token) return;
 
-      const existing = await listInstalls(currentTenant.id, token, {
-        helperId: helper.id,
-        surface: option.surface as RunSurface,
-      });
+      const { data: existing } = await listInstalls(
+        {
+          tenantId: currentTenant.id,
+          helperId: helper.id,
+          surface: option.surface,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
 
-      if (existing.installs.length > 0) {
+      const installs = existing.installs ?? [];
+      if (installs.length > 0) {
         setInstalled(true);
         return;
       }
 
       await createInstall(
-        currentTenant.id,
-        { helperId: helper.id, surface: option.surface as RunSurface },
-        token,
+        {
+          helperId: helper.id,
+          surface: option.surface,
+        },
+        {
+          tenantId: currentTenant.id,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
       );
       setInstalled(true);
     } catch (err) {

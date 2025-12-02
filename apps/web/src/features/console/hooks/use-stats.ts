@@ -7,14 +7,14 @@
 import { useAuth } from '@clerk/nextjs';
 import { useQuery } from '@tanstack/react-query';
 
-import {
-  getDashboardStats,
-  getTenantStats,
-  type DashboardStats,
-  type TenantStats,
-} from '@ac/api-client';
 import { queryKeys } from '@/lib/query-client';
 import { useAuthStore } from '@/stores';
+import {
+  getV1Stats,
+  getV1StatsDashboard,
+  type DashboardStatsDto,
+  type TenantStatsDto,
+} from '@ac/api-client';
 
 // ============================================================================
 // Types
@@ -52,7 +52,7 @@ export function useDashboardStats(options: UseStatsOptions = {}) {
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<DashboardStats, Error>({
+  return useQuery<DashboardStatsDto, Error>({
     queryKey: queryKeys.stats.dashboard(tenantId ?? ''),
     queryFn: async () => {
       if (!tenantId) {
@@ -64,7 +64,13 @@ export function useDashboardStats(options: UseStatsOptions = {}) {
         throw new Error('Not authenticated');
       }
 
-      return getDashboardStats(tenantId, token);
+      const { data } = await getV1StatsDashboard(
+        { tenantId },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     refetchInterval: options.refetchInterval,
@@ -96,7 +102,7 @@ export function useTenantStats(
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<TenantStats, Error>({
+  return useQuery<TenantStatsDto, Error>({
     queryKey: queryKeys.stats.tenant(tenantId ?? '', params),
     queryFn: async () => {
       if (!tenantId) {
@@ -108,13 +114,16 @@ export function useTenantStats(
         throw new Error('Not authenticated');
       }
 
-      return getTenantStats(
+      const { data } = await getV1Stats(
         {
           tenantId,
           ...params,
         },
-        token,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
       );
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     refetchInterval: options.refetchInterval,

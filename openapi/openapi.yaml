@@ -4,6 +4,78 @@ info:
   version: 0.1.0
 paths:
   /v1/runs:
+    get:
+      summary: List runs
+      operationId: listRuns
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: helperId
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: installId
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: status
+          required: false
+          schema:
+            $ref: '#/components/schemas/RunStatus'
+        - in: query
+          name: surface
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: endDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: sortBy
+          required: false
+          schema:
+            type: string
+            enum: [createdAt, updatedAt, status]
+        - in: query
+          name: sortOrder
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+      responses:
+        '200':
+          description: List of runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListRunsResponse'
     post:
       summary: Start a run
       operationId: createRun
@@ -60,6 +132,171 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReceiptSummary'
+  /v1/billing/balance:
+    get:
+      summary: Get tenant balance
+      operationId: getTenantBalance
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tenant balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantBalanceResponse'
+  /v1/billing/usage/history:
+    get:
+      summary: Get usage history
+      operationId: getUsageHistory
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: endDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Usage history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageHistoryResponse'
+  /v1/billing/usage/summary:
+    get:
+      summary: Get usage summary
+      operationId: getUsageSummary
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: endDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Usage summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageSummaryResponse'
+  /v1/credits/balance:
+    get:
+      summary: Get credits balance
+      operationId: getCreditsBalance
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Credits balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditsBalanceResponse'
+  /v1/credits/packages:
+    get:
+      summary: Get credit packages
+      operationId: getCreditPackages
+      responses:
+        '200':
+          description: Credit packages
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditPackagesResponse'
+  /v1/credits/checkout:
+    post:
+      summary: Create credits checkout
+      operationId: createCreditsCheckout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCreditsCheckoutDto'
+      responses:
+        '200':
+          description: Checkout session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateCreditsCheckoutResponse'
+
+  /v1/payments/subscriptions/active:
+    get:
+      summary: Get active subscription
+      operationId: getActiveSubscription
+      responses:
+        '200':
+          description: Active subscription
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
+  /v1/payments/subscriptions/{id}/cancel:
+    post:
+      summary: Cancel subscription
+      operationId: cancelSubscription
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelSubscriptionDto'
+      responses:
+        '200':
+          description: Subscription cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
   /v1/catalog/helpers:
     get:
       summary: List helpers (latest versions)
@@ -265,6 +502,725 @@ paths:
                 properties:
                   receiptId:
                     type: string
+  /v1/installs:
+    get:
+      summary: List installs
+      operationId: listInstalls
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: surface
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: helperId
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of installs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallListResponse'
+    post:
+      summary: Create install
+      operationId: createInstall
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInstallDto'
+      responses:
+        '200':
+          description: Created install
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallResponse'
+  /v1/installs/{installId}:
+    get:
+      summary: Get install
+      operationId: getInstall
+      parameters:
+        - in: path
+          name: installId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Install details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallResponse'
+    delete:
+      summary: Delete install
+      operationId: deleteInstall
+      parameters:
+        - in: path
+          name: installId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+  /v1/installs/{installId}/pricing:
+    patch:
+      summary: Update install pricing
+      operationId: updateInstallPricing
+      parameters:
+        - in: path
+          name: installId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInstallPricingDto'
+      responses:
+        '200':
+          description: Updated install
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallResponse'
+  /v1/installs/{installId}/trial/reset:
+    post:
+      summary: Reset trial usage
+      operationId: resetTrialUsage
+      parameters:
+        - in: path
+          name: installId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+  /v1/receipts:
+    get:
+      summary: List receipts
+      operationId: listReceipts
+      parameters:
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: helperId
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: startDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: endDate
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of receipts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReceiptsResponse'
+  /v1/receipts/{id}:
+    get:
+      summary: Get receipt
+      operationId: getReceipt
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Receipt details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptResponse'
+  /v1/stats/dashboard:
+    get:
+      summary: Get dashboard stats
+      tags: [Stats]
+      parameters:
+        - in: query
+          name: tenantId
+          schema:
+            type: string
+          required: true
+      responses:
+        '200':
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardStatsDto'
+  /v1/stats:
+    get:
+      summary: Get tenant stats
+      tags: [Stats]
+      parameters:
+        - in: query
+          name: tenantId
+          schema:
+            type: string
+          required: true
+        - in: query
+          name: startDate
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: endDate
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Tenant stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantStatsDto'
+  /v1/builder/account/status:
+    get:
+      summary: Get connected account status
+      tags: [Builder]
+      responses:
+        '200':
+          description: Account status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectedAccountStatus'
+  /v1/builder/account/create:
+    post:
+      summary: Create connected account
+      tags: [Builder]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConnectedAccountDto'
+      responses:
+        '200':
+          description: Created account status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectedAccountStatus'
+  /v1/builder/account/onboarding-link:
+    post:
+      summary: Get onboarding link
+      tags: [Builder]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetOnboardingLinkDto'
+      responses:
+        '200':
+          description: Onboarding link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingLinkResponse'
+  /v1/builder/account/dashboard-link:
+    get:
+      summary: Get dashboard link
+      tags: [Builder]
+      responses:
+        '200':
+          description: Dashboard link
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+  /v1/builder/earnings:
+    get:
+      summary: Get builder earnings
+      tags: [Builder]
+      responses:
+        '200':
+          description: Earnings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuilderEarnings'
+  /v1/builder/dashboard:
+    get:
+      summary: Get builder dashboard
+      tags: [Builder]
+      responses:
+        '200':
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuilderDashboardStats'
+  /v1/builder/transfers:
+    get:
+      summary: Get transfers
+      tags: [Builder]
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Transfers list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferListResponse'
+  /v1/payments/checkout/run:
+    post:
+      summary: Create run checkout
+      tags: [Payments]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRunCheckoutDto'
+      responses:
+        '200':
+          description: Checkout session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSessionResponse'
+  /v1/payments/checkout/subscription:
+    post:
+      summary: Create subscription checkout
+      tags: [Payments]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubscriptionCheckoutDto'
+      responses:
+        '200':
+          description: Checkout session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSessionResponse'
+  /v1/payments/checkout:
+    post:
+      summary: Create generic checkout
+      tags: [Payments]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCheckoutDto'
+      responses:
+        '200':
+          description: Checkout session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutSessionResponse'
+  /v1/payments/intents:
+    post:
+      summary: Create payment intent
+      tags: [Payments]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentIntentDto'
+      responses:
+        '200':
+          description: Payment intent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntentResponse'
+  /v1/payments/intents/{id}:
+    get:
+      summary: Get payment intent
+      tags: [Payments]
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+          required: true
+      responses:
+        '200':
+          description: Payment intent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntentResponse'
+  /v1/payments/connect/accounts:
+    post:
+      summary: Create connected account
+      tags: [Payments]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConnectedAccountDto'
+      responses:
+        '200':
+          description: Connected account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectedAccountResponse'
+  /v1/payments/connect/accounts/me:
+    get:
+      summary: Get my connected account
+      tags: [Payments]
+      responses:
+        '200':
+          description: Connected account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectedAccountResponse'
+  /v1/payments/connect/accounts/me/onboarding-link:
+    post:
+      summary: Get onboarding link
+      tags: [Payments]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GetOnboardingLinkDto'
+      responses:
+        '200':
+          description: Onboarding link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingLinkResponse'
+  /v1/payments/connect/accounts/me/dashboard-link:
+    get:
+      summary: Get dashboard link
+      tags: [Payments]
+      responses:
+        '200':
+          description: Dashboard link
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+  /v1/payments/connect/accounts/me/balance:
+    get:
+      summary: Get balance
+      tags: [Payments]
+      responses:
+        '200':
+          description: Balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublisherBalanceResponse'
+  /v1/payments/config:
+    get:
+      summary: Get config
+      tags: [Payments]
+      responses:
+        '200':
+          description: Config
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishableKeyResponse'
+  /v1/payments/refunds:
+    post:
+      summary: Refund run
+      tags: [Payments]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRunDto'
+      responses:
+        '200':
+          description: Refund response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundResponse'
+  /onboarding/status:
+    get:
+      summary: Get onboarding status
+      operationId: getOnboardingStatus
+      responses:
+        '200':
+          description: Onboarding status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnboardingStatusResponse'
+  /onboarding/tenants:
+    get:
+      summary: List user tenants
+      operationId: listTenants
+      responses:
+        '200':
+          description: List of tenants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantSummary'
+    post:
+      summary: Create tenant
+      operationId: createTenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTenantDto'
+      responses:
+        '201':
+          description: Tenant created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTenantResponse'
+  /onboarding/tenants/{tenantId}:
+    get:
+      summary: Get tenant details
+      operationId: getTenantDetails
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tenant details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDetailsResponse'
+  /onboarding/tenants/{tenantId}/invites:
+    get:
+      summary: List invitations
+      operationId: listInvitations
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, accepted, expired, revoked]
+      responses:
+        '200':
+          description: List of invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InviteResponse'
+    post:
+      summary: Invite member
+      operationId: inviteMember
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteMemberDto'
+      responses:
+        '201':
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteResponse'
+  /onboarding/tenants/{tenantId}/invites/{inviteId}:
+    delete:
+      summary: Revoke invitation
+      operationId: revokeInvitation
+      parameters:
+        - in: path
+          name: tenantId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: inviteId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invitation revoked
+  /onboarding/invites/preview:
+    get:
+      summary: Preview invitation
+      operationId: previewInvitation
+      parameters:
+        - in: query
+          name: token
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Invitation preview
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - valid
+                properties:
+                  valid:
+                    type: boolean
+                  tenantName:
+                    type: string
+                  role:
+                    $ref: '#/components/schemas/TenantRole'
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  status:
+                    type: string
+                    enum: [pending, accepted, expired, revoked]
+                  message:
+                    type: string
+  /onboarding/invites/accept:
+    post:
+      summary: Accept invitation
+      operationId: acceptInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInviteDto'
+      responses:
+        '201':
+          description: Invitation accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tenantId
+                  - tenantName
+                  - tenantSlug
+                  - role
+                properties:
+                  tenantId:
+                    type: string
+                  tenantName:
+                    type: string
+                  tenantSlug:
+                    type: string
+                  role:
+                    $ref: '#/components/schemas/TenantRole'
 components:
   schemas:
     RunRequest:
@@ -309,6 +1265,317 @@ components:
           additionalProperties: true
         runToken:
           type: string
+
+    RunSummary:
+      type: object
+      required:
+        - runId
+        - tenantId
+        - helperId
+        - helperVersion
+        - status
+        - createdAt
+      properties:
+        runId:
+          type: string
+        tenantId:
+          type: string
+        installId:
+          type: string
+        helperId:
+          type: string
+        helperVersion:
+          type: string
+        helperName:
+          type: string
+        surface:
+          type: string
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        priceMinor:
+          type: integer
+        currency:
+          type: string
+        receiptId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        durationMs:
+          type: integer
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+          nullable: true
+    TenantBalanceResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        balanceMinor:
+          type: integer
+        currency:
+          type: string
+        lastUpdated:
+          type: string
+          format: date-time
+    UsageEntry:
+      type: object
+      properties:
+        entryId:
+          type: string
+        runId:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        amountMinor:
+          type: integer
+        direction:
+          type: string
+          enum: [credit, debit]
+        currency:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    UsageHistoryResponse:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageEntry'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+        summary:
+          type: object
+          properties:
+            totalCredits:
+              type: integer
+            totalDebits:
+              type: integer
+            netChange:
+              type: integer
+            currency:
+              type: string
+    UsageSummaryResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        period:
+          type: object
+          properties:
+            startDate:
+              type: string
+              format: date-time
+            endDate:
+              type: string
+              format: date-time
+        totalSpendMinor:
+          type: integer
+        totalCreditsMinor:
+          type: integer
+        runCount:
+          type: integer
+        currency:
+          type: string
+        dailyUsage:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              spendMinor:
+                type: integer
+              runCount:
+                type: integer
+        byHelper:
+          type: array
+          items:
+            type: object
+            properties:
+              helperId:
+                type: string
+              helperName:
+                type: string
+              spendMinor:
+                type: integer
+              runCount:
+                type: integer
+    CreditsBalanceResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        balanceMinor:
+          type: integer
+        currency:
+          type: string
+        lastUpdated:
+          type: string
+          format: date-time
+        estimatedRuns:
+          type: integer
+        averageRunCostMinor:
+          type: integer
+    CreditPackage:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        amountMinor:
+          type: integer
+        currency:
+          type: string
+        bonusPercent:
+          type: integer
+        popular:
+          type: boolean
+    CreditPackagesResponse:
+      type: object
+      properties:
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreditPackage'
+        currency:
+          type: string
+        minimumAmountMinor:
+          type: integer
+        maximumAmountMinor:
+          type: integer
+    CreateCreditsCheckoutDto:
+      type: object
+      required:
+        - tenantId
+        - amountMinor
+        - successUrl
+        - cancelUrl
+      properties:
+        tenantId:
+          type: string
+        amountMinor:
+          type: integer
+        successUrl:
+          type: string
+        cancelUrl:
+          type: string
+        packageId:
+          type: string
+    CreateCreditsCheckoutResponse:
+      type: object
+      properties:
+        sessionId:
+          type: string
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    SubscriptionResponse:
+      type: object
+      properties:
+        subscriptionId:
+          type: string
+        status:
+          type: string
+        currentPeriodEnd:
+          type: string
+          format: date-time
+        cancelAtPeriodEnd:
+          type: boolean
+        creditsRemaining:
+          type: integer
+    CreateCheckoutDto:
+      type: object
+      required:
+        - mode
+        - successUrl
+        - cancelUrl
+      properties:
+        mode:
+          type: string
+          enum: [payment, subscription]
+        successUrl:
+          type: string
+        cancelUrl:
+          type: string
+        priceId:
+          type: string
+        amountMinor:
+          type: integer
+        runId:
+          type: string
+        installId:
+          type: string
+    CreateCheckoutResponse:
+      type: object
+      properties:
+        sessionId:
+          type: string
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    CancelSubscriptionDto:
+      type: object
+      required:
+        - cancelAtPeriodEnd
+      properties:
+        cancelAtPeriodEnd:
+          type: boolean
+        reason:
+          type: string
+    ListRunsResponse:
+      type: object
+      required:
+        - runs
+        - total
+        - limit
+        - offset
+        - hasMore
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunSummary'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+    RunStatus:
+      type: string
+      enum:
+        - pending
+        - running
+        - succeeded
+        - failed
+        - cancelled
     RunResponse:
       type: object
       properties:
@@ -317,7 +1584,7 @@ components:
         hostId:
           type: string
         status:
-          type: string
+          $ref: '#/components/schemas/RunStatus'
         surface:
           type: string
         priceMinor:
@@ -488,6 +1755,10 @@ components:
       description: User's role within a tenant
     TenantSummary:
       type: object
+      required:
+        - tenantId
+        - name
+        - role
       properties:
         tenantId:
           type: string
@@ -527,6 +1798,675 @@ components:
       properties:
         role:
           $ref: '#/components/schemas/TenantRole'
+    InstallPricingResponse:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [free, trial, paid]
+        currency:
+          type: string
+        paidPriceMinor:
+          type: integer
+        trial:
+          type: object
+          properties:
+            runsLimit:
+              type: integer
+            creditsLimitMinor:
+              type: integer
+            until:
+              type: string
+              format: date-time
+    TrialUsageResponse:
+      type: object
+      properties:
+        runsUsed:
+          type: integer
+        creditsUsedMinor:
+          type: integer
+    InstallResponse:
+      type: object
+      required:
+        - installId
+        - tenantId
+        - helperId
+        - helperVersion
+        - surface
+        - helperName
+        - pricing
+        - trialUsage
+        - createdAt
+      properties:
+        installId:
+          type: string
+        tenantId:
+          type: string
+        helperId:
+          type: string
+        helperVersion:
+          type: string
+        surface:
+          type: string
+        helperName:
+          type: string
+        pricing:
+          $ref: '#/components/schemas/InstallPricingResponse'
+        trialUsage:
+          $ref: '#/components/schemas/TrialUsageResponse'
+        createdAt:
+          type: string
+          format: date-time
+    InstallListResponse:
+      type: object
+      properties:
+        installs:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstallResponse'
+        total:
+          type: integer
+    CreateInstallDto:
+      type: object
+      required:
+        - helperId
+        - surface
+      properties:
+        helperId:
+          type: string
+        surface:
+          type: string
+    UpdateInstallPricingDto:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [free, trial, paid]
+        currency:
+          type: string
+        paidPriceMinor:
+          type: integer
+        trial:
+          type: object
+          properties:
+            runsLimit:
+              type: integer
+            creditsLimitMinor:
+              type: integer
+            until:
+              type: string
+              format: date-time
+    ListReceiptsResponse:
+      type: object
+      properties:
+        receipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptSummary'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+    ReceiptResponse:
+      type: object
+      properties:
+        receiptId:
+          type: string
+        runId:
+          type: string
+        hostId:
+          type: string
+        json:
+          type: object
+        pdfUrl:
+          type: string
+        signature:
+          type: object
+          properties:
+            alg:
+              type: string
+            kid:
+              type: string
+            jws:
+              type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    TenantStatsDto:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        period:
+          type: object
+          properties:
+            startDate:
+              type: string
+              format: date-time
+            endDate:
+              type: string
+              format: date-time
+        totalRuns:
+          type: integer
+        successfulRuns:
+          type: integer
+        failedRuns:
+          type: integer
+        pendingRuns:
+          type: integer
+        runningRuns:
+          type: integer
+        cancelledRuns:
+          type: integer
+        successRate:
+          type: number
+        totalSpendMinor:
+          type: integer
+        currency:
+          type: string
+        avgDurationMs:
+          type: number
+        p95DurationMs:
+          type: number
+        topHelpers:
+          type: array
+          items:
+            type: object
+            properties:
+              helperId:
+                type: string
+              helperName:
+                type: string
+              runCount:
+                type: integer
+              successRate:
+                type: number
+              spendMinor:
+                type: integer
+        dailyTrend:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              runs:
+                type: integer
+              successful:
+                type: integer
+              failed:
+                type: integer
+              spendMinor:
+                type: integer
+        comparison:
+          type: object
+          properties:
+            runsChange:
+              type: number
+            successRateChange:
+              type: number
+            spendChange:
+              type: number
+    DashboardStatsDto:
+      type: object
+      properties:
+        totalRuns:
+          type: integer
+        runsToday:
+          type: integer
+        successRate:
+          type: number
+        activeHelpers:
+          type: integer
+        totalSpendMinor:
+          type: integer
+        currency:
+          type: string
+        runsTrend:
+          type: number
+        successRateTrend:
+          type: number
+        recentRuns:
+          type: array
+          items:
+            type: object
+            properties:
+              runId:
+                type: string
+              helperId:
+                type: string
+              helperName:
+                type: string
+              status:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+              durationMs:
+                type: integer
+    CreateConnectedAccountDto:
+      type: object
+      required:
+        - email
+        - country
+      properties:
+        email:
+          type: string
+        country:
+          type: string
+        businessType:
+          type: string
+          enum: [individual, company]
+    GetOnboardingLinkDto:
+      type: object
+      required:
+        - refreshUrl
+        - returnUrl
+      properties:
+        refreshUrl:
+          type: string
+        returnUrl:
+          type: string
+    ConnectedAccountStatus:
+      type: object
+      properties:
+        hasAccount:
+          type: boolean
+        accountId:
+          type: string
+          nullable: true
+        onboardingComplete:
+          type: boolean
+        chargesEnabled:
+          type: boolean
+        payoutsEnabled:
+          type: boolean
+        detailsSubmitted:
+          type: boolean
+        requirementsCurrentlyDue:
+          type: array
+          items:
+            type: string
+        requirementsEventuallyDue:
+          type: array
+          items:
+            type: string
+        country:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+    BuilderEarnings:
+      type: object
+      properties:
+        availableBalanceMinor:
+          type: integer
+        pendingBalanceMinor:
+          type: integer
+        lifetimeEarningsMinor:
+          type: integer
+        lifetimePayoutsMinor:
+          type: integer
+        currency:
+          type: string
+        lastSyncedAt:
+          type: string
+          format: date-time
+    BuilderDashboardStats:
+      type: object
+      properties:
+        earnings:
+          $ref: '#/components/schemas/BuilderEarnings'
+        account:
+          $ref: '#/components/schemas/ConnectedAccountStatus'
+        recentTransfers:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferSummary'
+        helperStats:
+          type: array
+          items:
+            $ref: '#/components/schemas/HelperEarningsStats'
+        periodComparison:
+          type: object
+          properties:
+            currentPeriodEarningsMinor:
+              type: integer
+            previousPeriodEarningsMinor:
+              type: integer
+            changePercent:
+              type: number
+    TransferSummary:
+      type: object
+      properties:
+        transferId:
+          type: string
+        amountMinor:
+          type: integer
+        currency:
+          type: string
+        status:
+          type: string
+        runId:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    TransferListResponse:
+      type: object
+      properties:
+        transfers:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferSummary'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        hasMore:
+          type: boolean
+    HelperEarningsStats:
+      type: object
+      properties:
+        helperId:
+          type: string
+        helperName:
+          type: string
+        totalEarningsMinor:
+          type: integer
+        runCount:
+          type: integer
+        currency:
+          type: string
+    CreateRunCheckoutDto:
+      type: object
+      required:
+        - runId
+        - successUrl
+        - cancelUrl
+      properties:
+        runId:
+          type: string
+        successUrl:
+          type: string
+        cancelUrl:
+          type: string
+    CreateSubscriptionCheckoutDto:
+      type: object
+      required:
+        - priceId
+        - successUrl
+        - cancelUrl
+      properties:
+        priceId:
+          type: string
+        successUrl:
+          type: string
+        cancelUrl:
+          type: string
+    CreatePaymentIntentDto:
+      type: object
+      required:
+        - runId
+      properties:
+        runId:
+          type: string
+    CheckoutSessionResponse:
+      type: object
+      properties:
+        sessionId:
+          type: string
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PaymentIntentResponse:
+      type: object
+      properties:
+        paymentIntentId:
+          type: string
+        clientSecret:
+          type: string
+          nullable: true
+        status:
+          type: string
+        amountMinor:
+          type: integer
+        currency:
+          type: string
+    ConnectedAccountResponse:
+      type: object
+      properties:
+        accountId:
+          type: string
+        onboardingComplete:
+          type: boolean
+        chargesEnabled:
+          type: boolean
+        payoutsEnabled:
+          type: boolean
+        requirementsCurrentlyDue:
+          type: array
+          items:
+            type: string
+    OnboardingLinkResponse:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    PublisherBalanceResponse:
+      type: object
+      properties:
+        availableBalanceMinor:
+          type: integer
+        pendingBalanceMinor:
+          type: integer
+        lifetimeEarningsMinor:
+          type: integer
+        lifetimePayoutsMinor:
+          type: integer
+        currency:
+          type: string
+    RefundRunDto:
+      type: object
+      required:
+        - runId
+      properties:
+        runId:
+          type: string
+        reason:
+          type: string
+        amountMinor:
+          type: integer
+    RefundResponse:
+      type: object
+      properties:
+        refundId:
+          type: string
+        status:
+          type: string
+    PublishableKeyResponse:
+      type: object
+      properties:
+        publishableKey:
+          type: string
+    CreateTenantDto:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 2
+          maxLength: 50
+    UpdateTenantDto:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+    InviteMemberDto:
+      type: object
+      required:
+        - email
+        - role
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/TenantRole'
+        message:
+          type: string
+          maxLength: 500
+    AcceptInviteDto:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+    CreateTenantResponse:
+      type: object
+      required:
+        - tenantId
+        - name
+        - slug
+        - role
+        - createdAt
+      properties:
+        tenantId:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          $ref: '#/components/schemas/TenantRole'
+        createdAt:
+          type: string
+          format: date-time
+    TenantDetailsResponse:
+      type: object
+      required:
+        - tenantId
+        - name
+        - slug
+        - createdAt
+        - memberCount
+        - currentUserRole
+      properties:
+        tenantId:
+          type: string
+        name:
+          type: string
+        slug:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        memberCount:
+          type: number
+        currentUserRole:
+          $ref: '#/components/schemas/TenantRole'
+    InviteResponse:
+      type: object
+      required:
+        - inviteId
+        - email
+        - role
+        - expiresAt
+        - status
+      properties:
+        inviteId:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/TenantRole'
+        expiresAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [pending, accepted, expired, revoked]
+        token:
+          type: string
+        inviteUrl:
+          type: string
+    OnboardingStatusResponse:
+      type: object
+      required:
+        - hasAnyTenant
+        - tenants
+        - pendingInvites
+      properties:
+        hasAnyTenant:
+          type: boolean
+        tenants:
+          type: array
+          items:
+            type: object
+            required:
+              - tenantId
+              - name
+              - role
+            properties:
+              tenantId:
+                type: string
+              name:
+                type: string
+              role:
+                $ref: '#/components/schemas/TenantRole'
+        pendingInvites:
+          type: array
+          items:
+            type: object
+            required:
+              - inviteId
+              - tenantName
+              - role
+              - invitedBy
+              - expiresAt
+            properties:
+              inviteId:
+                type: string
+              tenantName:
+                type: string
+              role:
+                $ref: '#/components/schemas/TenantRole'
+              invitedBy:
+                type: string
+              expiresAt:
+                type: string
+                format: date-time
+              token:
+                type: string
   securitySchemes:
     bearerAuth:
       type: http

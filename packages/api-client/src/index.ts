@@ -1,24 +1,10 @@
 export { customFetch } from './custom-fetch';
 export * from './generated/api';
+export { postV1PaymentsCheckout } from './generated/api';
 export * from './generated/model';
+export * from './utils';
 
-// Tenant API
-export * from './tenant';
-
-// Runs API
-export * from './runs';
-
-// Receipts API
-export * from './receipts';
-
-// Billing API
-export * from './billing';
-
-// Credits API
-export * from './credits';
-
-// Builder API
-export * from './builder';
+// Exports are now handled via generated/api and generated/model
 
 // Backward compatibility aliases
 import type { RunRequest, RunRequestSource, RunResponse } from './generated/model';

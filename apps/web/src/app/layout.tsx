@@ -1,5 +1,5 @@
-import { AuthProvider } from '@/features/auth/components/AuthProvider';
-import { cn, ThemeProvider, Toaster, TooltipProvider } from '@ac/ui';
+import { Providers } from '@/components/providers';
+import { cn } from '@ac/ui';
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
@@ -54,28 +54,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <AuthProvider>
-      <html lang="en" suppressHydrationWarning>
-        <body
-          className={cn(
-            inter.variable,
-            jetbrainsMono.variable,
-            'min-h-screen bg-background font-sans antialiased'
-          )}
-        >
-          <ThemeProvider
-            attribute="class"
-            defaultTheme="system"
-            enableSystem
-            disableTransitionOnChange
-          >
-            <TooltipProvider delayDuration={300}>
-              {children}
-              <Toaster position="bottom-right" richColors closeButton />
-            </TooltipProvider>
-          </ThemeProvider>
-        </body>
-      </html>
-    </AuthProvider>
+    <html lang="en" suppressHydrationWarning>
+      <body
+        className={cn(
+          inter.variable,
+          jetbrainsMono.variable,
+          'min-h-screen bg-background font-sans antialiased'
+        )}
+      >
+        <Providers>{children}</Providers>
+      </body>
+    </html>
   );
 }

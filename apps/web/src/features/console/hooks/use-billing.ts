@@ -5,24 +5,22 @@
  */
 
 import { useAuth } from '@clerk/nextjs';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useAuthStore } from '@/stores';
 import {
+  cancelSubscription,
+  getActiveSubscription,
   getTenantBalance,
   getUsageHistory,
   getUsageSummary,
-  getActiveSubscription,
-  createCheckout,
-  cancelSubscription,
-  type TenantBalance,
-  type UsageHistory,
-  type UsageSummary,
-  type UsageHistoryParams,
-  type UsageSummaryParams,
-  type Subscription,
-  type CreateCheckoutParams,
+  postV1PaymentsCheckout,
+  type CreateCheckoutDto,
+  type SubscriptionResponse,
+  type TenantBalanceResponse,
+  type UsageHistoryResponse,
+  type UsageSummaryResponse
 } from '@ac/api-client';
-import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Query Keys
@@ -73,7 +71,7 @@ export function useTenantBalance(options: UseBillingOptions = {}) {
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<TenantBalance, Error>({
+  return useQuery<TenantBalanceResponse, Error>({
     queryKey: billingKeys.balance(tenantId ?? ''),
     queryFn: async () => {
       if (!tenantId) {
@@ -85,7 +83,15 @@ export function useTenantBalance(options: UseBillingOptions = {}) {
         throw new Error('Not authenticated');
       }
 
-      return getTenantBalance(tenantId, token);
+      const { data } = await getTenantBalance(
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     refetchInterval: options.refetchInterval,
@@ -108,7 +114,7 @@ export function useUsageHistory(
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<UsageHistory, Error>({
+  return useQuery<UsageHistoryResponse, Error>({
     queryKey: billingKeys.usageHistory(tenantId ?? '', params),
     queryFn: async () => {
       if (!tenantId) {
@@ -120,7 +126,15 @@ export function useUsageHistory(
         throw new Error('Not authenticated');
       }
 
-      return getUsageHistory({ tenantId, ...params }, token);
+      const { data } = await getUsageHistory(
+        { tenantId, ...params },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     staleTime: 60 * 1000, // 1 minute
@@ -138,7 +152,7 @@ export function useUsageSummary(
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<UsageSummary, Error>({
+  return useQuery<UsageSummaryResponse, Error>({
     queryKey: billingKeys.usageSummary(tenantId ?? '', params),
     queryFn: async () => {
       if (!tenantId) {
@@ -150,7 +164,15 @@ export function useUsageSummary(
         throw new Error('Not authenticated');
       }
 
-      return getUsageSummary({ tenantId, ...params }, token);
+      const { data } = await getUsageSummary(
+        { tenantId, ...params },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     staleTime: 60 * 1000, // 1 minute
@@ -169,7 +191,7 @@ export function useSubscription(options: UseBillingOptions = {}) {
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<Subscription | null, Error>({
+  return useQuery<SubscriptionResponse | null, Error>({
     queryKey: billingKeys.subscription(tenantId ?? ''),
     queryFn: async () => {
       const token = await getToken();
@@ -177,7 +199,12 @@ export function useSubscription(options: UseBillingOptions = {}) {
         throw new Error('Not authenticated');
       }
 
-      return getActiveSubscription(token);
+      const { data } = await getActiveSubscription({
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     staleTime: 5 * 60 * 1000, // 5 minutes
@@ -193,7 +220,7 @@ export function useCreateCheckout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: Omit<CreateCheckoutParams, 'tenantId'>) => {
+    mutationFn: async (params: CreateCheckoutDto) => {
       const tenantId = currentTenant?.id;
       if (!tenantId) {
         throw new Error('No tenant selected');
@@ -204,7 +231,12 @@ export function useCreateCheckout() {
         throw new Error('Not authenticated');
       }
 
-      return createCheckout({ ...params, tenantId }, token);
+      const { data } = await postV1PaymentsCheckout(params, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return data;
     },
     onSuccess: () => {
       // Invalidate balance after checkout (will be updated by webhook)
@@ -239,7 +271,16 @@ export function useCancelSubscription() {
         throw new Error('Not authenticated');
       }
 
-      return cancelSubscription(subscriptionId, cancelAtPeriodEnd, reason, token);
+      const { data } = await cancelSubscription(
+        subscriptionId,
+        { cancelAtPeriodEnd, reason },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     onSuccess: () => {
       const tenantId = currentTenant?.id;

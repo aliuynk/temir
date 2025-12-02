@@ -91,6 +91,9 @@ function SubscriptionCard() {
         successUrl: `${window.location.origin}/console/settings/billing?success=true`,
         cancelUrl: `${window.location.origin}/console/settings/billing?canceled=true`,
       });
+      if (!result.url) {
+        throw new Error('Checkout did not return a redirect URL');
+      }
       window.location.href = result.url;
     } catch (err) {
       console.error('Failed to create checkout:', err);
@@ -153,10 +156,12 @@ function SubscriptionCard() {
     );
   }
 
-  const periodEnd = new Date(subscription.currentPeriodEnd);
-  const daysUntilRenewal = Math.ceil(
-    (periodEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
-  );
+  const periodEnd = subscription.currentPeriodEnd
+    ? new Date(subscription.currentPeriodEnd)
+    : null;
+  const daysUntilRenewal = periodEnd
+    ? Math.ceil((periodEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+    : 0;
 
   return (
     <Card>
@@ -189,7 +194,7 @@ function SubscriptionCard() {
           <span className="text-muted-foreground">
             {subscription.cancelAtPeriodEnd ? 'Cancels on' : 'Renews on'}
           </span>
-          <span>{periodEnd.toLocaleDateString()}</span>
+          <span>{periodEnd ? periodEnd.toLocaleDateString() : '--'}</span>
         </div>
 
         {!subscription.cancelAtPeriodEnd && (
@@ -199,7 +204,7 @@ function SubscriptionCard() {
           </div>
         )}
 
-        {subscription.cancelAtPeriodEnd && (
+        {subscription.cancelAtPeriodEnd && periodEnd && (
           <div className="flex items-center gap-2 p-3 bg-warning/10 rounded-lg text-warning text-sm">
             <AlertCircle className="h-4 w-4" />
             Your subscription will end on {periodEnd.toLocaleDateString()}
@@ -314,39 +319,65 @@ function UsageSummaryCard() {
         </div>
 
         {/* Daily Usage Chart (simplified as bar representation) */}
-        {summary?.dailyUsage && summary.dailyUsage.length > 0 && (
+        {(() => {
+          const dailyUsage = summary?.dailyUsage ?? [];
+          if (dailyUsage.length === 0) return null;
+
+          const maxSpend = Math.max(
+            ...dailyUsage.map((d) => d.spendMinor ?? 0),
+            1,
+          );
+
+          return (
           <div className="space-y-2">
             <p className="text-sm font-medium">Daily Usage</p>
             <div className="flex items-end gap-1 h-24">
-              {summary.dailyUsage.slice(-14).map((day, i) => {
-                const maxSpend = Math.max(...summary.dailyUsage.map((d) => d.spendMinor), 1);
-                const height = (day.spendMinor / maxSpend) * 100;
+              {dailyUsage.slice(-14).map((day, i) => {
+                const spendMinor = day.spendMinor ?? 0;
+                const height = (spendMinor / maxSpend) * 100;
                 return (
                   <div
-                    key={day.date}
+                    key={day.date ?? i}
                     className="flex-1 bg-primary/80 rounded-t hover:bg-primary transition-colors cursor-pointer"
                     style={{ height: `${Math.max(height, 2)}%` }}
-                    title={`${day.date}: ${(day.spendMinor / 100).toFixed(2)} (${day.runCount} runs)`}
+                    title={`${day.date ?? ''}: ${(spendMinor / 100).toFixed(2)} (${day.runCount ?? 0} runs)`}
                   />
                 );
               })}
             </div>
             <div className="flex justify-between text-xs text-muted-foreground">
-              <span>{summary.dailyUsage[Math.max(0, summary.dailyUsage.length - 14)]?.date}</span>
-              <span>{summary.dailyUsage[summary.dailyUsage.length - 1]?.date}</span>
+              <span>
+                {
+                  dailyUsage[Math.max(0, dailyUsage.length - 14)]
+                    ?.date ?? ''
+                }
+              </span>
+              <span>
+                {dailyUsage[dailyUsage.length - 1]?.date ?? ''}
+              </span>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         <Separator className="my-6" />
 
         {/* Usage by Helper */}
-        {summary?.byHelper && summary.byHelper.length > 0 && (
+        {(() => {
+          const byHelper = summary?.byHelper ?? [];
+          if (byHelper.length === 0) return null;
+
+          const maxSpend = Math.max(
+            ...byHelper.map((h) => h.spendMinor ?? 0),
+            1,
+          );
+
+          return (
           <div className="space-y-3">
             <p className="text-sm font-medium">Usage by Helper</p>
-            {summary.byHelper.map((helper) => {
-              const maxSpend = Math.max(...summary.byHelper.map((h) => h.spendMinor), 1);
-              const percentage = (helper.spendMinor / maxSpend) * 100;
+            {byHelper.map((helper) => {
+              const spendMinor = helper.spendMinor ?? 0;
+              const percentage = (spendMinor / maxSpend) * 100;
               return (
                 <div key={helper.helperId} className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
@@ -354,7 +385,7 @@ function UsageSummaryCard() {
                       {helper.helperName ?? helper.helperId}
                     </span>
                     <span className="font-mono">
-                      {(helper.spendMinor / 100).toFixed(2)} ({helper.runCount} runs)
+                      {(spendMinor / 100).toFixed(2)} ({helper.runCount ?? 0} runs)
                     </span>
                   </div>
                   <Progress value={percentage} className="h-2" />
@@ -362,7 +393,8 @@ function UsageSummaryCard() {
               );
             })}
           </div>
-        )}
+          );
+        })()}
       </CardContent>
     </Card>
   );
@@ -446,7 +478,9 @@ function TransactionHistory() {
                       {entry.description || (entry.direction === 'credit' ? 'Credit' : 'Usage')}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(entry.createdAt).toLocaleString()}
+                      {entry.createdAt
+                        ? new Date(entry.createdAt).toLocaleString()
+                        : '--'}
                     </p>
                   </div>
                 </div>
@@ -456,7 +490,8 @@ function TransactionHistory() {
                   }`}
                 >
                   {entry.direction === 'credit' ? '+' : '-'}
-                  {entry.currency} {(entry.amountMinor / 100).toFixed(2)}
+                  {entry.currency ?? 'USD'}{' '}
+                  {((entry.amountMinor ?? 0) / 100).toFixed(2)}
                 </div>
               </div>
             ))}
@@ -569,4 +604,3 @@ export default function BillingPage() {
     </div>
   );
 }
-

@@ -14,7 +14,7 @@ import {
 } from '@ac/ui';
 import { useAuthStore } from '@/stores';
 import { useTransfers } from '@/features/console/hooks/use-builder';
-import { formatEarnings } from '@ac/api-client';
+import { formatEarnings, type TransferSummary } from '@ac/api-client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   ArrowLeft,
@@ -26,33 +26,26 @@ import {
 // Utils
 // ============================================================================
 
-function formatDate(dateString: string): { date: string; time: string } {
+function formatDate(dateString?: string): { date: string; time: string } {
+  if (!dateString) {
+    return { date: '--', time: '' };
+  }
   const date = new Date(dateString);
   return {
-    date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    date: date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }),
     time: date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
   };
-}
-
-// ============================================================================
-// Types
-// ============================================================================
-
-interface Transfer {
-  transferId: string;
-  amountMinor: number;
-  currency: string;
-  status: string;
-  runId: string | null;
-  description: string | null;
-  createdAt: string;
 }
 
 // ============================================================================
 // Table Columns
 // ============================================================================
 
-const columns: ColumnDef<Transfer>[] = [
+const columns: ColumnDef<TransferSummary>[] = [
   {
     accessorKey: 'createdAt',
     header: 'Date',
@@ -111,7 +104,11 @@ const columns: ColumnDef<Transfer>[] = [
     header: () => <div className="text-right">Amount</div>,
     cell: ({ row }) => (
       <div className="text-right font-mono font-medium text-success">
-        +{formatEarnings(row.original.amountMinor, row.original.currency)}
+        +
+        {formatEarnings(
+          row.original.amountMinor ?? 0,
+          row.original.currency ?? 'USD',
+        )}
       </div>
     ),
   },
@@ -164,6 +161,8 @@ export default function TransferHistoryPage() {
     );
   }
 
+  const transfers = data?.transfers ?? [];
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -192,10 +191,10 @@ export default function TransferHistoryPage() {
                 </div>
               ))}
             </div>
-          ) : data && data.transfers.length > 0 ? (
+          ) : transfers.length > 0 ? (
             <DataTable
               columns={columns}
-              data={data.transfers}
+              data={transfers}
               pageSize={limit}
               showPagination
             />
@@ -213,4 +212,3 @@ export default function TransferHistoryPage() {
     </div>
   );
 }
-

@@ -4,6 +4,7 @@
  * Agent Commons API
  * OpenAPI spec version: 0.1.0
  */
+import type { RunStatus } from './runStatus';
 import type { RunResponseOutputs } from './runResponseOutputs';
 import type { ReceiptSummary } from './receiptSummary';
 import type { RunEvent } from './runEvent';
@@ -12,7 +13,7 @@ import type { RunError } from './runError';
 export interface RunResponse {
   runId?: string;
   hostId?: string;
-  status?: string;
+  status?: RunStatus;
   surface?: string;
   priceMinor?: number;
   currency?: string;

@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/nextjs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
-import { getCatalogHelper, listInstalls, type CatalogHelper, type Install } from '@ac/api-client';
+import { getCatalogHelper, listInstalls, type CatalogHelper } from '@ac/api-client';
 import type { HelperManifest } from '@ac/types';
 import {
   Alert,
@@ -58,12 +58,21 @@ function HelperRunnerPageContent({ helperId }: { helperId: string }) {
 
         if (!installId) {
           // Look up install for this helper in the current tenant
-          const installsResponse = await listInstalls(currentTenant.id, token, {
-            helperId,
-            surface: 'console',
-          });
+          const { data: installsResponse } = await listInstalls(
+            {
+              tenantId: currentTenant.id,
+              helperId,
+              surface: 'console',
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+            },
+          );
 
-          if (installsResponse.installs.length === 0) {
+          const installs = installsResponse.installs ?? [];
+          if (installs.length === 0) {
             setError(
               `Helper "${helperId}" is not installed in this workspace. Please install it from the marketplace first.`,
             );
@@ -71,7 +80,7 @@ function HelperRunnerPageContent({ helperId }: { helperId: string }) {
             return;
           }
 
-          installId = installsResponse.installs[0]?.installId ?? null;
+          installId = installs[0]?.installId ?? null;
         }
 
         if (!installId) {

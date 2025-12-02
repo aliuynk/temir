@@ -36,6 +36,7 @@ export default async function HostedAppPage({
           manifest: app.manifest as unknown as HelperManifest,
         }}
         installId={app.installId ?? ''}
+        tenantId={app.tenantId ?? ''}
         surface="hosted"
       />
     </main>

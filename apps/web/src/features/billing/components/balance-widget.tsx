@@ -1,9 +1,10 @@
 'use client';
 
 import { Button, cn } from '@ac/ui';
-import { formatCredits } from '@ac/api-client';
-import { useCreditsBalance } from '@/features/console/hooks/use-credits';
 import { AlertCircle, Plus, Wallet } from 'lucide-react';
+
+import { useCreditsBalance } from '@/features/console/hooks/use-credits';
+import { formatCredits } from '@/features/billing/utils';
 import { CreditsTopUpDialog } from './credits-topup-dialog';
 
 // ============================================================================
@@ -37,7 +38,8 @@ function SidebarBalance() {
     return null;
   }
 
-  const isLow = balance.balanceMinor < 1000; // Less than $10
+  const balanceMinor = balance.balanceMinor ?? 0;
+  const isLow = balanceMinor < 1000; // Less than $10
 
   return (
     <div className="px-3 py-2">
@@ -52,7 +54,7 @@ function SidebarBalance() {
                 isLow && 'text-warning',
               )}
             >
-              {formatCredits(balance.balanceMinor, balance.currency)}
+              {formatCredits(balanceMinor, balance.currency ?? 'USD')}
             </span>
           </div>
         </div>
@@ -95,7 +97,8 @@ function CompactBalance() {
     return null;
   }
 
-  const isLow = balance.balanceMinor < 1000;
+  const balanceMinor = balance.balanceMinor ?? 0;
+  const isLow = balanceMinor < 1000;
 
   return (
     <CreditsTopUpDialog
@@ -109,7 +112,7 @@ function CompactBalance() {
           )}
         >
           <Wallet className="mr-1 h-4 w-4" />
-          {formatCredits(balance.balanceMinor, balance.currency)}
+          {formatCredits(balanceMinor, balance.currency ?? 'USD')}
           {isLow && <AlertCircle className="ml-1 h-3 w-3" />}
         </Button>
       }
@@ -161,7 +164,8 @@ function FullBalance() {
     return null;
   }
 
-  const isLow = balance.balanceMinor < 1000;
+  const balanceMinor = balance.balanceMinor ?? 0;
+  const isLow = balanceMinor < 1000;
 
   return (
     <div
@@ -183,7 +187,7 @@ function FullBalance() {
               isLow && 'text-warning',
             )}
           >
-            {formatCredits(balance.balanceMinor, balance.currency)}
+            {formatCredits(balanceMinor, balance.currency ?? 'USD')}
           </div>
 
           {balance.estimatedRuns !== undefined && (
@@ -210,9 +214,12 @@ function FullBalance() {
         />
       </div>
 
-      <div className="text-xs text-muted-foreground mt-4">
-        Last updated: {new Date(balance.lastUpdated).toLocaleTimeString()}
-      </div>
+      {balance.lastUpdated && (
+        <div className="text-xs text-muted-foreground mt-4">
+          Last updated:{' '}
+          {new Date(balance.lastUpdated).toLocaleTimeString()}
+        </div>
+      )}
     </div>
   );
 }
@@ -235,4 +242,3 @@ export function BalanceWidget({
 }
 
 export default BalanceWidget;
-

@@ -22,14 +22,21 @@ interface HostedRunnerProps {
   surface: Surface;
 }
 
-export function HostedRunner({ helper, installId, surface }: HostedRunnerProps) {
+export function HostedRunner({ helper, installId, surface, tenantId }: HostedRunnerProps & { tenantId?: string }) {
   const buildPayload = (values: Record<string, unknown>): CreateRunPayload =>
-    buildCreateRunPayload(helper, installId, surface, values);
+    buildCreateRunPayload(helper, installId, surface, tenantId, values);
+
+  const getRunWithTenant = (runId: string, options?: RequestInit) => {
+    if (!tenantId) {
+      throw new Error('tenantId is required to fetch hosted run details');
+    }
+    return getRun(`${runId}?tenantId=${encodeURIComponent(tenantId)}`, options);
+  };
 
   const { status, result, error, events, run } = useRunEngine({
     buildPayload,
     createRun,
-    getRun,
+    getRun: getRunWithTenant,
   });
 
   const priceLabel = formatPriceLabel(helper.manifest.pricing);
@@ -73,6 +80,7 @@ function buildCreateRunPayload(
   helper: RunnerHelper,
   installId: string,
   surface: Surface,
+  tenantId: string | undefined,
   values: Record<string, unknown>,
 ): CreateRunPayload {
   const pricing = helper.manifest.pricing;
@@ -86,6 +94,7 @@ function buildCreateRunPayload(
           : 0;
 
   return {
+    tenantId: tenantId ?? '',
     installId,
     helperId: helper.helperId,
     helperVersion: helper.version,

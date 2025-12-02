@@ -5,22 +5,23 @@
  */
 
 import { useAuth } from '@clerk/nextjs';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import {
-  listInstalls,
-  getInstall,
-  createInstall,
-  updateInstallPricing,
-  resetInstallTrialUsage,
-  deleteInstall,
-  type Install,
-  type InstallListResponse,
-  type CreateInstallRequest,
-  type UpdateInstallPricingRequest,
-  type RunSurface,
-} from '@ac/api-client';
 import { useAuthStore } from '@/stores';
+import {
+  createInstall,
+  deleteInstall,
+  getInstall,
+  listInstalls,
+  resetTrialUsage,
+  updateInstallPricing,
+  type CreateInstallDto,
+  type InstallListResponse,
+  type InstallResponse,
+  type InstallPricingResponse,
+  type ListInstallsParams,
+  type UpdateInstallPricingDto,
+} from '@ac/api-client';
 
 // ============================================================================
 // Query Keys
@@ -29,7 +30,7 @@ import { useAuthStore } from '@/stores';
 export const installsKeys = {
   all: ['installs'] as const,
   lists: () => [...installsKeys.all, 'list'] as const,
-  list: (tenantId: string, params?: { surface?: RunSurface; helperId?: string }) =>
+  list: (tenantId: string, params?: Omit<ListInstallsParams, 'tenantId'>) =>
     [...installsKeys.lists(), tenantId, params] as const,
   details: () => [...installsKeys.all, 'detail'] as const,
   detail: (installId: string) => [...installsKeys.details(), installId] as const,
@@ -45,9 +46,15 @@ export interface UseInstallsOptions {
 }
 
 export interface UseInstallsParams {
-  surface?: RunSurface;
+  surface?: string;
   helperId?: string;
 }
+
+// Backwards-compatible aliases for UI code that previously depended on the
+// now-removed manual `Install` / `InstallPricing` types from @ac/api-client.
+// These map directly onto the generated API models.
+export type Install = InstallResponse;
+export type InstallPricing = InstallPricingResponse;
 
 // ============================================================================
 // List Hooks
@@ -73,7 +80,15 @@ export function useInstalls(params: UseInstallsParams = {}, options: UseInstalls
         throw new Error('Not authenticated');
       }
 
-      return listInstalls(tenantId, token, params);
+      const { data } = await listInstalls(
+        { tenantId, ...params },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     staleTime: 60 * 1000, // 1 minute
@@ -89,7 +104,7 @@ export function useInstall(installId: string | undefined, options: UseInstallsOp
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<Install, Error>({
+  return useQuery<InstallResponse, Error>({
     queryKey: installsKeys.detail(installId ?? ''),
     queryFn: async () => {
       if (!installId) {
@@ -104,7 +119,16 @@ export function useInstall(installId: string | undefined, options: UseInstallsOp
         throw new Error('Not authenticated');
       }
 
-      return getInstall(installId, tenantId, token);
+      const { data } = await getInstall(
+        installId,
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     enabled: !!installId && !!tenantId && options.enabled !== false,
     staleTime: 60 * 1000, // 1 minute
@@ -124,7 +148,7 @@ export function useCreateInstall() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: CreateInstallRequest) => {
+    mutationFn: async (params: CreateInstallDto) => {
       const tenantId = currentTenant?.id;
       if (!tenantId) {
         throw new Error('No tenant selected');
@@ -135,7 +159,16 @@ export function useCreateInstall() {
         throw new Error('Not authenticated');
       }
 
-      return createInstall(tenantId, params, token);
+      const { data } = await createInstall(
+        params,
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
@@ -155,7 +188,7 @@ export function useUpdateInstallPricing() {
     mutationFn: async ({
       installId,
       ...pricingData
-    }: UpdateInstallPricingRequest & { installId: string }) => {
+    }: UpdateInstallPricingDto & { installId: string }) => {
       const tenantId = currentTenant?.id;
       if (!tenantId) {
         throw new Error('No tenant selected');
@@ -166,7 +199,17 @@ export function useUpdateInstallPricing() {
         throw new Error('Not authenticated');
       }
 
-      return updateInstallPricing(installId, tenantId, pricingData, token);
+      const { data } = await updateInstallPricing(
+        installId,
+        pricingData,
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
@@ -195,7 +238,16 @@ export function useResetTrialUsage() {
         throw new Error('Not authenticated');
       }
 
-      return resetInstallTrialUsage(installId, tenantId, token);
+      const { data } = await resetTrialUsage(
+        installId,
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     onSuccess: (_, installId) => {
       queryClient.invalidateQueries({ queryKey: installsKeys.lists() });
@@ -224,7 +276,16 @@ export function useDeleteInstall() {
         throw new Error('Not authenticated');
       }
 
-      return deleteInstall(installId, tenantId, token);
+      const { data } = await deleteInstall(
+        installId,
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: installsKeys.lists() });

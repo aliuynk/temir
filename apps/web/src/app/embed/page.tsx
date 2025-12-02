@@ -53,6 +53,7 @@ export default function EmbedPage() {
           manifest: app.manifest as unknown as HelperManifest,
         }}
         installId={app.installId ?? ''}
+        tenantId={app.tenantId ?? ''}
         surface="embed"
       />
     </main>

@@ -10,12 +10,13 @@ import type { RunRequestInputs } from './runRequestInputs';
 import type { RunRequestMetadata } from './runRequestMetadata';
 
 export interface RunRequest {
+  /** Tenant ID for multi-tenancy isolation. Must match the install's tenant. */
+  tenantId: string;
   runId?: string;
   installId: string;
   helperId: string;
   helperVersion: string;
   source: RunRequestSource;
-  tenantId?: string;
   surface?: RunRequestSurface;
   priceMinor: number;
   currency: string;

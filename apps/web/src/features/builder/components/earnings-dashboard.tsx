@@ -13,8 +13,16 @@ import {
   Separator,
   cn,
 } from '@ac/ui';
-import { useBuilderDashboard, useDashboardLink } from '@/features/console/hooks/use-builder';
-import { formatEarnings, getBuilderOnboardingStatus } from '@ac/api-client';
+import {
+  useBuilderDashboard,
+  useDashboardLink,
+} from '@/features/console/hooks/use-builder';
+import {
+  formatEarnings,
+  getBuilderOnboardingStatus,
+  type HelperEarningsStats,
+  type TransferSummary,
+} from '@ac/api-client';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -78,19 +86,13 @@ function StatCard({ title, value, description, icon, trend, className }: StatCar
 // ============================================================================
 
 interface RecentTransfersProps {
-  transfers: Array<{
-    transferId: string;
-    amountMinor: number;
-    currency: string;
-    status: string;
-    runId: string | null;
-    description: string | null;
-    createdAt: string;
-  }>;
+  transfers?: TransferSummary[];
 }
 
 function RecentTransfers({ transfers }: RecentTransfersProps) {
-  if (transfers.length === 0) {
+  const items = transfers ?? [];
+
+  if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-8 text-center">
         <Clock className="h-12 w-12 text-muted-foreground/50 mb-4" />
@@ -104,9 +106,9 @@ function RecentTransfers({ transfers }: RecentTransfersProps) {
 
   return (
     <div className="space-y-3">
-      {transfers.map((transfer) => (
+      {items.map((transfer, index) => (
         <div
-          key={transfer.transferId}
+          key={transfer.transferId ?? `transfer-${index}`}
           className="flex items-center justify-between p-3 rounded-lg border"
         >
           <div className="flex items-center gap-3">
@@ -118,16 +120,22 @@ function RecentTransfers({ transfers }: RecentTransfersProps) {
                 {transfer.description || 'Payout'}
               </p>
               <p className="text-xs text-muted-foreground">
-                {new Date(transfer.createdAt).toLocaleDateString()}
+                {transfer.createdAt
+                  ? new Date(transfer.createdAt).toLocaleDateString()
+                  : '--'}
               </p>
             </div>
           </div>
           <div className="text-right">
             <p className="font-mono text-sm font-medium text-success">
-              +{formatEarnings(transfer.amountMinor, transfer.currency)}
+              +
+              {formatEarnings(
+                transfer.amountMinor ?? 0,
+                transfer.currency ?? 'USD',
+              )}
             </p>
             <Badge variant="secondary" className="text-xs">
-              {transfer.status}
+              {transfer.status ?? 'pending'}
             </Badge>
           </div>
         </div>
@@ -141,17 +149,13 @@ function RecentTransfers({ transfers }: RecentTransfersProps) {
 // ============================================================================
 
 interface HelperStatsProps {
-  stats: Array<{
-    helperId: string;
-    helperName: string;
-    totalEarningsMinor: number;
-    runCount: number;
-    currency: string;
-  }>;
+  stats?: HelperEarningsStats[];
 }
 
 function HelperStats({ stats }: HelperStatsProps) {
-  if (stats.length === 0) {
+  const items = stats ?? [];
+
+  if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-8 text-center">
         <Package className="h-12 w-12 text-muted-foreground/50 mb-4" />
@@ -166,20 +170,27 @@ function HelperStats({ stats }: HelperStatsProps) {
     );
   }
 
-  const maxEarnings = Math.max(...stats.map((s) => s.totalEarningsMinor), 1);
+  const maxEarnings = Math.max(
+    ...items.map((s) => s.totalEarningsMinor ?? 0),
+    1,
+  );
 
   return (
     <div className="space-y-4">
-      {stats.map((stat) => {
-        const percentage = (stat.totalEarningsMinor / maxEarnings) * 100;
+      {items.map((stat, index) => {
+        const total = stat.totalEarningsMinor ?? 0;
+        const percentage = (total / maxEarnings) * 100;
         return (
-          <div key={stat.helperId} className="space-y-2">
+          <div
+            key={stat.helperId ?? `helper-${index}`}
+            className="space-y-2"
+          >
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium truncate max-w-[200px]">
-                {stat.helperName}
+                {stat.helperName ?? stat.helperId ?? 'Unnamed helper'}
               </span>
               <span className="font-mono">
-                {formatEarnings(stat.totalEarningsMinor, stat.currency)}
+                {formatEarnings(total, stat.currency ?? 'USD')}
               </span>
             </div>
             <div className="flex items-center gap-3">
@@ -230,8 +241,15 @@ export function EarningsDashboard() {
 
   if (!data) return null;
 
-  const { earnings, account, recentTransfers, helperStats, periodComparison } = data;
-  const status = getBuilderOnboardingStatus(account);
+  const earnings = data.earnings ?? {};
+  const account = data.account;
+  const recentTransfers = data.recentTransfers ?? [];
+  const helperStats = data.helperStats ?? [];
+  const periodComparison = data.periodComparison;
+
+  const status: ReturnType<typeof getBuilderOnboardingStatus> = account
+    ? getBuilderOnboardingStatus(account)
+    : 'not_started';
   const canReceivePayouts = status === 'complete';
 
   const handleOpenDashboard = async () => {
@@ -267,30 +285,45 @@ export function EarningsDashboard() {
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard
           title="Available Balance"
-          value={formatEarnings(earnings.availableBalanceMinor, earnings.currency)}
+          value={formatEarnings(
+            earnings.availableBalanceMinor ?? 0,
+            earnings.currency ?? 'USD',
+          )}
           description="Ready for payout"
           icon={<Wallet className="h-4 w-4 text-muted-foreground" />}
         />
 
         <StatCard
           title="Pending"
-          value={formatEarnings(earnings.pendingBalanceMinor, earnings.currency)}
+          value={formatEarnings(
+            earnings.pendingBalanceMinor ?? 0,
+            earnings.currency ?? 'USD',
+          )}
           description="Processing"
           icon={<Clock className="h-4 w-4 text-muted-foreground" />}
         />
 
         <StatCard
           title="This Period"
-          value={formatEarnings(periodComparison.currentPeriodEarningsMinor, earnings.currency)}
+          value={formatEarnings(
+            periodComparison?.currentPeriodEarningsMinor ?? 0,
+            earnings.currency ?? 'USD',
+          )}
           description="Last 30 days"
           icon={<TrendingUp className="h-4 w-4 text-muted-foreground" />}
-          trend={periodComparison.changePercent}
+          trend={periodComparison?.changePercent}
         />
 
         <StatCard
           title="Lifetime Earnings"
-          value={formatEarnings(earnings.lifetimeEarningsMinor, earnings.currency)}
-          description={`${formatEarnings(earnings.lifetimePayoutsMinor, earnings.currency)} paid out`}
+          value={formatEarnings(
+            earnings.lifetimeEarningsMinor ?? 0,
+            earnings.currency ?? 'USD',
+          )}
+          description={`${formatEarnings(
+            earnings.lifetimePayoutsMinor ?? 0,
+            earnings.currency ?? 'USD',
+          )} paid out`}
           icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
         />
       </div>
@@ -313,8 +346,8 @@ export function EarningsDashboard() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Recent Payouts</CardTitle>
-              <CardDescription>Last 5 transfers</CardDescription>
-            </div>
+            <CardDescription>Last 5 transfers</CardDescription>
+          </div>
             {recentTransfers.length > 0 && (
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/console/settings/earnings/history">
@@ -334,4 +367,3 @@ export function EarningsDashboard() {
 }
 
 export default EarningsDashboard;
-

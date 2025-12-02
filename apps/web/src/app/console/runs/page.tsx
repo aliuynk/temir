@@ -159,7 +159,7 @@ const columns: ColumnDef<RunSummary>[] = [
     ),
     cell: ({ row }) => (
       <span className="tabular-nums">
-        {formatPrice(row.original.priceMinor, row.original.currency)}
+        {formatPrice(row.original.priceMinor ?? 0, row.original.currency ?? 'USD')}
       </span>
     ),
   },
@@ -170,7 +170,7 @@ const columns: ColumnDef<RunSummary>[] = [
     ),
     cell: ({ row }) => (
       <span className="text-muted-foreground tabular-nums">
-        {formatDuration(row.original.durationMs)}
+        {formatDuration(row.original.durationMs ?? 0)}
       </span>
     ),
   },
@@ -181,7 +181,7 @@ const columns: ColumnDef<RunSummary>[] = [
     ),
     cell: ({ row }) => (
       <span className="text-muted-foreground">
-        {formatRelativeTime(row.original.createdAt)}
+        {row.original.createdAt ? formatRelativeTime(row.original.createdAt) : '--'}
       </span>
     ),
   },

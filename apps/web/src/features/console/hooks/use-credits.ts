@@ -5,17 +5,17 @@
  */
 
 import { useAuth } from '@clerk/nextjs';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import {
-  getCreditsBalance,
-  getCreditPackages,
-  createCreditsCheckout,
-  type CreditsBalance,
-  type CreditPackagesResponse,
-  type CreateCreditsCheckoutParams,
-} from '@ac/api-client';
 import { useAuthStore } from '@/stores';
+import {
+  createCreditsCheckout,
+  getCreditPackages,
+  getCreditsBalance,
+  type CreateCreditsCheckoutDto,
+  type CreditPackagesResponse,
+  type CreditsBalanceResponse,
+} from '@ac/api-client';
 
 // ============================================================================
 // Query Keys
@@ -49,7 +49,7 @@ export function useCreditsBalance(options: UseCreditsOptions = {}) {
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<CreditsBalance, Error>({
+  return useQuery<CreditsBalanceResponse, Error>({
     queryKey: creditsKeys.balance(tenantId ?? ''),
     queryFn: async () => {
       if (!tenantId) {
@@ -61,7 +61,15 @@ export function useCreditsBalance(options: UseCreditsOptions = {}) {
         throw new Error('Not authenticated');
       }
 
-      return getCreditsBalance(tenantId, token);
+      const { data } = await getCreditsBalance(
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     refetchInterval: options.refetchInterval ?? 30000, // Default: 30s
@@ -87,7 +95,12 @@ export function useCreditPackages(options: UseCreditsOptions = {}) {
         throw new Error('Not authenticated');
       }
 
-      return getCreditPackages(token);
+      const { data } = await getCreditPackages({
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      return data;
     },
     enabled: options.enabled !== false,
     staleTime: 5 * 60 * 1000, // 5 minutes - packages don't change often
@@ -109,7 +122,7 @@ export function useCreditsCheckout() {
 
   return useMutation({
     mutationFn: async (
-      params: Omit<CreateCreditsCheckoutParams, 'tenantId'>,
+      params: CreateCreditsCheckoutDto,
     ) => {
       const tenantId = currentTenant?.id;
       if (!tenantId) {
@@ -121,13 +134,12 @@ export function useCreditsCheckout() {
         throw new Error('Not authenticated');
       }
 
-      return createCreditsCheckout(
-        {
-          ...params,
-          tenantId,
+      const { data } = await createCreditsCheckout(params, {
+        headers: {
+          Authorization: `Bearer ${token}`,
         },
-        token,
-      );
+      });
+      return data;
     },
     onSuccess: () => {
       // Invalidate balance after checkout completes

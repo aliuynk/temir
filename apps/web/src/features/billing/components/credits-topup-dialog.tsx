@@ -2,6 +2,16 @@
 
 import { useState } from 'react';
 import {
+  Check,
+  CreditCard,
+  Loader2,
+  Plus,
+  Sparkles,
+  Star,
+  Zap,
+} from 'lucide-react';
+
+import {
   Badge,
   Button,
   Dialog,
@@ -15,27 +25,19 @@ import {
   Label,
   Separator,
 } from '@ac/ui';
+import { cn } from '@ac/ui';
+import { useAuthStore } from '@/stores';
 import {
   useCreditPackages,
-  useCreditsCheckout,
   useCreditsBalance,
+  useCreditsCheckout,
 } from '@/features/console/hooks/use-credits';
+import type { CreditPackage } from '@ac/api-client';
 import {
-  formatCredits,
   calculateBonus,
   calculateTotalCredits,
-  type CreditPackage,
-} from '@ac/api-client';
-import {
-  Check,
-  CreditCard,
-  Loader2,
-  Plus,
-  Sparkles,
-  Star,
-  Zap,
-} from 'lucide-react';
-import { cn } from '@ac/ui';
+  formatCredits,
+} from '@/features/billing/utils';
 
 // ============================================================================
 // Types
@@ -100,7 +102,7 @@ function PackageCard({ pkg, selected, onSelect }: PackageCardProps) {
 
       {/* Price */}
       <span className="text-2xl font-bold">
-        {formatCredits(pkg.amountMinor, pkg.currency)}
+        {formatCredits(pkg.amountMinor, pkg.currency ?? 'USD')}
       </span>
 
       {/* Bonus indicator */}
@@ -216,6 +218,9 @@ export function CreditsTopUpDialog({
   const [customAmount, setCustomAmount] = useState(5000); // $50 default
   const [isCustom, setIsCustom] = useState(false);
 
+  const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
+
   const { data: packagesData, isLoading: packagesLoading } = useCreditPackages();
   const { data: balance } = useCreditsBalance();
   const checkout = useCreditsCheckout();
@@ -240,10 +245,14 @@ export function CreditsTopUpDialog({
 
   const handleCheckout = async () => {
     const amount = isCustom ? customAmount : selectedPackage?.amountMinor;
-    if (!amount) return;
+    if (!amount || !tenantId) {
+      console.error('Missing tenant or amount for credits checkout');
+      return;
+    }
 
     try {
       const result = await checkout.mutateAsync({
+        tenantId,
         amountMinor: amount,
         packageId: selectedPackageId ?? undefined,
         successUrl: `${window.location.origin}/console/settings/billing?credits=success`,
@@ -251,6 +260,9 @@ export function CreditsTopUpDialog({
       });
 
       // Redirect to Stripe Checkout
+      if (!result.url) {
+        throw new Error('Checkout did not return a redirect URL');
+      }
       window.location.href = result.url;
     } catch (error) {
       console.error('Failed to create checkout:', error);
@@ -310,7 +322,7 @@ export function CreditsTopUpDialog({
                     key={pkg.id}
                     pkg={pkg}
                     selected={selectedPackageId === pkg.id && !isCustom}
-                    onSelect={() => handleSelectPackage(pkg.id)}
+                    onSelect={() => pkg.id && handleSelectPackage(pkg.id)}
                   />
                 ))}
               </div>
@@ -386,4 +398,3 @@ export function CreditsTopUpDialog({
 }
 
 export default CreditsTopUpDialog;
-

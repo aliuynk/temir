@@ -251,7 +251,8 @@ export default function RunDetailPage() {
     );
   }
 
-  const statusInfo = statusConfig[run.status];
+  const statusKey = (run.status ?? 'pending') as RunStatus;
+  const statusInfo = statusConfig[statusKey];
   const duration = run.updatedAt && run.createdAt
     ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
     : 0;
@@ -265,11 +266,11 @@ export default function RunDetailPage() {
           <div className="flex items-center gap-3">
             <span>Run</span>
             <code className="text-lg font-mono text-muted-foreground">
-              {run.runId.substring(0, 12)}...
+              {run.runId ? `${run.runId.substring(0, 12)}...` : ''}
             </code>
           </div>
         }
-        description={`Helper: ${run.helperId} v${run.helperVersion}`}
+        description={run.surface ? `Surface: ${run.surface}` : undefined}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -293,7 +294,7 @@ export default function RunDetailPage() {
         }
       />
 
-      {/* Status Banner */}
+	      {/* Status Banner */}
       <Card className={`border-l-4 ${
         run.status === 'succeeded' ? 'border-l-green-500' :
         run.status === 'failed' ? 'border-l-red-500' :
@@ -327,7 +328,7 @@ export default function RunDetailPage() {
       {/* Metrics Grid */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
-          <CardHeader className="pb-2">
+	          <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               Surface
             </CardTitle>
@@ -346,8 +347,8 @@ export default function RunDetailPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {formatPrice(run.priceMinor, run.currency)}
+	            <div className="text-2xl font-bold">
+	              {formatPrice(run.priceMinor ?? 0, run.currency ?? 'USD')}
             </div>
           </CardContent>
         </Card>
@@ -380,7 +381,7 @@ export default function RunDetailPage() {
           </CardHeader>
           <CardContent>
             <div className="text-sm font-medium">
-              {formatDateTime(run.createdAt)}
+	              {run.createdAt ? formatDateTime(run.createdAt) : '--'}
             </div>
           </CardContent>
         </Card>
@@ -401,19 +402,18 @@ export default function RunDetailPage() {
 
       {/* Inputs/Outputs Tabs */}
       <Card>
-        <Tabs defaultValue="outputs">
+	        <Tabs defaultValue="outputs">
           <CardHeader className="pb-0">
             <TabsList>
-              <TabsTrigger value="outputs">Outputs</TabsTrigger>
-              <TabsTrigger value="inputs">Inputs</TabsTrigger>
-              {run.events && run.events.length > 0 && (
+	              <TabsTrigger value="outputs">Outputs</TabsTrigger>
+	              {run.events && run.events.length > 0 && (
                 <TabsTrigger value="events">Events ({run.events.length})</TabsTrigger>
               )}
             </TabsList>
           </CardHeader>
           <CardContent className="pt-6">
             <TabsContent value="outputs" className="mt-0">
-              {run.outputs && Object.keys(run.outputs).length > 0 ? (
+	              {run.outputs && Object.keys(run.outputs).length > 0 ? (
                 <JsonViewer data={run.outputs} title="Run Outputs" />
               ) : (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -425,15 +425,7 @@ export default function RunDetailPage() {
               )}
             </TabsContent>
 
-            <TabsContent value="inputs" className="mt-0">
-              {run.inputs && Object.keys(run.inputs).length > 0 ? (
-                <JsonViewer data={run.inputs} title="Run Inputs" />
-              ) : (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <p className="text-muted-foreground">No inputs provided</p>
-                </div>
-              )}
-            </TabsContent>
+	            {/* Inputs are not currently returned by the Get Run API; this tab is reserved for future use */}
 
             {run.events && run.events.length > 0 && (
               <TabsContent value="events" className="mt-0">
@@ -449,7 +441,7 @@ export default function RunDetailPage() {
                               {event.status}
                             </Badge>
                             <span className="text-xs text-muted-foreground">
-                              {formatDateTime(event.createdAt)}
+                              {event.createdAt ? formatDateTime(event.createdAt) : '--'}
                             </span>
                           </div>
                           {event.detail && Object.keys(event.detail).length > 0 && (
@@ -468,45 +460,53 @@ export default function RunDetailPage() {
         </Tabs>
       </Card>
 
-      {/* Metadata */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Run Metadata</CardTitle>
-          <CardDescription>Technical details about this run</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm font-medium text-muted-foreground">Run ID</dt>
-              <dd className="mt-1 font-mono text-sm">{run.runId}</dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-muted-foreground">Install ID</dt>
-              <dd className="mt-1 font-mono text-sm">{run.installId}</dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-muted-foreground">Helper</dt>
-              <dd className="mt-1 font-mono text-sm">{run.helperId}@{run.helperVersion}</dd>
-            </div>
-            <div>
-              <dt className="text-sm font-medium text-muted-foreground">Tenant</dt>
-              <dd className="mt-1 font-mono text-sm">{run.tenantId}</dd>
-            </div>
-            {run.hostId && (
-              <div>
-                <dt className="text-sm font-medium text-muted-foreground">Host</dt>
-                <dd className="mt-1 font-mono text-sm">{run.hostId}</dd>
-              </div>
-            )}
-            {run.receiptId && (
-              <div>
-                <dt className="text-sm font-medium text-muted-foreground">Receipt</dt>
-                <dd className="mt-1 font-mono text-sm">{run.receiptId}</dd>
-              </div>
-            )}
-          </dl>
-        </CardContent>
-      </Card>
+	      {/* Metadata */}
+	      <Card>
+	        <CardHeader>
+	          <CardTitle>Run Metadata</CardTitle>
+	          <CardDescription>Technical details about this run</CardDescription>
+	        </CardHeader>
+	        <CardContent>
+	          <dl className="grid gap-4 sm:grid-cols-2">
+	            <div>
+	              <dt className="text-sm font-medium text-muted-foreground">Run ID</dt>
+	              <dd className="mt-1 font-mono text-sm">{run.runId ?? ''}</dd>
+	            </div>
+	            <div>
+	              <dt className="text-sm font-medium text-muted-foreground">Surface</dt>
+	              <dd className="mt-1 font-mono text-sm">{run.surface ?? '-'}</dd>
+	            </div>
+	            {run.hostId && (
+	              <div>
+	                <dt className="text-sm font-medium text-muted-foreground">Host</dt>
+	                <dd className="mt-1 font-mono text-sm">{run.hostId}</dd>
+	              </div>
+	            )}
+	            {run.receiptId && (
+	              <div>
+	                <dt className="text-sm font-medium text-muted-foreground">Receipt</dt>
+	                <dd className="mt-1 font-mono text-sm">{run.receiptId}</dd>
+	              </div>
+	            )}
+	            {run.createdAt && (
+	              <div>
+	                <dt className="text-sm font-medium text-muted-foreground">Created</dt>
+	                <dd className="mt-1 font-mono text-sm">
+	                  {formatDateTime(run.createdAt)}
+	                </dd>
+	              </div>
+	            )}
+	            {run.updatedAt && (
+	              <div>
+	                <dt className="text-sm font-medium text-muted-foreground">Last Updated</dt>
+	                <dd className="mt-1 font-mono text-sm">
+	                  {formatDateTime(run.updatedAt)}
+	                </dd>
+	              </div>
+	            )}
+	          </dl>
+	        </CardContent>
+	      </Card>
     </div>
   );
 }

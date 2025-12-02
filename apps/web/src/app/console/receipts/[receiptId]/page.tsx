@@ -76,9 +76,9 @@ function CopyButton({ text, className }: { text: string; className?: string }) {
 
 interface SignatureVerificationProps {
   signature: {
-    alg: string;
-    kid: string;
-    jws: string;
+    alg?: string;
+    kid?: string;
+    jws?: string;
   } | null;
 }
 
@@ -125,24 +125,28 @@ function SignatureVerification({ signature }: SignatureVerificationProps) {
           <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
             <div>
               <p className="text-sm font-medium">Algorithm</p>
-              <p className="text-sm text-muted-foreground font-mono">{signature.alg}</p>
+              <p className="text-sm text-muted-foreground font-mono">{signature.alg ?? '-'}</p>
             </div>
           </div>
 
           <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium">Key ID</p>
-              <p className="text-sm text-muted-foreground font-mono truncate">{signature.kid}</p>
+              <p className="text-sm text-muted-foreground font-mono truncate">
+                {signature.kid ?? '-'}
+              </p>
             </div>
-            <CopyButton text={signature.kid} className="ml-2" />
+            <CopyButton text={signature.kid ?? ''} className="ml-2" />
           </div>
 
           <div className="p-3 bg-muted/50 rounded-lg">
             <div className="flex items-center justify-between mb-2">
               <p className="text-sm font-medium">JWS Signature</p>
-              <CopyButton text={signature.jws} />
+              <CopyButton text={signature.jws ?? ''} />
             </div>
-            <p className="text-xs text-muted-foreground font-mono break-all">{signature.jws}</p>
+            <p className="text-xs text-muted-foreground font-mono break-all">
+              {signature.jws ?? ''}
+            </p>
           </div>
         </div>
 
@@ -214,7 +218,7 @@ export default function ReceiptDetailPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Receipt ${receipt.receiptId.slice(0, 8)}...`}
+        title={`Receipt ${receipt.receiptId?.slice(0, 8) ?? ''}...`}
         description="Detailed view of a cryptographically signed execution receipt."
         actions={
           <div className="flex items-center gap-2">
@@ -243,7 +247,7 @@ export default function ReceiptDetailPage() {
             <CardDescription>Receipt ID</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="font-mono text-sm truncate">{receipt.receiptId}</p>
+            <p className="font-mono text-sm truncate">{receipt.receiptId ?? ''}</p>
           </CardContent>
         </Card>
 
@@ -252,12 +256,16 @@ export default function ReceiptDetailPage() {
             <CardDescription>Run ID</CardDescription>
           </CardHeader>
           <CardContent>
-            <Link
-              href={`/console/runs/${receipt.runId}`}
-              className="font-mono text-sm text-primary hover:underline"
-            >
-              {receipt.runId.slice(0, 12)}...
-            </Link>
+            {receipt.runId ? (
+              <Link
+                href={`/console/runs/${receipt.runId}`}
+                className="font-mono text-sm text-primary hover:underline"
+              >
+                {receipt.runId.slice(0, 12)}...
+              </Link>
+            ) : (
+              <span className="text-sm text-muted-foreground">--</span>
+            )}
           </CardContent>
         </Card>
 
@@ -266,7 +274,7 @@ export default function ReceiptDetailPage() {
             <CardDescription>Host ID</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="font-mono text-sm truncate">{receipt.hostId}</p>
+            <p className="font-mono text-sm truncate">{receipt.hostId ?? ''}</p>
           </CardContent>
         </Card>
 
@@ -275,7 +283,11 @@ export default function ReceiptDetailPage() {
             <CardDescription>Created At</CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-sm">{new Date(receipt.createdAt).toLocaleString()}</p>
+            <p className="text-sm">
+              {receipt.createdAt
+                ? new Date(receipt.createdAt).toLocaleString()
+                : '--'}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -316,7 +328,7 @@ export default function ReceiptDetailPage() {
 
         {/* Signature Verification */}
         <div className="lg:col-span-1">
-          <SignatureVerification signature={receipt.signature} />
+          <SignatureVerification signature={receipt.signature ?? null} />
         </div>
       </div>
 
@@ -346,4 +358,3 @@ export default function ReceiptDetailPage() {
     </div>
   );
 }
-

@@ -2,9 +2,13 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
-import { getOnboardingStatus, listTenants, type OnboardingStatus } from '@ac/api-client';
+import {
+  getOnboardingStatus,
+  listTenants,
+  type OnboardingStatusResponse,
+} from '@ac/api-client';
 
 import { useAuthStore, type TenantInfo } from '@/stores';
 
@@ -28,7 +32,7 @@ interface UseTenantInitResult {
 
 // Singleton to track if we've already fetched onboarding status
 let onboardingStatusCache: {
-  status: OnboardingStatus | null;
+  status: OnboardingStatusResponse | null;
   fetchedAt: number;
   userId: string | null;
 } = {
@@ -85,7 +89,9 @@ export function useTenantInit(options: UseTenantInitOptions = {}): UseTenantInit
       setLoading(true);
       setError(null);
 
-      const tenantList = await listTenants(token);
+      const { data: tenantList } = await listTenants({
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       // Convert to TenantInfo format
       const tenantInfos: TenantInfo[] = tenantList.map((t) => ({
@@ -137,7 +143,7 @@ interface UseOnboardingCheckResult {
   /** Whether user has pending invitations */
   hasPendingInvites: boolean;
   /** Full onboarding status (null if not loaded) */
-  status: OnboardingStatus | null;
+  status: OnboardingStatusResponse | null;
   /** Force refresh the status */
   refresh: () => Promise<void>;
 }
@@ -171,7 +177,7 @@ export function useOnboardingCheck(): UseOnboardingCheckResult {
   const { isLoaded, isSignedIn, getToken, userId } = useAuth();
   const { tenants, setTenants } = useAuthStore();
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState<OnboardingStatus | null>(null);
+  const [status, setStatus] = useState<OnboardingStatusResponse | null>(null);
 
   const fetchStatus = useCallback(async () => {
     if (!isLoaded || !isSignedIn) {
@@ -198,7 +204,9 @@ export function useOnboardingCheck(): UseOnboardingCheckResult {
         return;
       }
 
-      const onboardingStatus = await getOnboardingStatus(token);
+      const { data: onboardingStatus } = await getOnboardingStatus({
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       // Update cache
       onboardingStatusCache = {

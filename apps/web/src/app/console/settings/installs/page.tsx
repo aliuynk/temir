@@ -17,14 +17,14 @@ import {
   cn,
 } from '@ac/ui';
 import { useAuthStore } from '@/stores';
-import { useInstalls, useDeleteInstall } from '@/features/console/hooks/use-installs';
-import { PricingConfigDialog } from '@/features/console/components/pricing-config-dialog';
 import {
-  formatPricingMode,
-  getPricingModeVariant,
+  useInstalls,
+  useDeleteInstall,
   type Install,
   type InstallPricing,
-} from '@ac/api-client';
+} from '@/features/console/hooks/use-installs';
+import { PricingConfigDialog } from '@/features/console/components/pricing-config-dialog';
+import { formatPricingMode, getPricingModeVariant } from '@/features/console/utils/pricing';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   AlertCircle,
@@ -188,6 +188,8 @@ export default function InstallsSettingsPage() {
   };
 
   // Table columns
+  const installs = data?.installs ?? [];
+
   const columns: ColumnDef<Install>[] = [
     {
       accessorKey: 'helperName',
@@ -325,10 +327,10 @@ export default function InstallsSettingsPage() {
                 </div>
               ))}
             </div>
-          ) : data && data.installs.length > 0 ? (
+          ) : installs.length > 0 ? (
             <DataTable
               columns={columns}
-              data={data.installs}
+              data={installs}
             />
           ) : (
             <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -357,4 +359,3 @@ export default function InstallsSettingsPage() {
     </div>
   );
 }
-

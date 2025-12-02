@@ -7,15 +7,17 @@
 import { useAuth } from '@clerk/nextjs';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import {
-  listReceipts,
-  getReceiptById,
-  type ListReceiptsParams,
-  type ListReceiptsResponse,
-  type ReceiptDetailResponse,
-} from '@ac/api-client';
 import { queryKeys } from '@/lib/query-client';
 import { useAuthStore } from '@/stores';
+import {
+  getReceipt,
+  listReceipts,
+  type ListReceiptsParams,
+  type ListReceiptsResponse,
+  type ReceiptResponse,
+  type ReceiptSummary,
+} from '@ac/api-client';
+import type { ReceiptJsonV1 } from '@ac/types';
 
 // ============================================================================
 // Types
@@ -33,6 +35,54 @@ export interface UseReceiptsOptions {
   enabled?: boolean;
 }
 
+export interface ReceiptListItem {
+  receiptId: string;
+  hostId: string;
+  createdAt: string;
+  pdfUrl?: string | null;
+  helperId: string;
+  helperVersion: string;
+  helperName?: string;
+  surface?: string;
+  priceMinor: number;
+  currency: string;
+  verified: boolean;
+}
+
+export interface ReceiptsListResult {
+  receipts: ReceiptListItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+function mapSummaryToListItem(summary: ReceiptSummary): ReceiptListItem {
+  const json = summary.json as unknown as ReceiptJsonV1 | undefined;
+
+  const helperId = json?.helper?.id ?? 'unknown';
+  const helperVersion = json?.helper?.version ?? '';
+  const helperName = json?.helper?.id ?? undefined;
+  const surface = json?.surface;
+  const priceMinor = json?.costs?.run_minor ?? 0;
+  const currency = json?.costs?.currency ?? 'USD';
+  const verified = Boolean(json?.signature?.jws);
+
+  return {
+    receiptId: summary.receiptId ?? '',
+    hostId: summary.hostId ?? '',
+    createdAt: summary.createdAt ?? new Date().toISOString(),
+    pdfUrl: summary.pdfUrl ?? null,
+    helperId,
+    helperVersion,
+    helperName,
+    surface,
+    priceMinor,
+    currency,
+    verified,
+  };
+}
+
 // ============================================================================
 // Hooks
 // ============================================================================
@@ -47,12 +97,12 @@ export function useReceipts(params: UseReceiptsParams = {}, options: UseReceipts
 
   const queryParams: ListReceiptsParams | null = tenantId
     ? {
-        tenantId,
-        ...params,
-      }
+      tenantId,
+      ...params,
+    }
     : null;
 
-  return useQuery<ListReceiptsResponse, Error>({
+  return useQuery<ReceiptsListResult, Error>({
     queryKey: queryKeys.receipts.list(queryParams ?? {}),
     queryFn: async () => {
       if (!tenantId) {
@@ -64,13 +114,27 @@ export function useReceipts(params: UseReceiptsParams = {}, options: UseReceipts
         throw new Error('Not authenticated');
       }
 
-      return listReceipts(
+      const { data } = await listReceipts(
         {
           tenantId,
           ...params,
         },
-        token,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
       );
+
+      const receipts = (data.receipts ?? []).map(mapSummaryToListItem);
+
+      return {
+        receipts,
+        total: data.total ?? receipts.length,
+        limit: data.limit ?? params.limit ?? receipts.length,
+        offset: data.offset ?? params.offset ?? 0,
+        hasMore: data.hasMore ?? false,
+      };
     },
     enabled: !!tenantId && options.enabled !== false,
     staleTime: 60 * 1000, // 1 minute for receipts list
@@ -85,7 +149,7 @@ export function useReceipt(receiptId: string | undefined, options: UseReceiptsOp
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<ReceiptDetailResponse, Error>({
+  return useQuery<ReceiptResponse, Error>({
     queryKey: queryKeys.receipts.detail(receiptId ?? ''),
     queryFn: async () => {
       if (!receiptId) {
@@ -100,7 +164,16 @@ export function useReceipt(receiptId: string | undefined, options: UseReceiptsOp
         throw new Error('Not authenticated');
       }
 
-      return getReceiptById(receiptId, tenantId, token);
+      const { data } = await getReceipt(
+        receiptId,
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+      return data;
     },
     enabled: !!receiptId && !!tenantId && options.enabled !== false,
     staleTime: 5 * 60 * 1000, // 5 minutes for receipt detail (receipts are immutable)
@@ -125,4 +198,3 @@ export function useInvalidateReceipts() {
     },
   };
 }
-

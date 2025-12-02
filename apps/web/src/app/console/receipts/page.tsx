@@ -28,7 +28,7 @@ import {
   Filter,
   Loader2,
 } from 'lucide-react';
-import type { ReceiptListItem } from '@ac/api-client';
+import type { ReceiptListItem } from '@/features/console/hooks/use-receipts';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -238,8 +238,8 @@ export default function ConsoleReceiptsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-mono">
-              {balanceData
-                ? `${balanceData.currency} ${(balanceData.balanceMinor / 100).toFixed(2)}`
+              {balanceData && balanceData.balanceMinor !== undefined
+                ? `${balanceData.currency ?? 'USD'} ${((balanceData.balanceMinor ?? 0) / 100).toFixed(2)}`
                 : '--'}
             </div>
           </CardContent>
@@ -325,4 +325,3 @@ export default function ConsoleReceiptsPage() {
     </div>
   );
 }
-

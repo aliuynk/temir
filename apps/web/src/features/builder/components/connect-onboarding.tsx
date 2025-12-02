@@ -31,7 +31,7 @@ import {
   useCreateConnectedAccount,
   useOnboardingLink,
 } from '@/features/console/hooks/use-builder';
-import { getBuilderOnboardingStatus, getOnboardingMessage } from '@ac/api-client';
+import { getBuilderOnboardingStatus } from '@ac/api-client';
 import {
   AlertCircle,
   ArrowRight,
@@ -48,6 +48,8 @@ import {
 // ============================================================================
 // Types
 // ============================================================================
+
+type OnboardingStatus = ReturnType<typeof getBuilderOnboardingStatus>;
 
 interface ConnectOnboardingProps {
   onComplete?: () => void;
@@ -75,33 +77,56 @@ const SUPPORTED_COUNTRIES = [
 // ============================================================================
 
 interface StatusBadgeProps {
-  status: ReturnType<typeof getBuilderOnboardingStatus>;
+  status: OnboardingStatus;
 }
 
-function StatusBadge({ status }: StatusBadgeProps) {
-  const config = {
-    not_started: {
-      label: 'Not Started',
-      icon: XCircle,
-      className: 'bg-muted text-muted-foreground',
-    },
-    incomplete: {
-      label: 'Incomplete',
-      icon: AlertCircle,
-      className: 'bg-warning/10 text-warning',
-    },
-    pending_verification: {
-      label: 'Pending',
-      icon: Loader2,
-      className: 'bg-primary/10 text-primary',
-    },
-    complete: {
-      label: 'Complete',
-      icon: CheckCircle2,
-      className: 'bg-success/10 text-success',
-    },
-  }[status];
+const STATUS_CONFIG: Record<
+  OnboardingStatus,
+  {
+    label: string;
+    icon: typeof AlertCircle;
+    className: string;
+  }
+> = {
+  not_started: {
+    label: 'Not Started',
+    icon: XCircle,
+    className: 'bg-muted text-muted-foreground',
+  },
+  incomplete: {
+    label: 'Incomplete',
+    icon: AlertCircle,
+    className: 'bg-warning/10 text-warning',
+  },
+  pending_verification: {
+    label: 'Pending Verification',
+    icon: Loader2,
+    className: 'bg-primary/10 text-primary',
+  },
+  complete: {
+    label: 'Complete',
+    icon: CheckCircle2,
+    className: 'bg-success/10 text-success',
+  },
+  restricted: {
+    label: 'Restricted',
+    icon: AlertCircle,
+    className: 'bg-destructive/10 text-destructive',
+  },
+  none: {
+    label: 'Not Connected',
+    icon: XCircle,
+    className: 'bg-muted text-muted-foreground',
+  },
+  pending: {
+    label: 'Pending',
+    icon: Loader2,
+    className: 'bg-primary/10 text-primary',
+  },
+};
 
+function StatusBadge({ status }: StatusBadgeProps) {
+  const config = STATUS_CONFIG[status];
   const Icon = config.icon;
 
   return (
@@ -111,7 +136,13 @@ function StatusBadge({ status }: StatusBadgeProps) {
         config.className,
       )}
     >
-      <Icon className={cn('h-3.5 w-3.5', status === 'pending_verification' && 'animate-spin')} />
+      <Icon
+        className={cn(
+          'h-3.5 w-3.5',
+          (status === 'pending_verification' || status === 'pending') &&
+            'animate-spin',
+        )}
+      />
       {config.label}
     </div>
   );
@@ -291,7 +322,7 @@ export function ConnectOnboarding({ onComplete }: ConnectOnboardingProps) {
   }
 
   const status = account ? getBuilderOnboardingStatus(account) : 'not_started';
-  const message = account ? getOnboardingMessage(account) : '';
+  const message = getOnboardingMessage(status);
 
   const handleContinueOnboarding = async () => {
     try {
@@ -299,6 +330,9 @@ export function ConnectOnboarding({ onComplete }: ConnectOnboardingProps) {
         refreshUrl: `${window.location.origin}/console/settings/earnings`,
         returnUrl: `${window.location.origin}/console/settings/earnings?onboarding=complete`,
       });
+      if (!result.url) {
+        throw new Error('Onboarding link did not include a redirect URL');
+      }
       window.location.href = result.url;
     } catch (error) {
       console.error('Failed to get onboarding link:', error);
@@ -454,5 +488,22 @@ export function ConnectOnboarding({ onComplete }: ConnectOnboardingProps) {
   );
 }
 
-export default ConnectOnboarding;
+function getOnboardingMessage(status: OnboardingStatus): string {
+  switch (status) {
+    case 'complete':
+      return 'Your payout account is fully set up and ready to receive earnings.';
+    case 'pending_verification':
+    case 'pending':
+      return 'Stripe is verifying your details. You can continue running helpers while this completes.';
+    case 'incomplete':
+      return 'Finish providing your details in Stripe to enable payouts.';
+    case 'restricted':
+      return 'Your payout account is restricted. Please review the required actions in Stripe.';
+    case 'none':
+    case 'not_started':
+    default:
+      return 'Connect a Stripe account to receive payouts from your helpers.';
+  }
+}
 
+export default ConnectOnboarding;

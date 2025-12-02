@@ -6,18 +6,18 @@
  */
 
 import { useAuth } from '@clerk/nextjs';
-import { useQuery, useMutation, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import {
-  listRuns,
-  getRunById,
-  type ListRunsParams,
-  type ListRunsResponse,
-  type RunDetail,
-  type RunStatus,
-} from '@ac/api-client';
 import { queryKeys } from '@/lib/query-client';
 import { useAuthStore } from '@/stores';
+import {
+  getRun,
+  listRuns,
+  type ListRunsParams,
+  type ListRunsResponse,
+  type RunResponse,
+  type RunStatus,
+} from '@ac/api-client';
 
 // ============================================================================
 // Types
@@ -64,9 +64,9 @@ export function useRuns(params: UseRunsParams = {}, options: UseRunsOptions = {}
 
   const queryParams: ListRunsParams | null = tenantId
     ? {
-        tenantId,
-        ...params,
-      }
+      tenantId,
+      ...params,
+    }
     : null;
 
   return useQuery<ListRunsResponse, Error>({
@@ -81,13 +81,19 @@ export function useRuns(params: UseRunsParams = {}, options: UseRunsOptions = {}
         throw new Error('Not authenticated');
       }
 
-      return listRuns(
+      const { data } = await listRuns(
         {
           tenantId,
           ...params,
         },
-        token,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
       );
+
+      return data;
     },
     enabled: !!tenantId && options.enabled !== false,
     refetchInterval: options.refetchInterval,
@@ -112,7 +118,7 @@ export function useRun(runId: string | undefined, options: UseRunsOptions = {}) 
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<RunDetail, Error>({
+  return useQuery<RunResponse, Error>({
     queryKey: queryKeys.runs.detail(runId ?? ''),
     queryFn: async () => {
       if (!runId) {
@@ -127,7 +133,15 @@ export function useRun(runId: string | undefined, options: UseRunsOptions = {}) 
         throw new Error('Not authenticated');
       }
 
-      return getRunById(runId, tenantId, token);
+      const { data } = await getRun(runId, {
+        tenantId,
+      }, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      return data;
     },
     enabled: !!runId && !!tenantId && options.enabled !== false,
     refetchInterval: options.refetchInterval,
@@ -147,7 +161,7 @@ export function useActiveRun(runId: string | undefined) {
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<RunDetail, Error>({
+  return useQuery<RunResponse, Error>({
     queryKey: queryKeys.runs.detail(runId ?? ''),
     queryFn: async () => {
       if (!runId) {
@@ -162,7 +176,15 @@ export function useActiveRun(runId: string | undefined) {
         throw new Error('Not authenticated');
       }
 
-      return getRunById(runId, tenantId, token);
+      const { data } = await getRun(runId, {
+        tenantId,
+      }, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      return data;
     },
     enabled: !!runId && !!tenantId,
     // Refetch every 2 seconds while the run is active
@@ -199,7 +221,14 @@ export function usePrefetchRuns() {
 
     await queryClient.prefetchQuery({
       queryKey: queryKeys.runs.list(queryParams),
-      queryFn: () => listRuns(queryParams, token),
+      queryFn: async () => {
+        const { data } = await listRuns(queryParams, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        return data;
+      },
       staleTime: 30 * 1000,
     });
   };

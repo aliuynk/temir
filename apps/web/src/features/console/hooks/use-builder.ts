@@ -8,23 +8,23 @@
  */
 
 import { useAuth } from '@clerk/nextjs';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
-  getAccountStatus,
-  createConnectedAccount,
-  getOnboardingLink,
-  getDashboardLink,
-  getEarnings,
-  getBuilderDashboardStats,
-  getTransfers,
-  type ConnectedAccountStatus,
-  type BuilderEarnings,
+  getV1BuilderAccountDashboardLink,
+  getV1BuilderAccountStatus,
+  getV1BuilderDashboard,
+  getV1BuilderEarnings,
+  getV1BuilderTransfers,
+  postV1BuilderAccountCreate,
+  postV1BuilderAccountOnboardingLink,
   type BuilderDashboardStats,
+  type BuilderEarnings,
+  type ConnectedAccountStatus,
+  type CreateConnectedAccountDto,
+  type GetOnboardingLinkDto,
+  type GetV1BuilderTransfersParams,
   type TransferListResponse,
-  type CreateConnectedAccountParams,
-  type OnboardingLinkParams,
-  type ListTransfersParams,
 } from '@ac/api-client';
 
 // ============================================================================
@@ -36,7 +36,7 @@ export const builderKeys = {
   account: () => [...builderKeys.all, 'account'] as const,
   earnings: () => [...builderKeys.all, 'earnings'] as const,
   dashboard: () => [...builderKeys.all, 'dashboard'] as const,
-  transfers: (params?: ListTransfersParams) =>
+  transfers: (params?: GetV1BuilderTransfersParams) =>
     [...builderKeys.all, 'transfers', params] as const,
 };
 
@@ -64,7 +64,10 @@ export function useAccountStatus(options: UseBuilderOptions = {}) {
     queryFn: async () => {
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return getAccountStatus(token);
+      const { data } = await getV1BuilderAccountStatus({
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
     },
     enabled: options.enabled !== false,
     staleTime: 30 * 1000, // 30 seconds
@@ -80,10 +83,13 @@ export function useCreateConnectedAccount() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: CreateConnectedAccountParams) => {
+    mutationFn: async (params: CreateConnectedAccountDto) => {
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return createConnectedAccount(params, token);
+      const { data } = await postV1BuilderAccountCreate(params, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: builderKeys.account() });
@@ -99,10 +105,13 @@ export function useOnboardingLink() {
   const { getToken } = useAuth();
 
   return useMutation({
-    mutationFn: async (params: OnboardingLinkParams) => {
+    mutationFn: async (params: GetOnboardingLinkDto) => {
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return getOnboardingLink(params, token);
+      const { data } = await postV1BuilderAccountOnboardingLink(params, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
     },
   });
 }
@@ -117,7 +126,10 @@ export function useDashboardLink() {
     mutationFn: async () => {
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return getDashboardLink(token);
+      const { data } = await getV1BuilderAccountDashboardLink({
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
     },
   });
 }
@@ -137,7 +149,10 @@ export function useEarnings(options: UseBuilderOptions = {}) {
     queryFn: async () => {
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return getEarnings(token);
+      const { data } = await getV1BuilderEarnings({
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
     },
     enabled: options.enabled !== false,
     staleTime: 30 * 1000, // 30 seconds
@@ -156,7 +171,10 @@ export function useBuilderDashboard(options: UseBuilderOptions = {}) {
     queryFn: async () => {
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return getBuilderDashboardStats(token);
+      const { data } = await getV1BuilderDashboard({
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
     },
     enabled: options.enabled !== false,
     staleTime: 60 * 1000, // 1 minute
@@ -172,7 +190,7 @@ export function useBuilderDashboard(options: UseBuilderOptions = {}) {
  * Get transfer history with pagination.
  */
 export function useTransfers(
-  params: ListTransfersParams = {},
+  params: GetV1BuilderTransfersParams = {},
   options: UseBuilderOptions = {},
 ) {
   const { getToken } = useAuth();
@@ -182,7 +200,10 @@ export function useTransfers(
     queryFn: async () => {
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return getTransfers(params, token);
+      const { data } = await getV1BuilderTransfers(params, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      return data;
     },
     enabled: options.enabled !== false,
     staleTime: 60 * 1000, // 1 minute

@@ -18,14 +18,17 @@ import {
   Separator,
   cn,
 } from '@ac/ui';
-import { useUpdateInstallPricing, useResetTrialUsage } from '../hooks/use-installs';
 import {
-  formatPricingMode,
-  getPricingModeVariant,
-  calculateTrialProgress,
+  useUpdateInstallPricing,
+  useResetTrialUsage,
   type Install,
   type InstallPricing,
-} from '@ac/api-client';
+} from '../hooks/use-installs';
+import {
+  calculateTrialProgress,
+  formatPricingMode,
+  getPricingModeVariant,
+} from '../utils/pricing';
 import {
   AlertCircle,
   DollarSign,
@@ -167,12 +170,12 @@ function TrialUsageDisplay({ install, onReset, isResetting }: TrialUsageDisplayP
         )}
 
         {/* Credits Usage */}
-        {pricing?.trial?.creditsLimitMinor && (
+        {pricing?.trial?.creditsLimitMinor && trialUsage.creditsUsedMinor !== undefined && (
           <div className="space-y-1">
             <div className="flex justify-between text-xs">
               <span className="text-muted-foreground">Credits</span>
               <span>
-                ${(trialUsage.creditsUsedMinor / 100).toFixed(2)} / $
+                ${((trialUsage.creditsUsedMinor ?? 0) / 100).toFixed(2)} / $
                 {(pricing.trial.creditsLimitMinor / 100).toFixed(2)}
               </span>
             </div>
@@ -183,7 +186,8 @@ function TrialUsageDisplay({ install, onReset, isResetting }: TrialUsageDisplayP
         {/* Raw counts if no limits set */}
         {!pricing?.trial?.runsLimit && !pricing?.trial?.creditsLimitMinor && (
           <div className="text-sm text-muted-foreground">
-            {trialUsage.runsUsed} runs, ${(trialUsage.creditsUsedMinor / 100).toFixed(2)} spent
+            {trialUsage.runsUsed} runs, $
+            {((trialUsage.creditsUsedMinor ?? 0) / 100).toFixed(2)} spent
           </div>
         )}
       </div>
@@ -451,4 +455,3 @@ export function PricingConfigDialog({
 }
 
 export default PricingConfigDialog;
-

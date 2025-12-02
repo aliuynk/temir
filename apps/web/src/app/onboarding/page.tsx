@@ -1,17 +1,21 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
+import { useAuth } from '@clerk/nextjs';
+import { useRouter, useSearchParams } from 'next/navigation';
+
+import {
+  getOnboardingStatus,
+  type OnboardingStatusResponse,
+} from '@ac/api-client';
 import { OnboardingFlow } from '@/features/onboarding/components/onboarding-flow';
-import { getOnboardingStatus, type OnboardingStatus } from '@ac/api-client';
 
 function OnboardingContent() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [status, setStatus] = useState<OnboardingStatus | null>(null);
+  const [status, setStatus] = useState<OnboardingStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +42,9 @@ function OnboardingContent() {
           return;
         }
 
-        const onboardingStatus = await getOnboardingStatus(token);
+        const { data: onboardingStatus } = await getOnboardingStatus({
+          headers: { Authorization: `Bearer ${token}` },
+        });
         setStatus(onboardingStatus);
 
         // If user has an invite token, don't auto-redirect (let them accept it)
@@ -48,7 +54,10 @@ function OnboardingContent() {
         }
 
         // If user already has tenants and no pending invites, redirect to console
-        if (onboardingStatus.hasAnyTenant && onboardingStatus.pendingInvites.length === 0) {
+        if (
+          onboardingStatus.hasAnyTenant &&
+          onboardingStatus.pendingInvites.length === 0
+        ) {
           router.push('/console');
           return;
         }
@@ -109,4 +118,3 @@ export default function OnboardingPage() {
     </Suspense>
   );
 }
-

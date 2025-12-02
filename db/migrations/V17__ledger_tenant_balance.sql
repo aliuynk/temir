@@ -43,15 +43,11 @@ select
 from app_ledger.ledger_entries
 where account_id like 'balance:tenant:%';
 
--- 4) Partition-aware indexes for hot-path balance queries and rollups
 create index if not exists idx_ledger_entries_account_ts
   on app_ledger.ledger_entries (account_id, ts desc);
 
 create index if not exists idx_ledger_entries_account_currency_ts
   on app_ledger.ledger_entries (account_id, currency, ts desc);
-
-create index if not exists idx_ledger_entries_account_month
-  on app_ledger.ledger_entries (account_id, date_trunc('month', ts));
 
 -- 5) Materialized view to support faster balance reads (refresh via cron/Temporal)
 do $$

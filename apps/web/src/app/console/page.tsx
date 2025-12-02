@@ -221,7 +221,7 @@ export default function ConsoleDashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Runs"
-          value={isLoading ? '-' : data?.totalRuns.toLocaleString() ?? '0'}
+          value={isLoading ? '-' : (data?.totalRuns ?? 0).toLocaleString()}
           change={data?.runsTrend}
           changeLabel="vs yesterday"
           icon={<Play className="h-4 w-4" />}
@@ -229,7 +229,7 @@ export default function ConsoleDashboardPage() {
         />
         <StatCard
           title="Active Helpers"
-          value={isLoading ? '-' : data?.activeHelpers ?? '0'}
+          value={isLoading ? '-' : (data?.activeHelpers ?? 0).toString()}
           icon={<Package className="h-4 w-4" />}
           loading={isLoading}
         />
@@ -303,7 +303,7 @@ export default function ConsoleDashboardPage() {
                         {run.helperName}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {formatRelativeTime(run.createdAt)}
+                        {run.createdAt ? formatRelativeTime(run.createdAt) : '--'}
                       </p>
                     </div>
                     <div className="flex items-center gap-4">
@@ -361,7 +361,7 @@ export default function ConsoleDashboardPage() {
       </div>
 
       {/* Today's Summary */}
-      {data && data.runsToday > 0 && (
+      {data && (data.runsToday ?? 0) > 0 && (
         <Card>
           <CardHeader>
             <CardTitle>Today's Summary</CardTitle>
@@ -369,15 +369,15 @@ export default function ConsoleDashboardPage() {
           <CardContent>
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <div className="text-2xl font-bold">{data.runsToday}</div>
+                <div className="text-2xl font-bold">{data.runsToday ?? 0}</div>
                 <p className="text-sm text-muted-foreground">Runs today</p>
               </div>
               <div>
-                <div className="text-2xl font-bold">{data.successRate}%</div>
+                <div className="text-2xl font-bold">{data.successRate ?? 0}%</div>
                 <p className="text-sm text-muted-foreground">Success rate</p>
               </div>
               <div>
-                <div className="text-2xl font-bold">{data.activeHelpers}</div>
+                <div className="text-2xl font-bold">{data.activeHelpers ?? 0}</div>
                 <p className="text-sm text-muted-foreground">Active helpers</p>
               </div>
             </div>

@@ -1,7 +1,7 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
 import { useEffect, useState } from 'react';
+import { useAuth } from '@clerk/nextjs';
 
 import {
   getTenantDetails,
@@ -10,11 +10,12 @@ import {
   listInvitations,
   removeTenantMember,
   revokeInvitation,
-  updateMemberRole,
-  type Invitation,
-  type TenantDetails,
-  type TenantMember,
+  updateTenantMemberRole,
+  type InviteResponse,
+  type ListInvitationsParams,
+  type TenantDetailsResponse,
   type TenantRole,
+  type UserTenantMembership,
 } from '@ac/api-client';
 import {
   Alert,
@@ -73,9 +74,9 @@ export default function TeamSettingsPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tenantDetails, setTenantDetails] = useState<TenantDetails | null>(null);
-  const [members, setMembers] = useState<TenantMember[]>([]);
-  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [tenantDetails, setTenantDetails] = useState<TenantDetailsResponse | null>(null);
+  const [members, setMembers] = useState<UserTenantMembership[]>([]);
+  const [invitations, setInvitations] = useState<InviteResponse[]>([]);
 
   // Invite dialog state
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -102,15 +103,31 @@ export default function TeamSettingsPage() {
         setLoading(true);
         setError(null);
 
-        const [details, memberList, inviteList] = await Promise.all([
-          getTenantDetails(currentTenant.id, token),
-          canManageMembers() ? getTenantMembers(currentTenant.id, token) : Promise.resolve([]),
-          canManageMembers() ? listInvitations(currentTenant.id, token, 'pending') : Promise.resolve([]),
-        ]);
+        const auth: RequestInit = {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        };
 
-        setTenantDetails(details);
-        setMembers(memberList);
-        setInvitations(inviteList);
+        const detailsRes = await getTenantDetails(currentTenant.id, auth);
+
+        let membersRes: Awaited<ReturnType<typeof getTenantMembers>> | null =
+          null;
+        let invitesRes: Awaited<ReturnType<typeof listInvitations>> | null =
+          null;
+
+        if (canManageMembers()) {
+          membersRes = await getTenantMembers(currentTenant.id, auth);
+          invitesRes = await listInvitations(
+            currentTenant.id,
+            { status: 'pending' } as ListInvitationsParams,
+            auth,
+          );
+        }
+
+        setTenantDetails(detailsRes.data);
+        setMembers(membersRes?.data ?? []);
+        setInvitations(invitesRes?.data ?? []);
       } catch (err) {
         console.error('Failed to load team data:', err);
         setError(err instanceof Error ? err.message : 'Failed to load team data');
@@ -132,10 +149,16 @@ export default function TeamSettingsPage() {
       setInviteLoading(true);
       setInviteError(null);
 
-      const invite = await inviteMember(
+      const auth: RequestInit = {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      };
+
+      const { data: invite } = await inviteMember(
         currentTenant.id,
         { email: inviteEmail.trim(), role: inviteRole },
-        token,
+        auth,
       );
 
       // Add to list (without token for security)
@@ -170,7 +193,13 @@ export default function TeamSettingsPage() {
       const token = await getToken();
       if (!token) return;
 
-      await revokeInvitation(currentTenant.id, inviteId, token);
+      const auth: RequestInit = {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      };
+
+      await revokeInvitation(currentTenant.id, inviteId, auth);
       setInvitations((prev) => prev.filter((i) => i.inviteId !== inviteId));
     } catch (err) {
       console.error('Failed to revoke invitation:', err);
@@ -184,9 +213,20 @@ export default function TeamSettingsPage() {
       const token = await getToken();
       if (!token) return;
 
-      const updated = await updateMemberRole(currentTenant.id, userId, newRole, token);
+      const auth: RequestInit = {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      };
+
+      const { data: updated } = await updateTenantMemberRole(
+        currentTenant.id,
+        userId,
+        { role: newRole },
+        auth,
+      );
       setMembers((prev) =>
-        prev.map((m) => (m.userId === userId ? updated : m)),
+        prev.map((m) => (m.userId === updated.userId ? updated : m)),
       );
     } catch (err) {
       console.error('Failed to update role:', err);
@@ -200,7 +240,13 @@ export default function TeamSettingsPage() {
       const token = await getToken();
       if (!token) return;
 
-      await removeTenantMember(currentTenant.id, userId, token);
+      const auth: RequestInit = {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      };
+
+      await removeTenantMember(currentTenant.id, userId, auth);
       setMembers((prev) => prev.filter((m) => m.userId !== userId));
     } catch (err) {
       console.error('Failed to remove member:', err);
@@ -358,66 +404,95 @@ export default function TeamSettingsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {members.map((member) => (
-                <TableRow key={member.userId}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
-                        <Users className="h-4 w-4" />
-                      </div>
-                      <span className="font-mono text-sm">{member.userId}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <RoleBadge role={member.role} />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {new Date(member.createdAt).toLocaleDateString()}
-                  </TableCell>
-                  {canManage && (
+              {members.map((member) => {
+                const key =
+                  member.userId ??
+                  member.tenantId ??
+                  `${member.createdAt ?? Math.random().toString(36)}`;
+
+                return (
+                  <TableRow key={key}>
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => handleUpdateRole(member.userId, 'viewer')}
-                            disabled={member.role === 'viewer'}
-                          >
-                            <Shield className="mr-2 h-4 w-4" />
-                            Make Viewer
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handleUpdateRole(member.userId, 'member')}
-                            disabled={member.role === 'member'}
-                          >
-                            <Shield className="mr-2 h-4 w-4" />
-                            Make Member
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handleUpdateRole(member.userId, 'admin')}
-                            disabled={member.role === 'admin'}
-                          >
-                            <Shield className="mr-2 h-4 w-4" />
-                            Make Admin
-                          </DropdownMenuItem>
-                          <Separator className="my-1" />
-                          <DropdownMenuItem
-                            onClick={() => handleRemoveMember(member.userId)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            <UserMinus className="mr-2 h-4 w-4" />
-                            Remove from workspace
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
+                          <Users className="h-4 w-4" />
+                        </div>
+                        <span className="font-mono text-sm">
+                          {member.userId ?? 'Unknown user'}
+                        </span>
+                      </div>
                     </TableCell>
-                  )}
-                </TableRow>
-              ))}
+                    <TableCell>
+                      <RoleBadge role={member.role ?? 'member'} />
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {member.createdAt
+                        ? new Date(member.createdAt).toLocaleDateString()
+                        : '--'}
+                    </TableCell>
+                    {canManage && (
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={() =>
+                                member.userId &&
+                                handleUpdateRole(member.userId, 'viewer')
+                              }
+                              disabled={
+                                !member.userId || member.role === 'viewer'
+                              }
+                            >
+                              <Shield className="mr-2 h-4 w-4" />
+                              Make Viewer
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                member.userId &&
+                                handleUpdateRole(member.userId, 'member')
+                              }
+                              disabled={
+                                !member.userId || member.role === 'member'
+                              }
+                            >
+                              <Shield className="mr-2 h-4 w-4" />
+                              Make Member
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                member.userId &&
+                                handleUpdateRole(member.userId, 'admin')
+                              }
+                              disabled={
+                                !member.userId || member.role === 'admin'
+                              }
+                            >
+                              <Shield className="mr-2 h-4 w-4" />
+                              Make Admin
+                            </DropdownMenuItem>
+                            <Separator className="my-1" />
+                            <DropdownMenuItem
+                              onClick={() =>
+                                member.userId &&
+                                handleRemoveMember(member.userId)
+                              }
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <UserMinus className="mr-2 h-4 w-4" />
+                              Remove from workspace
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
@@ -565,4 +640,3 @@ function RoleBadge({ role }: { role: TenantRole }) {
     </Badge>
   );
 }
-

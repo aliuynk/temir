@@ -8,9 +8,8 @@ import {
   acceptInvitation,
   createTenant,
   previewInvitation,
-  type InvitePreview,
-  type OnboardingStatus,
-  type TenantRole,
+  type OnboardingStatusResponse,
+  type TenantRole
 } from '@ac/api-client';
 import {
   Alert,
@@ -43,7 +42,7 @@ import {
 import { useAuthStore } from '@/stores';
 
 interface OnboardingFlowProps {
-  initialStatus: OnboardingStatus | null;
+  initialStatus: OnboardingStatusResponse | null;
   /** Invite token from URL for direct invitation acceptance */
   inviteToken?: string | null;
 }
@@ -67,7 +66,14 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
   });
 
   // State for direct invite acceptance
-  const [invitePreview, setInvitePreview] = useState<InvitePreview | null>(null);
+  const [invitePreview, setInvitePreview] = useState<{
+    valid?: boolean;
+    tenantName?: string;
+    role?: TenantRole;
+    expiresAt?: string;
+    status?: 'pending' | 'accepted' | 'expired' | 'revoked';
+    message?: string;
+  } | null>(null);
   const [previewLoading, setPreviewLoading] = useState(!!inviteToken);
   const [acceptingDirectInvite, setAcceptingDirectInvite] = useState(false);
   const [directInviteError, setDirectInviteError] = useState<string | null>(null);
@@ -91,7 +97,7 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
     async function loadPreview() {
       setPreviewLoading(true);
       try {
-        const preview = await previewInvitation(inviteToken!);
+        const { data: preview } = await previewInvitation({ token: inviteToken! });
         setInvitePreview(preview);
       } catch (err) {
         console.error('Failed to preview invitation:', err);
@@ -120,12 +126,12 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
         return;
       }
 
-      const result = await createTenant(
+      const { data: result } = await createTenant(
         {
           name: tenantName.trim(),
           slug: tenantSlug.trim() || undefined,
         },
-        token,
+        { headers: { Authorization: `Bearer ${token}` } },
       );
 
       // Update auth store
@@ -169,7 +175,10 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
         return;
       }
 
-      const result = await acceptInvitation(token, authToken);
+      const { data: result } = await acceptInvitation(
+        { token },
+        { headers: { Authorization: `Bearer ${authToken}` } },
+      );
 
       // Find the invite to get the tenant name (fallback to API response)
       const invite = pendingInvites.find((i) => i.inviteId === inviteId);
@@ -212,7 +221,10 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
         return;
       }
 
-      const result = await acceptInvitation(inviteToken, authToken);
+      const { data: result } = await acceptInvitation(
+        { token: inviteToken },
+        { headers: { Authorization: `Bearer ${authToken}` } },
+      );
 
       // Update auth store with full info from response
       const tenantInfo = {

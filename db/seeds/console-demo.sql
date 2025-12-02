@@ -50,10 +50,10 @@ values (
       { "name": "notes", "type": "string", "label": "Internal notes", "required": false, "multiline": true }
     ],
     "outputs": [
-      { "name": "draft_bill_id", "type": "string", "label": "Draft bill ID" },
-      { "name": "amount_total", "type": "number", "label": "Total amount" },
+      { "name": "draft-bill-id", "type": "string", "label": "Draft bill ID" },
+      { "name": "amount-total", "type": "number", "label": "Total amount" },
       { "name": "confidence", "type": "number", "label": "Confidence" },
-      { "name": "line_items", "type": "json", "label": "Line items" }
+      { "name": "line-items", "type": "json", "label": "Line items" }
     ],
     "permissions": {
       "network": {
@@ -72,7 +72,7 @@ values (
       },
       "data_classes": ["financial"]
     },
-    "receipt": { "redact": ["inputs.invoice_pdf"] }
+    "receipt": { "redact": ["inputs.invoice-pdf"] }
   }'::jsonb
 )
 on conflict (helper_id, version) do update set manifest = excluded.manifest;
