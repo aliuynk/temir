@@ -1,111 +1,235 @@
 /**
- * OpenTelemetry bootstrap for the API.
- * Uses dynamic imports with non-literal specifiers so the API can run without OTEL deps present.
+ * OpenTelemetry Instrumentation for Agent Commons API
+ *
+ * This module initializes OpenTelemetry SDK with:
+ * - Automatic HTTP instrumentation
+ * - Automatic NestJS instrumentation
+ * - Automatic Postgres instrumentation
+ * - Custom spans for run lifecycle
+ *
+ * IMPORTANT: This file must be imported BEFORE any other imports in main.ts
+ *
+ * Configuration:
+ *   OTEL_ENABLED=true                    - Enable/disable telemetry
+ *   OTEL_SERVICE_NAME=ac-api             - Service name for traces
+ *   OTEL_EXPORTER_OTLP_ENDPOINT          - OTLP collector endpoint
+ *   OTEL_EXPORTER_OTLP_PROTOCOL          - Protocol (http/json or grpc)
+ *   OTEL_LOG_LEVEL=info                  - SDK log level
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
-let sdk: any | undefined;
+import { diag, DiagConsoleLogger, DiagLogLevel, trace, context, propagation } from '@opentelemetry/api';
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { BatchSpanProcessor, SimpleSpanProcessor, ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
 
-async function load(moduleName: string): Promise<any> {
-  // Dynamic import with variable specifier avoids TypeScript module resolution at build time.
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
-  return import(moduleName);
-}
+// Set diagnostic logger based on env
+const logLevel = process.env.OTEL_LOG_LEVEL === 'debug' ? DiagLogLevel.DEBUG : DiagLogLevel.INFO;
+diag.setLogger(new DiagConsoleLogger(), logLevel);
 
-export async function startObservability(): Promise<any | undefined> {
-  if (process.env.OTEL_ENABLED !== 'true') return undefined;
+// Service identification
+const serviceName = process.env.OTEL_SERVICE_NAME || 'ac-api';
+const serviceVersion = process.env.npm_package_version || '0.1.0';
+const environment = process.env.NODE_ENV || 'development';
 
-  try {
-    const [
-      api,
-      autoInstr,
-      metricsExporter,
-      traceExporterMod,
-      resourcesMod,
-      sdkMetricsMod,
-      sdkNodeMod,
-      semconvMod,
-    ] = await Promise.all([
-      load(process.env.OTEL_API_MODULE ?? '@opentelemetry/api'),
-      load(process.env.OTEL_AUTO_MODULE ?? '@opentelemetry/auto-instrumentations-node'),
-      load(process.env.OTEL_METRICS_EXPORTER_MODULE ?? '@opentelemetry/exporter-metrics-otlp-http'),
-      load(process.env.OTEL_TRACES_EXPORTER_MODULE ?? '@opentelemetry/exporter-trace-otlp-http'),
-      load(process.env.OTEL_RESOURCES_MODULE ?? '@opentelemetry/resources'),
-      load(process.env.OTEL_SDK_METRICS_MODULE ?? '@opentelemetry/sdk-metrics'),
-      load(process.env.OTEL_SDK_NODE_MODULE ?? '@opentelemetry/sdk-node'),
-      load(process.env.OTEL_SEMCONV_MODULE ?? '@opentelemetry/semantic-conventions'),
-    ]);
+// Check if telemetry is enabled
+const isEnabled = process.env.OTEL_ENABLED === 'true';
 
-    const { diag, DiagConsoleLogger, DiagLogLevel } = api;
-    const { getNodeAutoInstrumentations } = autoInstr;
-    const { OTLPMetricExporter } = metricsExporter;
-    const { OTLPTraceExporter } = traceExporterMod;
-    const { Resource } = resourcesMod;
-    const { PeriodicExportingMetricReader } = sdkMetricsMod;
-    const { NodeSDK } = sdkNodeMod;
-    const { SemanticResourceAttributes } = semconvMod;
+let sdk: InstanceType<typeof NodeSDK> | null = null;
 
-    const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/$/, '');
-    const traceExporter = endpoint ? new OTLPTraceExporter({ url: `${endpoint}/v1/traces` }) : undefined;
-    const metricExporter = endpoint ? new OTLPMetricExporter({ url: `${endpoint}/v1/metrics` }) : undefined;
+/**
+ * Initialize OpenTelemetry SDK.
+ *
+ * Call this at the very beginning of main.ts, before any imports.
+ * Returns the SDK instance for graceful shutdown.
+ */
+export async function startObservability(): Promise<InstanceType<typeof NodeSDK> | null> {
+  if (!isEnabled) {
+    console.log('[OpenTelemetry] Disabled (OTEL_ENABLED != true)');
+    return null;
+  }
 
-    const SERVICE_NAME = process.env.OTEL_SERVICE_NAME ?? 'ac-api';
-    const SERVICE_NAMESPACE = process.env.OTEL_SERVICE_NAMESPACE ?? 'agent-commons';
-    const SERVICE_VERSION = process.env.OTEL_SERVICE_VERSION ?? process.env.npm_package_version;
+  const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318';
 
-    const resource = new Resource({
-      [SemanticResourceAttributes.SERVICE_NAME]: SERVICE_NAME,
-      [SemanticResourceAttributes.SERVICE_NAMESPACE]: SERVICE_NAMESPACE,
-      [SemanticResourceAttributes.SERVICE_VERSION]: SERVICE_VERSION,
-    });
+  console.log(`[OpenTelemetry] Initializing with service=${serviceName}, endpoint=${endpoint}`);
 
-    const logLevel = (process.env.OTEL_LOG_LEVEL?.toLowerCase() ?? 'warn') as
-      | 'debug'
-      | 'info'
-      | 'warn'
-      | 'error'
-      | 'none';
-    const diagLevelMap: Record<typeof logLevel, number> = {
-      debug: DiagLogLevel.DEBUG,
-      info: DiagLogLevel.INFO,
-      warn: DiagLogLevel.WARN,
-      error: DiagLogLevel.ERROR,
-      none: DiagLogLevel.NONE,
-    };
-    diag.setLogger(new DiagConsoleLogger(), diagLevelMap[logLevel]);
+  // Create trace exporter
+  const traceExporter = new OTLPTraceExporter({
+    url: `${endpoint}/v1/traces`,
+  });
 
-    sdk = new NodeSDK({
-      resource,
-      traceExporter,
-      metricReader: metricExporter
-        ? new PeriodicExportingMetricReader({
-            exporter: metricExporter,
-            exportIntervalMillis: 10000,
-          })
-        : undefined,
-      instrumentations: getNodeAutoInstrumentations({
+  // Use batch processor in production, simple in development
+  const spanProcessor =
+    environment === 'production'
+      ? new BatchSpanProcessor(traceExporter, {
+          maxQueueSize: 2048,
+          maxExportBatchSize: 512,
+          scheduledDelayMillis: 5000,
+        })
+      : new SimpleSpanProcessor(traceExporter);
+
+  // Also log to console in development
+  const consoleProcessor =
+    environment === 'development' ? new SimpleSpanProcessor(new ConsoleSpanExporter()) : undefined;
+
+  // Note: Resource is auto-detected via OTEL_SERVICE_NAME, OTEL_SERVICE_VERSION env vars
+  // or via the serviceName option. This avoids version conflicts between packages.
+  // Set OTEL_SERVICE_VERSION env var for version tracking.
+  sdk = new NodeSDK({
+    serviceName,
+    spanProcessors: consoleProcessor ? [spanProcessor, consoleProcessor] : [spanProcessor],
+    instrumentations: [
+      getNodeAutoInstrumentations({
+        // Customize instrumentations
         '@opentelemetry/instrumentation-http': {
-          ignoreIncomingRequestHook: (req: any) => req.url?.includes('/health') ?? false,
+          ignoreIncomingRequestHook: (req: { url?: string }) => {
+            // Ignore health check and metrics endpoints
+            const url = req.url ?? '';
+            return url === '/health' || url === '/metrics';
+          },
+        },
+        '@opentelemetry/instrumentation-fs': {
+          enabled: false, // Too noisy
+        },
+        '@opentelemetry/instrumentation-dns': {
+          enabled: false, // Too noisy
+        },
+        // Disable OpenAI instrumentation to avoid type errors
+        // when openai package is not installed
+        '@opentelemetry/instrumentation-openai': {
+          enabled: false,
         },
       }),
-    });
+    ],
+  });
 
-    await sdk.start();
-    return sdk;
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn('OTEL disabled: failed to initialize exporters', err);
-    return undefined;
+  sdk.start();
+
+  console.log('[OpenTelemetry] SDK started');
+
+  return sdk;
+}
+
+// Alias for backward compatibility
+export const initOtel = startObservability;
+
+/**
+ * Shutdown OpenTelemetry SDK.
+ * Call this during graceful shutdown.
+ */
+export async function shutdownObservability(): Promise<void> {
+  if (sdk) {
+    await sdk.shutdown();
+    sdk = null;
+    console.log('[OpenTelemetry] SDK shut down');
   }
 }
 
-export async function shutdownObservability(): Promise<void> {
-  if (!sdk) return;
+// Alias for backward compatibility
+export const shutdownOtel = shutdownObservability;
+
+/**
+ * Get the active tracer for custom spans.
+ */
+export function getTracer(name: string = 'ac-api') {
+  return trace.getTracer(name, serviceVersion);
+}
+
+/**
+ * Custom span attributes for Agent Commons.
+ */
+export const AC_ATTRIBUTES = {
+  RUN_ID: 'ac.run_id',
+  TENANT_ID: 'ac.tenant_id',
+  HELPER_ID: 'ac.helper_id',
+  INSTALL_ID: 'ac.install_id',
+  SURFACE: 'ac.surface',
+  HOST_ID: 'ac.host_id',
+  PRICE_MINOR: 'ac.price_minor',
+  CURRENCY: 'ac.currency',
+} as const;
+
+/**
+ * Add Agent Commons context to the current span.
+ */
+export function setRunContext(attrs: {
+  runId?: string;
+  tenantId?: string;
+  helperId?: string;
+  installId?: string;
+  surface?: string;
+  hostId?: string;
+  priceMinor?: number;
+  currency?: string;
+}): void {
+  const span = trace.getActiveSpan();
+  if (!span) return;
+
+  if (attrs.runId) span.setAttribute(AC_ATTRIBUTES.RUN_ID, attrs.runId);
+  if (attrs.tenantId) span.setAttribute(AC_ATTRIBUTES.TENANT_ID, attrs.tenantId);
+  if (attrs.helperId) span.setAttribute(AC_ATTRIBUTES.HELPER_ID, attrs.helperId);
+  if (attrs.installId) span.setAttribute(AC_ATTRIBUTES.INSTALL_ID, attrs.installId);
+  if (attrs.surface) span.setAttribute(AC_ATTRIBUTES.SURFACE, attrs.surface);
+  if (attrs.hostId) span.setAttribute(AC_ATTRIBUTES.HOST_ID, attrs.hostId);
+  if (attrs.priceMinor !== undefined) span.setAttribute(AC_ATTRIBUTES.PRICE_MINOR, attrs.priceMinor);
+  if (attrs.currency) span.setAttribute(AC_ATTRIBUTES.CURRENCY, attrs.currency);
+}
+
+/**
+ * Inject trace context into outbound headers.
+ * Use this when calling external services (host agent, proxies).
+ */
+export function injectTraceContext(headers: Record<string, string>): Record<string, string> {
+  propagation.inject(context.active(), headers);
+  return headers;
+}
+
+/**
+ * Extract trace context from incoming headers.
+ * Use this to continue traces from upstream services.
+ */
+export function extractTraceContext(headers: Record<string, string | string[] | undefined>): void {
+  // Convert headers to format expected by propagation.extract
+  const normalizedHeaders: Record<string, string> = {};
+  for (const [key, value] of Object.entries(headers)) {
+    if (typeof value === 'string') {
+      normalizedHeaders[key.toLowerCase()] = value;
+    } else if (Array.isArray(value) && value.length > 0 && value[0] !== undefined) {
+      normalizedHeaders[key.toLowerCase()] = value[0];
+    }
+  }
+
+  propagation.extract(context.active(), normalizedHeaders);
+}
+
+/**
+ * Create a custom span for a specific operation.
+ *
+ * Usage:
+ *   const result = await withSpan('ledger.recordPosting', async (span) => {
+ *     span.setAttribute('entries_count', entries.length);
+ *     return await ledgerService.recordPosting(entries);
+ *   });
+ */
+export async function withSpan<T>(
+  name: string,
+  fn: (span: ReturnType<ReturnType<typeof getTracer>['startSpan']>) => Promise<T>,
+): Promise<T> {
+  const tracer = getTracer();
+  const span = tracer.startSpan(name);
+
   try {
-    await sdk.shutdown();
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to shutdown OTEL SDK', err);
+    const result = await fn(span);
+    span.setStatus({ code: 1 }); // OK
+    return result;
+  } catch (error) {
+    span.setStatus({
+      code: 2, // ERROR
+      message: error instanceof Error ? error.message : 'Unknown error',
+    });
+    span.recordException(error as Error);
+    throw error;
+  } finally {
+    span.end();
   }
 }

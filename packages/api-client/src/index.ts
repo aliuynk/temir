@@ -4,6 +4,15 @@ export { postV1PaymentsCheckout } from './generated/api';
 export * from './generated/model';
 export * from './utils';
 
+// Builder API
+export * from './builder';
+
+// Slack API
+export * from './slack';
+
+// Hosting Credits API
+export * from './hosting';
+
 // Exports are now handled via generated/api and generated/model
 
 // Backward compatibility aliases

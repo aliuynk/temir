@@ -18,6 +18,7 @@ export interface StripeCustomer {
   tenantId: string;
   email: string | null;
   name: string | null;
+  defaultPaymentMethodId: string | null;
   metadata: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
@@ -449,6 +450,7 @@ export interface PaymentLedgerEntry {
   idempotencyKey: string;
   metadata: Record<string, unknown>;
 }
+
 
 
 

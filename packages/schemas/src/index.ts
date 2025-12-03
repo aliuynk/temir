@@ -212,19 +212,91 @@ export const ManifestDependencySchema = z.object({
   required: z.boolean().default(true),
 });
 
-const HostProfileSchema = z.enum([
-  'container_small',
-  'container_medium',
-  'container_large',
-  'job_medium',
+/**
+ * Host execution profiles define resource allocation for container execution.
+ * Each profile maps to specific CPU, memory, timeout, and cost configurations.
+ */
+export const HostProfileSchema = z.enum([
+  'container_small',   // 0.25 CPU, 256Mi, 60s timeout
+  'container_medium',  // 1.0 CPU, 1Gi, 300s timeout
+  'container_large',   // 4.0 CPU, 8Gi, 600s timeout
+  'job_medium',        // 2.0 CPU, 4Gi, 1800s timeout (long-running)
+  'job_large',         // 4.0 CPU, 16Gi, 3600s timeout (batch processing)
+  'gpu_small',         // 2.0 CPU, 8Gi, 1 GPU, 600s timeout
 ]);
 
-export const HostRequirementSchema = z.object({
-  level: z.enum(['L1', 'L2', 'L3']).default('L1'),
-  regions: z.array(NonEmptyStringSchema).optional(),
-  runtime: z.string().optional(),
-  profile: HostProfileSchema.optional(),
+export type HostProfile = z.infer<typeof HostProfileSchema>;
+
+/**
+ * Execution level determines how the helper runs:
+ * - L1: External webhook (n8n, OpenAI, etc.) - delegated execution
+ * - L2: Native container - platform-managed K8s execution
+ * - L3: Trusted container - attestation-verified execution
+ */
+export const ExecutionLevelSchema = z.enum(['L1', 'L2', 'L3']);
+export type ExecutionLevel = z.infer<typeof ExecutionLevelSchema>;
+
+/**
+ * Container configuration for L2/L3 helpers.
+ * Specifies the container image and runtime settings.
+ */
+export const ContainerConfigSchema = z.object({
+  /** Container image URL (e.g., ghcr.io/org/helper:v1.0.0) */
+  image: z.string().min(1),
+  /** Image pull policy */
+  pull_policy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
+  /** Entry point override (optional) */
+  entrypoint: z.array(z.string()).optional(),
+  /** Command override (optional) */
+  command: z.array(z.string()).optional(),
+  /** Working directory inside container */
+  working_dir: z.string().optional(),
+  /** Environment variables to inject */
+  env: z.record(z.string()).optional(),
+  /** Secret names to inject from Vault */
+  secrets: z.array(NonEmptyStringSchema).optional(),
 });
+
+export type ContainerConfig = z.infer<typeof ContainerConfigSchema>;
+
+/**
+ * Webhook configuration for L1 helpers.
+ * Specifies the external webhook endpoint.
+ */
+export const WebhookConfigSchema = z.object({
+  /** Webhook URL to invoke */
+  url: z.string().url(),
+  /** HMAC secret for request signing */
+  hmac_secret_ref: NonEmptyStringSchema.optional(),
+  /** Request timeout in milliseconds */
+  timeout_ms: z.number().int().min(1000).max(300000).default(30000),
+  /** Custom headers to include */
+  headers: z.record(z.string()).optional(),
+});
+
+export type WebhookConfig = z.infer<typeof WebhookConfigSchema>;
+
+/**
+ * Host requirements for helper execution.
+ */
+export const HostRequirementSchema = z.object({
+  /** Execution level: L1 (webhook), L2 (native), L3 (trusted) */
+  level: ExecutionLevelSchema.default('L1'),
+  /** Preferred regions for execution */
+  regions: z.array(NonEmptyStringSchema).optional(),
+  /** Runtime identifier (for BYOH hosts) */
+  runtime: z.string().optional(),
+  /** Resource profile for L2/L3 execution */
+  profile: HostProfileSchema.optional(),
+  /** Container configuration (required for L2/L3) */
+  container: ContainerConfigSchema.optional(),
+  /** Webhook configuration (required for L1) */
+  webhook: WebhookConfigSchema.optional(),
+  /** Minimum host attestation level for L3 */
+  attestation_level: z.enum(['none', 'tpm', 'sgx']).optional(),
+});
+
+export type HostRequirement = z.infer<typeof HostRequirementSchema>;
 
 /**
  * Onboarding configuration for automatic installation.
@@ -567,4 +639,228 @@ export type ReceiptSummaryDto = z.infer<typeof ReceiptSummarySchema>;
 export type GetRunResponseDto = z.infer<typeof GetRunResponseSchema>;
 export type CatalogHelperDto = z.infer<typeof CatalogHelperSchema>;
 export type HostedAppDto = z.infer<typeof HostedAppSchema>;
+
+// =============================================================================
+// Host Controller & Native Execution Contracts
+// =============================================================================
+
+/**
+ * Resource configuration for each host profile.
+ */
+export const ResourceConfigSchema = z.object({
+  /** CPU request/limit (e.g., '250m', '1000m', '4000m') */
+  cpu: z.string(),
+  /** Memory request/limit (e.g., '256Mi', '1Gi', '8Gi') */
+  memory: z.string(),
+  /** GPU count (optional, for gpu_* profiles) */
+  gpu: z.number().int().min(0).optional(),
+  /** Maximum execution time in seconds */
+  timeoutSeconds: z.number().int().min(10).max(7200),
+  /** Cost per second in minor units (cents) */
+  costPerSecondMinor: z.number().min(0),
+});
+
+export type ResourceConfig = z.infer<typeof ResourceConfigSchema>;
+
+/**
+ * Host job specification for creating K8s jobs.
+ */
+export const HostJobSpecSchema = z.object({
+  /** Run ID (unique identifier) */
+  runId: NonEmptyStringSchema,
+  /** Helper ID */
+  helperId: NonEmptyStringSchema,
+  /** Helper version */
+  helperVersion: z.string(),
+  /** Tenant ID (buyer) */
+  tenantId: NonEmptyStringSchema,
+  /** Builder tenant ID (for hosting credits) */
+  builderTenantId: NonEmptyStringSchema,
+  /** Container image URL */
+  image: z.string().min(1),
+  /** Image pull policy */
+  pullPolicy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
+  /** Resource profile */
+  profile: HostProfileSchema,
+  /** Run Token JWT for Tool Proxy authentication */
+  runToken: z.string(),
+  /** Helper inputs */
+  inputs: z.record(z.unknown()),
+  /** Metadata for the run */
+  metadata: z.record(z.unknown()).optional(),
+  /** Secret names to inject from Vault */
+  secrets: z.array(NonEmptyStringSchema).optional(),
+  /** Maximum execution time in seconds */
+  timeoutSeconds: z.number().int().min(10).max(7200),
+  /** Allowed egress domains */
+  egressDomains: z.array(z.string()).optional(),
+  /** Entry point override */
+  entrypoint: z.array(z.string()).optional(),
+  /** Command override */
+  command: z.array(z.string()).optional(),
+  /** Environment variables */
+  env: z.record(z.string()).optional(),
+});
+
+export type HostJobSpec = z.infer<typeof HostJobSpecSchema>;
+
+/**
+ * Host job status returned by the host controller.
+ */
+export const HostJobStatusSchema = z.discriminatedUnion('phase', [
+  z.object({
+    phase: z.literal('pending'),
+    jobId: NonEmptyStringSchema,
+    runId: NonEmptyStringSchema,
+    startedAt: IsoDateTimeSchema.optional(),
+  }),
+  z.object({
+    phase: z.literal('running'),
+    jobId: NonEmptyStringSchema,
+    runId: NonEmptyStringSchema,
+    startedAt: IsoDateTimeSchema,
+    podName: z.string().optional(),
+  }),
+  z.object({
+    phase: z.literal('succeeded'),
+    jobId: NonEmptyStringSchema,
+    runId: NonEmptyStringSchema,
+    startedAt: IsoDateTimeSchema,
+    completedAt: IsoDateTimeSchema,
+    outputs: z.record(z.unknown()),
+    durationMs: z.number().int().min(0),
+    resourceUsage: z.object({
+      cpuSecondsUsed: z.number().min(0),
+      memoryMbSecondsUsed: z.number().min(0),
+      gpuSecondsUsed: z.number().min(0).optional(),
+    }).optional(),
+    platformCostMinor: z.number().int().min(0),
+  }),
+  z.object({
+    phase: z.literal('failed'),
+    jobId: NonEmptyStringSchema,
+    runId: NonEmptyStringSchema,
+    startedAt: IsoDateTimeSchema.optional(),
+    completedAt: IsoDateTimeSchema,
+    error: z.object({
+      reason: NonEmptyStringSchema,
+      message: z.string(),
+      exitCode: z.number().int().optional(),
+      retryable: z.boolean().default(false),
+    }),
+    durationMs: z.number().int().min(0).optional(),
+    platformCostMinor: z.number().int().min(0).optional(),
+  }),
+]);
+
+export type HostJobStatus = z.infer<typeof HostJobStatusSchema>;
+
+/**
+ * Dispatch target types for routing runs to different execution modes.
+ */
+export const DispatchTargetSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('external_webhook'),
+    url: z.string().url(),
+    hmacSecret: z.string().optional(),
+    timeoutMs: z.number().int().min(1000).default(30000),
+    headers: z.record(z.string()).optional(),
+  }),
+  z.object({
+    type: z.literal('native_container'),
+    image: z.string().min(1),
+    profile: HostProfileSchema,
+    pullPolicy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
+    entrypoint: z.array(z.string()).optional(),
+    command: z.array(z.string()).optional(),
+    env: z.record(z.string()).optional(),
+    secrets: z.array(NonEmptyStringSchema).optional(),
+  }),
+  z.object({
+    type: z.literal('byoh'),
+    hostId: NonEmptyStringSchema,
+    endpoint: z.string().url(),
+    publicKey: z.string().optional(),
+  }),
+]);
+
+export type DispatchTarget = z.infer<typeof DispatchTargetSchema>;
+
+/**
+ * Extended Run Token claims for L2/L3 execution.
+ */
+export const ExtendedRunTokenSchema = RunTokenSchema.extend({
+  /** Execution level for this run */
+  execution_level: ExecutionLevelSchema,
+  /** Builder tenant ID (for hosting credits) */
+  builder_tenant_id: NonEmptyStringSchema,
+  /** Container image (for L2/L3) */
+  container_image: z.string().optional(),
+  /** Resource profile (for L2/L3) */
+  resource_profile: HostProfileSchema.optional(),
+  /** Estimated platform cost in minor units */
+  estimated_cost_minor: MinorCurrencySchema.optional(),
+  /** Host ID (for BYOH) */
+  assigned_host_id: NonEmptyStringSchema.optional(),
+});
+
+export type ExtendedRunTokenClaims = z.infer<typeof ExtendedRunTokenSchema>;
+
+/**
+ * Hosting credits balance response.
+ */
+export const HostingBalanceSchema = z.object({
+  tenantId: NonEmptyStringSchema,
+  balanceMinor: z.number().int(),
+  currency: CurrencyCodeSchema.default('USD'),
+  reservedMinor: z.number().int().default(0),
+  availableMinor: z.number().int(),
+  updatedAt: IsoDateTimeSchema,
+});
+
+export type HostingBalance = z.infer<typeof HostingBalanceSchema>;
+
+/**
+ * Resource profile configurations (exported as constant).
+ */
+export const RESOURCE_PROFILES: Record<HostProfile, ResourceConfig> = {
+  container_small: {
+    cpu: '250m',
+    memory: '256Mi',
+    timeoutSeconds: 60,
+    costPerSecondMinor: 0.001, // $0.001/sec = $0.06/min
+  },
+  container_medium: {
+    cpu: '1000m',
+    memory: '1Gi',
+    timeoutSeconds: 300,
+    costPerSecondMinor: 0.005, // $0.005/sec = $0.30/min
+  },
+  container_large: {
+    cpu: '4000m',
+    memory: '8Gi',
+    timeoutSeconds: 600,
+    costPerSecondMinor: 0.02, // $0.02/sec = $1.20/min
+  },
+  job_medium: {
+    cpu: '2000m',
+    memory: '4Gi',
+    timeoutSeconds: 1800,
+    costPerSecondMinor: 0.01, // $0.01/sec = $0.60/min
+  },
+  job_large: {
+    cpu: '4000m',
+    memory: '16Gi',
+    timeoutSeconds: 3600,
+    costPerSecondMinor: 0.03, // $0.03/sec = $1.80/min
+  },
+  gpu_small: {
+    cpu: '2000m',
+    memory: '8Gi',
+    gpu: 1,
+    timeoutSeconds: 600,
+    costPerSecondMinor: 0.1, // $0.10/sec = $6.00/min
+  },
+};
+
 export * from './form-utils';

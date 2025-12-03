@@ -14,6 +14,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores';
 
 // ============================================================================
+// Shared Types (needed by query keys)
+// ============================================================================
+
+export type UsageGroupBy = 'day' | 'week' | 'month' | 'helper' | 'surface';
+
+export interface UseUsageBreakdownParams {
+  startDate?: string;
+  endDate?: string;
+  groupBy?: UsageGroupBy;
+}
+
+// ============================================================================
 // Query Keys
 // ============================================================================
 
@@ -23,7 +35,7 @@ export const billingV2Keys = {
   upcomingInvoice: (tenantId: string) => [...billingV2Keys.all, 'upcoming-invoice', tenantId] as const,
   paymentMethods: (tenantId: string) => [...billingV2Keys.all, 'payment-methods', tenantId] as const,
   spendAlerts: (tenantId: string) => [...billingV2Keys.all, 'spend-alerts', tenantId] as const,
-  usageBreakdown: (tenantId: string, params?: Record<string, unknown>) =>
+  usageBreakdown: (tenantId: string, params?: UseUsageBreakdownParams) =>
     [...billingV2Keys.all, 'usage-breakdown', tenantId, params] as const,
 };
 
@@ -112,7 +124,7 @@ export interface PortalSessionResponse {
 
 export type SpendAlertStatus = 'ok' | 'warning' | 'exceeded';
 
-export interface SpendAlertsConfig {
+export interface SpendAlertsConfigType {
   tenantId: string;
   enabled: boolean;
   monthlyLimitMinor: number | null;
@@ -162,8 +174,6 @@ export interface UsageBreakdownResponse {
     runsChangePercent: number;
   };
 }
-
-export type UsageGroupBy = 'helper' | 'surface' | 'day' | 'week' | 'month';
 
 export interface UseBillingOptions {
   enabled?: boolean;
@@ -377,7 +387,7 @@ export function useSpendAlerts(options: UseBillingOptions = {}) {
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
 
-  return useQuery<SpendAlertsConfig, Error>({
+  return useQuery<SpendAlertsConfigType, Error>({
     queryKey: billingV2Keys.spendAlerts(tenantId ?? ''),
     queryFn: async () => {
       if (!tenantId) {
@@ -446,7 +456,7 @@ export function useUpdateSpendAlerts() {
         throw new Error('Failed to update spend alerts');
       }
 
-      return response.json() as Promise<SpendAlertsConfig>;
+      return response.json() as Promise<SpendAlertsConfigType>;
     },
     onSuccess: (data) => {
       const tenantId = currentTenant?.id;
@@ -460,12 +470,6 @@ export function useUpdateSpendAlerts() {
 // ============================================================================
 // Usage Breakdown Hook
 // ============================================================================
-
-export interface UseUsageBreakdownParams {
-  startDate?: string;
-  endDate?: string;
-  groupBy?: UsageGroupBy;
-}
 
 /**
  * Fetch detailed usage breakdown.

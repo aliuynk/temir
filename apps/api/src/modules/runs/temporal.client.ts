@@ -57,11 +57,18 @@ export class TemporalClient implements OnModuleDestroy {
       workflowId,
       workflowIdReusePolicy:
         WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
+      // Workflow-level timeouts prevent stuck/orphaned workflows.
+      // workflowRunTimeout: Max time for a single run attempt (includes all activities).
+      // workflowExecutionTimeout: Max time for entire workflow including continue-as-new.
+      workflowRunTimeout: '10m',
+      workflowExecutionTimeout: '30m',
       memo: {
         helperId: parsed.helperId,
         installId: parsed.installId,
         source: parsed.source,
       },
+      // Search attributes are set inside the workflow via upsertSearchAttributes.
+      // This ensures they're available even if the first activity fails.
     });
   }
 }

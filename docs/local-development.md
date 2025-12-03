@@ -244,6 +244,112 @@ psql postgres://postgres:postgres@localhost:5432/postgres \
 
 ---
 
+## Testing the Slack → Helper Vertical Slice
+
+Once Slack credentials and the `slack-summarizer` demo installation are configured (see
+`db/seeds/console-demo.sql` and `docs/slack-integration.md`), you can exercise the
+Slack surface end-to-end.
+
+### 1. Verify Slack installation
+
+- Confirm a row exists in `app_control.slack_installations` for your workspace.
+- Confirm a `slack_helper_installs` row linking `slack-summarizer` to that installation.
+
+```bash
+psql postgres://postgres:postgres@localhost:5432/postgres \
+  -c "select * from app_control.slack_installations limit 3"
+
+psql postgres://postgres:postgres@localhost:5432/postgres \
+  -c "select * from app_control.slack_helper_installs limit 3"
+```
+
+### 2. Trigger a run from Slack
+
+- In your Slack workspace, in any channel where the app is installed:
+  - Type the configured slash command (e.g. `/summarize`) with the required arguments,
+    or mention the bot in a thread depending on how the helper is configured.
+
+Expected behavior:
+
+- The bot responds with a “processing” message and then a final message containing:
+  - Summary text.
+  - A **View Receipt** link that points back to the web Console.
+
+### 3. Validate receipts and ledger
+
+- Follow the **View Receipt** link and confirm:
+  - Surface is `slack`.
+  - Steps include a Slack-specific step and any external calls.
+  - Costs match the configured pricing for `slack-summarizer`.
+
+- In Postgres, verify the run and ledger entries:
+
+```bash
+psql postgres://postgres:postgres@localhost:5432/postgres \
+  -c "select * from app_control.runs where surface = 'slack' order by created_at desc limit 3"
+
+psql postgres://postgres:postgres@localhost:5432/postgres \
+  -c "select * from app_ledger.ledger_entries order by ts desc limit 5"
+```
+
+The sum of debits and credits for a given `run_id` should be zero (double-entry invariant).
+
+---
+
+## Testing the API → Helper Vertical Slice
+
+The API surface allows you to run helpers programmatically while still producing the same
+receipts and ledger entries.
+
+### 1. Start a run via API
+
+With the API running on `http://localhost:4000` and the demo tenant seeded, you can start
+an API run (for example, using `invoice-helper`) with:
+
+```bash
+curl -X POST "http://localhost:4000/v1/runs" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <YOUR_DEV_JWT>" \
+  -d '{
+    "tenantId": "demo-tenant",
+    "helperId": "invoice-helper",
+    "surface": "api",
+    "inputs": {
+      "invoice-pdf": {"presigned_url": "https://example.com/demo.pdf", "sha256": "demo"},
+      "vendor-name": "ACME",
+      "currency": "USD"
+    }
+  }'
+```
+
+This should return a `runId` and initial status.
+
+### 2. Poll run status and fetch receipt
+
+```bash
+curl "http://localhost:4000/v1/runs/<RUN_ID>?tenantId=demo-tenant" \
+  -H "Authorization: Bearer <YOUR_DEV_JWT>"
+
+curl "http://localhost:4000/v1/receipts?runId=<RUN_ID>&tenantId=demo-tenant" \
+  -H "Authorization: Bearer <YOUR_DEV_JWT>"
+```
+
+Confirm:
+
+- Surface is `api`.
+- Inputs and outputs align with the manifest.
+- Costs and royalties are populated.
+
+### 3. Backend checks
+
+Use the same `runs`, `receipts`, and `ledger_entries` queries as above to confirm:
+
+- The run exists with `surface = 'api'`.
+- A receipt row exists for the `run_id`.
+- Ledger entries balance to zero for that `run_id`.
+
+---
+
 ## Full Docker Mode (Optional)
 
 Once the local/hybrid path is stable, you may want to run everything (including API) in Docker,
@@ -316,6 +422,7 @@ This starts Storybook on `http://localhost:6006`.
 ### What is Storybook?
 
 Storybook allows you to:
+
 - **Develop UI components in isolation** without running the full Next.js app
 - **Document component props and variants** with auto-generated docs
 - **Visually test components** across different states and configurations
@@ -386,15 +493,13 @@ and exercise the full Console → n8n → receipts/ledger vertical slice in a wa
 We have a comprehensive testing suite. See `docs/testing.md` for full details.
 
 **Quick Commands:**
+
 ```bash
 # Run all tests
 pnpm test
 
 # Run Web Unit Tests
 pnpm --filter @ac/web test
-
-# Run Web E2E Tests
-pnpm --filter @ac/web test:e2e
 
 # Run API Tests
 pnpm --filter @ac/api test

@@ -142,11 +142,17 @@ export class StripeProvider implements OnModuleInit {
   }
 
   private mapCustomer(customer: Stripe.Customer, tenantId: string): StripeCustomer {
+    // Extract default payment method from invoice_settings (Stripe v20+ API)
+    const defaultPm = customer.invoice_settings?.default_payment_method;
+    const defaultPaymentMethodId =
+      typeof defaultPm === 'string' ? defaultPm : defaultPm?.id ?? null;
+
     return {
       customerId: customer.id,
       tenantId,
       email: customer.email ?? null,
       name: customer.name ?? null,
+      defaultPaymentMethodId,
       metadata: customer.metadata as Record<string, unknown>,
       createdAt: new Date(customer.created * 1000),
       updatedAt: new Date(),
@@ -780,36 +786,45 @@ export class StripeProvider implements OnModuleInit {
     });
 
     return {
-      invoices: invoices.data.map((inv) => ({
-        invoiceId: inv.id,
-        invoiceNumber: inv.number,
-        customerId: typeof inv.customer === 'string' ? inv.customer : inv.customer?.id ?? '',
-        subscriptionId: typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id ?? null,
-        status: inv.status as 'draft' | 'open' | 'paid' | 'uncollectible' | 'void',
-        amountDueMinor: inv.amount_due,
-        amountPaidMinor: inv.amount_paid,
-        subtotalMinor: inv.subtotal,
-        taxMinor: inv.tax ?? 0,
-        totalMinor: inv.total,
-        currency: inv.currency.toUpperCase(),
-        hostedInvoiceUrl: inv.hosted_invoice_url,
-        invoicePdfUrl: inv.invoice_pdf,
-        periodStart: new Date((inv.period_start ?? inv.created) * 1000),
-        periodEnd: new Date((inv.period_end ?? inv.created) * 1000),
-        dueDate: inv.due_date ? new Date(inv.due_date * 1000) : null,
-        paidAt: inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : null,
-        lineItems: (inv.lines?.data ?? []).map((line) => ({
-          id: line.id,
-          description: line.description,
-          amountMinor: line.amount,
-          currency: line.currency.toUpperCase(),
-          quantity: line.quantity ?? 1,
-          periodStart: new Date((line.period?.start ?? inv.created) * 1000),
-          periodEnd: new Date((line.period?.end ?? inv.created) * 1000),
-        })),
-        metadata: inv.metadata as Record<string, unknown>,
-        createdAt: new Date(inv.created * 1000),
-      })),
+      invoices: invoices.data.map((inv) => {
+        // Handle subscription field - can be string, object, or null in Stripe v20
+        const sub = (inv as { subscription?: string | { id: string } | null }).subscription;
+        const subscriptionId = typeof sub === 'string' ? sub : sub?.id ?? null;
+
+        // Handle tax field - may not exist on all invoice types
+        const taxMinor = (inv as { tax?: number | null }).tax ?? 0;
+
+        return {
+          invoiceId: inv.id,
+          invoiceNumber: inv.number,
+          customerId: typeof inv.customer === 'string' ? inv.customer : inv.customer?.id ?? '',
+          subscriptionId,
+          status: inv.status as 'draft' | 'open' | 'paid' | 'uncollectible' | 'void',
+          amountDueMinor: inv.amount_due,
+          amountPaidMinor: inv.amount_paid,
+          subtotalMinor: inv.subtotal,
+          taxMinor,
+          totalMinor: inv.total,
+          currency: inv.currency.toUpperCase(),
+          hostedInvoiceUrl: inv.hosted_invoice_url ?? null,
+          invoicePdfUrl: inv.invoice_pdf ?? null,
+          periodStart: new Date((inv.period_start ?? inv.created) * 1000),
+          periodEnd: new Date((inv.period_end ?? inv.created) * 1000),
+          dueDate: inv.due_date ? new Date(inv.due_date * 1000) : null,
+          paidAt: inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : null,
+          lineItems: (inv.lines?.data ?? []).map((line: Stripe.InvoiceLineItem) => ({
+            id: line.id,
+            description: line.description,
+            amountMinor: line.amount,
+            currency: line.currency.toUpperCase(),
+            quantity: line.quantity ?? 1,
+            periodStart: new Date((line.period?.start ?? inv.created) * 1000),
+            periodEnd: new Date((line.period?.end ?? inv.created) * 1000),
+          })),
+          metadata: inv.metadata as Record<string, unknown>,
+          createdAt: new Date(inv.created * 1000),
+        };
+      }),
       hasMore: invoices.has_more,
     };
   }
@@ -833,19 +848,23 @@ export class StripeProvider implements OnModuleInit {
     }>;
   } | null> {
     try {
-      const inv = await this.stripe.invoices.retrieveUpcoming({
+      // Stripe v20+: Use createPreview instead of retrieveUpcoming
+      const inv = await this.stripe.invoices.createPreview({
         customer: customerId,
       });
+
+      // Handle tax field which may not exist on preview invoices
+      const taxMinor = (inv as { tax?: number | null }).tax ?? 0;
 
       return {
         amountDueMinor: inv.amount_due,
         subtotalMinor: inv.subtotal,
-        taxMinor: inv.tax ?? 0,
+        taxMinor,
         totalMinor: inv.total,
         currency: inv.currency.toUpperCase(),
         periodStart: new Date((inv.period_start ?? Date.now() / 1000) * 1000),
         periodEnd: new Date((inv.period_end ?? Date.now() / 1000) * 1000),
-        lineItems: (inv.lines?.data ?? []).map((line) => ({
+        lineItems: (inv.lines?.data ?? []).map((line: Stripe.InvoiceLineItem) => ({
           id: line.id,
           description: line.description,
           amountMinor: line.amount,
@@ -856,7 +875,9 @@ export class StripeProvider implements OnModuleInit {
         })),
       };
     } catch (error) {
-      if ((error as Stripe.errors.StripeError).code === 'invoice_upcoming_none') {
+      // Handle case where no upcoming invoice exists
+      const stripeError = error as Stripe.errors.StripeError;
+      if (stripeError.code === 'invoice_upcoming_none' || stripeError.code === 'resource_missing') {
         return null;
       }
       throw error;
@@ -908,7 +929,7 @@ export class StripeProvider implements OnModuleInit {
     return {
       sessionId: session.id,
       url: session.url,
-      returnUrl: session.return_url,
+      returnUrl: session.return_url ?? params.returnUrl,
       // Portal sessions don't have explicit expiry - use 1 hour from now
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       createdAt: new Date(session.created * 1000),
@@ -996,8 +1017,8 @@ export class StripeProvider implements OnModuleInit {
 
       return {
         customerId: customer.id,
-        email: customer.email,
-        name: customer.name,
+        email: customer.email ?? null,
+        name: customer.name ?? null,
         defaultPaymentMethodId,
       };
     } catch (error) {

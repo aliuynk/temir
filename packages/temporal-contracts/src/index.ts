@@ -1,5 +1,57 @@
 import { z } from 'zod';
 
+/**
+ * Execution level determines how the helper runs.
+ */
+export const executionLevelSchema = z.enum(['L1', 'L2', 'L3']);
+export type ExecutionLevel = z.infer<typeof executionLevelSchema>;
+
+/**
+ * Host profile for resource allocation.
+ */
+export const hostProfileSchema = z.enum([
+  'container_small',
+  'container_medium',
+  'container_large',
+  'job_medium',
+  'job_large',
+  'gpu_small',
+]);
+export type HostProfile = z.infer<typeof hostProfileSchema>;
+
+/**
+ * Dispatch target for routing runs to different execution modes.
+ */
+export const dispatchTargetSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('external_webhook'),
+    url: z.string().url(),
+    hmacSecret: z.string().optional(),
+    timeoutMs: z.number().int().min(1000).default(30000),
+    headers: z.record(z.string()).optional(),
+  }),
+  z.object({
+    type: z.literal('native_container'),
+    image: z.string().min(1),
+    profile: hostProfileSchema,
+    pullPolicy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
+    entrypoint: z.array(z.string()).optional(),
+    command: z.array(z.string()).optional(),
+    env: z.record(z.string()).optional(),
+    secrets: z.array(z.string()).optional(),
+  }),
+  z.object({
+    type: z.literal('byoh'),
+    hostId: z.string().min(1),
+    endpoint: z.string().url(),
+    publicKey: z.string().optional(),
+  }),
+]);
+export type DispatchTarget = z.infer<typeof dispatchTargetSchema>;
+
+/**
+ * Workflow input for run orchestration.
+ */
 export const runWorkflowInputSchema = z.object({
   runId: z.string().min(1),
   installId: z.string().min(1),
@@ -13,6 +65,16 @@ export const runWorkflowInputSchema = z.object({
   inputs: z.record(z.any()),
   metadata: z.record(z.any()).optional(),
   runToken: z.string().min(10),
+  
+  // New fields for multi-level execution
+  /** Execution level (L1, L2, L3) */
+  executionLevel: executionLevelSchema.default('L1'),
+  /** Builder tenant ID (for hosting credits) */
+  builderTenantId: z.string().min(1).optional(),
+  /** Dispatch target (resolved by control plane) */
+  dispatchTarget: dispatchTargetSchema.optional(),
+  /** Estimated platform cost in minor units */
+  estimatedCostMinor: z.number().int().min(0).optional(),
 });
 
 export type RunWorkflowInput = z.infer<typeof runWorkflowInputSchema>;
@@ -33,10 +95,23 @@ export const runWorkflowDispatchResultSchema = z.union([
     receiptId: z.string().optional(),
     receiptUrl: z.string().url().optional(),
     hostId: z.string().optional(),
+    // New fields for L2/L3 execution
+    /** Actual execution duration in milliseconds */
+    durationMs: z.number().int().min(0).optional(),
+    /** Actual platform cost in minor units */
+    platformCostMinor: z.number().int().min(0).optional(),
+    /** Resource usage metrics */
+    resourceUsage: z.object({
+      cpuSecondsUsed: z.number().min(0),
+      memoryMbSecondsUsed: z.number().min(0),
+      gpuSecondsUsed: z.number().min(0).optional(),
+    }).optional(),
   }),
   z.object({
     status: z.literal('failed'),
     error: runWorkflowErrorSchema,
+    /** Actual platform cost incurred before failure */
+    platformCostMinor: z.number().int().min(0).optional(),
   }),
 ]);
 

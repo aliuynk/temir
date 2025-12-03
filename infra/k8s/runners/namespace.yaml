@@ -1,0 +1,13 @@
+# Runner Namespace
+# All helper execution jobs run in this isolated namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ac-runners
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/component: runners
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+

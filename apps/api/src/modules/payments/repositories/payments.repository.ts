@@ -102,6 +102,8 @@ export class PaymentsRepository {
       tenantId: params.tenantId,
       email: params.email ?? null,
       name: params.name ?? null,
+      // defaultPaymentMethodId is not stored in DB - it's retrieved from Stripe dynamically
+      defaultPaymentMethodId: null,
       metadata: {},
       createdAt: now,
       updatedAt: now,
@@ -132,6 +134,8 @@ export class PaymentsRepository {
       tenantId: row.tenant_id,
       email: row.email,
       name: row.name,
+      // defaultPaymentMethodId is not stored in DB - use Stripe API to get current value
+      defaultPaymentMethodId: null,
       metadata: row.metadata ?? {},
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),

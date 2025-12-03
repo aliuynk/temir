@@ -29,10 +29,13 @@ The platform uses a **single payer model**: the tenant (project/customer) that i
 
 - **Hosting credits (platform-hosted helper infra)**  
   - Canonical ledger account: `hosting:tenant:<builder_tenant_id>` (liability; credits add prepaid hosting capacity, debits consume infra).  
-  - Inflows: builder purchases “Hosting Credits” (Stripe product) → credit `hosting:tenant:<builder_tenant_id>`.  
-  - Outflows: each platform-hosted run debits this account by `platform_cost_minor` and credits `platform_cost_recovery`.  
-  - Enforcement: future flag `HOSTING_BALANCE_ENFORCEMENT_ENABLED` will prevent platform-hosted runs when hosting credits are insufficient; today we record debits and expose `platform_cost_minor` on runs.  
-  - Visibility: surfaced to builders as “Hosting credits” (separate from buyer credits and builder earnings).
+  - Inflows: builder purchases "Hosting Credits" (Stripe product) → credit `hosting:tenant:<builder_tenant_id>`.  
+  - Outflows: each platform-hosted run (L2/L3) debits this account by `platform_cost_minor` and credits `platform_cost_recovery`.  
+  - Enforcement: `HOSTING_BALANCE_ENFORCEMENT_ENABLED=true` prevents platform-hosted runs when hosting credits are insufficient.
+  - Minimum balance: `HOSTING_MIN_BALANCE_MINOR` (default $1.00) required to start L2/L3 runs.
+  - Cost computation: Based on resource profile (container_small/medium/large) and actual execution duration.
+  - Visibility: surfaced to builders as "Hosting credits" (separate from buyer credits and builder earnings).
+  - Implementation: `HostingCreditsService` in `apps/api/src/modules/ledger/hosting-credits.service.ts`.
 
 - **Builders as revenue recipients**  
   - Builders have **payout accounts** (e.g. `publisher:<builder_id>`, `coauthor:<id>`).  
@@ -369,9 +372,15 @@ Key properties of this design:
 - `PricingConfigDialog` for configuring free/trial/paid modes
 - Trial usage tracking and reset functionality
 - Credits top-up flow with bonus credits
+- **Hosting credits system** (`HostingCreditsService`) with balance tracking and enforcement
+- **Platform cost computation** based on resource profiles and execution duration
+- **Database schema** for execution metadata, host registry, and job tracking (`V20__native_execution.sql`)
+- **Host Controller Service** for K8s job orchestration
+- **Dispatch Router** for multi-level execution routing (L1/L2/L3)
 
 **Next recommended steps:**
-- Start computing and storing `platform_cost_minor` per run for cost analytics and future hosting-credit billing
+- Connect Host Controller to actual Kubernetes cluster (currently dry-run mode)
+- Add Stripe product for hosting credits top-up
 - Extend receipts with explicit pricing details (list vs charged price, pricing mode)
 - Multi-currency support
 

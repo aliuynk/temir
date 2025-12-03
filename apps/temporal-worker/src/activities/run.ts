@@ -14,7 +14,9 @@ const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
 const USING_DEFAULT_INTERNAL_TOKEN = !process.env.INTERNAL_API_TOKEN;
 const HOST_AGENT_URL = process.env.HOST_AGENT_URL ?? 'http://localhost:4200';
 const HOST_AGENT_TIMEOUT_MS = Number(process.env.HOST_AGENT_TIMEOUT_MS ?? '45000');
-const HEARTBEAT_INTERVAL_MS = 10_000; // 10 seconds
+// Heartbeat interval must allow multiple heartbeats before the 60s heartbeatTimeout.
+// With 15s interval, we get 4 heartbeats before timeout, providing good cancellation detection.
+const HEARTBEAT_INTERVAL_MS = 15_000; // 15 seconds
 
 if (USING_DEFAULT_INTERNAL_TOKEN) {
   // eslint-disable-next-line no-console
@@ -214,15 +216,23 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
     // Check for cancellation before starting
     Context.current().heartbeat({ runId: input.runId, stage: 'starting' });
 
+    // Build headers with trace context for distributed tracing.
+    // The traceparent header enables correlation across API → Temporal → Host Agent.
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'x-ac-run-id': input.runId,
+      'x-ac-install-id': input.installId,
+      'x-ac-helper-id': input.helperId,
+      'x-ac-run-token': input.runToken,
+    };
+
+    // TODO: Inject OpenTelemetry trace context when OTEL is enabled in worker
+    // import { propagation, context } from '@opentelemetry/api';
+    // propagation.inject(context.active(), headers);
+
     const response = await fetch(url, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-ac-run-id': input.runId,
-        'x-ac-install-id': input.installId,
-        'x-ac-helper-id': input.helperId,
-        'x-ac-run-token': input.runToken,
-      },
+      headers,
       body: JSON.stringify({
         runId: input.runId,
         installId: input.installId,

@@ -1,7 +1,8 @@
 export function extractTenantId(hostname: string, rootDomain?: string): string | null {
     if (!hostname) return null;
 
-    const cleanHost = hostname.split(':')[0];
+    // Remove port if present - split always returns at least one element
+    const cleanHost = hostname.split(':')[0] ?? hostname;
     const parts = cleanHost.split('.');
 
     if (rootDomain) {
@@ -9,15 +10,15 @@ export function extractTenantId(hostname: string, rootDomain?: string): string |
             return cleanHost.replace(`.${rootDomain}`, '');
         }
     } else {
-        // Fallback heuristic
+        // Fallback heuristic for development environments
         if (cleanHost.includes('localhost')) {
             // localhost -> null
             // foo.localhost -> foo
-            if (parts.length > 1) return parts[0];
+            if (parts.length > 1) return parts[0] ?? null;
         } else {
             // something.com -> null
             // foo.something.com -> foo
-            if (parts.length > 2) return parts[0];
+            if (parts.length > 2) return parts[0] ?? null;
         }
     }
     return null;

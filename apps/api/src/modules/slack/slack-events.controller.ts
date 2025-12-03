@@ -122,26 +122,39 @@ export class SlackEventsController {
    */
   private async processEvent(eventWrapper: SlackEventWrapper): Promise<void> {
     const event = eventWrapper.event;
+    const teamId = eventWrapper.team_id;
 
     switch (event.type) {
       case 'app_mention':
-        // Handle @mentions - could trigger a helper run
+        // Handle @mentions - trigger default helper
         this.logger.debug(`App mentioned by ${event.user} in ${event.channel}`);
-        // TODO: Implement app mention handling - trigger default helper
+        await this.slackService.handleAppMention(
+          teamId,
+          event.channel,
+          event.user,
+          event.text,
+          event.thread_ts,
+        );
         break;
 
       case 'message':
-        // Handle direct messages
+        // Handle direct messages - trigger default helper
         if (!event.subtype && event.channel.startsWith('D')) {
           this.logger.debug(`DM from ${event.user}: ${event.text}`);
-          // TODO: Implement DM handling - trigger default helper
+          await this.slackService.handleDirectMessage(
+            teamId,
+            event.channel,
+            event.user,
+            event.text,
+            event.thread_ts,
+          );
         }
         break;
 
       case 'app_home_opened':
-        // Handle app home tab opened
+        // Publish app home view with helper list
         this.logger.debug(`App home opened by ${event.user}`);
-        // TODO: Publish app home view with helper list
+        await this.slackService.publishAppHome(teamId, event.user);
         break;
 
       default:

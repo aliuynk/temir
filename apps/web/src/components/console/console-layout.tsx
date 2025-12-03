@@ -1,64 +1,65 @@
 'use client';
 
 import {
-  Breadcrumb,
-  BreadcrumbItem as BreadcrumbItemComponent,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-  Button,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Separator,
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarTrigger,
-  Skeleton,
-  UserAvatar,
+    Breadcrumb,
+    BreadcrumbItem as BreadcrumbItemComponent,
+    BreadcrumbLink,
+    BreadcrumbList,
+    BreadcrumbPage,
+    BreadcrumbSeparator,
+    Button,
+    CommandDialog,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+    CommandSeparator,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+    Separator,
+    Sidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarGroup,
+    SidebarGroupContent,
+    SidebarGroupLabel,
+    SidebarHeader,
+    SidebarInset,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarProvider,
+    SidebarRail,
+    SidebarTrigger,
+    UserAvatar
 } from '@ac/ui';
 import { useAuth, useUser } from '@clerk/nextjs';
 import {
-  ChevronsUpDown,
-  CreditCard,
-  DollarSign,
-  FileText,
-  HelpCircle,
-  History,
-  Home,
-  LayoutDashboard,
-  LogOut,
-  Package,
-  Plug,
-  Play,
-  Plus,
-  Search,
-  Settings,
-  Slack,
-  Sparkles,
-  Users,
+    ChevronsUpDown,
+    CreditCard,
+    DollarSign,
+    FileText,
+    Hammer,
+    HelpCircle,
+    History,
+    Home,
+    LayoutDashboard,
+    LogOut,
+    Package,
+    Play,
+    Plug,
+    Plus,
+    Search,
+    Server,
+    Settings,
+    Slack,
+    Sparkles,
+    Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -102,6 +103,19 @@ const integrationItems = [
     title: 'Slack',
     url: '/console/integrations/slack',
     icon: Slack,
+  },
+];
+
+const builderItems = [
+  {
+    title: 'My Helpers',
+    url: '/console/builder',
+    icon: Hammer,
+  },
+  {
+    title: 'Hosting Credits',
+    url: '/console/builder/hosting',
+    icon: Server,
   },
 ];
 
@@ -228,6 +242,29 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
             <SidebarGroupContent>
               <SidebarMenu>
                 {mainNavItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={isActive(pathname, item.url)}
+                      tooltip={item.title}
+                    >
+                      <Link href={item.url}>
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+
+          {/* Builder */}
+          <SidebarGroup>
+            <SidebarGroupLabel>Builder</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {builderItems.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild

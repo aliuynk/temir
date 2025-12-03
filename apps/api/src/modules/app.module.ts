@@ -18,6 +18,7 @@ import { RunsModule } from './runs/runs.module';
 import { SlackModule } from './slack';
 import { TenantModule } from './tenant';
 import { UploadsModule } from './uploads';
+import { BuilderModule } from './builder';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { UploadsModule } from './uploads';
     BillingModule,
     SlackModule,
     UploadsModule,
+    BuilderModule,
   ],
 })
 export class AppModule { }

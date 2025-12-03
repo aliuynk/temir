@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type Stripe from 'stripe';
 
+import { HostingCreditsService } from '../ledger/hosting-credits.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { RunsRepository } from '../runs/repositories/runs.repository';
 import { StripeProvider } from './providers/stripe.provider';
@@ -32,6 +33,7 @@ export class StripeWebhookHandler {
     private readonly repository: PaymentsRepository,
     private readonly runsRepository: RunsRepository,
     private readonly ledger: LedgerService,
+    private readonly hostingCredits: HostingCreditsService,
   ) {}
 
   /**
@@ -313,6 +315,74 @@ export class StripeWebhookHandler {
       this.logger.log(
         `Credits top-up ${intent.id} succeeded: $${(intent.amount / 100).toFixed(2)} paid, ` +
         `$${(totalCreditsMinor / 100).toFixed(2)} credited to tenant ${tenantId}`,
+      );
+      return;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Hosting Credits Top-Up Flow (for builders)
+    // ─────────────────────────────────────────────────────────────────────────
+    // For hosting_credits_topup payments, credit the builder's hosting account.
+    // This is separate from the tenant balance and is used for L2/L3 execution costs.
+    if (paymentType === 'hosting_credits_topup') {
+      const builderTenantId = intent.metadata?.builder_tenant_id ?? tenantId;
+      const totalCreditsMinor = parseInt(intent.metadata?.total_credits_minor ?? String(intent.amount), 10);
+      const bonusMinor = parseInt(intent.metadata?.bonus_minor ?? '0', 10);
+      const packageId = intent.metadata?.package_id ?? 'custom';
+
+      // Use the HostingCreditsService to record the top-up
+      await this.hostingCredits.recordTopUp({
+        builderTenantId,
+        amountMinor: totalCreditsMinor, // Total including bonus
+        currency: intent.currency.toUpperCase(),
+        paymentIntentId: intent.id,
+        metadata: {
+          type: 'hosting_credits_topup',
+          packageId,
+          baseAmountMinor: intent.amount,
+          bonusMinor,
+        },
+      });
+
+      // If there's a bonus, record it separately as a promotional expense
+      if (bonusMinor > 0) {
+        await this.ledger.recordPosting([
+          {
+            account_id: 'expense:promotions:hosting',
+            account_type: 'expense',
+            direction: 'debit',
+            minor: bonusMinor,
+            currency: intent.currency.toUpperCase(),
+            description: `Hosting credits bonus for ${packageId} package`,
+            idempotency_key: `ledger_${intent.id}_hosting_promo_expense`,
+            metadata: {
+              paymentIntentId: intent.id,
+              builderTenantId,
+              type: 'hosting_credits_bonus',
+              packageId,
+            },
+          },
+          {
+            account_id: 'liability:promotional_hosting_credits',
+            account_type: 'liability',
+            direction: 'credit',
+            minor: bonusMinor,
+            currency: intent.currency.toUpperCase(),
+            description: `Promotional hosting credits issued for ${packageId} package`,
+            idempotency_key: `ledger_${intent.id}_hosting_promo_liability`,
+            metadata: {
+              paymentIntentId: intent.id,
+              builderTenantId,
+              type: 'hosting_credits_bonus',
+              packageId,
+            },
+          },
+        ]);
+      }
+
+      this.logger.log(
+        `Hosting credits top-up ${intent.id} succeeded: $${(intent.amount / 100).toFixed(2)} paid, ` +
+        `$${(totalCreditsMinor / 100).toFixed(2)} credited to builder ${builderTenantId}`,
       );
       return;
     }

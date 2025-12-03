@@ -1,0 +1,94 @@
+# RBAC Configuration for Runner Jobs
+# Provides minimal permissions for helper execution
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ac-runner
+  namespace: ac-runners
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/component: runners
+
+---
+# ClusterRole for runner pods (read-only access to limited resources)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ac-runner-role
+  namespace: ac-runners
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/component: runners
+rules:
+  # Allow reading ConfigMaps for inputs
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
+  # Allow reading Secrets for run tokens and helper secrets
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ac-runner-binding
+  namespace: ac-runners
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/component: runners
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ac-runner-role
+subjects:
+  - kind: ServiceAccount
+    name: ac-runner
+    namespace: ac-runners
+
+---
+# ClusterRole for Host Controller (manages jobs in ac-runners namespace)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ac-host-controller
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/component: host-controller
+rules:
+  # Job management
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "list", "watch", "delete"]
+  # Pod monitoring
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  # Secret and ConfigMap management for run data
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps"]
+    verbs: ["create", "get", "delete"]
+  # Events for job monitoring
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ac-host-controller-binding
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/component: host-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ac-host-controller
+subjects:
+  - kind: ServiceAccount
+    name: ac-api
+    namespace: ac-system
+

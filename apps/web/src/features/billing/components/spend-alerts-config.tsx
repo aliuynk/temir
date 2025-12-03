@@ -31,7 +31,7 @@ import { toast } from 'sonner';
 import {
   useSpendAlerts,
   useUpdateSpendAlerts,
-  type SpendAlertsConfig as SpendAlertsConfigType,
+  type SpendAlertsConfigType,
   type SpendAlertStatus,
 } from '../hooks/use-billing-v2';
 import { formatCredits } from '../utils';
@@ -342,7 +342,8 @@ export function SpendAlertsConfig({ className }: SpendAlertsConfigProps) {
     try {
       await updateAlerts.mutateAsync({
         enabled: params.enabled ?? config?.enabled ?? false,
-        monthlyLimitMinor: params.monthlyLimitMinor,
+        // Convert null to undefined for API compatibility
+        monthlyLimitMinor: params.monthlyLimitMinor ?? undefined,
         warningThresholdPercent: params.warningThresholdPercent,
         hardLimit: params.hardLimit,
         emailAlerts: params.emailAlerts,

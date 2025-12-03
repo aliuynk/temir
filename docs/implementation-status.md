@@ -10,16 +10,16 @@ This document tracks the implementation status of all major platform features ag
 
 ## Executive Summary
 
-| Phase | Feature | Status | Doc Reference |
-|-------|---------|--------|---------------|
-| **Week 1** | Tenant Isolation & RBAC | ✅ Complete | [tenant-isolation.md](#tenant-isolation) |
-| **Week 2** | Slack Surface Integration | ✅ Complete | [slack-integration.md](./slack-integration.md) |
-| **Week 3** | SSE for Run Events | ✅ Complete | [sse-run-events.md](./sse-run-events.md) |
-| **Week 4** | File Upload Pipeline | ✅ Complete | [file-uploads.md](./file-uploads.md) |
-| **Phase 2** | Stripe Payment Integration | ✅ Complete | [payments.md](./payments.md) |
-| **Phase 2** | Tenant Onboarding System | ✅ Complete | [tenant-onboarding.md](./tenant-onboarding.md) |
-| **Phase 2** | Web UI Design System | ✅ Complete | [design-system.md](./design-system.md) |
-| **Phase 2B** | Billing & Pricing UI | ✅ Complete | [billing-and-credits.md](./billing-and-credits.md) |
+| Phase        | Feature                    | Status      | Doc Reference                                      |
+| ------------ | -------------------------- | ----------- | -------------------------------------------------- |
+| **Week 1**   | Tenant Isolation & RBAC    | ✅ Complete | [tenant-isolation.md](#tenant-isolation)           |
+| **Week 2**   | Slack Surface Integration  | ✅ Complete | [slack-integration.md](./slack-integration.md)     |
+| **Week 3**   | SSE for Run Events         | ✅ Complete | [sse-run-events.md](./sse-run-events.md)           |
+| **Week 4**   | File Upload Pipeline       | ✅ Complete | [file-uploads.md](./file-uploads.md)               |
+| **Phase 2**  | Stripe Payment Integration | ✅ Complete | [payments.md](./payments.md)                       |
+| **Phase 2**  | Tenant Onboarding System   | ✅ Complete | [tenant-onboarding.md](./tenant-onboarding.md)     |
+| **Phase 2**  | Web UI Design System       | ✅ Complete | [design-system.md](./design-system.md)             |
+| **Phase 2B** | Billing & Pricing UI       | ✅ Complete | [billing-and-credits.md](./billing-and-credits.md) |
 
 ---
 
@@ -30,16 +30,16 @@ This document tracks the implementation status of all major platform features ag
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `user_tenants` table | `db/migrations/V11__user_tenants.sql` | Many-to-many user↔tenant with roles |
-| `UserTenantsTable` | `apps/api/src/database/control-db.types.ts` | Kysely type definitions |
-| `UserTenantsRepository` | `apps/api/src/modules/tenant/user-tenants.repository.ts` | Data access layer |
-| `TenantService` | `apps/api/src/modules/tenant/tenant.service.ts` | Business logic with permission checks |
-| `TenantGuard` | `apps/api/src/modules/tenant/tenant.guard.ts` | NestJS guard for route protection |
-| `TenantDecorators` | `apps/api/src/modules/tenant/tenant.decorators.ts` | `@TenantContext`, `@TenantParam`, `@RequiresTenantAction` |
-| `TenantController` | `apps/api/src/modules/tenant/tenant.controller.ts` | Member management endpoints |
-| `TenantDevController` | `apps/api/src/modules/tenant/tenant-dev.controller.ts` | Dev-friendly join/leave endpoints |
+| Component               | Location                                                 | Description                                               |
+| ----------------------- | -------------------------------------------------------- | --------------------------------------------------------- |
+| `user_tenants` table    | `db/migrations/V11__user_tenants.sql`                    | Many-to-many user↔tenant with roles                      |
+| `UserTenantsTable`      | `apps/api/src/database/control-db.types.ts`              | Kysely type definitions                                   |
+| `UserTenantsRepository` | `apps/api/src/modules/tenant/user-tenants.repository.ts` | Data access layer                                         |
+| `TenantService`         | `apps/api/src/modules/tenant/tenant.service.ts`          | Business logic with permission checks                     |
+| `TenantGuard`           | `apps/api/src/modules/tenant/tenant.guard.ts`            | NestJS guard for route protection                         |
+| `TenantDecorators`      | `apps/api/src/modules/tenant/tenant.decorators.ts`       | `@TenantContext`, `@TenantParam`, `@RequiresTenantAction` |
+| `TenantController`      | `apps/api/src/modules/tenant/tenant.controller.ts`       | Member management endpoints                               |
+| `TenantDevController`   | `apps/api/src/modules/tenant/tenant-dev.controller.ts`   | Dev-friendly join/leave endpoints                         |
 
 ### Role Hierarchy
 
@@ -47,12 +47,12 @@ This document tracks the implementation status of all major platform features ag
 owner > admin > member > viewer
 ```
 
-| Role | Permissions |
-|------|-------------|
-| `owner` | All actions including `delete_tenant`, `manage_billing` |
-| `admin` | `read`, `run`, `manage_installs`, `manage_members`, `manage_integrations` |
-| `member` | `read`, `run` |
-| `viewer` | `read` only |
+| Role     | Permissions                                                               |
+| -------- | ------------------------------------------------------------------------- |
+| `owner`  | All actions including `delete_tenant`, `manage_billing`                   |
+| `admin`  | `read`, `run`, `manage_installs`, `manage_members`, `manage_integrations` |
+| `member` | `read`, `run`                                                             |
+| `viewer` | `read` only                                                               |
 
 ### API Endpoints
 
@@ -78,20 +78,20 @@ DELETE /v1/tenants/:tenantId/members/:userId  # Remove member
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `tenant_invitations` table | `db/migrations/V16__tenant_invitations.sql` | Invitation tracking |
-| `TenantsRepository` | `apps/api/src/modules/tenant/tenants.repository.ts` | Tenant CRUD |
-| `InvitationsRepository` | `apps/api/src/modules/tenant/invitations.repository.ts` | Invitation management |
-| `OnboardingService` | `apps/api/src/modules/tenant/onboarding.service.ts` | Onboarding business logic |
-| `OnboardingController` | `apps/api/src/modules/tenant/onboarding.controller.ts` | REST API |
-| `UserEmail` decorator | `apps/api/src/modules/auth/user-email.decorator.ts` | Extract email from JWT |
-| Tenant API Client | `packages/api-client/src/tenant.ts` | Frontend API client |
-| Onboarding Page | `apps/web/src/app/onboarding/page.tsx` | Onboarding UI |
-| OnboardingFlow | `apps/web/src/features/onboarding/components/` | Create/join tenant UI |
-| TenantSwitcher | Same directory | Workspace dropdown |
-| Team Settings | `apps/web/src/app/console/settings/team/page.tsx` | Member management |
-| useTenantInit hook | `apps/web/src/features/onboarding/hooks/` | Tenant initialization |
+| Component                  | Location                                                | Description               |
+| -------------------------- | ------------------------------------------------------- | ------------------------- |
+| `tenant_invitations` table | `db/migrations/V16__tenant_invitations.sql`             | Invitation tracking       |
+| `TenantsRepository`        | `apps/api/src/modules/tenant/tenants.repository.ts`     | Tenant CRUD               |
+| `InvitationsRepository`    | `apps/api/src/modules/tenant/invitations.repository.ts` | Invitation management     |
+| `OnboardingService`        | `apps/api/src/modules/tenant/onboarding.service.ts`     | Onboarding business logic |
+| `OnboardingController`     | `apps/api/src/modules/tenant/onboarding.controller.ts`  | REST API                  |
+| `UserEmail` decorator      | `apps/api/src/modules/auth/user-email.decorator.ts`     | Extract email from JWT    |
+| Tenant API Client          | `packages/api-client/src/tenant.ts`                     | Frontend API client       |
+| Onboarding Page            | `apps/web/src/app/onboarding/page.tsx`                  | Onboarding UI             |
+| OnboardingFlow             | `apps/web/src/features/onboarding/components/`          | Create/join tenant UI     |
+| TenantSwitcher             | Same directory                                          | Workspace dropdown        |
+| Team Settings              | `apps/web/src/app/console/settings/team/page.tsx`       | Member management         |
+| useTenantInit hook         | `apps/web/src/features/onboarding/hooks/`               | Tenant initialization     |
 
 ### API Endpoints
 
@@ -127,12 +127,12 @@ POST   /v1/onboarding/invites/accept                   # Accept invitation
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `InstallsController` | `apps/api/src/modules/install/installs.controller.ts` | CRUD API for installs |
+| Component              | Location                                                 | Description                     |
+| ---------------------- | -------------------------------------------------------- | ------------------------------- |
+| `InstallsController`   | `apps/api/src/modules/install/installs.controller.ts`    | CRUD API for installs           |
 | `TenantInstallService` | `apps/api/src/modules/install/tenant-install.service.ts` | Auto-install on tenant creation |
-| Install API Client | `packages/api-client/src/tenant.ts` | Frontend API functions |
-| `useInstalls` hook | `apps/web/src/features/console/hooks/use-installs.ts` | Install state management |
+| Install API Client     | `packages/api-client/src/tenant.ts`                      | Frontend API functions          |
+| `useInstalls` hook     | `apps/web/src/features/console/hooks/use-installs.ts`    | Install state management        |
 
 ### API Endpoints
 
@@ -165,27 +165,27 @@ DELETE /v1/installs/:installId?tenantId=xxx         # Delete install
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `slack_installations` table | `db/migrations/V12__slack_installations.sql` | Workspace installations |
-| `slack_helper_installs` table | Same migration | Helper→Slack workspace mapping |
-| `slack_events` table | Same migration | Event audit log |
-| `SlackInstallationsRepository` | `apps/api/src/modules/slack/repositories/` | Data access |
-| `SlackHelperInstallsRepository` | Same directory | Helper install management |
-| `SlackEventsRepository` | Same directory | Event logging |
-| `SlackService` | `apps/api/src/modules/slack/slack.service.ts` | Core Slack business logic |
-| `SlackOAuthController` | `apps/api/src/modules/slack/slack-oauth.controller.ts` | OAuth install flow |
-| `SlackEventsController` | `apps/api/src/modules/slack/slack-events.controller.ts` | Events, commands, interactions |
-| `SlackManagementController` | `apps/api/src/modules/slack/slack-management.controller.ts` | Helper configuration |
-| `SlackSignatureGuard` | `apps/api/src/modules/slack/slack-signature.guard.ts` | HMAC-SHA256 verification |
-| Kong routes | `apps/gateway/kong.yaml` | API gateway routing |
+| Component                       | Location                                                    | Description                    |
+| ------------------------------- | ----------------------------------------------------------- | ------------------------------ |
+| `slack_installations` table     | `db/migrations/V12__slack_installations.sql`                | Workspace installations        |
+| `slack_helper_installs` table   | Same migration                                              | Helper→Slack workspace mapping |
+| `slack_events` table            | Same migration                                              | Event audit log                |
+| `SlackInstallationsRepository`  | `apps/api/src/modules/slack/repositories/`                  | Data access                    |
+| `SlackHelperInstallsRepository` | Same directory                                              | Helper install management      |
+| `SlackEventsRepository`         | Same directory                                              | Event logging                  |
+| `SlackService`                  | `apps/api/src/modules/slack/slack.service.ts`               | Core Slack business logic      |
+| `SlackOAuthController`          | `apps/api/src/modules/slack/slack-oauth.controller.ts`      | OAuth install flow             |
+| `SlackEventsController`         | `apps/api/src/modules/slack/slack-events.controller.ts`     | Events, commands, interactions |
+| `SlackManagementController`     | `apps/api/src/modules/slack/slack-management.controller.ts` | Helper configuration           |
+| `SlackSignatureGuard`           | `apps/api/src/modules/slack/slack-signature.guard.ts`       | HMAC-SHA256 verification       |
+| Kong routes                     | `apps/gateway/kong.yaml`                                    | API gateway routing            |
 
 ### OAuth Flow
 
 ```
 1. GET /v1/slack/oauth/install?tenantId=xxx
    → Redirects to Slack OAuth with state encoding
-   
+
 2. Slack redirects to /v1/slack/oauth/callback?code=xxx&state=xxx
    → Exchanges code for access token
    → Stores installation in DB
@@ -194,13 +194,13 @@ DELETE /v1/installs/:installId?tenantId=xxx         # Delete install
 
 ### Event Handling
 
-| Event Type | Endpoint | Handler |
-|------------|----------|---------|
-| URL Verification | `POST /v1/slack/events` | Echo challenge |
-| Slash Commands | `POST /v1/slack/commands` | Trigger runs |
-| App Mentions | `POST /v1/slack/events` | Trigger runs |
-| Direct Messages | `POST /v1/slack/events` | Trigger runs |
-| Button Clicks | `POST /v1/slack/interactions` | Handle actions |
+| Event Type       | Endpoint                      | Handler        |
+| ---------------- | ----------------------------- | -------------- |
+| URL Verification | `POST /v1/slack/events`       | Echo challenge |
+| Slash Commands   | `POST /v1/slack/commands`     | Trigger runs   |
+| App Mentions     | `POST /v1/slack/events`       | Trigger runs   |
+| Direct Messages  | `POST /v1/slack/events`       | Trigger runs   |
+| Button Clicks    | `POST /v1/slack/interactions` | Handle actions |
 
 ### Alignment with Spec
 
@@ -217,16 +217,16 @@ DELETE /v1/installs/:installId?tenantId=xxx         # Delete install
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `IRunEventBus` | `apps/api/src/modules/runs/event-bus/run-event-bus.interface.ts` | Abstract event bus interface |
-| `InMemoryRunEventBus` | `apps/api/src/modules/runs/event-bus/in-memory-event-bus.ts` | Local EventEmitter impl (single instance) |
-| `RedisRunEventBus` | `apps/api/src/modules/runs/event-bus/redis-event-bus.ts` | Redis pub/sub impl (horizontal scaling) |
-| `EventBusModule` | `apps/api/src/modules/runs/event-bus/event-bus.module.ts` | Auto-configuring module |
-| `RunEventsEmitter` | `apps/api/src/modules/runs/run-events.emitter.ts` | Facade over event bus |
-| `RunsSseController` | `apps/api/src/modules/runs/runs-sse.controller.ts` | SSE streaming endpoints |
-| `useRunSse` hook | `apps/web/src/features/run-engine/use-run-sse.ts` | React hook for single run |
-| `useTenantRunSse` hook | Same file | React hook for tenant-wide events |
+| Component              | Location                                                         | Description                               |
+| ---------------------- | ---------------------------------------------------------------- | ----------------------------------------- |
+| `IRunEventBus`         | `apps/api/src/modules/runs/event-bus/run-event-bus.interface.ts` | Abstract event bus interface              |
+| `InMemoryRunEventBus`  | `apps/api/src/modules/runs/event-bus/in-memory-event-bus.ts`     | Local EventEmitter impl (single instance) |
+| `RedisRunEventBus`     | `apps/api/src/modules/runs/event-bus/redis-event-bus.ts`         | Redis pub/sub impl (horizontal scaling)   |
+| `EventBusModule`       | `apps/api/src/modules/runs/event-bus/event-bus.module.ts`        | Auto-configuring module                   |
+| `RunEventsEmitter`     | `apps/api/src/modules/runs/run-events.emitter.ts`                | Facade over event bus                     |
+| `RunsSseController`    | `apps/api/src/modules/runs/runs-sse.controller.ts`               | SSE streaming endpoints                   |
+| `useRunSse` hook       | `apps/web/src/features/run-engine/use-run-sse.ts`                | React hook for single run                 |
+| `useTenantRunSse` hook | Same file                                                        | React hook for tenant-wide events         |
 
 ### Event Flow
 
@@ -262,11 +262,11 @@ GET /v1/runs/events?tenantId=xxx          # Tenant-wide stream
 
 ### Event Types
 
-| Event | Description |
-|-------|-------------|
-| `status` | Run status changed |
-| `complete` | Run reached terminal state |
-| `connected` | Tenant stream connected |
+| Event       | Description                |
+| ----------- | -------------------------- |
+| `status`    | Run status changed         |
+| `complete`  | Run reached terminal state |
+| `connected` | Tenant stream connected    |
 
 ### Horizontal Scaling (Redis Pub/Sub)
 
@@ -285,6 +285,7 @@ EVENT_BUS_MODE=memory
 ```
 
 **Redis Channel Structure:**
+
 - `ac:run:{runId}` - Per-run events
 - `ac:tenant:{tenantId}` - Tenant-wide events
 
@@ -304,33 +305,33 @@ EVENT_BUS_MODE=memory
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `uploads` table | `db/migrations/V13__uploads.sql` | File upload tracking |
-| `run_outputs` table | Same migration | Run output files |
-| `UploadsTable` | `apps/api/src/database/control-db.types.ts` | Kysely types |
-| `StorageService` | `apps/api/src/modules/uploads/storage.service.ts` | S3 presigned URLs |
-| `UploadsRepository` | `apps/api/src/modules/uploads/repositories/` | Data access |
-| `UploadsService` | `apps/api/src/modules/uploads/uploads.service.ts` | Business logic |
-| `UploadsController` | `apps/api/src/modules/uploads/uploads.controller.ts` | Public API |
-| `UploadsInternalController` | `apps/api/src/modules/uploads/uploads-internal.controller.ts` | Host API |
-| `useFileUpload` hook | `apps/web/src/features/uploads/use-file-upload.ts` | Single file upload |
-| `useMultiFileUpload` hook | Same file | Parallel uploads |
+| Component                   | Location                                                      | Description          |
+| --------------------------- | ------------------------------------------------------------- | -------------------- |
+| `uploads` table             | `db/migrations/V13__uploads.sql`                              | File upload tracking |
+| `run_outputs` table         | Same migration                                                | Run output files     |
+| `UploadsTable`              | `apps/api/src/database/control-db.types.ts`                   | Kysely types         |
+| `StorageService`            | `apps/api/src/modules/uploads/storage.service.ts`             | S3 presigned URLs    |
+| `UploadsRepository`         | `apps/api/src/modules/uploads/repositories/`                  | Data access          |
+| `UploadsService`            | `apps/api/src/modules/uploads/uploads.service.ts`             | Business logic       |
+| `UploadsController`         | `apps/api/src/modules/uploads/uploads.controller.ts`          | Public API           |
+| `UploadsInternalController` | `apps/api/src/modules/uploads/uploads-internal.controller.ts` | Host API             |
+| `useFileUpload` hook        | `apps/web/src/features/uploads/use-file-upload.ts`            | Single file upload   |
+| `useMultiFileUpload` hook   | Same file                                                     | Parallel uploads     |
 
 ### Upload Flow
 
 ```
 1. POST /v1/uploads/presign
    → Returns presigned PUT URL + uploadId
-   
+
 2. PUT <presignedUrl>
    → Client uploads directly to S3
-   
+
 3. POST /v1/uploads/:id/confirm
    → Verifies file exists
    → Computes SHA-256 hash
    → Marks as ready
-   
+
 4. POST /v1/runs
    inputs: { "file": "upload:upl_xxx" }
    → API resolves file reference
@@ -367,26 +368,27 @@ s3://ac-uploads/
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `stripe_customers` table | `db/migrations/V15__stripe_payments.sql` | Tenant↔Stripe customer mapping |
-| `stripe_connected_accounts` table | Same migration | Builder Connect accounts |
-| `payment_intents` table | Same migration | Per-run payments |
-| `subscriptions` table | Same migration | Credit bucket subscriptions |
-| `stripe_transfers` table | Same migration | Builder payouts |
-| `stripe_webhook_events` table | Same migration | Idempotent webhook processing |
-| `publisher_balances` table | Same migration | Cached balance for builders |
-| `StripeProvider` | `apps/api/src/modules/payments/providers/stripe.provider.ts` | Low-level Stripe SDK wrapper |
-| `PaymentsService` | `apps/api/src/modules/payments/payments.service.ts` | Business logic orchestration |
-| `PaymentsRepository` | `apps/api/src/modules/payments/repositories/payments.repository.ts` | Data access layer |
-| `StripeWebhookHandler` | `apps/api/src/modules/payments/stripe-webhook.handler.ts` | Webhook processing |
-| `PaymentsController` | `apps/api/src/modules/payments/payments.controller.ts` | REST API |
-| DTOs | `apps/api/src/modules/payments/dto/payments.dto.ts` | Request/response validation |
-| Types | `apps/api/src/modules/payments/types/payment.types.ts` | Comprehensive type definitions |
+| Component                         | Location                                                            | Description                     |
+| --------------------------------- | ------------------------------------------------------------------- | ------------------------------- |
+| `stripe_customers` table          | `db/migrations/V15__stripe_payments.sql`                            | Tenant↔Stripe customer mapping |
+| `stripe_connected_accounts` table | Same migration                                                      | Builder Connect accounts        |
+| `payment_intents` table           | Same migration                                                      | Per-run payments                |
+| `subscriptions` table             | Same migration                                                      | Credit bucket subscriptions     |
+| `stripe_transfers` table          | Same migration                                                      | Builder payouts                 |
+| `stripe_webhook_events` table     | Same migration                                                      | Idempotent webhook processing   |
+| `publisher_balances` table        | Same migration                                                      | Cached balance for builders     |
+| `StripeProvider`                  | `apps/api/src/modules/payments/providers/stripe.provider.ts`        | Low-level Stripe SDK wrapper    |
+| `PaymentsService`                 | `apps/api/src/modules/payments/payments.service.ts`                 | Business logic orchestration    |
+| `PaymentsRepository`              | `apps/api/src/modules/payments/repositories/payments.repository.ts` | Data access layer               |
+| `StripeWebhookHandler`            | `apps/api/src/modules/payments/stripe-webhook.handler.ts`           | Webhook processing              |
+| `PaymentsController`              | `apps/api/src/modules/payments/payments.controller.ts`              | REST API                        |
+| DTOs                              | `apps/api/src/modules/payments/dto/payments.dto.ts`                 | Request/response validation     |
+| Types                             | `apps/api/src/modules/payments/types/payment.types.ts`              | Comprehensive type definitions  |
 
 ### Payment Flows
 
 **Per-Run Payment:**
+
 ```
 1. POST /payments/checkout/run → Stripe Checkout Session
 2. User pays on Stripe-hosted page
@@ -397,6 +399,7 @@ s3://ac-uploads/
 ```
 
 **Subscription (Credit Bucket):**
+
 ```
 1. POST /payments/checkout/subscription → Checkout for subscription
 2. Webhook: customer.subscription.created → Record subscription
@@ -405,6 +408,7 @@ s3://ac-uploads/
 ```
 
 **Connect Onboarding (Builders):**
+
 ```
 1. POST /payments/connect/accounts → Create Express account
 2. POST /payments/connect/accounts/me/onboarding-link → Get Stripe-hosted onboarding URL
@@ -448,18 +452,18 @@ GET  /payments/config                  # Get publishable key
 
 ### Webhook Events Handled
 
-| Event | Handler |
-|-------|---------|
-| `payment_intent.succeeded` | Record payment, update ledger |
-| `payment_intent.payment_failed` | Mark payment failed |
-| `checkout.session.completed` | Log completion |
-| `customer.subscription.created/updated` | Sync subscription |
-| `customer.subscription.deleted` | Mark canceled |
-| `invoice.paid` | Replenish credits |
-| `invoice.payment_failed` | Log failure |
-| `account.updated` | Sync Connect account status |
-| `transfer.created` | Record transfer |
-| `charge.refunded` | Update payment status |
+| Event                                   | Handler                       |
+| --------------------------------------- | ----------------------------- |
+| `payment_intent.succeeded`              | Record payment, update ledger |
+| `payment_intent.payment_failed`         | Mark payment failed           |
+| `checkout.session.completed`            | Log completion                |
+| `customer.subscription.created/updated` | Sync subscription             |
+| `customer.subscription.deleted`         | Mark canceled                 |
+| `invoice.paid`                          | Replenish credits             |
+| `invoice.payment_failed`                | Log failure                   |
+| `account.updated`                       | Sync Connect account status   |
+| `transfer.created`                      | Record transfer               |
+| `charge.refunded`                       | Update payment status         |
 
 ### Ledger Integration
 
@@ -500,33 +504,34 @@ STRIPE_ENABLE_SUBSCRIPTIONS=true
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| `CreditsController` | `apps/api/src/modules/payments/credits.controller.ts` | Credits checkout and balance |
-| `BuilderController` | `apps/api/src/modules/payments/builder.controller.ts` | Builder earnings and Connect |
-| Credits API Client | `packages/api-client/src/credits.ts` | Frontend API client |
-| Builder API Client | `packages/api-client/src/builder.ts` | Builder API client |
-| TanStack Query Setup | `apps/web/src/lib/query-client.ts` | React Query configuration |
-| Credits Hooks | `apps/web/src/features/console/hooks/use-credits.ts` | Balance, packages, checkout |
-| Builder Hooks | `apps/web/src/features/console/hooks/use-builder.ts` | Earnings, Connect, transfers |
-| Billing Hooks | `apps/web/src/features/console/hooks/use-billing.ts` | Usage history and summary |
-| Install Hooks | `apps/web/src/features/console/hooks/use-installs.ts` | Install pricing management |
-| `CreditsTopUpDialog` | `apps/web/src/features/billing/components/credits-topup-dialog.tsx` | Package selection and checkout |
-| `BalanceWidget` | `apps/web/src/features/billing/components/balance-widget.tsx` | Sidebar balance display |
-| `EarningsDashboard` | `apps/web/src/features/builder/components/earnings-dashboard.tsx` | Builder earnings overview |
-| `ConnectOnboarding` | `apps/web/src/features/builder/components/connect-onboarding.tsx` | Stripe Connect wizard |
-| `PricingConfigDialog` | `apps/web/src/features/console/components/pricing-config-dialog.tsx` | Install pricing editor |
-| Billing Page | `apps/web/src/app/console/settings/billing/page.tsx` | Full billing management |
-| Earnings Page | `apps/web/src/app/console/settings/earnings/page.tsx` | Builder earnings page |
-| Installs Page | `apps/web/src/app/console/settings/installs/page.tsx` | Install management |
-| Runs List Page | `apps/web/src/app/console/runs/page.tsx` | Paginated runs table |
-| Run Detail Page | `apps/web/src/app/console/runs/[runId]/page.tsx` | Run detail with SSE |
-| Receipts Page | `apps/web/src/app/console/receipts/page.tsx` | Receipt listing |
-| Receipt Detail | `apps/web/src/app/console/receipts/[receiptId]/page.tsx` | Receipt viewer |
+| Component             | Location                                                             | Description                    |
+| --------------------- | -------------------------------------------------------------------- | ------------------------------ |
+| `CreditsController`   | `apps/api/src/modules/payments/credits.controller.ts`                | Credits checkout and balance   |
+| `BuilderController`   | `apps/api/src/modules/payments/builder.controller.ts`                | Builder earnings and Connect   |
+| Credits API Client    | `packages/api-client/src/credits.ts`                                 | Frontend API client            |
+| Builder API Client    | `packages/api-client/src/builder.ts`                                 | Builder API client             |
+| TanStack Query Setup  | `apps/web/src/lib/query-client.ts`                                   | React Query configuration      |
+| Credits Hooks         | `apps/web/src/features/console/hooks/use-credits.ts`                 | Balance, packages, checkout    |
+| Builder Hooks         | `apps/web/src/features/console/hooks/use-builder.ts`                 | Earnings, Connect, transfers   |
+| Billing Hooks         | `apps/web/src/features/console/hooks/use-billing.ts`                 | Usage history and summary      |
+| Install Hooks         | `apps/web/src/features/console/hooks/use-installs.ts`                | Install pricing management     |
+| `CreditsTopUpDialog`  | `apps/web/src/features/billing/components/credits-topup-dialog.tsx`  | Package selection and checkout |
+| `BalanceWidget`       | `apps/web/src/features/billing/components/balance-widget.tsx`        | Sidebar balance display        |
+| `EarningsDashboard`   | `apps/web/src/features/builder/components/earnings-dashboard.tsx`    | Builder earnings overview      |
+| `ConnectOnboarding`   | `apps/web/src/features/builder/components/connect-onboarding.tsx`    | Stripe Connect wizard          |
+| `PricingConfigDialog` | `apps/web/src/features/console/components/pricing-config-dialog.tsx` | Install pricing editor         |
+| Billing Page          | `apps/web/src/app/console/settings/billing/page.tsx`                 | Full billing management        |
+| Earnings Page         | `apps/web/src/app/console/settings/earnings/page.tsx`                | Builder earnings page          |
+| Installs Page         | `apps/web/src/app/console/settings/installs/page.tsx`                | Install management             |
+| Runs List Page        | `apps/web/src/app/console/runs/page.tsx`                             | Paginated runs table           |
+| Run Detail Page       | `apps/web/src/app/console/runs/[runId]/page.tsx`                     | Run detail with SSE            |
+| Receipts Page         | `apps/web/src/app/console/receipts/page.tsx`                         | Receipt listing                |
+| Receipt Detail        | `apps/web/src/app/console/receipts/[receiptId]/page.tsx`             | Receipt viewer                 |
 
 ### API Endpoints Added
 
 **Credits:**
+
 ```
 GET    /v1/credits/balance?tenantId=xxx
 GET    /v1/credits/packages
@@ -534,6 +539,7 @@ POST   /v1/credits/checkout
 ```
 
 **Builder:**
+
 ```
 GET    /v1/builder/account/status
 POST   /v1/builder/account/create
@@ -545,23 +551,27 @@ GET    /v1/builder/transfers
 ```
 
 **Installs:**
+
 ```
 PATCH  /v1/installs/:id/pricing?tenantId=xxx
 POST   /v1/installs/:id/trial/reset?tenantId=xxx
 ```
 
 **Runs:**
+
 ```
 GET    /v1/runs?tenantId=xxx&limit=20&offset=0
 ```
 
 **Stats:**
+
 ```
 GET    /v1/stats/dashboard?tenantId=xxx
 GET    /v1/stats/tenant?tenantId=xxx
 ```
 
 **Billing:**
+
 ```
 GET    /v1/billing/balance?tenantId=xxx
 GET    /v1/billing/usage/history?tenantId=xxx
@@ -580,7 +590,7 @@ if (paymentType === 'credits_topup') {
     { account_id: 'asset:cash:stripe', direction: 'debit', minor: baseAmount },
     { account_id: `balance:tenant:${tenantId}`, direction: 'credit', minor: totalCredits },
   ]);
-  
+
   // Record promotional credits separately if bonus > 0
   if (bonusMinor > 0) {
     await this.ledger.recordPosting([
@@ -594,12 +604,14 @@ if (paymentType === 'credits_topup') {
 ### Console Navigation Updates
 
 Added new sidebar items:
+
 - **Earnings** (`/console/settings/earnings`) - Builder payouts
 - **Installs** (`/console/settings/installs`) - Install pricing
 
 ### Data Fetching Migration
 
 Migrated from raw `useEffect` + `useState` to TanStack Query:
+
 - Consistent caching and stale-while-revalidate
 - Background refetching
 - Query key invalidation
@@ -617,33 +629,33 @@ Migrated from raw `useEffect` + `useState` to TanStack Query:
 
 ### app_control Schema
 
-| Table | Migration | Purpose |
-|-------|-----------|---------|
-| `tenants` | V1 | Tenant organizations |
-| `helpers` | V2 | Helper definitions |
-| `helper_versions` | V2 | Versioned manifests |
-| `installs` | V3 | Helper installations |
-| `runs` | V4 | Run execution records |
-| `run_events` | V4 | Run status history |
-| `receipts` | V5 | Signed receipts |
-| `refunds` | V6 | Refund requests |
-| `hosted_apps` | V9 | White-label apps |
-| `user_tenants` | V11 | User↔tenant membership |
-| `slack_installations` | V12 | Slack workspace installs |
-| `slack_helper_installs` | V12 | Helper→Slack mapping |
-| `slack_events` | V12 | Slack event audit log |
-| `uploads` | V13 | File uploads |
-| `run_outputs` | V13 | Run output files |
+| Table                   | Migration | Purpose                  |
+| ----------------------- | --------- | ------------------------ |
+| `tenants`               | V1        | Tenant organizations     |
+| `helpers`               | V2        | Helper definitions       |
+| `helper_versions`       | V2        | Versioned manifests      |
+| `installs`              | V3        | Helper installations     |
+| `runs`                  | V4        | Run execution records    |
+| `run_events`            | V4        | Run status history       |
+| `receipts`              | V5        | Signed receipts          |
+| `refunds`               | V6        | Refund requests          |
+| `hosted_apps`           | V9        | White-label apps         |
+| `user_tenants`          | V11       | User↔tenant membership  |
+| `slack_installations`   | V12       | Slack workspace installs |
+| `slack_helper_installs` | V12       | Helper→Slack mapping     |
+| `slack_events`          | V12       | Slack event audit log    |
+| `uploads`               | V13       | File uploads             |
+| `run_outputs`           | V13       | Run output files         |
 
 ### app_ledger Schema
 
-| Table | Migration | Purpose |
-|-------|-----------|---------|
-| `ledger_accounts` | V7 | Account definitions |
-| `ledger_entries` | V7 | Double-entry transactions |
-| `installs.install_pricing` | V14 | Per-install pricing config (mode, trial limits) |
-| `installs.trial_runs_used` | V14 | Trial runs consumed |
-| `installs.trial_credits_used_minor` | V14 | Trial credits consumed |
+| Table                               | Migration | Purpose                                         |
+| ----------------------------------- | --------- | ----------------------------------------------- |
+| `ledger_accounts`                   | V7        | Account definitions                             |
+| `ledger_entries`                    | V7        | Double-entry transactions                       |
+| `installs.install_pricing`          | V14       | Per-install pricing config (mode, trial limits) |
+| `installs.trial_runs_used`          | V14       | Trial runs consumed                             |
+| `installs.trial_credits_used_minor` | V14       | Trial credits consumed                          |
 
 ---
 
@@ -795,19 +807,20 @@ DB_PASSWORD=xxx
 
 ## Test Coverage
 
-| Feature | Unit Tests | Integration Tests |
-|---------|------------|-------------------|
-| Tenant Isolation | ✅ tenant.guard.spec.ts, tenant.service.spec.ts | ⏳ Planned |
-| Policy Service | ✅ policy.service.spec.ts (29 tests) | — |
-| Ledger Builder | ✅ run-ledger.builder.spec.ts (25 tests) | — |
-| Runs Service | ✅ runs.service.spec.ts (lifecycle tests) | ⏳ E2E planned |
-| Slack Integration | ⏳ Planned | ⏳ Planned |
-| SSE Events | ✅ Covered via RunsService tests | ⏳ Planned |
-| File Uploads | ⏳ Planned | ⏳ Planned |
+| Feature           | Unit Tests                                      | Integration Tests |
+| ----------------- | ----------------------------------------------- | ----------------- |
+| Tenant Isolation  | ✅ tenant.guard.spec.ts, tenant.service.spec.ts | ⏳ Planned        |
+| Policy Service    | ✅ policy.service.spec.ts (29 tests)            | —                 |
+| Ledger Builder    | ✅ run-ledger.builder.spec.ts (25 tests)        | —                 |
+| Runs Service      | ✅ runs.service.spec.ts (lifecycle tests)       | ⏳ E2E planned    |
+| Slack Integration | ⏳ Planned                                      | ⏳ Planned        |
+| SSE Events        | ✅ Covered via RunsService tests                | ⏳ Planned        |
+| File Uploads      | ⏳ Planned                                      | ⏳ Planned        |
 
 ### Test Details
 
 **PolicyService Tests** (`apps/api/src/modules/policy/policy.service.spec.ts`):
+
 - Price floor enforcement (platform minimum, resale floors)
 - Paid/Free/Trial mode transitions
 - Surface-specific restrictions
@@ -815,6 +828,7 @@ DB_PASSWORD=xxx
 - Edge cases (null inputs, rounding)
 
 **Ledger Builder Tests** (`apps/api/src/modules/runs/run-ledger.builder.spec.ts`):
+
 - Double-entry balance invariant (debits = credits)
 - Platform take calculation
 - Helper owner accrual
@@ -823,6 +837,7 @@ DB_PASSWORD=xxx
 - Rounding error correction
 
 **RunsService Tests** (`apps/api/src/modules/runs/runs.service.spec.ts`):
+
 - Run creation with validation
 - Price floor enforcement
 - Token minting and Temporal dispatch
@@ -839,21 +854,21 @@ DB_PASSWORD=xxx
 
 ### CI Pipeline (ci.yml)
 
-| Job | Description |
-|-----|-------------|
-| `lint` | ESLint + Prettier check |
-| `typecheck` | TypeScript compilation |
-| `test-api` | Jest unit tests for API |
-| `test-web` | Vitest unit tests for Web |
-| `test-packages` | Tests for shared packages |
-| `test-host-agent` | Go tests for Host Agent |
-| `validate-schema` | Flyway migration validation |
-| `validate-openapi` | Spectral OpenAPI linting |
-| `build` | Build all apps and packages |
-| `docker` | Build and push Docker images |
-| `e2e` | Playwright E2E tests |
+| Job                | Description                  |
+| ------------------ | ---------------------------- |
+| `lint`             | ESLint + Prettier check      |
+| `typecheck`        | TypeScript compilation       |
+| `test-api`         | Jest unit tests for API      |
+| `test-web`         | Vitest unit tests for Web    |
+| `test-packages`    | Tests for shared packages    |
+| `test-host-agent`  | Go tests for Host Agent      |
+| `validate-schema`  | Flyway migration validation  |
+| `validate-openapi` | Spectral OpenAPI linting     |
+| `build`            | Build all apps and packages  |
+| `docker`           | Build and push Docker images |
 
 **Features:**
+
 - Parallel job execution
 - Turbo remote caching
 - Docker layer caching
@@ -862,14 +877,15 @@ DB_PASSWORD=xxx
 
 ### Deploy Pipeline (deploy.yml)
 
-| Stage | Description |
-|-------|-------------|
-| `migrate` | Run Flyway migrations |
+| Stage          | Description                       |
+| -------------- | --------------------------------- |
+| `migrate`      | Run Flyway migrations             |
 | `build-images` | Build multi-service Docker images |
-| `deploy` | Helm deployment to EKS |
-| `verify` | Health check + Slack notification |
+| `deploy`       | Helm deployment to EKS            |
+| `verify`       | Health check + Slack notification |
 
 **Environments:**
+
 - `staging` (auto-deploy on push to main)
 - `production` (manual workflow dispatch)
 
@@ -895,40 +911,41 @@ infra/terraform/
 
 ### VPC Module
 
-| Resource | Description |
-|----------|-------------|
-| VPC | /16 CIDR with DNS support |
-| Public Subnets | 3 AZs, ALB/NAT |
-| Private Subnets | 3 AZs, EKS nodes |
-| Database Subnets | 3 AZs, RDS/Redis |
-| NAT Gateway | Single NAT for staging |
-| VPC Flow Logs | CloudWatch logging |
+| Resource         | Description               |
+| ---------------- | ------------------------- |
+| VPC              | /16 CIDR with DNS support |
+| Public Subnets   | 3 AZs, ALB/NAT            |
+| Private Subnets  | 3 AZs, EKS nodes          |
+| Database Subnets | 3 AZs, RDS/Redis          |
+| NAT Gateway      | Single NAT for staging    |
+| VPC Flow Logs    | CloudWatch logging        |
 
 ### RDS Module
 
-| Feature | Configuration |
-|---------|---------------|
-| Engine | PostgreSQL 16.3 |
-| Instance | db.t3.medium (configurable) |
-| Storage | gp3 with autoscaling |
-| Encryption | At rest enabled |
-| Backups | 7-day retention, PITR |
+| Feature    | Configuration                   |
+| ---------- | ------------------------------- |
+| Engine     | PostgreSQL 16.3                 |
+| Instance   | db.t3.medium (configurable)     |
+| Storage    | gp3 with autoscaling            |
+| Encryption | At rest enabled                 |
+| Backups    | 7-day retention, PITR           |
 | Monitoring | Performance Insights + Enhanced |
-| Secrets | Secrets Manager integration |
+| Secrets    | Secrets Manager integration     |
 
 ### Redis Module
 
-| Feature | Configuration |
-|---------|---------------|
-| Engine | Redis 7.1 |
-| Nodes | Configurable (1 for staging) |
-| Encryption | At rest + in transit |
-| Failover | Automatic (when > 1 node) |
-| Eviction | volatile-lru |
+| Feature    | Configuration                |
+| ---------- | ---------------------------- |
+| Engine     | Redis 7.1                    |
+| Nodes      | Configurable (1 for staging) |
+| Encryption | At rest + in transit         |
+| Failover   | Automatic (when > 1 node)    |
+| Eviction   | volatile-lru                 |
 
 ### Staging Environment
 
 Provisions complete infrastructure:
+
 - VPC with all subnets
 - EKS cluster with managed node groups
 - RDS PostgreSQL (single-AZ for cost)
@@ -936,6 +953,7 @@ Provisions complete infrastructure:
 - S3 buckets for uploads/receipts
 
 **Usage:**
+
 ```bash
 cd infra/terraform/environments/staging
 terraform init
@@ -952,22 +970,22 @@ terraform apply
 
 ### Workflow Improvements
 
-| Feature | Description |
-|---------|-------------|
-| Retry Policies | Separate policies for short/long activities |
-| Cancellation | `cancelRunSignal` for graceful stop |
-| Backoff | Exponential with jitter (5s → 30s) |
-| Error Classification | Non-retryable: BadRequest, NotFound, etc. |
-| Visibility | `ApplicationFailure` for Temporal UI |
+| Feature              | Description                                 |
+| -------------------- | ------------------------------------------- |
+| Retry Policies       | Separate policies for short/long activities |
+| Cancellation         | `cancelRunSignal` for graceful stop         |
+| Backoff              | Exponential with jitter (5s → 30s)          |
+| Error Classification | Non-retryable: BadRequest, NotFound, etc.   |
+| Visibility           | `ApplicationFailure` for Temporal UI        |
 
 ### Activity Heartbeats
 
-| Feature | Description |
-|---------|-------------|
-| Interval | Every 10 seconds during dispatch |
-| Payload | Progress tracking (stage, elapsed time) |
-| Cancellation | Detected via heartbeat failure |
-| Timeout | 30s heartbeat timeout |
+| Feature      | Description                             |
+| ------------ | --------------------------------------- |
+| Interval     | Every 10 seconds during dispatch        |
+| Payload      | Progress tracking (stage, elapsed time) |
+| Cancellation | Detected via heartbeat failure          |
+| Timeout      | 30s heartbeat timeout                   |
 
 ---
 
@@ -980,41 +998,41 @@ terraform apply
 
 #### Design System (`packages/ui`)
 
-| Component Category | Count | Examples |
-|--------------------|-------|----------|
-| Primitives (Radix) | 14 | Dialog, DropdownMenu, Popover, Tooltip, Select, Checkbox, Switch, RadioGroup, Accordion, Collapsible, ScrollArea, Sheet, Tabs, Progress |
-| Form Components | 8 | Button, Input, Textarea, Label, Form, FormField, FormItem, FormMessage |
-| Data Display | 8 | Badge, Card, Table, DataTable, Avatar, StatusBadge, Separator, EmptyState |
-| Feedback | 5 | Alert, Skeleton, Spinner, Toaster (Sonner), Progress |
-| Navigation | 3 | Breadcrumb, Sidebar, Command (⌘K) |
-| Layout | 5 | Page, PageHeader, PageTitle, PageShell, PageActions |
+| Component Category | Count | Examples                                                                                                                                |
+| ------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Primitives (Radix) | 14    | Dialog, DropdownMenu, Popover, Tooltip, Select, Checkbox, Switch, RadioGroup, Accordion, Collapsible, ScrollArea, Sheet, Tabs, Progress |
+| Form Components    | 8     | Button, Input, Textarea, Label, Form, FormField, FormItem, FormMessage                                                                  |
+| Data Display       | 8     | Badge, Card, Table, DataTable, Avatar, StatusBadge, Separator, EmptyState                                                               |
+| Feedback           | 5     | Alert, Skeleton, Spinner, Toaster (Sonner), Progress                                                                                    |
+| Navigation         | 3     | Breadcrumb, Sidebar, Command (⌘K)                                                                                                       |
+| Layout             | 5     | Page, PageHeader, PageTitle, PageShell, PageActions                                                                                     |
 
 **Total: 36 production-ready components**
 
 #### State Management (`apps/web/src/stores`)
 
-| Store | File | Purpose |
-|-------|------|---------|
+| Store          | File            | Purpose                                   |
+| -------------- | --------------- | ----------------------------------------- |
 | `useAuthStore` | `auth-store.ts` | Tenant context, persisted to localStorage |
-| `useUiStore` | `ui-store.ts` | Sidebar state, command menu |
-| `useRunStore` | `run-store.ts` | Active runs, SSE events |
+| `useUiStore`   | `ui-store.ts`   | Sidebar state, command menu               |
+| `useRunStore`  | `run-store.ts`  | Active runs, SSE events                   |
 
 #### Application Infrastructure
 
-| Component | Location | Purpose |
-|-----------|----------|---------|
-| `Providers` | `src/components/providers.tsx` | Centralized provider hierarchy |
-| `ErrorBoundary` | `src/components/error-boundary.tsx` | Global error catching |
-| `FeatureErrorBoundary` | Same file | Feature-isolated error handling |
-| `ConsoleLayout` | `src/components/console/console-layout.tsx` | Console shell with sidebar |
+| Component              | Location                                    | Purpose                         |
+| ---------------------- | ------------------------------------------- | ------------------------------- |
+| `Providers`            | `src/components/providers.tsx`              | Centralized provider hierarchy  |
+| `ErrorBoundary`        | `src/components/error-boundary.tsx`         | Global error catching           |
+| `FeatureErrorBoundary` | Same file                                   | Feature-isolated error handling |
+| `ConsoleLayout`        | `src/components/console/console-layout.tsx` | Console shell with sidebar      |
 
 #### Console Pages
 
-| Page | Route | Features |
-|------|-------|----------|
-| Dashboard | `/console` | Stats cards, recent runs, quick actions |
-| Runs List | `/console/runs` | DataTable with sorting, filtering, pagination |
-| Run Details | `/console/runs/[runId]` | Status, I/O viewers, event timeline |
+| Page        | Route                   | Features                                      |
+| ----------- | ----------------------- | --------------------------------------------- |
+| Dashboard   | `/console`              | Stats cards, recent runs, quick actions       |
+| Runs List   | `/console/runs`         | DataTable with sorting, filtering, pagination |
+| Run Details | `/console/runs/[runId]` | Status, I/O viewers, event timeline           |
 
 ### Design Tokens
 
@@ -1050,9 +1068,9 @@ ErrorBoundary
 
 ### Documentation
 
-| Document | Content |
-|----------|---------|
-| `docs/design-system.md` | Complete component API, usage examples, theming |
+| Document                   | Content                                                     |
+| -------------------------- | ----------------------------------------------------------- |
+| `docs/design-system.md`    | Complete component API, usage examples, theming             |
 | `docs/web-architecture.md` | State management, providers, error handling, console layout |
 
 ### Alignment with Spec
@@ -1063,30 +1081,109 @@ ErrorBoundary
 
 ---
 
+## 10. Native/Containerized Execution (L2/L3)
+
+**Status:** ✅ Core Complete  
+**Spec Reference:** README §7 (Integrations), §15 (Key Services)
+
+### What Was Built
+
+| Component | Location | Description |
+|-----------|----------|-------------|
+| Extended Schema | `packages/schemas/src/index.ts` | `HostProfile`, `ContainerConfig`, `WebhookConfig`, `HostJobSpec`, `DispatchTarget` |
+| Temporal Contracts | `packages/temporal-contracts/src/index.ts` | Extended with `executionLevel`, `dispatchTarget`, `platformCostMinor` |
+| Hosting Credits Service | `apps/api/src/modules/ledger/hosting-credits.service.ts` | Balance, validation, charging |
+| Host Controller Service | `apps/api/src/modules/host-controller/` | K8s job orchestration, cost computation |
+| Dispatch Router | `apps/api/src/modules/host-controller/dispatch-router.service.ts` | Multi-level routing |
+| K8s Infrastructure | `infra/k8s/runners/` | Namespace, RBAC, NetworkPolicy, ResourceQuota |
+| Terraform EKS Module | `infra/terraform/modules/eks/main.tf` | EKS cluster with runner node groups |
+| Database Migration | `db/migrations/V20__native_execution.sql` | Execution metadata, host registry, job tracking |
+
+### Execution Levels
+
+| Level | Description | Host | Status |
+|-------|-------------|------|--------|
+| L1 | External webhook (n8n, OpenAI) | External | ✅ Complete |
+| L2 | Native container on K8s | Platform | ✅ Core Complete |
+| L3 | Trusted container with attestation | Platform/BYOH | 🚧 Schema only |
+
+### Resource Profiles
+
+| Profile | CPU | Memory | Timeout | Cost/sec |
+|---------|-----|--------|---------|----------|
+| `container_small` | 250m | 256Mi | 60s | $0.001 |
+| `container_medium` | 1000m | 1Gi | 300s | $0.005 |
+| `container_large` | 4000m | 8Gi | 600s | $0.020 |
+| `job_medium` | 2000m | 4Gi | 1800s | $0.010 |
+| `job_large` | 4000m | 16Gi | 3600s | $0.030 |
+| `gpu_small` | 2000m | 8Gi | 600s | $0.100 |
+
+### Hosting Credits Flow
+
+```
+Builder Top-Up:
+  Dr asset:cash:stripe         +$50.00
+  Cr hosting:tenant:<builder>  +$50.00
+
+Run Execution (L2):
+  # Pricing (buyer pays)
+  Dr balance:tenant:<buyer>    -$1.00
+  Cr platform_revenue          +$0.10
+  Cr publisher:<helper_owner>  +$0.90
+
+  # Hosting (builder pays infra)
+  Dr hosting:tenant:<builder>  -$0.15
+  Cr platform_cost_recovery    +$0.15
+```
+
+### Configuration
+
+```bash
+# Hosting Credits
+HOSTING_BALANCE_ENFORCEMENT_ENABLED=true
+HOSTING_MIN_BALANCE_MINOR=100      # $1.00 minimum
+HOSTING_DEFAULT_COST_MINOR=10      # $0.10 default estimate
+
+# Host Controller
+HOST_CONTROLLER_DRY_RUN=true       # Enable for testing without K8s
+K8S_RUNNER_NAMESPACE=ac-runners
+K8S_RUNNER_SERVICE_ACCOUNT=ac-runner
+MAX_CONCURRENT_JOBS=100
+JOB_CLEANUP_TTL_SECONDS=300
+```
+
+### Documentation
+
+- [Native Execution Architecture](./native-execution.md) - Full architecture documentation
+- [Pricing & Policy](./pricing-and-policy.md) - Hosting credits integration
+
+---
+
 ## Next Steps (Prioritized)
 
-1. **Marketplace UI** — Search, filters, install flows (Phase 3)
-2. **Payments UI** — Checkout, billing, Connect onboarding (Phase 4)
-3. **Hosted Apps & Embed** — Phase 2 per roadmap
-4. **Tool Proxies** — Level-1 n8n/external HTTP
+1. **K8s Integration** — Connect HostControllerService to actual K8s cluster
+2. **Marketplace UI** — Search, filters, install flows (Phase 3)
+3. **Payments UI** — Checkout, billing, Connect onboarding (Phase 4)
+4. **Hosted Apps & Embed** — Phase 2 per roadmap
 5. **Quality Gates** — Acceptance tests, canary, ranking
-6. **Builder Console** — Helper creation UI
-7. **Production Terraform** — Multi-AZ RDS, Redis cluster, production sizing
-8. **Stripe Testing** — Add unit tests for PaymentsService, webhook handler
+6. **Builder Console** — Helper creation UI + L2 container config
+7. **BYOH Protocol** — Third-party host registration
+8. **L3 Attestation** — TPM/SGX support
 
 ---
 
 ## Changelog
 
-| Date | Change |
-|------|--------|
-| Nov 2024 | Initial document covering Week 1-4 implementations |
-| Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, Terraform, test coverage |
-| Nov 2024 | Added: Stripe payment integration with Connect for builder payouts |
-| Nov 2025 | Added Web UI Design System section |
-| Nov 2025 | Added Tenant Onboarding & Install Management section |
-| Nov 2025 | Added invite preview endpoint and refined invite UX |
-| Nov 2025 | Added manifest `onboarding` schema for auto-install control |
-| Nov 2025 | Added production auto-install policy |
-| Nov 2025 | Added Marketplace "Add to Workspace" flow |
+| Date     | Change                                                                                                   |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| Nov 2024 | Initial document covering Week 1-4 implementations                                                       |
+| Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, Terraform, test coverage                            |
+| Nov 2024 | Added: Stripe payment integration with Connect for builder payouts                                       |
+| Nov 2025 | Added Web UI Design System section                                                                       |
+| Nov 2025 | Added Tenant Onboarding & Install Management section                                                     |
+| Nov 2025 | Added invite preview endpoint and refined invite UX                                                      |
+| Nov 2025 | Added manifest `onboarding` schema for auto-install control                                              |
+| Nov 2025 | Added production auto-install policy                                                                     |
+| Nov 2025 | Added Marketplace "Add to Workspace" flow                                                                |
 | Nov 2025 | Added: Web UI Design System (36 components), Zustand stores, providers, error boundaries, console layout |
+| Dec 2025 | Added: Native/Containerized Execution (L2/L3) - schemas, hosting credits, host controller, K8s infra    |

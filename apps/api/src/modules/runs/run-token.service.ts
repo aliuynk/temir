@@ -82,15 +82,30 @@ export class RunTokenService {
   }
 
   private async loadSigningKey(): Promise<KeyLike> {
-    const privateKeyPem =
-      this.config.get<string>('RUN_TOKEN_PRIVATE_KEY') ?? DEFAULT_DEV_ED25519_PRIVATE_KEY;
+    const privateKeyPem = this.config.get<string>('RUN_TOKEN_PRIVATE_KEY');
+    const nodeEnv = this.config.get<string>('NODE_ENV') || process.env.NODE_ENV;
+    const isProduction = nodeEnv === 'production';
 
-    if (!this.config.get<string>('RUN_TOKEN_PRIVATE_KEY')) {
+    if (!privateKeyPem) {
+      if (isProduction) {
+        // CRITICAL: Never allow development keys in production.
+        // This is a security-critical check that prevents deployment misconfigurations.
+        const errorMessage =
+          'FATAL: RUN_TOKEN_PRIVATE_KEY must be configured in production. ' +
+          'Generate a secure Ed25519 key pair and set the private key via environment variable or secret manager. ' +
+          'Using development fallback keys in production would compromise all Run Token signatures.';
+        this.logger.error(errorMessage);
+        throw new Error(errorMessage);
+      }
+
       this.logger.warn(
-        'RUN_TOKEN_PRIVATE_KEY not configured; using development fallback key. Do not use in production.',
+        'RUN_TOKEN_PRIVATE_KEY not configured; using development fallback key. ' +
+          'This is acceptable for local development but MUST NOT be used in production.',
       );
+      return importPKCS8(DEFAULT_DEV_ED25519_PRIVATE_KEY, this.algorithm);
     }
 
+    this.logger.log('Run token signing key loaded from configuration');
     return importPKCS8(privateKeyPem, this.algorithm);
   }
 

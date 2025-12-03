@@ -6,6 +6,7 @@ import { RunsModule } from '../runs/runs.module';
 import { TenantModule } from '../tenant';
 import { BuilderController } from './builder.controller';
 import { CreditsController } from './credits.controller';
+import { HostingCreditsController } from './hosting-credits.controller';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { StripeProvider } from './providers/stripe.provider';
@@ -23,6 +24,7 @@ import { StripeWebhookHandler } from './stripe-webhook.handler';
  * - StripeWebhookHandler: Webhook processing with signature verification
  * - PaymentsController: REST API endpoints
  * - CreditsController: Credits purchase and balance endpoints
+ * - HostingCreditsController: Builder hosting credits endpoints
  * - BuilderController: Builder earnings and Stripe Connect endpoints
  *
  * Features:
@@ -30,6 +32,7 @@ import { StripeWebhookHandler } from './stripe-webhook.handler';
  * - Subscription management for credit buckets
  * - Stripe Connect for builder payouts
  * - Credits top-up with bonus packages
+ * - Hosting credits for L2/L3 execution
  * - Builder earnings dashboard
  * - Refund processing
  * - Idempotent webhook handling
@@ -37,7 +40,7 @@ import { StripeWebhookHandler } from './stripe-webhook.handler';
  */
 @Module({
   imports: [AuthModule, TenantModule, LedgerModule, RunsModule],
-  controllers: [PaymentsController, CreditsController, BuilderController],
+  controllers: [PaymentsController, CreditsController, HostingCreditsController, BuilderController],
   providers: [
     StripeProvider,
     PaymentsRepository,

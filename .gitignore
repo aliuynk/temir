@@ -32,7 +32,6 @@ Thumbs.db
 
 # Tests & coverage artifacts
 coverage/
-playwright-report/
 test-results/
 blob-report/
 **/.nyc_output/

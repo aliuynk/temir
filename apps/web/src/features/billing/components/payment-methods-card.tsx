@@ -47,7 +47,7 @@ const cardBrandIcons: Record<string, string> = {
 };
 
 function getCardBrandIcon(brand: string): string {
-  return cardBrandIcons[brand.toLowerCase()] ?? cardBrandIcons.default;
+  return cardBrandIcons[brand.toLowerCase()] ?? cardBrandIcons['default'] ?? '💳';
 }
 
 function formatCardBrand(brand: string): string {

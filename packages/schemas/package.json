@@ -7,12 +7,15 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts",
-    "dev": "tsup src/index.ts --watch --format esm,cjs --dts"
+    "dev": "tsup src/index.ts --watch --format esm,cjs --dts",
+    "export:json-schema": "tsx scripts/export-json-schema.ts"
   },
   "dependencies": {
     "zod": "^3.23.8"
   },
   "devDependencies": {
-    "tsup": "^8.3.0"
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0",
+    "zod-to-json-schema": "^3.23.0"
   }
 }

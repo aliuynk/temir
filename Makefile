@@ -8,14 +8,16 @@ SHELL := /bin/sh
 	lint \
 	format format-check \
 	typecheck \
-	test test-web test-api \
+	test test-web test-api test-e2e \
 	ci \
 	clean \
 	infra-up infra-down infra-logs \
 	migrate migrate_info migrate_clean migrate_baseline \
 	db-reset \
 	seed-console seed-hosted \
-	generate
+	generate \
+	temporal-search-attrs \
+	export-schemas
 
 bootstrap:
 	@corepack enable && corepack prepare pnpm@10.22.0 --activate
@@ -130,3 +132,13 @@ seed-hosted:
 generate:
 	@echo "Generating Go API client..."
 	@oapi-codegen -package api -generate types,client,gin -o apps/host-agent/pkg/api/api.gen.go openapi/openapi.yaml
+
+test-e2e:
+	@pnpm --filter @ac/api test:e2e
+
+temporal-search-attrs:
+	@chmod +x scripts/register-temporal-search-attributes.sh
+	@./scripts/register-temporal-search-attributes.sh
+
+export-schemas:
+	@pnpm --filter @ac/schemas export:json-schema

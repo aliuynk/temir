@@ -117,7 +117,8 @@ export function useTenantInit(options: UseTenantInitOptions = {}): UseTenantInit
           } else {
             // Access denied or invalid tenant for this user.
             // Redirect to their first available tenant.
-            const target = tenantInfos[0];
+            // Non-null assertion safe: we're inside `if (tenantInfos.length > 0)`
+            const target = tenantInfos[0]!;
             window.location.href = makeTenantUrl(target.id);
             return;
           }
@@ -125,7 +126,8 @@ export function useTenantInit(options: UseTenantInitOptions = {}): UseTenantInit
           // 2. No tenant in URL.
           // If we require a tenant context (e.g. /console), redirect to the first one.
           if (requireTenant) {
-            const target = tenantInfos[0];
+            // Non-null assertion safe: we're inside `if (tenantInfos.length > 0)`
+            const target = tenantInfos[0]!;
             window.location.href = makeTenantUrl(target.id);
             return;
           }

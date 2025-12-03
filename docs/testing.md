@@ -3,13 +3,14 @@ Owner: Platform / QA
 
 # Testing Guide
 
-This document outlines the testing strategy and commands for the AgentCommons project. We employ a "Testing Pyramid" approach with Unit, Integration, and End-to-End (E2E) tests.
+This document outlines the testing strategy and commands for the AgentCommons project. We employ a "Testing Pyramid" approach with Unit, Integration.
 
 ---
 
 ## 1. Web Application (`apps/web`)
 
 ### Unit & Integration Tests
+
 We use **Vitest** and **React Testing Library** for fast, component-level testing.
 
 - **Command**: `pnpm --filter @ac/web test`
@@ -17,28 +18,18 @@ We use **Vitest** and **React Testing Library** for fast, component-level testin
 - **Location**: `*.spec.tsx` or `*.test.ts` files co-located with components
 
 **What to test:**
+
 - Utility functions (e.g., `cn`, formatters)
 - UI Components (rendering, props, event handlers)
 - Manifest-driven primitives (`ManifestForm`, `ResultsViewer`, runner shells)
 - Custom Hooks (state logic), especially `use-run-engine`
-
-### End-to-End (E2E) Tests
-We use **Playwright** to verify critical user flows in a real browser environment.
-
-- **Command**: `pnpm --filter @ac/web test:e2e`
-- **Configuration**: `apps/web/playwright.config.ts`
-- **Location**: `apps/web/e2e/`
-
-**What to test:**
-- Critical paths (Login, Marketplace Browse, Helper Execution)
-- Cross-page navigation
-- Real browser interactions
 
 ---
 
 ## 2. API (`apps/api`)
 
 ### Unit & Integration Tests
+
 We use **Jest** (standard for NestJS) for backend testing.
 
 - **Command**: `pnpm --filter @ac/api test`
@@ -48,17 +39,18 @@ We use **Jest** (standard for NestJS) for backend testing.
 
 ### Test Files
 
-| File | Tests | Description |
-|------|-------|-------------|
-| `policy.service.spec.ts` | 29 | Price floor enforcement, trial/free/paid modes, surface restrictions |
-| `run-ledger.builder.spec.ts` | 25 | Double-entry accounting, platform take, dependency splits |
-| `runs.service.spec.ts` | ~30 | Full run lifecycle, status transitions, ledger recording |
-| `tenant.service.spec.ts` | 13 | Tenant context, access control, member management |
-| `tenant.guard.spec.ts` | 8 | Guard behavior, tenant validation |
+| File                         | Tests | Description                                                          |
+| ---------------------------- | ----- | -------------------------------------------------------------------- |
+| `policy.service.spec.ts`     | 29    | Price floor enforcement, trial/free/paid modes, surface restrictions |
+| `run-ledger.builder.spec.ts` | 25    | Double-entry accounting, platform take, dependency splits            |
+| `runs.service.spec.ts`       | ~30   | Full run lifecycle, status transitions, ledger recording             |
+| `tenant.service.spec.ts`     | 13    | Tenant context, access control, member management                    |
+| `tenant.guard.spec.ts`       | 8     | Guard behavior, tenant validation                                    |
 
 ### Test Patterns
 
 **Mocking Repositories:**
+
 ```typescript
 const module = await Test.createTestingModule({
   providers: [
@@ -74,6 +66,7 @@ const module = await Test.createTestingModule({
 ```
 
 **Testing Transactions:**
+
 ```typescript
 const mockTransaction = {
   execute: jest.fn().mockImplementation(async (fn) => fn(mockTx)),
@@ -84,6 +77,7 @@ mockControlDb = {
 ```
 
 **Key Test Invariants:**
+
 - Double-entry ledger: `sum(debits) === sum(credits)`
 - Price floors: `chargedPrice >= enforcedMinMinor`
 - Trial limits: Only apply when usage < limits AND time < until
@@ -93,6 +87,7 @@ mockControlDb = {
 ## 3. Temporal Worker (`apps/temporal-worker`)
 
 ### Workflow Tests
+
 Temporal workflows can be tested using the Temporal testing utilities:
 
 ```typescript
@@ -126,16 +121,19 @@ describe('runOrchestratorWorkflow', () => {
 ## 5. Shared Packages
 
 ### schemas (`packages/schemas`)
+
 ```bash
 pnpm --filter @ac/schemas test
 ```
 
 ### UI (`packages/ui`)
+
 ```bash
 pnpm --filter @ac/ui test
 ```
 
 ### Visual Testing (Storybook)
+
 ```bash
 pnpm --filter @ac/ui storybook
 ```
@@ -161,13 +159,12 @@ pnpm --filter @ac/api test
 
 All tests are automatically run in GitHub Actions (`.github/workflows/ci.yml`):
 
-| Job | Tests |
-|-----|-------|
-| `test-api` | Jest API tests with coverage |
-| `test-web` | Vitest web tests |
-| `test-packages` | Package tests |
+| Job               | Tests                        |
+| ----------------- | ---------------------------- |
+| `test-api`        | Jest API tests with coverage |
+| `test-web`        | Vitest web tests             |
+| `test-packages`   | Package tests                |
 | `test-host-agent` | Go tests with race detection |
-| `e2e` | Playwright E2E (main/develop only) |
 
 ### Test Requirements for PR Merge
 
@@ -181,15 +178,16 @@ All tests are automatically run in GitHub Actions (`.github/workflows/ci.yml`):
 ## 8. Writing New Tests
 
 ### File Naming
+
 - Unit tests: `*.spec.ts` or `*.test.ts`
-- E2E tests: `*.e2e-spec.ts` (Playwright)
 
 ### Test Structure
+
 ```typescript
 describe('ServiceName', () => {
   // Setup
   let service: ServiceName;
-  
+
   beforeEach(async () => {
     // Create test module
   });

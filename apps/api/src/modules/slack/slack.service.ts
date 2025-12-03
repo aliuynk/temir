@@ -837,6 +837,267 @@ export class SlackService {
     return null;
   }
 
+  // ==========================================================================
+  // Event Handlers (App Mention, DM, App Home)
+  // ==========================================================================
+
+  /**
+   * Handle @mention events - triggers the default helper for the workspace.
+   */
+  async handleAppMention(
+    teamId: string,
+    channelId: string,
+    userId: string,
+    text: string,
+    threadTs?: string,
+  ): Promise<void> {
+    this.assertEnabled();
+    const installation = await this.installations.findByTeamId(teamId);
+
+    if (!installation) {
+      this.logger.warn(`No installation found for team ${teamId} during app mention`);
+      return;
+    }
+
+    // Log the event
+    await this.events.create({
+      team_id: teamId,
+      event_type: 'app_mention',
+      event_ts: `mention_${Date.now()}`,
+      payload: { channel: channelId, user: userId, text: text.substring(0, 500) },
+      error_message: null,
+      run_id: null,
+    });
+
+    // Find default helper
+    const defaultHelper = await this.helperInstalls.findDefault(
+      installation.slack_installation_id,
+    );
+
+    if (!defaultHelper) {
+      // No default helper configured, send a helpful message
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
+        "👋 I'm connected but no default helper is configured. Please set up a helper in the Agent Commons console.",
+        { threadTs },
+      );
+      return;
+    }
+
+    // Remove the bot mention from the text
+    const cleanedText = text.replace(/<@[A-Z0-9]+>/g, '').trim();
+
+    // Trigger the run
+    try {
+      const run = await this.triggerRun(
+        installation,
+        defaultHelper,
+        cleanedText,
+        {
+          teamId,
+          channelId,
+          userId,
+          responseUrl: '', // No response URL for events
+          threadTs,
+        },
+      );
+
+      // Send acknowledgment
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
+        `🚀 Processing your request... (run ID: \`${run.runId}\`)`,
+        { threadTs },
+      );
+    } catch (error) {
+      this.logger.error('Failed to trigger run from app mention', error);
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
+        `❌ Sorry, something went wrong. Please try again later.`,
+        { threadTs },
+      );
+    }
+  }
+
+  /**
+   * Handle direct message events - triggers the default helper.
+   */
+  async handleDirectMessage(
+    teamId: string,
+    channelId: string,
+    userId: string,
+    text: string,
+    threadTs?: string,
+  ): Promise<void> {
+    this.assertEnabled();
+    const installation = await this.installations.findByTeamId(teamId);
+
+    if (!installation) {
+      this.logger.warn(`No installation found for team ${teamId} during DM`);
+      return;
+    }
+
+    // Don't respond to bot's own messages
+    if (userId === installation.bot_user_id) {
+      return;
+    }
+
+    // Log the event
+    await this.events.create({
+      team_id: teamId,
+      event_type: 'direct_message',
+      event_ts: `dm_${Date.now()}`,
+      payload: { channel: channelId, user: userId, text: text.substring(0, 500) },
+      error_message: null,
+      run_id: null,
+    });
+
+    // Find default helper
+    const defaultHelper = await this.helperInstalls.findDefault(
+      installation.slack_installation_id,
+    );
+
+    if (!defaultHelper) {
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
+        "👋 Hi! I'm connected but no default helper is configured yet. Please ask your admin to set one up in the Agent Commons console.",
+        { threadTs },
+      );
+      return;
+    }
+
+    // Trigger the run
+    try {
+      const run = await this.triggerRun(
+        installation,
+        defaultHelper,
+        text,
+        {
+          teamId,
+          channelId,
+          userId,
+          responseUrl: '',
+          threadTs,
+        },
+      );
+
+      // Send acknowledgment
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
+        `🚀 Processing... (run ID: \`${run.runId}\`)`,
+        { threadTs },
+      );
+    } catch (error) {
+      this.logger.error('Failed to trigger run from DM', error);
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
+        `❌ Sorry, something went wrong. Please try again later.`,
+        { threadTs },
+      );
+    }
+  }
+
+  /**
+   * Publish App Home view for a user.
+   * Shows configured helpers and quick actions.
+   */
+  async publishAppHome(teamId: string, userId: string): Promise<void> {
+    this.assertEnabled();
+    const installation = await this.installations.findByTeamId(teamId);
+
+    if (!installation) {
+      this.logger.warn(`No installation found for team ${teamId} during app home open`);
+      return;
+    }
+
+    // Get configured helpers
+    const helpers = await this.helperInstalls.findByInstallation(
+      installation.slack_installation_id,
+    );
+
+    // Build the home view
+    const blocks: SlackBlock[] = [
+      {
+        type: 'header',
+        text: {
+          type: 'plain_text',
+          text: '🤖 Agent Commons',
+          emoji: true,
+        },
+      },
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: 'Run AI helpers directly from Slack using slash commands or @mentions.',
+        },
+      },
+      { type: 'divider' },
+    ];
+
+    if (helpers.length === 0) {
+      blocks.push({
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: '*No helpers configured yet*\n\nAsk your admin to configure helpers in the Agent Commons console.',
+        },
+      });
+    } else {
+      blocks.push({
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: `*Configured Helpers (${helpers.length})*`,
+        },
+      });
+
+      for (const helper of helpers) {
+        const commandText = helper.slash_command
+          ? `Use \`/${helper.slash_command}\` to run`
+          : '_No slash command_';
+        const defaultBadge = helper.is_default ? ' ⭐ Default' : '';
+
+        blocks.push({
+          type: 'section',
+          text: {
+            type: 'mrkdwn',
+            text: `*${helper.helper_id}*${defaultBadge}\n${commandText}`,
+          },
+        });
+      }
+    }
+
+    blocks.push(
+      { type: 'divider' },
+      {
+        type: 'context',
+        elements: [
+          {
+            type: 'mrkdwn' as const,
+            text: `Connected to Agent Commons • Workspace: ${installation.team_name}`,
+          },
+        ],
+      },
+    );
+
+    // Publish the view
+    await this.slackApiCall('views.publish', installation.bot_access_token, {
+      user_id: userId,
+      view: {
+        type: 'home',
+        blocks,
+      },
+    });
+
+    this.logger.debug(`Published app home for user ${userId} in team ${teamId}`);
+  }
+
   private toInstallationDomain(
     row: Awaited<ReturnType<SlackInstallationsRepository['findById']>>,
   ): SlackInstallation {

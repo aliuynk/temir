@@ -4,6 +4,7 @@ import {
     defineSignal,
     proxyActivities,
     setHandler,
+    upsertSearchAttributes,
     workflowInfo
 } from '@temporalio/workflow';
 
@@ -72,10 +73,16 @@ const shortActivities = proxyActivities<Pick<RunActivities, 'markRunAsRunning' |
 /**
  * Long-running dispatch activity.
  * Extended timeout with heartbeats for host agent calls.
+ *
+ * Timeout Hierarchy (aligned with HOST_AGENT_TIMEOUT_MS=45s):
+ * - startToCloseTimeout: 3m (allows for host timeout + network latency + retries)
+ * - heartbeatTimeout: 60s (must be > HOST_AGENT_TIMEOUT_MS to avoid premature cancellation)
+ *
+ * The heartbeat interval in the activity is 15s, giving 4 heartbeats before timeout.
  */
 const dispatchActivities = proxyActivities<Pick<RunActivities, 'dispatchRun'>>({
-  startToCloseTimeout: '2m',
-  heartbeatTimeout: '30s',
+  startToCloseTimeout: '3m',
+  heartbeatTimeout: '60s',
   retry: {
     initialInterval: '2s',
     backoffCoefficient: 2,
@@ -260,6 +267,22 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
 
   // Get workflow info for logging context
   const { workflowId, runId: temporalRunId } = workflowInfo();
+
+  // Set searchable attributes for operational visibility.
+  // These enable filtering workflows by tenant, helper, surface in Temporal UI and queries.
+  // NOTE: Requires these custom search attributes to be registered in Temporal server:
+  //   temporal operator search-attribute create --name AcRunId --type Keyword
+  //   temporal operator search-attribute create --name AcTenantId --type Keyword
+  //   temporal operator search-attribute create --name AcHelperId --type Keyword
+  //   temporal operator search-attribute create --name AcSurface --type Keyword
+  //   temporal operator search-attribute create --name AcInstallId --type Keyword
+  upsertSearchAttributes({
+    AcRunId: [input.runId],
+    AcTenantId: [input.tenantId],
+    AcHelperId: [input.helperId],
+    AcSurface: [input.surface],
+    AcInstallId: [input.installId],
+  });
 
   try {
     // Step 1: Mark run as running

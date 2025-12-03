@@ -106,3 +106,34 @@ Runtime accounting:
 - `trial_credits_used_minor` — sum of list-price minor units consumed under trial.
 
 These counters are updated transactionally with run creation to prevent double-spending of trial capacity.
+
+---
+
+## Contracts & Types
+
+All public data contracts are implemented in TypeScript using Zod in
+`packages/schemas/src/index.ts`. This single source of truth is consumed by:
+
+- **API (NestJS)** — DTOs and validation logic import `@ac/schemas` directly for manifests,
+  run tokens, receipts, ledger postings, and install pricing.
+- **Temporal worker** — Workflow payloads and activities use the same Zod schemas to
+  ensure run orchestration semantics stay aligned with API contracts.
+- **Host Agent (Go)** — Currently defines its own Run Token and request/response
+  structs in `apps/host-agent`. The long‑term direction is to generate these types
+  from the Zod schemas so host execution and receipt signing remain strictly
+  contract-compatible with the control plane.
+- **SDKs and clients** — `@ac/sdk-js`, `@ac/api-client`, and the embed widget use the
+  Zod schemas (or generated types) to validate responses at runtime and provide strong
+  typing at compile time.
+
+Versioning rules:
+
+- Where applicable, top-level JSON contracts carry a `schema` discriminator (e.g.
+  `ac.manifest.v1`, `ac.receipt.v1`). Backwards-compatible changes extend the same
+  version; breaking changes require a new version constant (e.g. `ac.receipt.v2`)
+  and migration code.
+- All services must treat the schema field as authoritative when present and gracefully
+  reject or down-level unknown versions rather than making assumptions.
+
+This approach keeps the platform’s contracts explicit, testable, and consistent across
+backend services, hosts, and client SDKs.

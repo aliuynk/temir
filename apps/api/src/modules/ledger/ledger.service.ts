@@ -12,6 +12,28 @@ type LedgerEntryInput = Omit<LedgerEntry, 'entry_id' | 'ts'> & {
 };
 
 /**
+ * Input for recording a refund in the ledger.
+ */
+export interface RefundInput {
+  /** The run ID being refunded */
+  runId: string;
+  /** The tenant receiving the refund */
+  tenantId: string;
+  /** Amount to refund in minor units (cents) */
+  refundMinor: number;
+  /** Currency code (e.g., 'USD') */
+  currency: string;
+  /** Human-readable reason for the refund */
+  reason: string;
+  /** Type of refund for categorization */
+  refundType: 'technical_failure' | 'timeout' | 'business_error' | 'manual' | 'policy_violation';
+  /** Optional reference to original payment for audit trail */
+  originalPostingKey?: string;
+  /** Optional additional metadata */
+  metadata?: Record<string, unknown>;
+}
+
+/**
  * LedgerService is the only entry point for writing to app_ledger from the API.
  *
  * Intentional constraints:
@@ -84,6 +106,178 @@ export class LedgerService {
     });
 
     this.logger.log(`Recorded ${normalizedEntries.length} ledger entries for posting`);
+  }
+
+  /**
+   * Record a refund in the ledger.
+   *
+   * Creates a balanced double-entry posting that:
+   * 1. Credits the tenant balance (returning funds)
+   * 2. Debits the refunds contra-revenue account
+   *
+   * This method is idempotent via the idempotency_key.
+   *
+   * @param input Refund details including amount, reason, and metadata
+   * @returns The generated refund posting ID for reference
+   */
+  async recordRefund(input: RefundInput): Promise<string> {
+    const {
+      runId,
+      tenantId,
+      refundMinor,
+      currency,
+      reason,
+      refundType,
+      originalPostingKey,
+      metadata = {},
+    } = input;
+
+    if (refundMinor <= 0) {
+      throw new Error('Refund amount must be positive');
+    }
+
+    const refundId = randomUUID();
+    const timestamp = new Date().toISOString();
+    const tenantAccount = `balance:tenant:${tenantId}`;
+
+    // Build metadata with audit trail
+    const refundMetadata = {
+      ...metadata,
+      refund_type: refundType,
+      reason,
+      original_posting_key: originalPostingKey,
+      refund_id: refundId,
+    };
+
+    const entries: LedgerEntryInput[] = [
+      {
+        // Credit tenant balance (return funds to tenant)
+        run_id: runId,
+        account_id: tenantAccount,
+        account_type: 'liability',
+        direction: 'credit',
+        minor: refundMinor,
+        currency,
+        description: `Refund: ${reason}`,
+        idempotency_key: `${runId}:refund:${refundId}:tenant`,
+        metadata: refundMetadata,
+      },
+      {
+        // Debit refunds contra-revenue account
+        run_id: runId,
+        account_id: 'refunds',
+        account_type: 'contra',
+        direction: 'debit',
+        minor: refundMinor,
+        currency,
+        description: `Refund: ${reason}`,
+        idempotency_key: `${runId}:refund:${refundId}:contra`,
+        metadata: refundMetadata,
+      },
+    ];
+
+    this.logger.log({
+      msg: 'Recording refund',
+      runId,
+      tenantId,
+      refundMinor,
+      currency,
+      refundType,
+      reason,
+    });
+
+    await this.recordPosting(entries);
+
+    this.logger.log({
+      msg: 'Refund recorded successfully',
+      runId,
+      refundId,
+      refundMinor,
+    });
+
+    return refundId;
+  }
+
+  /**
+   * Get the current balance for an account.
+   *
+   * Calculates balance as sum of credits minus debits.
+   * For liability accounts (tenant balances), a positive balance means
+   * the tenant has available credits.
+   */
+  async getAccountBalance(accountId: string): Promise<{
+    balance: number;
+    currency: string;
+    lastEntry: string | null;
+  }> {
+    const result = await this.ledgerDb.query<{
+      balance: string;
+      currency: string;
+      last_ts: string | null;
+    }>(
+      `
+      SELECT
+        COALESCE(SUM(
+          CASE
+            WHEN direction = 'credit' THEN minor
+            WHEN direction = 'debit' THEN -minor
+            ELSE 0
+          END
+        ), 0) as balance,
+        COALESCE(MAX(currency), 'USD') as currency,
+        MAX(ts) as last_ts
+      FROM app_ledger.ledger_entries
+      WHERE account_id = $1
+      `,
+      [accountId],
+    );
+
+    return {
+      balance: Number(result.rows[0]?.balance ?? 0),
+      currency: result.rows[0]?.currency ?? 'USD',
+      lastEntry: result.rows[0]?.last_ts ?? null,
+    };
+  }
+
+  /**
+   * Get refund history for a specific run.
+   */
+  async getRefundsForRun(runId: string): Promise<
+    Array<{
+      refundId: string;
+      amount: number;
+      currency: string;
+      reason: string;
+      refundType: string;
+      timestamp: string;
+    }>
+  > {
+    const result = await this.ledgerDb.query<{
+      minor: string;
+      currency: string;
+      description: string;
+      ts: string;
+      metadata: Record<string, unknown>;
+    }>(
+      `
+      SELECT minor, currency, description, ts, metadata
+      FROM app_ledger.ledger_entries
+      WHERE run_id = $1
+        AND account_id = 'refunds'
+        AND direction = 'debit'
+      ORDER BY ts DESC
+      `,
+      [runId],
+    );
+
+    return result.rows.map((row) => ({
+      refundId: (row.metadata?.refund_id as string) ?? 'unknown',
+      amount: Number(row.minor),
+      currency: row.currency,
+      reason: (row.metadata?.reason as string) ?? row.description ?? 'Unknown',
+      refundType: (row.metadata?.refund_type as string) ?? 'manual',
+      timestamp: row.ts,
+    }));
   }
 
   private async ensureAccounts(
