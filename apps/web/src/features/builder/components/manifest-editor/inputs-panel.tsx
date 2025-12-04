@@ -122,3 +122,4 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
   );
 }
 
+

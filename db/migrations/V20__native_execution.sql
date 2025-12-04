@@ -183,3 +183,4 @@ CREATE TRIGGER trg_runs_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION app_control.update_runs_updated_at();
 
+

@@ -9,3 +9,4 @@ export default function IntegrationsLayout({ children }: { children: ReactNode }
   return <>{children}</>;
 }
 
+
