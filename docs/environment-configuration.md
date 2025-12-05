@@ -1,0 +1,586 @@
+# Environment Configuration Reference
+
+**Status**: Active  
+**Owner**: Platform / DevEx
+
+This document provides a comprehensive reference for all environment variables across the Agent Commons platform. It follows industry-standard conventions for naming, organization, and security practices.
+
+---
+
+## Table of Contents
+
+1. [Architecture Overview](#architecture-overview)
+2. [Configuration Hierarchy](#configuration-hierarchy)
+3. [Naming Conventions](#naming-conventions)
+4. [Environment Variable Reference](#environment-variable-reference)
+   - [Core Application](#core-application)
+   - [API Service](#api-service)
+   - [Database Configuration](#database-configuration)
+   - [Authentication (Clerk)](#authentication-clerk)
+   - [Temporal Workflow Engine](#temporal-workflow-engine)
+   - [Cryptographic Keys](#cryptographic-keys)
+   - [Payments (Stripe)](#payments-stripe)
+   - [Object Storage (S3)](#object-storage-s3)
+   - [Slack Integration](#slack-integration)
+   - [Observability](#observability)
+   - [Host Controller / Kubernetes](#host-controller--kubernetes)
+   - [Web Application](#web-application)
+   - [Host Agent](#host-agent)
+   - [Egress Proxies](#egress-proxies)
+5. [Environment-Specific Configurations](#environment-specific-configurations)
+6. [Security Best Practices](#security-best-practices)
+7. [Secrets Management](#secrets-management)
+8. [Validation & Troubleshooting](#validation--troubleshooting)
+
+---
+
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              AGENT COMMONS                                   │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  ┌─────────────┐   ┌─────────────┐   ┌──────────────┐   ┌───────────────┐  │
+│  │   Web App   │   │     API     │   │   Temporal   │   │  Host Agent   │  │
+│  │  (Next.js)  │──▶│  (NestJS)   │──▶│    Worker    │──▶│     (Go)      │  │
+│  └─────────────┘   └──────┬──────┘   └──────────────┘   └───────────────┘  │
+│                           │                                                  │
+│              ┌────────────┼────────────┐                                    │
+│              │            │            │                                    │
+│         ┌────▼────┐  ┌────▼────┐  ┌────▼────┐                              │
+│         │ Control │  │ Ledger  │  │Temporal │                              │
+│         │   DB    │  │   DB    │  │ Server  │                              │
+│         └─────────┘  └─────────┘  └─────────┘                              │
+│                                                                              │
+│  External Services: Clerk, Stripe, Slack, S3, Sentry, OpenTelemetry        │
+│                                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Configuration Hierarchy
+
+Environment configuration follows a cascading precedence model:
+
+```
+1. Runtime Environment Variables (highest priority)
+2. Service-specific .env files (apps/<service>/.env)
+3. Root .env file (project root)
+4. Default values in code (lowest priority)
+```
+
+The API service loads configuration from:
+```typescript
+ConfigModule.forRoot({
+  envFilePath: ['.env', '../../.env'],
+})
+```
+
+---
+
+## Naming Conventions
+
+We follow industry-standard naming conventions:
+
+### Pattern: `{SERVICE}_{SUBSYSTEM}_{PROPERTY}`
+
+| Category | Prefix | Example |
+|----------|--------|---------|
+| Database | `CONTROL_DB_`, `LEDGER_DB_` | `CONTROL_DB_URL` |
+| Stripe | `STRIPE_` | `STRIPE_SECRET_KEY` |
+| Slack | `SLACK_` | `SLACK_CLIENT_ID` |
+| S3/Storage | `S3_` | `S3_BUCKET` |
+| Temporal | `TEMPORAL_` | `TEMPORAL_ADDRESS` |
+| OpenTelemetry | `OTEL_` | `OTEL_ENABLED` |
+| Sentry | `SENTRY_` | `SENTRY_DSN` |
+| Kubernetes | `K8S_` | `K8S_NAMESPACE` |
+| Next.js Public | `NEXT_PUBLIC_` | `NEXT_PUBLIC_API_BASE_URL` |
+| Feature Flags | `FEATURE_` | `FEATURE_NATIVE_EXECUTION` |
+
+### Guidelines
+
+- Use `SCREAMING_SNAKE_CASE`
+- Boolean values: `true` / `false` (lowercase strings)
+- URLs: Include protocol, no trailing slash
+- Durations: Include unit suffix (`_MS`, `_SECONDS`)
+- Sizes: Include unit suffix (`_MB`, `_BYTES`)
+
+---
+
+## Environment Variable Reference
+
+### Core Application
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `NODE_ENV` | enum | `development` | Runtime environment: `development`, `test`, `production` |
+| `LOG_LEVEL` | enum | `info` | Logging verbosity: `debug`, `info`, `warn`, `error` |
+| `PORT` | number | `4000` | API server listen port |
+| `WEB_ORIGIN` | string | `http://localhost:3000` | Allowed CORS origin for web app |
+
+---
+
+### API Service
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `PORT` | number | `4000` | HTTP server port |
+| `WEB_ORIGIN` | string | `http://localhost:3000` | CORS allowed origin |
+| `INTERNAL_API_TOKEN` | string | Required | Shared secret for internal service auth |
+
+---
+
+### Database Configuration
+
+#### Control Database (Business Logic)
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `CONTROL_DB_URL` | string | `postgres://...localhost...` | PostgreSQL connection string |
+| `CONTROL_DB_POOL_MAX` | number | `10` | Maximum pool connections |
+| `CONTROL_DB_IDLE_TIMEOUT_MS` | number | `10000` | Idle connection timeout |
+| `CONTROL_DB_SSL` | boolean | `false` | Enable SSL/TLS |
+
+#### Ledger Database (Financial Double-Entry)
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `LEDGER_DB_URL` | string | `postgres://...localhost...` | PostgreSQL connection string |
+| `LEDGER_DB_POOL_MAX` | number | `10` | Maximum pool connections |
+| `LEDGER_DB_IDLE_TIMEOUT_MS` | number | `10000` | Idle connection timeout |
+| `LEDGER_DB_SSL` | boolean | `false` | Enable SSL/TLS |
+
+**Connection String Format:**
+```
+postgres://user:password@host:port/database?search_path=schema
+```
+
+---
+
+### Authentication (Clerk)
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `CLERK_ISSUER_URL` | string | **Required** | Clerk instance URL (e.g., `https://xxx.clerk.accounts.dev`) |
+| `CLERK_SECRET_KEY` | string | **Required** | Clerk backend secret key (`sk_...`) |
+| `CLERK_PUBLISHABLE_KEY` | string | **Required** | Clerk frontend publishable key (`pk_...`) |
+
+**Web App (Next.js):**
+
+| Variable | Type | Description |
+|----------|------|-------------|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | string | Same as `CLERK_PUBLISHABLE_KEY`, exposed to client |
+
+---
+
+### Temporal Workflow Engine
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `TEMPORAL_ADDRESS` | string | `localhost:7233` | Temporal server gRPC address |
+| `TEMPORAL_NAMESPACE` | string | `default` | Temporal namespace |
+| `TEMPORAL_TASK_QUEUE` | string | `runs.default` | Task queue name |
+| `TEMPORAL_TLS_CERT` | string | - | TLS certificate (for Temporal Cloud) |
+| `TEMPORAL_TLS_KEY` | string | - | TLS private key (for Temporal Cloud) |
+
+**Worker-Specific:**
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `TEMPORAL_WORKER_MAX_CONCURRENT_ACTIVITIES` | number | `10` | Max concurrent activity executions |
+| `TEMPORAL_WORKER_MAX_CONCURRENT_WORKFLOW_TASKS` | number | `10` | Max concurrent workflow tasks |
+
+---
+
+### Cryptographic Keys
+
+#### Run Token Signing (EdDSA/Ed25519)
+
+Run Tokens authorize helper execution and carry security policies.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `RUN_TOKEN_PRIVATE_KEY` | string | Dev fallback | Ed25519 private key in PEM format |
+| `RUN_TOKEN_ISSUER` | string | `ac.control-plane` | JWT issuer claim |
+| `RUN_TOKEN_TTL_SECONDS` | number | `300` | Token validity duration |
+| `RUN_TOKEN_DEFAULT_MAX_DURATION_MS` | number | `60000` | Default max run duration |
+| `RUN_TOKEN_MAX_MODEL_TOKENS` | number | `100000` | Default max LLM tokens per run |
+
+#### Receipt Signing (EdDSA/Ed25519)
+
+Receipts provide cryptographic proof of run completion.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `RECEIPT_SIGNING_PRIVATE_KEY` | string | Falls back to `RUN_TOKEN_PRIVATE_KEY` | Ed25519 private key |
+
+**Key Generation:**
+```bash
+# Generate Ed25519 key pair
+openssl genpkey -algorithm Ed25519 -out private_key.pem
+openssl pkey -in private_key.pem -pubout -out public_key.pem
+
+# Convert to single-line for env var (escape newlines)
+cat private_key.pem | tr '\n' ' ' | sed 's/ /\\n/g'
+```
+
+> ⚠️ **CRITICAL**: In production, `RUN_TOKEN_PRIVATE_KEY` MUST be explicitly configured. The API will refuse to start in production mode without it.
+
+---
+
+### Payments (Stripe)
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `STRIPE_SECRET_KEY` | string | **Required** | Stripe API secret key |
+| `STRIPE_PUBLISHABLE_KEY` | string | **Required** | Stripe publishable key (for client) |
+| `STRIPE_WEBHOOK_SECRET` | string | **Required** | Webhook endpoint signing secret |
+| `STRIPE_CONNECT_WEBHOOK_SECRET` | string | - | Connect webhook signing secret |
+| `STRIPE_PLATFORM_ACCOUNT_ID` | string | - | Platform Stripe account ID |
+| `STRIPE_APPLICATION_FEE_PERCENT` | number | `20` | Platform fee percentage (0-100) |
+| `STRIPE_ENABLE_CONNECT` | boolean | `true` | Enable Stripe Connect for builders |
+| `STRIPE_ENABLE_SUBSCRIPTIONS` | boolean | `true` | Enable subscription products |
+| `STRIPE_ENABLE_MANUAL_PAYOUTS` | boolean | `false` | Enable manual payout controls |
+
+---
+
+### Object Storage (S3)
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `S3_BUCKET` | string | `ac-uploads` | Bucket name |
+| `S3_REGION` | string | `us-east-1` | AWS region |
+| `S3_ENDPOINT` | string | - | Custom endpoint (MinIO, R2, etc.) |
+| `S3_ACCESS_KEY_ID` | string | - | AWS access key (if not using IAM roles) |
+| `S3_SECRET_ACCESS_KEY` | string | - | AWS secret key (if not using IAM roles) |
+| `S3_FORCE_PATH_STYLE` | boolean | `false` | Use path-style URLs (required for MinIO) |
+
+**Local Development with MinIO:**
+```bash
+S3_ENDPOINT=http://localhost:9000
+S3_ACCESS_KEY_ID=minioadmin
+S3_SECRET_ACCESS_KEY=minioadmin
+S3_FORCE_PATH_STYLE=true
+```
+
+---
+
+### Slack Integration
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `SLACK_ENABLED` | boolean | `true` | Enable/disable Slack integration |
+| `SLACK_CLIENT_ID` | string | **Required if enabled** | Slack App client ID |
+| `SLACK_CLIENT_SECRET` | string | **Required if enabled** | Slack App client secret |
+| `SLACK_SIGNING_SECRET` | string | **Required if enabled** | Request signing secret |
+| `SLACK_REDIRECT_URI` | string | **Required if enabled** | OAuth callback URL |
+| `SLACK_STATE_SECRET` | string | Auto-generated | OAuth state signing secret |
+
+**OAuth Redirect URI Format:**
+```
+https://{your-domain}/console/integrations/slack/callback
+```
+
+---
+
+### Observability
+
+#### OpenTelemetry
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `OTEL_ENABLED` | boolean | `false` | Enable OpenTelemetry |
+| `OTEL_SERVICE_NAME` | string | `ac-api` | Service name in traces |
+| `OTEL_SERVICE_NAMESPACE` | string | `agent-commons` | Service namespace |
+| `OTEL_SERVICE_VERSION` | string | Package version | Service version |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | string | `http://localhost:4318` | OTLP collector endpoint |
+| `OTEL_LOG_LEVEL` | enum | `info` | SDK log level: `debug`, `info`, `warn`, `error` |
+
+#### Sentry
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `SENTRY_DSN` | string | - | Sentry Data Source Name (enables Sentry if set) |
+| `SENTRY_ENVIRONMENT` | string | `NODE_ENV` value | Environment tag |
+| `SENTRY_RELEASE` | string | - | Release/version identifier |
+| `SENTRY_TRACES_SAMPLE_RATE` | number | `0.05` | Performance trace sample rate (0-1) |
+| `SENTRY_PROFILES_SAMPLE_RATE` | number | `0` | Profiling sample rate (0-1) |
+| `SENTRY_REPLAYS_ERROR_SAMPLE_RATE` | number | `1.0` | Session replay on error (web only) |
+| `SENTRY_REPLAYS_SESSION_SAMPLE_RATE` | number | `0` | Session replay rate (web only) |
+
+**Web Build (CI/CD):**
+
+| Variable | Description |
+|----------|-------------|
+| `SENTRY_ORG` | Sentry organization slug |
+| `SENTRY_PROJECT` | Sentry project slug |
+| `SENTRY_AUTH_TOKEN` | Sentry API token for source maps |
+
+---
+
+### Host Controller / Kubernetes
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `HOST_CONTROLLER_DRY_RUN` | boolean | `false` | Simulate K8s operations |
+| `K8S_ENABLED` | boolean | `true` | Enable Kubernetes client |
+| `K8S_IN_CLUSTER` | boolean | `false` | Use in-cluster config |
+| `K8S_RUNNER_NAMESPACE` | string | `ac-runners` | Namespace for runner jobs |
+| `K8S_RUNNER_SERVICE_ACCOUNT` | string | `ac-runner` | ServiceAccount for jobs |
+| `CONTAINER_REGISTRY_URL` | string | `ghcr.io/agent-commons` | Container registry base URL |
+| `MAX_CONCURRENT_JOBS` | number | `100` | Max concurrent K8s jobs |
+| `JOB_CLEANUP_TTL_SECONDS` | number | `300` | TTL for completed jobs |
+| `TOOL_PROXY_URL` | string | `http://tool-proxy...` | Tool proxy service URL |
+
+---
+
+### Web Application
+
+| Variable | Type | Description |
+|----------|------|-------------|
+| `NEXT_PUBLIC_API_BASE_URL` | string | API server URL |
+| `NEXT_PUBLIC_ROOT_DOMAIN` | string | Root domain for tenant routing |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | string | Clerk publishable key |
+| `NEXT_PUBLIC_SENTRY_DSN` | string | Sentry DSN for client-side |
+
+> Note: All `NEXT_PUBLIC_*` variables are exposed to the browser bundle.
+
+---
+
+### Host Agent
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `HOST_AGENT_ID` | string | `host-local` | Unique agent identifier |
+| `API_BASE_URL` | string | `http://localhost:4000` | Control plane API URL |
+| `RUN_TOKEN_JWKS_URL` | string | `{API_BASE_URL}/v1/internal/keys/jwks` | JWKS endpoint for token verification |
+| `RUN_TOKEN_JWKS_CACHE_TTL_SECONDS` | number | `300` | JWKS cache duration |
+| `RUN_TOKEN_ISSUER` | string | `ac.control-plane` | Expected token issuer |
+| `N8N_WEBHOOK_URL` | string | - | n8n workflow webhook URL |
+| `N8N_HMAC_SECRET` | string | - | HMAC secret for n8n request signing |
+
+---
+
+### Egress Proxies
+
+The platform includes two proxy services for secure external API access from helpers.
+
+#### Slack Proxy (`@ac/slack-proxy`)
+
+Validates Run Tokens and forwards requests to Slack APIs only.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `PORT` | number | `4101` | HTTP server port |
+| `RUN_TOKEN_JWKS_URL` | string | `http://api:4000/v1/internal/keys/jwks` | JWKS endpoint |
+| `INTERNAL_API_TOKEN` | string | **Required** | Internal auth token |
+
+**Hardcoded settings:**
+- Allowed domains: `slack.com`, `files.slack.com`, `hooks.slack.com`, `slack-edge.com`, `slack-msgs.com`
+- Rate limit: 60 requests/minute per IP
+
+#### HTTP Proxy (`@ac/http-proxy`)
+
+General-purpose HTTP egress proxy with domain allowlist enforcement.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `PORT` | number | `4102` | HTTP server port |
+| `RUN_TOKEN_JWKS_URL` | string | `http://api:4000/v1/internal/keys/jwks` | JWKS endpoint |
+| `INTERNAL_API_TOKEN` | string | **Required** | Internal auth token |
+| `MAX_BODY_BYTES` | number | `1000000` | Max request/response body (1MB) |
+| `DEFAULT_TIMEOUT_MS` | number | `10000` | Request timeout (10s) |
+| `ALLOW_INSECURE_HTTP` | boolean | `false` | Allow non-HTTPS requests (**never in prod**) |
+
+**Hardcoded settings:**
+- Rate limit: 120 requests/minute per IP
+- Domain restrictions enforced via Run Token's `allow_domains` claim
+
+---
+
+## Environment-Specific Configurations
+
+### Development (Local/Hybrid)
+
+```bash
+# Infrastructure in Docker, apps local
+NODE_ENV=development
+CONTROL_DB_URL=postgres://postgres:postgres@localhost:5432/postgres
+TEMPORAL_ADDRESS=localhost:7233
+HOST_CONTROLLER_DRY_RUN=true
+K8S_ENABLED=false
+OTEL_ENABLED=false
+```
+
+### Staging
+
+```bash
+NODE_ENV=production
+LOG_LEVEL=debug
+SENTRY_ENVIRONMENT=staging
+SENTRY_TRACES_SAMPLE_RATE=0.5
+HOST_CONTROLLER_DRY_RUN=false
+K8S_ENABLED=true
+```
+
+### Production
+
+```bash
+NODE_ENV=production
+LOG_LEVEL=info
+SENTRY_ENVIRONMENT=production
+SENTRY_TRACES_SAMPLE_RATE=0.1
+HOST_CONTROLLER_DRY_RUN=false
+K8S_ENABLED=true
+K8S_IN_CLUSTER=true
+```
+
+---
+
+## Security Best Practices
+
+### 1. Secrets Management
+
+**DO:**
+- Use secrets managers (AWS Secrets Manager, HashiCorp Vault, K8s Secrets)
+- Inject secrets at runtime via environment variables
+- Use IAM roles instead of static credentials where possible
+- Rotate secrets regularly
+
+**DON'T:**
+- Commit secrets to version control
+- Log secrets in plaintext
+- Use development keys in production
+- Share secrets across environments
+
+### 2. Key Rotation
+
+| Secret Type | Rotation Frequency | Notes |
+|-------------|-------------------|-------|
+| `RUN_TOKEN_PRIVATE_KEY` | Quarterly | Requires coordinated rollout |
+| `INTERNAL_API_TOKEN` | Monthly | Can hot-swap |
+| `STRIPE_*` | On compromise | Stripe dashboard |
+| `SLACK_*` | On compromise | Slack app dashboard |
+
+### 3. Access Control
+
+- Production secrets: Platform team only
+- Staging secrets: Engineering team
+- Development secrets: All developers (use test/sandbox credentials)
+
+---
+
+## Secrets Management
+
+### Kubernetes Secrets
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ac-api-secrets
+  namespace: ac-system
+type: Opaque
+stringData:
+  RUN_TOKEN_PRIVATE_KEY: |
+    -----BEGIN PRIVATE KEY-----
+    ...
+    -----END PRIVATE KEY-----
+  STRIPE_SECRET_KEY: sk_live_...
+  INTERNAL_API_TOKEN: ...
+```
+
+### AWS Secrets Manager
+
+```bash
+aws secretsmanager create-secret \
+  --name agent-commons/production/api \
+  --secret-string '{
+    "RUN_TOKEN_PRIVATE_KEY": "...",
+    "STRIPE_SECRET_KEY": "...",
+    "INTERNAL_API_TOKEN": "..."
+  }'
+```
+
+### GitHub Actions
+
+Use GitHub Actions secrets for CI/CD:
+
+```yaml
+env:
+  STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+  SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+```
+
+---
+
+## Validation & Troubleshooting
+
+### Startup Validation
+
+The API performs startup validation for critical configuration:
+
+```typescript
+// Fails fast in production if missing
+if (isProduction && !RUN_TOKEN_PRIVATE_KEY) {
+  throw new Error('FATAL: RUN_TOKEN_PRIVATE_KEY must be configured');
+}
+```
+
+### Health Check Endpoints
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /v1/health` | API liveness |
+| `GET /health` | Host agent liveness |
+
+### Common Issues
+
+| Symptom | Likely Cause | Solution |
+|---------|--------------|----------|
+| API won't start | Missing `CLERK_ISSUER_URL` | Set Clerk configuration |
+| Run tokens rejected | Wrong `RUN_TOKEN_ISSUER` | Ensure API and host agent use same issuer |
+| DB connection failed | Wrong connection string | Check `CONTROL_DB_URL` format |
+| Stripe webhooks failing | Wrong webhook secret | Verify `STRIPE_WEBHOOK_SECRET` |
+| K8s jobs not created | `K8S_ENABLED=false` | Enable K8s or use dry-run mode |
+
+### Debug Mode
+
+For detailed logging during troubleshooting:
+
+```bash
+LOG_LEVEL=debug
+OTEL_LOG_LEVEL=debug
+```
+
+---
+
+## Quick Reference Card
+
+```bash
+# Minimum required for local development
+NODE_ENV=development
+CLERK_ISSUER_URL=https://your-instance.clerk.accounts.dev
+CLERK_SECRET_KEY=sk_test_xxx
+CONTROL_DB_URL=postgres://postgres:postgres@localhost:5432/postgres
+TEMPORAL_ADDRESS=localhost:7233
+INTERNAL_API_TOKEN=dev-token
+```
+
+```bash
+# Additional for full functionality
+STRIPE_SECRET_KEY=sk_test_xxx
+STRIPE_PUBLISHABLE_KEY=pk_test_xxx
+SLACK_CLIENT_ID=xxx
+SLACK_CLIENT_SECRET=xxx
+SLACK_SIGNING_SECRET=xxx
+SLACK_REDIRECT_URI=http://localhost:3000/console/integrations/slack/callback
+```
+
+---
+
+**Last Updated**: December 2025  
+**Maintainer**: Platform Team
+

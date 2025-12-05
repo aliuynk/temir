@@ -43,6 +43,7 @@ This directory contains the core engineering and product documentation for the p
 ### Active — Development
 
 - **Local development** (`local-development.md`) — Setup, Docker, running services
+- **Environment Configuration** (`environment-configuration.md`) — Complete env var reference for all services
 - **Testing guide** (`testing.md`) — Unit, integration, E2E testing patterns
 
 ---
