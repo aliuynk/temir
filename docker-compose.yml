@@ -1,32 +1,83 @@
 version: '3.9'
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Agent Commons - Local Development Infrastructure
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# Database Architecture:
+#   - postgres-control: ac_control database (operational data)
+#   - postgres-ledger:  ac_ledger database (financial data, append-only)
+#
+# For local development, both run in separate containers on different ports.
+# In production, these would be separate RDS/Cloud SQL instances.
+#
+# ═══════════════════════════════════════════════════════════════════════════════
+
 services:
-  postgres:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Control Database (Operational Data)
+  # ─────────────────────────────────────────────────────────────────────────────
+  postgres-control:
     image: postgres:16
+    container_name: ac-postgres-control
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: postgres
+      POSTGRES_USER: ac_control_user
+      POSTGRES_PASSWORD: ac_control_pass
+      POSTGRES_DB: ac_control
     ports:
       - '5432:5432'
     volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+      - pgdata-control:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ac_control_user -d ac_control']
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Ledger Database (Financial Data - Append Only)
+  # ─────────────────────────────────────────────────────────────────────────────
+  postgres-ledger:
+    image: postgres:16
+    container_name: ac-postgres-ledger
+    environment:
+      POSTGRES_USER: ac_ledger_user
+      POSTGRES_PASSWORD: ac_ledger_pass
+      POSTGRES_DB: ac_ledger
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata-ledger:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ac_ledger_user -d ac_ledger']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Temporal (Workflow Orchestration)
+  # ─────────────────────────────────────────────────────────────────────────────
   temporal:
     image: temporalio/auto-setup:1.23.0
+    container_name: ac-temporal
     environment:
       - DB=postgresql
       - DB_PORT=5432
-      - POSTGRES_USER=postgres
-      - POSTGRES_PWD=postgres
-      - POSTGRES_SEEDS=postgres
+      - POSTGRES_USER=ac_control_user
+      - POSTGRES_PWD=ac_control_pass
+      - POSTGRES_SEEDS=postgres-control
     depends_on:
-      - postgres
+      postgres-control:
+        condition: service_healthy
     ports:
       - '7233:7233'
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Kong API Gateway
+  # ─────────────────────────────────────────────────────────────────────────────
   kong:
     image: kong:3.6
+    container_name: ac-kong
     environment:
       KONG_DATABASE: 'off'
       KONG_DECLARATIVE_CONFIG: /kong/kong.yaml
@@ -39,34 +90,65 @@ services:
       - api
       - slack-proxy
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # API (NestJS)
+  # ─────────────────────────────────────────────────────────────────────────────
   api:
     build:
       context: .
       dockerfile: Dockerfile.api
+    container_name: ac-api
     environment:
       - PORT=4000
+      - NODE_ENV=development
       - INTERNAL_API_TOKEN=dev-internal-token
+      # Temporal
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_NAMESPACE=default
       - TEMPORAL_TASK_QUEUE=runs.default
-      - CONTROL_DB_URL=postgres://postgres:postgres@postgres:5432/app_control
-      - LEDGER_DB_URL=postgres://postgres:postgres@postgres:5432/app_ledger
+      # Control Database
+      - CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@postgres-control:5432/ac_control
+      - CONTROL_DB_POOL_MAX=10
+      - CONTROL_DB_IDLE_TIMEOUT_MS=10000
+      - CONTROL_DB_SSL=false
+      # Ledger Database
+      - LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@postgres-ledger:5432/ac_ledger
+      - LEDGER_DB_POOL_MAX=10
+      - LEDGER_DB_IDLE_TIMEOUT_MS=10000
+      - LEDGER_DB_SSL=false
     ports:
       - '4000:4000'
+    depends_on:
+      postgres-control:
+        condition: service_healthy
+      postgres-ledger:
+        condition: service_healthy
+      temporal:
+        condition: service_started
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Slack Proxy (Egress)
+  # ─────────────────────────────────────────────────────────────────────────────
   slack-proxy:
     build:
       context: .
       dockerfile: Dockerfile.slack-proxy
+    container_name: ac-slack-proxy
     environment:
       - PORT=4101
+      - RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
+      - INTERNAL_API_TOKEN=dev-internal-token
     ports:
       - '4101:4101'
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # n8n Mock (Development Testing)
+  # ─────────────────────────────────────────────────────────────────────────────
   n8n-mock:
     image: node:18
+    container_name: ac-n8n-mock
     working_dir: /app
-    command: ["node", "apps/n8n-mock/server.mjs"]
+    command: ['node', 'apps/n8n-mock/server.mjs']
     ports:
       - '5679:5679'
     volumes:
@@ -74,13 +156,17 @@ services:
     environment:
       - PORT=5679
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Host Agent (Go)
+  # ─────────────────────────────────────────────────────────────────────────────
   host-agent:
     build:
       context: .
       dockerfile: Dockerfile.host-agent
+    container_name: ac-host-agent
     environment:
       - HOST_AGENT_ID=host-local
-      - API_BASE_URL=http://host.docker.internal:4000/v1 #it is API_BASE_URL=http://api:4000 when it is running in docker
+      - API_BASE_URL=http://host.docker.internal:4000/v1
       - INTERNAL_API_TOKEN=dev-internal-token
       - N8N_WEBHOOK_URL=http://n8n-mock:5679/webhook/run
     depends_on:
@@ -90,4 +176,5 @@ services:
       - '4200:4200'
 
 volumes:
-  pgdata: {}
+  pgdata-control: {}
+  pgdata-ledger: {}

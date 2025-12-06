@@ -9,11 +9,14 @@ import {
 } from '@temporalio/workflow';
 
 import type {
+    DispatchTarget,
     RunWorkflowDispatchResult,
     RunWorkflowError,
     RunWorkflowInput,
     RunWorkflowResult,
 } from '@ac/temporal-contracts';
+
+import type { L1WebhookDispatchInput } from '../activities/l1-webhook';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Signals for external control
@@ -51,6 +54,13 @@ interface RunActivities {
   }): Promise<void>;
 }
 
+/**
+ * L1 webhook activities interface.
+ */
+interface L1WebhookActivities {
+  dispatchL1Webhook(input: L1WebhookDispatchInput): Promise<RunWorkflowDispatchResult>;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Activity Configuration with Retry Policies
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,7 +81,7 @@ const shortActivities = proxyActivities<Pick<RunActivities, 'markRunAsRunning' |
 });
 
 /**
- * Long-running dispatch activity.
+ * Long-running dispatch activity for L2/L3 (Host Agent).
  * Extended timeout with heartbeats for host agent calls.
  *
  * Timeout Hierarchy (aligned with HOST_AGENT_TIMEOUT_MS=45s):
@@ -99,6 +109,32 @@ const dispatchActivities = proxyActivities<Pick<RunActivities, 'dispatchRun'>>({
   },
 });
 
+/**
+ * L1 webhook dispatch activity.
+ * Calls external webhooks (n8n, OpenAI, etc.) directly.
+ *
+ * Timeout is dynamic based on the webhook config, but has reasonable defaults.
+ * Uses heartbeats for long-running webhooks.
+ */
+const l1WebhookActivities = proxyActivities<L1WebhookActivities>({
+  startToCloseTimeout: '5m', // Maximum supported webhook timeout
+  heartbeatTimeout: '60s',
+  retry: {
+    initialInterval: '2s',
+    backoffCoefficient: 2,
+    maximumInterval: '30s',
+    maximumAttempts: 3,
+    nonRetryableErrorTypes: [
+      'BadRequest',
+      'NotFound',
+      'InvalidInput',
+      'BudgetExceeded',
+      'Unauthorized',
+      'webhook_http_error', // 4xx errors are not retryable
+    ],
+  },
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Retry Logic with Backoff
 // ─────────────────────────────────────────────────────────────────────────────
@@ -110,9 +146,45 @@ interface DispatchAttemptResult {
   retryable: boolean;
 }
 
+/**
+ * Route dispatch to appropriate activity based on execution level.
+ *
+ * L1 (external_webhook): Calls webhook directly via l1WebhookActivities
+ * L2/L3 (native_container, byoh): Calls Host Agent via dispatchActivities
+ */
 async function attemptDispatch(input: RunWorkflowInput): Promise<DispatchAttemptResult> {
   try {
-    const result = await dispatchActivities.dispatchRun(input);
+    const dispatchTarget = input.dispatchTarget;
+    const executionLevel = input.executionLevel ?? 'L1';
+
+    let result: RunWorkflowDispatchResult;
+
+    // Route based on dispatch target type
+    if (dispatchTarget?.type === 'external_webhook') {
+      // L1: Call external webhook directly
+      result = await l1WebhookActivities.dispatchL1Webhook({
+        runId: input.runId,
+        installId: input.installId,
+        helperId: input.helperId,
+        helperVersion: input.helperVersion,
+        tenantId: input.tenantId,
+        surface: input.surface,
+        priceMinor: input.priceMinor,
+        currency: input.currency,
+        source: input.source,
+        inputs: input.inputs,
+        metadata: input.metadata,
+        runToken: input.runToken,
+        dispatchTarget: dispatchTarget as DispatchTarget & { type: 'external_webhook' },
+      });
+    } else if (dispatchTarget?.type === 'native_container' || dispatchTarget?.type === 'byoh') {
+      // L2/L3: Call Host Agent for container execution
+      result = await dispatchActivities.dispatchRun(input);
+    } else {
+      // Fallback: Use legacy Host Agent path (for backwards compatibility)
+      // This handles cases where dispatchTarget is not set (legacy runs)
+      result = await dispatchActivities.dispatchRun(input);
+    }
 
     if (result.status === 'succeeded') {
       return {

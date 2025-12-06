@@ -24,10 +24,14 @@ import {
   Check,
   Code,
   DollarSign,
+  ExternalLink,
   FileText,
   Loader2,
   Package,
   Rocket,
+  Server,
+  Shield,
+  Webhook,
 } from 'lucide-react';
 import type { HelperManifest, HelperManifestInput, HelperManifestOutput, HelperManifestPricing } from '@ac/api-client';
 import { useBuilderStore } from '@/stores/builder-store';
@@ -197,6 +201,19 @@ export function StepReview() {
             </CardContent>
           </Card>
 
+          {/* Runtime */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Webhook className="h-4 w-4" />
+                Runtime Configuration
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <RuntimeSummary hostRequirements={manifest.host_requirements as HostRequirements} />
+            </CardContent>
+          </Card>
+
           {/* Validation */}
           <Card>
             <CardHeader className="pb-3">
@@ -324,6 +341,86 @@ export function StepReview() {
           <AlertTitle>Publish Failed</AlertTitle>
           <AlertDescription>{createMutation.error.message}</AlertDescription>
         </Alert>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// Types
+// ============================================================================
+
+interface HostRequirements {
+  level?: 'L1' | 'L2' | 'L3';
+  webhook?: {
+    url?: string;
+    timeout_ms?: number;
+    hmac_secret_ref?: string;
+    headers?: Record<string, string>;
+  };
+  container?: {
+    image?: string;
+    profile?: string;
+  };
+}
+
+// ============================================================================
+// Runtime Summary
+// ============================================================================
+
+function RuntimeSummary({ hostRequirements }: { hostRequirements?: HostRequirements }) {
+  if (!hostRequirements) {
+    return <p className="text-sm text-muted-foreground">No runtime configured</p>;
+  }
+
+  const level = hostRequirements.level || 'L1';
+  const webhook = hostRequirements.webhook;
+
+  const levelInfo = {
+    L1: { label: 'External Webhook', icon: Webhook, color: 'text-blue-500' },
+    L2: { label: 'Native Container', icon: Server, color: 'text-green-500' },
+    L3: { label: 'Trusted Container', icon: Shield, color: 'text-purple-500' },
+  };
+
+  const { label, icon: Icon, color } = levelInfo[level];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Icon className={`h-4 w-4 ${color}`} />
+        <span className="font-medium text-sm">{label}</span>
+        <Badge variant="outline" className="text-xs">{level}</Badge>
+      </div>
+
+      {level === 'L1' && webhook?.url && (
+        <div className="pl-6 space-y-2 text-sm">
+          <div className="flex items-start gap-2">
+            <ExternalLink className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+            <div className="min-w-0">
+              <p className="text-muted-foreground text-xs">Webhook URL</p>
+              <p className="font-mono text-xs break-all">{webhook.url}</p>
+            </div>
+          </div>
+          
+          <div className="flex gap-4 text-xs text-muted-foreground">
+            <span>Timeout: {(webhook.timeout_ms || 30000) / 1000}s</span>
+            {webhook.hmac_secret_ref && (
+              <span className="flex items-center gap-1">
+                <Shield className="h-3 w-3" />
+                HMAC signed
+              </span>
+            )}
+            {webhook.headers && Object.keys(webhook.headers).length > 0 && (
+              <span>{Object.keys(webhook.headers).length} custom header(s)</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {(level === 'L2' || level === 'L3') && (
+        <div className="pl-6">
+          <Badge variant="secondary" className="text-xs">Coming Soon</Badge>
+        </div>
       )}
     </div>
   );

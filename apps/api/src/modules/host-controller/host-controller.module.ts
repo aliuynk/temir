@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 
 import { RunsModule } from '../runs/runs.module';
@@ -9,7 +9,7 @@ import { HostControllerService } from './host-controller.service';
 import { K8sClientService } from './k8s-client.service';
 
 @Module({
-  imports: [EventEmitterModule.forRoot(), RunsModule],
+  imports: [EventEmitterModule.forRoot(), forwardRef(() => RunsModule)],
   providers: [
     K8sClientService,
     ContainerRegistryService,

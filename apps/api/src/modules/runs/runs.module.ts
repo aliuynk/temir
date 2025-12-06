@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 import { AuthModule } from '../auth/auth.module';
+import { HostControllerModule } from '../host-controller/host-controller.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PolicyModule } from '../policy/policy.module';
 import { ReceiptModule } from '../receipt/receipt.module';
@@ -24,7 +25,14 @@ import { StatsController } from './stats.controller';
 import { TemporalClient } from './temporal.client';
 
 @Module({
-  imports: [PolicyModule, ReceiptModule, LedgerModule, AuthModule, TenantModule],
+  imports: [
+    PolicyModule,
+    ReceiptModule,
+    LedgerModule,
+    AuthModule,
+    TenantModule,
+    forwardRef(() => HostControllerModule),
+  ],
   controllers: [RunsController, RunsInternalController, RunsSseController, RunTokenKeysController, StatsController],
   providers: [
     // Event bus provider - auto-selects memory or Redis based on config

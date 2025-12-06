@@ -10,6 +10,7 @@ This directory contains the core engineering and product documentation for the p
 | [Roadmap](./roadmap.md)                             | High-level feature roadmap                              |
 | [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan |
 | [Technical Deep-Dive](./technical-deep-dive.md)     | **Architecture analysis** — Critical systems deep-dive  |
+| [Builder Runtime Config](./builder-runtime-configuration.md) | **Builder guide** — L1 webhook configuration           |
 | [README.md](../README.md)                           | Full project specification                              |
 
 ---
@@ -31,6 +32,7 @@ This directory contains the core engineering and product documentation for the p
 
 ### Active — Features
 
+- **Builder Runtime Configuration** (`builder-runtime-configuration.md`) — L1 webhook configuration, execution levels
 - **Slack Integration** (`slack-integration.md`) — OAuth, commands, events, bot responses
 - **SSE Run Events** (`sse-run-events.md`) — Real-time status updates via Server-Sent Events
 - **File Uploads** (`file-uploads.md`) — Presigned URLs, S3 storage, integrity hashes

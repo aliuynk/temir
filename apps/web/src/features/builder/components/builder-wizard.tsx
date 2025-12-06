@@ -19,6 +19,7 @@ import { StepBasics } from './wizard/step-basics';
 import { StepInputs } from './wizard/step-inputs';
 import { StepOutputs } from './wizard/step-outputs';
 import { StepPricing } from './wizard/step-pricing';
+import { StepRuntime } from './wizard/step-runtime';
 import { StepReview } from './wizard/step-review';
 
 /**
@@ -175,8 +176,8 @@ function StepContent({ step }: { step: WizardStep }) {
       return <StepPricing />;
     case 'permissions':
       return <StepPermissions />;
-    case 'settings':
-      return <StepSettings />;
+    case 'runtime':
+      return <StepRuntime />;
     case 'review':
       return <StepReview />;
     default:
@@ -221,38 +222,5 @@ function StepPermissions() {
   );
 }
 
-function StepSettings() {
-  const { markStepComplete } = useBuilderStore();
-
-  useEffect(() => {
-    markStepComplete('settings');
-  }, [markStepComplete]);
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold">Settings</h2>
-        <p className="text-muted-foreground">
-          Configure guardrails, host requirements, and other advanced settings.
-        </p>
-      </div>
-
-      <Card>
-        <CardContent className="p-6">
-          <p className="text-muted-foreground">
-            Advanced settings coming soon. You'll be able to configure:
-          </p>
-          <ul className="list-disc list-inside mt-4 space-y-2 text-sm text-muted-foreground">
-            <li>Budget limits per run</li>
-            <li>Data classification for compliance</li>
-            <li>Host level requirements (L1/L2/L3)</li>
-            <li>Region restrictions</li>
-            <li>Dry-run support</li>
-          </ul>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
 
 

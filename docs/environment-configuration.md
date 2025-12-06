@@ -134,27 +134,66 @@ We follow industry-standard naming conventions:
 
 ### Database Configuration
 
-#### Control Database (Business Logic)
+Agent Commons uses **two separate PostgreSQL databases** for isolation:
+
+| Database | Purpose | Local Port |
+|----------|---------|------------|
+| `ac_control` | Operational data (tenants, helpers, runs) | 5432 |
+| `ac_ledger` | Append-only financial ledger | 5433 |
+
+#### Why Two Databases?
+
+- **Data Isolation**: Financial data protected from accidental schema changes
+- **Access Control**: Stricter privileges on ledger database
+- **Independent Scaling**: Each can be scaled/replicated independently
+- **Compliance**: Easier audit trails for SOC 2/HIPAA
+
+#### Control Database (Operational Data)
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `CONTROL_DB_URL` | string | `postgres://...localhost...` | PostgreSQL connection string |
-| `CONTROL_DB_POOL_MAX` | number | `10` | Maximum pool connections |
+| `CONTROL_DB_URL` | string | `postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control` | Connection string |
+| `CONTROL_DB_POOL_MAX` | number | `20` | Maximum pool connections |
+| `CONTROL_DB_POOL_MIN` | number | `2` | Minimum pool connections |
 | `CONTROL_DB_IDLE_TIMEOUT_MS` | number | `10000` | Idle connection timeout |
+| `CONTROL_DB_CONNECTION_TIMEOUT_MS` | number | `5000` | Connection timeout |
 | `CONTROL_DB_SSL` | boolean | `false` | Enable SSL/TLS |
+| `CONTROL_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true` | Reject invalid SSL certs |
+| `CONTROL_DB_SSL_CA` | string | - | Path to CA certificate |
 
-#### Ledger Database (Financial Double-Entry)
+#### Ledger Database (Financial Data - SEPARATE DATABASE)
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
-| `LEDGER_DB_URL` | string | `postgres://...localhost...` | PostgreSQL connection string |
+| `LEDGER_DB_URL` | string | `postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger` | Connection string |
 | `LEDGER_DB_POOL_MAX` | number | `10` | Maximum pool connections |
-| `LEDGER_DB_IDLE_TIMEOUT_MS` | number | `10000` | Idle connection timeout |
+| `LEDGER_DB_POOL_MIN` | number | `1` | Minimum pool connections |
+| `LEDGER_DB_IDLE_TIMEOUT_MS` | number | `30000` | Idle connection timeout |
+| `LEDGER_DB_CONNECTION_TIMEOUT_MS` | number | `5000` | Connection timeout |
 | `LEDGER_DB_SSL` | boolean | `false` | Enable SSL/TLS |
+| `LEDGER_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true` | Reject invalid SSL certs |
+| `LEDGER_DB_SSL_CA` | string | - | Path to CA certificate |
 
 **Connection String Format:**
 ```
-postgres://user:password@host:port/database?search_path=schema
+postgres://user:password@host:port/database
+```
+
+**Local Development:**
+```bash
+# Control database (port 5432)
+CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control
+
+# Ledger database (port 5433)
+LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger
+```
+
+**Production (Separate RDS Instances):**
+```bash
+CONTROL_DB_URL=postgres://user:${PASSWORD}@control-db.xxx.rds.amazonaws.com:5432/ac_control
+LEDGER_DB_URL=postgres://user:${PASSWORD}@ledger-db.xxx.rds.amazonaws.com:5432/ac_ledger
+CONTROL_DB_SSL=true
+LEDGER_DB_SSL=true
 ```
 
 ---
@@ -351,6 +390,8 @@ https://{your-domain}/console/integrations/slack/callback
 
 ### Host Agent
 
+The host agent primarily handles **L2/L3 native container execution**. It receives dispatched runs from the Temporal worker, creates Kubernetes jobs, and registers receipts.
+
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `HOST_AGENT_ID` | string | `host-local` | Unique agent identifier |
@@ -358,8 +399,67 @@ https://{your-domain}/console/integrations/slack/callback
 | `RUN_TOKEN_JWKS_URL` | string | `{API_BASE_URL}/v1/internal/keys/jwks` | JWKS endpoint for token verification |
 | `RUN_TOKEN_JWKS_CACHE_TTL_SECONDS` | number | `300` | JWKS cache duration |
 | `RUN_TOKEN_ISSUER` | string | `ac.control-plane` | Expected token issuer |
-| `N8N_WEBHOOK_URL` | string | - | n8n workflow webhook URL |
+| `N8N_WEBHOOK_URL` | string | - | **Fallback** n8n webhook URL (see L1 architecture below) |
 | `N8N_HMAC_SECRET` | string | - | HMAC secret for n8n request signing |
+| `CONTAINER_REGISTRY_URL` | string | - | Container registry for L2/L3 helper images |
+| `K8S_RUNNER_NAMESPACE` | string | `ac-runners` | Kubernetes namespace for helper jobs |
+| `K8S_RUNNER_SERVICE_ACCOUNT` | string | `helper-runner` | Service account for helper jobs |
+| `MAX_CONCURRENT_JOBS` | number | `10` | Max concurrent jobs per agent |
+
+---
+
+### Execution Level Architecture
+
+Agent Commons supports three execution levels, each with different dispatch paths:
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         EXECUTION LEVEL ROUTING                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  L1 - External Webhook (Delegated Execution)                                │
+│  ────────────────────────────────────────────                               │
+│    • Dispatcher: Temporal Worker (dispatchL1Webhook activity)               │
+│    • Webhook URL: manifest.host_requirements.webhook.url                    │
+│    • Fallback: N8N_WEBHOOK_URL env var (legacy/demo only)                   │
+│    • Host Agent: NOT INVOLVED                                               │
+│    • Use cases: n8n, OpenAI, Make, Zapier, custom webhooks                  │
+│                                                                              │
+│  L2 - Native Container (Platform-Managed K8s)                               │
+│  ─────────────────────────────────────────────                              │
+│    • Dispatcher: Host Controller → K8s Jobs                                 │
+│    • Container image: manifest.host_requirements.container.image            │
+│    • Host Agent: Creates K8s Job, monitors, builds receipt                  │
+│    • Use cases: Custom Docker images, Playwright, headless browsers         │
+│                                                                              │
+│  L3 - Trusted Container (Attestation-Verified)                              │
+│  ────────────────────────────────────────────                               │
+│    • Same as L2 with TPM/SGX attestation verification                       │
+│    • Use cases: Sensitive data, compliance requirements                     │
+│                                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### L1 Webhook Configuration (In Helper Manifest)
+
+For production L1 helpers, the webhook URL should be configured in the helper manifest, NOT via environment variables:
+
+```yaml
+# Helper manifest (YAML representation)
+host_requirements:
+  level: "L1"
+  webhook:
+    url: "https://n8n.builder.example.com/webhook/my-workflow"
+    timeout_ms: 30000
+    hmac_secret_ref: "builder-hmac-secret"  # Reference to Vault secret
+    headers:
+      X-Custom-Header: "value"
+```
+
+The `N8N_WEBHOOK_URL` environment variable is only used as a fallback for:
+- Local development with n8n-mock
+- Platform-managed n8n with a single router workflow
+- Legacy helpers without explicit webhook configuration
 
 ---
 

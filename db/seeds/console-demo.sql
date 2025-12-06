@@ -1,35 +1,58 @@
--- Seed data for Console Runner vertical slice
--- This seed creates a demo tenant with sample helpers and installs for local development.
--- User-tenant mappings should be created via the API or admin console with real Clerk user IDs.
+-- ═══════════════════════════════════════════════════════════════════════════════
+-- Console Demo Seed Data
+-- ═══════════════════════════════════════════════════════════════════════════════
+--
+-- This seed creates demo data for the Console Runner vertical slice.
+-- Run against the ac_control database.
+--
+-- Usage:
+--   make seed-console
+--   # or directly:
+--   docker exec -i ac-postgres-control psql -U ac_control_user -d ac_control < db/seeds/console-demo.sql
+--
+-- ═══════════════════════════════════════════════════════════════════════════════
 
-insert into app_control.tenants (tenant_id, name)
-values ('demo-tenant', 'Demo Tenant')
-on conflict (tenant_id) do nothing;
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Demo Tenant
+-- ─────────────────────────────────────────────────────────────────────────────
+
+INSERT INTO tenants (tenant_id, name, slug, plan)
+VALUES ('demo-tenant', 'Demo Tenant', 'demo', 'pro')
+ON CONFLICT (tenant_id) DO UPDATE SET 
+    name = EXCLUDED.name,
+    slug = EXCLUDED.slug;
 
 -- Demo user-tenant mapping for local development
 -- Replace 'demo-user' with an actual Clerk user ID in your environment
 -- e.g., 'user_2abc123...' from your Clerk dashboard
 --
 -- To add yourself to the demo tenant, run:
--- INSERT INTO app_control.user_tenants (user_id, tenant_id, role) 
+-- INSERT INTO user_tenants (user_id, tenant_id, role) 
 -- VALUES ('your-clerk-user-id', 'demo-tenant', 'owner')
 -- ON CONFLICT (user_id, tenant_id) DO UPDATE SET role = 'owner';
---
--- For local dev without Clerk, you can use a placeholder:
-insert into app_control.user_tenants (user_id, tenant_id, role)
-values ('demo-user', 'demo-tenant', 'owner')
-on conflict (user_id, tenant_id) do update set role = 'owner';
 
-insert into app_control.helpers (helper_id, owner_tenant_id)
-values ('invoice-helper', 'demo-tenant')
-on conflict (helper_id) do nothing;
+INSERT INTO user_tenants (user_id, tenant_id, role)
+VALUES ('demo-user', 'demo-tenant', 'owner')
+ON CONFLICT (user_id, tenant_id) DO UPDATE SET role = 'owner';
 
-insert into app_control.helpers (helper_id, owner_tenant_id)
-values ('slack-summarizer', 'demo-tenant')
-on conflict (helper_id) do nothing;
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Demo Helpers
+-- ─────────────────────────────────────────────────────────────────────────────
 
-insert into app_control.helper_versions (helper_id, version, manifest)
-values (
+INSERT INTO helpers (helper_id, owner_tenant_id, name, status, visibility)
+VALUES ('invoice-helper', 'demo-tenant', 'Invoice Helper', 'active', 'public')
+ON CONFLICT (helper_id) DO NOTHING;
+
+INSERT INTO helpers (helper_id, owner_tenant_id, name, status, visibility)
+VALUES ('slack-summarizer', 'demo-tenant', 'Slack Summarizer', 'active', 'public')
+ON CONFLICT (helper_id) DO NOTHING;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Helper Versions (with L1 webhook configuration)
+-- ─────────────────────────────────────────────────────────────────────────────
+
+INSERT INTO helper_versions (helper_id, version, manifest, status)
+VALUES (
   'invoice-helper',
   '0.7.0',
   '{
@@ -65,6 +88,13 @@ values (
       "amount_minor": 50,
       "currency": "USD"
     },
+    "host_requirements": {
+      "level": "L1",
+      "webhook": {
+        "url": "http://n8n-mock:5679/webhook/invoice",
+        "timeout_ms": 30000
+      }
+    },
     "guardrails": {
       "budgets": {
         "max_budget_minor": 150,
@@ -73,12 +103,13 @@ values (
       "data_classes": ["financial"]
     },
     "receipt": { "redact": ["inputs.invoice-pdf"] }
-  }'::jsonb
+  }'::jsonb,
+  'published'
 )
-on conflict (helper_id, version) do update set manifest = excluded.manifest;
+ON CONFLICT (helper_id, version) DO UPDATE SET manifest = EXCLUDED.manifest;
 
-insert into app_control.helper_versions (helper_id, version, manifest)
-values (
+INSERT INTO helper_versions (helper_id, version, manifest, status)
+VALUES (
   'slack-summarizer',
   '1.0.0',
   '{
@@ -113,30 +144,43 @@ values (
       "amount_minor": 10,
       "currency": "USD"
     },
+    "host_requirements": {
+      "level": "L1",
+      "webhook": {
+        "url": "http://n8n-mock:5679/webhook/summarize",
+        "timeout_ms": 30000
+      }
+    },
     "guardrails": {
       "data_classes": ["pii_read"]
     },
     "receipt": { "redact": [] }
-  }'::jsonb
+  }'::jsonb,
+  'published'
 )
-on conflict (helper_id, version) do update set manifest = excluded.manifest;
+ON CONFLICT (helper_id, version) DO UPDATE SET manifest = EXCLUDED.manifest;
 
-insert into app_control.installs (install_id, tenant_id, helper_id, surface)
-values ('inst_console_invoice', 'demo-tenant', 'invoice-helper', 'console')
-on conflict (install_id) do nothing;
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Installs
+-- ─────────────────────────────────────────────────────────────────────────────
 
-insert into app_control.installs (install_id, tenant_id, helper_id, surface)
-values ('inst_console_slack_summarizer', 'demo-tenant', 'slack-summarizer', 'console')
-on conflict (install_id) do nothing;
+INSERT INTO installs (install_id, tenant_id, helper_id, surface)
+VALUES ('inst_console_invoice', 'demo-tenant', 'invoice-helper', 'console')
+ON CONFLICT (install_id) DO NOTHING;
 
--- Slack surface install for slack-summarizer
-insert into app_control.installs (install_id, tenant_id, helper_id, surface)
-values ('inst_slack_summarizer', 'demo-tenant', 'slack-summarizer', 'slack')
-on conflict (install_id) do nothing;
+INSERT INTO installs (install_id, tenant_id, helper_id, surface)
+VALUES ('inst_console_slack_summarizer', 'demo-tenant', 'slack-summarizer', 'console')
+ON CONFLICT (install_id) DO NOTHING;
 
--- Demo Slack installation (requires real Slack app credentials in production)
--- This is for local development/testing only
-insert into app_control.slack_installations (
+INSERT INTO installs (install_id, tenant_id, helper_id, surface)
+VALUES ('inst_slack_summarizer', 'demo-tenant', 'slack-summarizer', 'slack')
+ON CONFLICT (install_id) DO NOTHING;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Demo Slack Installation (for local development only)
+-- ─────────────────────────────────────────────────────────────────────────────
+
+INSERT INTO slack_installations (
   slack_installation_id,
   team_id,
   team_name,
@@ -148,7 +192,7 @@ insert into app_control.slack_installations (
   tenant_id,
   is_active
 )
-values (
+VALUES (
   'si_demo_installation',
   'T_DEMO_TEAM',
   'Demo Slack Workspace',
@@ -160,10 +204,9 @@ values (
   'demo-tenant',
   true
 )
-on conflict (team_id, tenant_id) do nothing;
+ON CONFLICT (slack_installation_id) DO NOTHING;
 
--- Link the slack-summarizer helper to the demo Slack installation
-insert into app_control.slack_helper_installs (
+INSERT INTO slack_helper_installs (
   slack_helper_install_id,
   slack_installation_id,
   install_id,
@@ -172,7 +215,7 @@ insert into app_control.slack_helper_installs (
   is_default,
   is_active
 )
-values (
+VALUES (
   'shi_demo_summarizer',
   'si_demo_installation',
   'inst_slack_summarizer',
@@ -181,4 +224,12 @@ values (
   true,
   true
 )
-on conflict (slack_installation_id, helper_id) do nothing;
+ON CONFLICT (slack_helper_install_id) DO NOTHING;
+
+-- ═══════════════════════════════════════════════════════════════════════════════
+-- Success message
+-- ═══════════════════════════════════════════════════════════════════════════════
+DO $$
+BEGIN
+  RAISE NOTICE '✅ Console demo data seeded successfully';
+END $$;

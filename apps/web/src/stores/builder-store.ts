@@ -18,7 +18,7 @@ export type WizardStep =
   | 'outputs'       // Output field definitions
   | 'pricing'       // Pricing configuration
   | 'permissions'   // Connectors, secrets, network
-  | 'settings'      // Guardrails, host requirements
+  | 'runtime'       // Execution level, webhook/container config
   | 'review';       // Final review before publish
 
 export interface ManifestValidationState {
@@ -129,7 +129,7 @@ export const useBuilderStore = create<BuilderState>()(
           originalManifest: manifest,
           hasUnsavedChanges: false,
           currentStep: 'basics',
-          completedSteps: ['basics', 'inputs', 'outputs', 'pricing', 'permissions', 'settings'],
+          completedSteps: ['basics', 'inputs', 'outputs', 'pricing', 'permissions', 'runtime'],
           validation: initialState.validation,
           error: null,
         });
@@ -223,7 +223,7 @@ export const WIZARD_STEPS: WizardStep[] = [
   'outputs',
   'pricing',
   'permissions',
-  'settings',
+  'runtime',
   'review',
 ];
 
@@ -248,7 +248,7 @@ export function getStepLabel(step: WizardStep): string {
     outputs: 'Outputs',
     pricing: 'Pricing',
     permissions: 'Permissions',
-    settings: 'Settings',
+    runtime: 'Runtime',
     review: 'Review',
   };
   return labels[step];

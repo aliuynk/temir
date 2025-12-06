@@ -1,9 +1,30 @@
--- Seed data for Hosted/Embed surfaces using the same helper as Console demo
-insert into app_control.installs (install_id, tenant_id, helper_id, surface)
-values ('inst_hosted_invoice', 'demo-tenant', 'invoice-helper', 'hosted')
-on conflict (install_id) do nothing;
+-- ═══════════════════════════════════════════════════════════════════════════════
+-- Hosted App Demo Seed Data
+-- ═══════════════════════════════════════════════════════════════════════════════
+--
+-- This seed creates a hosted app for the invoice-helper demo.
+-- Run against the ac_control database AFTER console-demo.sql.
+--
+-- Usage:
+--   make seed-hosted
+--   # or directly:
+--   docker exec -i ac-postgres-control psql -U ac_control_user -d ac_control < db/seeds/hosted-demo.sql
+--
+-- ═══════════════════════════════════════════════════════════════════════════════
 
-insert into app_control.hosted_apps (
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Hosted Install
+-- ─────────────────────────────────────────────────────────────────────────────
+
+INSERT INTO installs (install_id, tenant_id, helper_id, surface)
+VALUES ('inst_hosted_invoice', 'demo-tenant', 'invoice-helper', 'hosted')
+ON CONFLICT (install_id) DO NOTHING;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Hosted App Configuration
+-- ─────────────────────────────────────────────────────────────────────────────
+
+INSERT INTO hosted_apps (
   hosted_app_id,
   install_id,
   tenant_id,
@@ -11,26 +32,42 @@ insert into app_control.hosted_apps (
   subdomain,
   custom_domain,
   theme,
+  branding,
   price_minor,
   currency,
-  published,
-  created_at,
-  updated_at,
-  deleted_at
+  published
 )
-values (
+VALUES (
   'ha_demo_invoice',
   'inst_hosted_invoice',
   'demo-tenant',
   'invoice-helper',
   'demo-invoice',
-  null,
-  '{"name":"Invoice Ops","primary":"#5b21b6"}',
+  NULL,
+  '{
+    "name": "Invoice Ops",
+    "primary": "#5b21b6",
+    "secondary": "#7c3aed",
+    "font": "Inter"
+  }'::jsonb,
+  '{
+    "logo_url": null,
+    "favicon_url": null,
+    "company_name": "Demo Company"
+  }'::jsonb,
   50,
   'USD',
-  true,
-  now(),
-  now(),
-  null
+  true
 )
-on conflict (hosted_app_id) do nothing;
+ON CONFLICT (hosted_app_id) DO UPDATE SET
+  theme = EXCLUDED.theme,
+  branding = EXCLUDED.branding,
+  published = EXCLUDED.published;
+
+-- ═══════════════════════════════════════════════════════════════════════════════
+-- Success message
+-- ═══════════════════════════════════════════════════════════════════════════════
+DO $$
+BEGIN
+  RAISE NOTICE '✅ Hosted demo data seeded successfully';
+END $$;

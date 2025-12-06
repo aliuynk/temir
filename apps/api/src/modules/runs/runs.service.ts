@@ -6,6 +6,7 @@ import type { Kysely, Transaction } from 'kysely';
 import { InstallPricingSchema, type HelperManifest, type InstallPricing } from '@ac/schemas';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import { DispatchRouterService } from '../host-controller/dispatch-router.service';
 import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { PolicyService, PolicySurface } from '../policy/policy.service';
@@ -42,6 +43,7 @@ export class RunsService {
     private readonly temporal: TemporalClient,
     private readonly runTokens: RunTokenService,
     private readonly eventsEmitter: RunEventsEmitter,
+    private readonly dispatchRouter: DispatchRouterService,
   ) {}
 
   async createRun(dto: CreateRunDto) {
@@ -202,6 +204,23 @@ export class RunsService {
       timestamp: run.createdAt,
     });
 
+    // Route the run to the appropriate dispatch target based on execution level
+    const dispatchResult = await this.dispatchRouter.route({
+      helperId: helperVersion.helperId,
+      helperVersion: helperVersion.version,
+      runId,
+      tenantId: install.tenant_id,
+      surface,
+    });
+
+    this.logger.log({
+      msg: 'Resolved dispatch target',
+      runId,
+      executionLevel: dispatchResult.executionLevel,
+      targetType: dispatchResult.target.type,
+      builderTenantId: dispatchResult.builderTenantId,
+    });
+
     try {
       await this.temporal.startRunWorkflow({
         runId,
@@ -216,6 +235,11 @@ export class RunsService {
         inputs,
         metadata: dto.metadata,
         runToken: runToken.token,
+        // Pass dispatch routing info to Temporal workflow
+        executionLevel: dispatchResult.executionLevel,
+        builderTenantId: dispatchResult.builderTenantId,
+        dispatchTarget: dispatchResult.target,
+        estimatedCostMinor: dispatchResult.estimatedCostMinor,
       });
     } catch (error) {
       const dispatchError = {

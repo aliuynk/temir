@@ -1,47 +1,338 @@
-Database layout for Agent Commons.
+# Agent Commons Database Architecture
 
-- app_control: catalog, installs, policies, hosts, users
-- app_ledger: double-entry ledger_entries, ledger_accounts, payouts
+**Status**: Active  
+**Owner**: Platform / Infrastructure
 
-Migrations are managed with Flyway (via Docker).
+---
 
-Folder layout:
+## Overview
 
-- `db/migrations/` — versioned SQL files named `V{N}__description.sql`
-  - `V1__control_init.sql`
-  - `V2__hosted_apps.sql`
-  - `V3__ledger_init.sql` (includes `CREATE EXTENSION IF NOT EXISTS pgcrypto;`)
+Agent Commons uses a **two-database architecture** to separate operational data from financial data:
 
-Commands (run from repo root; requires Docker Desktop and Postgres running via docker-compose):
+| Database | Purpose | Port (Local) | Connection Pool |
+|----------|---------|--------------|-----------------|
+| **ac_control** | Operational data (tenants, helpers, runs, etc.) | 5432 | 20 max |
+| **ac_ledger** | Append-only financial ledger | 5433 | 10 max |
 
-```bash
-# Apply migrations
-make migrate
+### Why Two Databases?
 
-# Show migration status
-make migrate_info
+1. **Data Isolation**: Financial data is protected from accidental schema changes by application code
+2. **Access Control**: Stricter privileges and monitoring on the ledger database
+3. **Independent Scaling**: Each database can be scaled, backed up, or replicated independently
+4. **Compliance**: Easier audit trails and SOC 2/HIPAA compliance for financial data
 
-# If your DB already has objects and you want to start tracking with Flyway
-make migrate_baseline
+---
 
-# Danger: Drop all objects in the 'postgres' database
-make migrate_clean
+## Directory Structure
+
+```
+db/
+├── migrations/
+│   ├── control/        # Control database migrations
+│   │   ├── V1__init.sql
+│   │   ├── V2__hosted_apps.sql
+│   │   ├── V3__runs_and_events.sql
+│   │   └── ...
+│   └── ledger/         # Ledger database migrations
+│       ├── V1__init.sql
+│       ├── V2__balances.sql
+│       └── V3__audit.sql
+├── seeds/
+│   ├── console-demo.sql   # Demo data for control DB
+│   └── hosted-demo.sql    # Hosted app demo data
+└── README.md
 ```
 
-Flyway connects to Postgres at `jdbc:postgresql://host.docker.internal:5432/postgres`
-with `user=postgres` and `password=postgres`. This matches the `docker-compose.yml`
-defaults that expose Postgres on your host at port 5432.
+---
 
-Runtime data access is handled in `apps/api`:
+## Quick Start
 
-- `app_control` uses a typed Kysely client (`CONTROL_DB_KYSELY`) on top of `pg.Pool` plus
-  repository classes per domain (helpers, installs, runs). Schema is still owned
-  entirely by these Flyway migrations.
-- `app_ledger` is accessed only via explicit SQL in `LedgerService` using `LedgerDbService`
-  (`pg.Pool` and transactions). No ORM or query builder is allowed to touch ledger tables.
+### Start Infrastructure
 
-For details see `docs/data-access.md`.
+```bash
+# Start both PostgreSQL databases + Temporal
+make infra-up
+```
 
-## Seeding demo data
+This starts:
+- `ac-postgres-control` on port 5432
+- `ac-postgres-ledger` on port 5433
+- Temporal on port 7233
 
-Run `make seed-console` (after Postgres is running locally) to insert a demo tenant/helper/install that the Console Runner can use for the n8n vertical slice. The seed is idempotent and safe to run multiple times.
+### Run Migrations
+
+```bash
+# Migrate both databases
+make migrate
+
+# Or migrate individually
+make migrate-control
+make migrate-ledger
+
+# Check migration status
+make migrate-info
+```
+
+### Seed Demo Data
+
+```bash
+# Seed console demo data (control DB)
+make seed-console
+
+# Seed hosted app demo data (control DB)
+make seed-hosted
+```
+
+### Full Reset
+
+```bash
+# Drop and recreate all objects, then seed
+make db-reset
+```
+
+---
+
+## Connection Details
+
+### Local Development
+
+| Database | URL | User | Password |
+|----------|-----|------|----------|
+| ac_control | `localhost:5432/ac_control` | ac_control_user | ac_control_pass |
+| ac_ledger | `localhost:5433/ac_ledger` | ac_ledger_user | ac_ledger_pass |
+
+### Connection Strings
+
+```bash
+# Control Database
+CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control
+
+# Ledger Database
+LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger
+```
+
+### Docker Compose Services
+
+```yaml
+postgres-control:
+  port: 5432
+  database: ac_control
+  
+postgres-ledger:
+  port: 5433
+  database: ac_ledger
+```
+
+---
+
+## Schema Design
+
+### Control Database (ac_control)
+
+Operational data for the platform control plane:
+
+| Table | Description |
+|-------|-------------|
+| `tenants` | Multi-tenant organizations |
+| `helpers` | Helper definitions |
+| `helper_versions` | Versioned manifests |
+| `installs` | Helper installations |
+| `runs` | Execution records |
+| `run_events` | Status transitions (SSE) |
+| `receipts` | Signed execution receipts |
+| `user_tenants` | User-tenant membership |
+| `slack_installations` | Slack OAuth tokens |
+| `stripe_customers` | Stripe customer links |
+| `hosts` | Execution host registry |
+
+### Ledger Database (ac_ledger)
+
+Append-only double-entry financial ledger:
+
+| Table | Description |
+|-------|-------------|
+| `ledger_accounts` | Chart of accounts |
+| `ledger_entries` | Transaction entries (immutable) |
+| `ledger_audit_log` | Audit trail |
+| `balance_checkpoints` | Periodic snapshots |
+
+Views:
+- `ledger_account_balances` (materialized) - Pre-aggregated balances
+- `vw_tenant_balances` - User credit balances
+- `vw_hosting_balances` - Builder hosting credits
+- `vw_publisher_earnings` - Publisher pending earnings
+
+---
+
+## Runtime Data Access
+
+### Control Database
+
+- Uses **Kysely** for type-safe queries
+- Access via `ControlDbService` 
+- Repository pattern per domain (helpers, installs, runs)
+
+```typescript
+// Inject Kysely client
+constructor(
+  @Inject(CONTROL_DB_KYSELY) 
+  private readonly db: Kysely<AppControlDatabase>
+) {}
+
+// Type-safe queries
+const helper = await this.db
+  .selectFrom('helpers')
+  .where('helper_id', '=', helperId)
+  .selectAll()
+  .executeTakeFirst();
+```
+
+### Ledger Database
+
+- **Raw SQL only** - No ORM to prevent accidental mutations
+- Access via `LedgerDbService`
+- All operations in transactions with idempotency keys
+
+```typescript
+// Inject ledger service
+constructor(private readonly ledgerDb: LedgerDbService) {}
+
+// Execute in transaction
+await this.ledgerDb.runInTransaction(async (client) => {
+  await client.query(`
+    INSERT INTO ledger_entries (account_id, direction, minor, currency, idempotency_key)
+    VALUES ($1, $2, $3, $4, $5)
+  `, [accountId, 'credit', amount, 'USD', idempotencyKey]);
+});
+```
+
+---
+
+## Migrations
+
+### Naming Convention
+
+```
+V{N}__{description}.sql
+
+Examples:
+V1__init.sql
+V2__hosted_apps.sql
+V3__runs_and_events.sql
+```
+
+### Creating New Migrations
+
+1. **Control database**: Create `db/migrations/control/V{N}__{name}.sql`
+2. **Ledger database**: Create `db/migrations/ledger/V{N}__{name}.sql`
+3. Run `make migrate`
+
+### Migration Commands
+
+```bash
+# Apply all migrations
+make migrate
+
+# Apply control only
+make migrate-control
+
+# Apply ledger only
+make migrate-ledger
+
+# Show migration status
+make migrate-info
+
+# Clean and recreate (DANGER)
+make migrate-clean
+```
+
+---
+
+## Production Considerations
+
+### Separate Database Instances
+
+In production, use separate RDS/Cloud SQL instances:
+
+```bash
+# Control: Primary application database
+CONTROL_DB_URL=postgres://user:pass@control-db.xxx.us-east-1.rds.amazonaws.com:5432/ac_control
+
+# Ledger: Separate instance with stricter controls
+LEDGER_DB_URL=postgres://user:pass@ledger-db.xxx.us-east-1.rds.amazonaws.com:5432/ac_ledger
+```
+
+### Connection Pooling
+
+- Use RDS Proxy or PgBouncer
+- Control: Higher pool (20-50 connections)
+- Ledger: Lower pool (10-25 connections)
+
+### SSL Configuration
+
+```bash
+CONTROL_DB_SSL=true
+CONTROL_DB_SSL_REJECT_UNAUTHORIZED=true
+CONTROL_DB_SSL_CA=/path/to/rds-ca.pem
+
+LEDGER_DB_SSL=true
+LEDGER_DB_SSL_REJECT_UNAUTHORIZED=true
+LEDGER_DB_SSL_CA=/path/to/rds-ca.pem
+```
+
+### Backup Strategy
+
+| Database | Backup Frequency | Retention |
+|----------|-----------------|-----------|
+| ac_control | Daily + continuous WAL | 30 days |
+| ac_ledger | Hourly + continuous WAL | 90 days + yearly archives |
+
+---
+
+## Troubleshooting
+
+### Connection Issues
+
+```bash
+# Test control database
+psql -h localhost -p 5432 -U ac_control_user -d ac_control -c "SELECT 1"
+
+# Test ledger database
+psql -h localhost -p 5433 -U ac_ledger_user -d ac_ledger -c "SELECT 1"
+```
+
+### Migration Conflicts
+
+```bash
+# Check migration history
+make migrate-info
+
+# If stuck, baseline and re-migrate (DANGER)
+docker run --rm --network host \
+  -v $(PWD)/db/migrations/control:/flyway/sql \
+  flyway/flyway:11 \
+  -url=jdbc:postgresql://localhost:5432/ac_control \
+  -user=ac_control_user -password=ac_control_pass \
+  -baselineOnMigrate=true migrate
+```
+
+### View Materialized Balances
+
+```sql
+-- Refresh balances (call periodically via cron/Temporal)
+SELECT refresh_ledger_account_balances();
+
+-- Check a tenant's balance
+SELECT * FROM vw_tenant_balances WHERE tenant_id = 'demo-tenant';
+```
+
+---
+
+## Changelog
+
+| Date | Change |
+|------|--------|
+| 2024-12-06 | Migrated from single DB with two schemas to two separate databases |
+| - | Added SSL configuration support |
+| - | Enhanced connection pooling options |
+| - | Added ledger immutability triggers |
