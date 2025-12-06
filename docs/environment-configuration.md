@@ -188,10 +188,11 @@ CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@localhost:5432/ac_cont
 LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger
 ```
 
-**Production (Separate RDS Instances):**
+**Production (Separate Servers):**
 ```bash
-CONTROL_DB_URL=postgres://user:${PASSWORD}@control-db.xxx.rds.amazonaws.com:5432/ac_control
-LEDGER_DB_URL=postgres://user:${PASSWORD}@ledger-db.xxx.rds.amazonaws.com:5432/ac_ledger
+# Hetzner / Self-hosted PostgreSQL
+CONTROL_DB_URL=postgres://user:${PASSWORD}@control-db.internal:5432/ac_control
+LEDGER_DB_URL=postgres://user:${PASSWORD}@ledger-db.internal:5432/ac_ledger
 CONTROL_DB_SSL=true
 LEDGER_DB_SSL=true
 ```
@@ -285,23 +286,34 @@ cat private_key.pem | tr '\n' ' ' | sed 's/ /\\n/g'
 
 ---
 
-### Object Storage (S3)
+### Object Storage (S3-Compatible)
+
+Uses S3-compatible storage (MinIO, Cloudflare R2, Backblaze B2, or any S3-compatible service).
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `S3_BUCKET` | string | `ac-uploads` | Bucket name |
-| `S3_REGION` | string | `us-east-1` | AWS region |
-| `S3_ENDPOINT` | string | - | Custom endpoint (MinIO, R2, etc.) |
-| `S3_ACCESS_KEY_ID` | string | - | AWS access key (if not using IAM roles) |
-| `S3_SECRET_ACCESS_KEY` | string | - | AWS secret key (if not using IAM roles) |
+| `S3_REGION` | string | `us-east-1` | Region (for signature) |
+| `S3_ENDPOINT` | string | - | Custom endpoint URL |
+| `S3_ACCESS_KEY_ID` | string | - | Access key |
+| `S3_SECRET_ACCESS_KEY` | string | - | Secret key |
 | `S3_FORCE_PATH_STYLE` | boolean | `false` | Use path-style URLs (required for MinIO) |
 
-**Local Development with MinIO:**
+**Local Development (MinIO):**
 ```bash
 S3_ENDPOINT=http://localhost:9000
 S3_ACCESS_KEY_ID=minioadmin
 S3_SECRET_ACCESS_KEY=minioadmin
 S3_FORCE_PATH_STYLE=true
+```
+
+**Production (Cloudflare R2 - Recommended for Hetzner):**
+```bash
+S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+S3_BUCKET=ac-uploads-prod
+S3_ACCESS_KEY_ID=xxx
+S3_SECRET_ACCESS_KEY=xxx
+S3_FORCE_PATH_STYLE=false
 ```
 
 ---
@@ -544,9 +556,9 @@ K8S_IN_CLUSTER=true
 ### 1. Secrets Management
 
 **DO:**
-- Use secrets managers (AWS Secrets Manager, HashiCorp Vault, K8s Secrets)
+- Use secrets managers (HashiCorp Vault, K8s Secrets, Infisical)
 - Inject secrets at runtime via environment variables
-- Use IAM roles instead of static credentials where possible
+- Use encrypted .env files for Docker Compose deployments
 - Rotate secrets regularly
 
 **DON'T:**
@@ -592,16 +604,36 @@ stringData:
   INTERNAL_API_TOKEN: ...
 ```
 
-### AWS Secrets Manager
+### Docker Secrets (Compose)
+
+For Docker Compose production deployments:
+
+```yaml
+# docker-compose.prod.yml
+services:
+  api:
+    secrets:
+      - run_token_key
+      - stripe_key
+
+secrets:
+  run_token_key:
+    file: ./secrets/run_token_private_key.pem
+  stripe_key:
+    file: ./secrets/stripe_secret_key.txt
+```
+
+### Infisical (Recommended for Hetzner)
+
+Open-source secrets manager that can run self-hosted:
 
 ```bash
-aws secretsmanager create-secret \
-  --name agent-commons/production/api \
-  --secret-string '{
-    "RUN_TOKEN_PRIVATE_KEY": "...",
-    "STRIPE_SECRET_KEY": "...",
-    "INTERNAL_API_TOKEN": "..."
-  }'
+# Install Infisical CLI
+curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash
+sudo apt-get install infisical
+
+# Inject secrets into environment
+infisical run --env=production -- docker compose up -d
 ```
 
 ### GitHub Actions

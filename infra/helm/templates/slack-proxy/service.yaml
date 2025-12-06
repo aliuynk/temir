@@ -1,0 +1,21 @@
+{{- if .Values.slackProxy.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agent-commons.fullname" . }}-slack-proxy
+  labels:
+    {{- include "agent-commons.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slack-proxy
+    app.kubernetes.io/name: tool-proxy
+spec:
+  type: {{ .Values.slackProxy.service.type }}
+  ports:
+    - port: {{ .Values.slackProxy.service.port }}
+      targetPort: {{ .Values.slackProxy.service.targetPort }}
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "agent-commons.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: slack-proxy
+{{- end }}
+

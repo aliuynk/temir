@@ -1,0 +1,40 @@
+{{- if and .Values.temporalWorker.enabled .Values.temporalWorker.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "agent-commons.fullname" . }}-temporal-worker
+  labels:
+    {{- include "agent-commons.labels" . | nindent 4 }}
+    app.kubernetes.io/component: temporal-worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "agent-commons.fullname" . }}-temporal-worker
+  minReplicas: {{ .Values.temporalWorker.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.temporalWorker.autoscaling.maxReplicas }}
+  metrics:
+    {{- if .Values.temporalWorker.autoscaling.targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.temporalWorker.autoscaling.targetCPUUtilizationPercentage }}
+    {{- end }}
+  behavior:
+    scaleDown:
+      # Slow scale down to avoid killing active workflows
+      stabilizationWindowSeconds: 600
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 120
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 15
+{{- end }}
+

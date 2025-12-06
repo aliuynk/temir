@@ -25,7 +25,7 @@ Working Name: Agent Commons (rename any time)
     - ✅ **Redis Pub/Sub for SSE** — Horizontal scaling via Redis event bus; auto-fallback to in-memory. See `docs/sse-run-events.md#horizontal-scaling-redis-pubsub`.
     - ✅ **Temporal Hardening** — Workflow retry policies, heartbeats, graceful cancellation, exponential backoff with jitter.
     - ✅ **CI/CD Pipeline** — GitHub Actions with lint, typecheck, tests, schema validation, Docker builds, Helm deploys. See `.github/workflows/`.
-    - ✅ **Terraform Infrastructure** — Production-ready modules for VPC, EKS, RDS, Redis. See `infra/terraform/`.
+    - ✅ **Deployment Infrastructure** — Docker Compose and K8s manifests for Hetzner deployment. See `infra/`.
     - ✅ **Unit Test Coverage** — PolicyService (29 tests), Ledger Builder (25 tests), RunsService (lifecycle tests). See `docs/testing.md`.
     - ✅ **Stripe Payment Integration** — Full Stripe Connect for marketplace payouts, per-run payments, subscriptions, webhook handling, ledger reconciliation. See `docs/payments.md`.
    - **In progress/planned**: Notion surface, resale/install flows in UI, refunds/quarantine UI, ranking/reputation, broader OpenAPI coverage across all endpoints.
@@ -1008,4 +1008,4 @@ a PRD (Product Requirements Doc) with acceptance criteria, or
 
 a system design deck (10–15 slides) for internal review, or
 
-a Terraform/Helm bill of materials for the first deployment.
+a Helm/K8s bill of materials for the first deployment.

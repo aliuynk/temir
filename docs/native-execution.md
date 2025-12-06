@@ -643,7 +643,7 @@ function computePlatformCost(
 | Component       | Status | Notes                          |
 | --------------- | ------ | ------------------------------ |
 | E2E Integration | 🚧     | Full L2 execution flow testing |
-| Production K8s  | 🚧     | EKS deployment with Terraform  |
+| Production K8s  | 🚧     | K3s deployment on Hetzner      |
 
 ### Planned 📋
 
@@ -676,4 +676,4 @@ function computePlatformCost(
 | Dec 2025 | Added Stripe integration for hosting credits top-up                  |
 | Dec 2025 | Added Builder Console UI with hosting credits dashboard              |
 | Dec 2025 | Added Kubernetes infrastructure (RBAC, NetworkPolicy, ResourceQuota) |
-| Dec 2025 | Added Terraform EKS module with runner node groups                   |
+| Dec 2025 | Added K8s runner manifests (RBAC, NetworkPolicy, ResourceQuota)      |

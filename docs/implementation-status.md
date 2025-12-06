@@ -790,9 +790,8 @@ TURBO_TOKEN=xxx                        # Turbo remote cache
 TURBO_TEAM=xxx
 
 # Required for Deploy
-AWS_ACCESS_KEY_ID=xxx
-AWS_SECRET_ACCESS_KEY=xxx
-AWS_ACCOUNT_ID=xxx
+CONTAINER_REGISTRY=ghcr.io/your-org
+CONTAINER_REGISTRY_TOKEN=xxx
 CLERK_SECRET_KEY=xxx
 SLACK_WEBHOOK_URL=xxx                  # Deploy notifications
 
@@ -881,7 +880,7 @@ DB_PASSWORD=xxx
 | -------------- | --------------------------------- |
 | `migrate`      | Run Flyway migrations             |
 | `build-images` | Build multi-service Docker images |
-| `deploy`       | Helm deployment to EKS            |
+| `deploy`       | Helm deployment to K8s            |
 | `verify`       | Health check + Slack notification |
 
 **Environments:**
@@ -891,75 +890,71 @@ DB_PASSWORD=xxx
 
 ---
 
-## 7. Terraform Infrastructure
+## 7. Infrastructure & Deployment
 
 **Status:** ✅ Complete  
-**Location:** `infra/terraform/`
+**Location:** `infra/`, `docker-compose.prod.yml`
 
-### Module Structure
+### Deployment Strategy
+
+Agent Commons is designed for **Hetzner Cloud** or **Hetzner Dedicated Servers**:
+
+| Option | Use Case | Stack |
+|--------|----------|-------|
+| Single Server | Dev, Staging, Small Prod | Docker Compose |
+| Multi-Node | Production | K3s (Kubernetes) |
+
+### Directory Structure
 
 ```
-infra/terraform/
-├── main.tf                          # Root configuration
-├── modules/
-│   ├── vpc/main.tf                  # VPC with 3-tier subnets
-│   ├── rds/main.tf                  # PostgreSQL with Multi-AZ
-│   └── redis/main.tf                # ElastiCache Redis
-└── environments/
-    └── staging/main.tf              # Complete staging environment
+infra/
+├── helm/                            # Helm chart for K8s
+│   ├── Chart.yaml
+│   └── values.yaml
+├── k8s/                             # Raw K8s manifests
+│   ├── api-deployment.yaml
+│   └── runners/                     # Runner namespace
+│       ├── namespace.yaml
+│       ├── network-policy.yaml
+│       ├── priority-classes.yaml
+│       └── rbac.yaml
+└── README.md                        # Deployment guide
 ```
 
-### VPC Module
+### Docker Compose (Single Server)
 
-| Resource         | Description               |
-| ---------------- | ------------------------- |
-| VPC              | /16 CIDR with DNS support |
-| Public Subnets   | 3 AZs, ALB/NAT            |
-| Private Subnets  | 3 AZs, EKS nodes          |
-| Database Subnets | 3 AZs, RDS/Redis          |
-| NAT Gateway      | Single NAT for staging    |
-| VPC Flow Logs    | CloudWatch logging        |
-
-### RDS Module
-
-| Feature    | Configuration                   |
-| ---------- | ------------------------------- |
-| Engine     | PostgreSQL 16.3                 |
-| Instance   | db.t3.medium (configurable)     |
-| Storage    | gp3 with autoscaling            |
-| Encryption | At rest enabled                 |
-| Backups    | 7-day retention, PITR           |
-| Monitoring | Performance Insights + Enhanced |
-| Secrets    | Secrets Manager integration     |
-
-### Redis Module
-
-| Feature    | Configuration                |
-| ---------- | ---------------------------- |
-| Engine     | Redis 7.1                    |
-| Nodes      | Configurable (1 for staging) |
-| Encryption | At rest + in transit         |
-| Failover   | Automatic (when > 1 node)    |
-| Eviction   | volatile-lru                 |
-
-### Staging Environment
-
-Provisions complete infrastructure:
-
-- VPC with all subnets
-- EKS cluster with managed node groups
-- RDS PostgreSQL (single-AZ for cost)
-- ElastiCache Redis (single node)
-- S3 buckets for uploads/receipts
+| Service | Port | Description |
+|---------|------|-------------|
+| Caddy | 80, 443 | Reverse proxy + auto SSL |
+| API | 4000 | NestJS REST API |
+| Web | 3000 | Next.js Frontend |
+| Temporal | 7233 | Workflow orchestration |
+| Postgres (Control) | 5432 | Operational database |
+| Postgres (Ledger) | 5433 | Financial ledger |
 
 **Usage:**
 
 ```bash
-cd infra/terraform/environments/staging
-terraform init
-terraform plan
-terraform apply
+# Configure environment
+cp env.production.example .env
+cp Caddyfile.example Caddyfile
+
+# Start services
+docker compose -f docker-compose.prod.yml up -d
+
+# Run migrations
+make migrate
 ```
+
+### K3s Cluster (Production)
+
+| Component | Spec | Count |
+|-----------|------|-------|
+| Control Plane | CX21 (2 vCPU, 4GB) | 3 |
+| Worker Nodes | CX41 (4 vCPU, 16GB) | 3 |
+| Database Servers | CX51 (8 vCPU, 32GB) | 2 |
+
+**Cost Estimate:** ~€146/month for full production cluster
 
 ---
 
@@ -1096,7 +1091,7 @@ ErrorBoundary
 | Host Controller Service | `apps/api/src/modules/host-controller/` | K8s job orchestration, cost computation |
 | Dispatch Router | `apps/api/src/modules/host-controller/dispatch-router.service.ts` | Multi-level routing |
 | K8s Infrastructure | `infra/k8s/runners/` | Namespace, RBAC, NetworkPolicy, ResourceQuota |
-| Terraform EKS Module | `infra/terraform/modules/eks/main.tf` | EKS cluster with runner node groups |
+| K8s Runner Manifests | `infra/k8s/runners/` | Runner namespace, RBAC, NetworkPolicy |
 | Database Migration | `db/migrations/V20__native_execution.sql` | Execution metadata, host registry, job tracking |
 
 ### Execution Levels
@@ -1177,7 +1172,7 @@ JOB_CLEANUP_TTL_SECONDS=300
 | Date     | Change                                                                                                   |
 | -------- | -------------------------------------------------------------------------------------------------------- |
 | Nov 2024 | Initial document covering Week 1-4 implementations                                                       |
-| Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, Terraform, test coverage                            |
+| Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, K8s manifests, test coverage                         |
 | Nov 2024 | Added: Stripe payment integration with Connect for builder payouts                                       |
 | Nov 2025 | Added Web UI Design System section                                                                       |
 | Nov 2025 | Added Tenant Onboarding & Install Management section                                                     |

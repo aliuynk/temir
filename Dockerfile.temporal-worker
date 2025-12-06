@@ -1,0 +1,95 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Agent Commons - Temporal Worker
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# Multi-stage build for Temporal workflow/activity worker with:
+#   - Minimal production dependencies
+#   - Non-root user for security
+#   - OpenTelemetry instrumentation support
+#
+# Build: docker build -f Dockerfile.temporal-worker -t ac-temporal-worker .
+# Run:   docker run --env-file .env ac-temporal-worker
+#
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 1: Dependencies
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS deps
+WORKDIR /repo
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
+
+# Copy package files for dependency resolution
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* turbo.json .npmrc* ./
+
+# Copy all package.json files for workspace resolution
+COPY apps/temporal-worker/package.json apps/temporal-worker/
+COPY packages/temporal-contracts/package.json packages/temporal-contracts/
+COPY packages/schemas/package.json packages/schemas/
+COPY packages/types/package.json packages/types/
+COPY packages/config/package.json packages/config/
+
+# Install all dependencies
+RUN pnpm install --frozen-lockfile
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 2: Builder
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS builder
+WORKDIR /repo
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
+
+# Copy dependencies from deps stage
+COPY --from=deps /repo/node_modules ./node_modules
+
+# Copy source code
+COPY . .
+
+# Build shared packages first
+RUN pnpm --filter @ac/temporal-contracts build || true
+RUN pnpm --filter @ac/schemas build || true
+RUN pnpm --filter @ac/types build || true
+
+# Build the worker
+RUN pnpm --filter @ac/temporal-worker build
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 3: Production Runner
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS runner
+WORKDIR /app
+
+# Install tini for proper signal handling (important for Temporal workers)
+RUN apk add --no-cache tini
+
+# Security: Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 worker
+
+# Set production environment
+ENV NODE_ENV=production
+
+# Copy built application and dependencies
+COPY --from=builder /repo/apps/temporal-worker/dist ./dist
+COPY --from=builder /repo/apps/temporal-worker/package.json ./package.json
+COPY --from=builder /repo/node_modules ./node_modules
+
+# Copy built packages
+COPY --from=builder /repo/packages/temporal-contracts/dist ./node_modules/@ac/temporal-contracts/dist
+COPY --from=builder /repo/packages/temporal-contracts/package.json ./node_modules/@ac/temporal-contracts/package.json
+COPY --from=builder /repo/packages/schemas/dist ./node_modules/@ac/schemas/dist
+COPY --from=builder /repo/packages/schemas/package.json ./node_modules/@ac/schemas/package.json
+
+# Switch to non-root user
+USER worker
+
+# Use tini as init system for proper signal handling
+ENTRYPOINT ["/sbin/tini", "--"]
+
+# Start the worker
+CMD ["node", "dist/worker.js"]
+

@@ -1,0 +1,20 @@
+{{- if .Values.hostAgent.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agent-commons.fullname" . }}-host-agent
+  labels:
+    {{- include "agent-commons.labels" . | nindent 4 }}
+    app.kubernetes.io/component: host-agent
+spec:
+  type: {{ .Values.hostAgent.service.type }}
+  ports:
+    - port: {{ .Values.hostAgent.service.port }}
+      targetPort: {{ .Values.hostAgent.service.targetPort }}
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "agent-commons.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: host-agent
+{{- end }}
+

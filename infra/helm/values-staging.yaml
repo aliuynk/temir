@@ -1,0 +1,99 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Agent Commons - Staging Environment Values
+# ═══════════════════════════════════════════════════════════════════════════════
+
+global:
+  environment: staging
+  imageTag: latest
+
+# Reduced replicas for staging
+api:
+  replicaCount: 1
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 3
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+web:
+  replicaCount: 1
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 2
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 512Mi
+
+temporalWorker:
+  replicaCount: 1
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 5
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+hostAgent:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+slackProxy:
+  replicaCount: 1
+
+httpProxy:
+  replicaCount: 1
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+  tls:
+    enabled: true
+    secretName: ac-staging-tls
+  hosts:
+    api:
+      host: api.staging.yourdomain.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: api
+    web:
+      host: app.staging.yourdomain.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: web
+
+configMap:
+  data:
+    TEMPORAL_NAMESPACE: staging
+    TEMPORAL_TASK_QUEUE: runs.staging
+    LOG_LEVEL: debug
+    OTEL_ENABLED: "true"
+
+podDisruptionBudget:
+  enabled: false
+

@@ -1,8 +1,554 @@
-image:
-  repository: ghcr.io/agent-commons/api
-  tag: latest
-  pullPolicy: IfNotPresent
+# ═══════════════════════════════════════════════════════════════════════════════
+# Agent Commons - Helm Values (Default)
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# Default values for Agent Commons Helm chart.
+# Override in values-staging.yaml or values-production.yaml
+#
+# ═══════════════════════════════════════════════════════════════════════════════
 
-service:
-  type: ClusterIP
-  port: 80
+# ─────────────────────────────────────────────────────────────────────────────
+# Global Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+global:
+  # Environment name (staging, production)
+  environment: staging
+
+  # Container registry
+  imageRegistry: ghcr.io/agent-commons
+  imagePullPolicy: IfNotPresent
+  imageTag: latest
+
+  # Image pull secrets (for private registries)
+  imagePullSecrets: []
+  # - name: ghcr-pull-secret
+
+  # Namespace labels
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/instance: ac
+    app.kubernetes.io/part-of: agent-commons
+
+  # Pod security context (applied to all pods)
+  podSecurityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+
+  # Container security context (applied to all containers)
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+# ─────────────────────────────────────────────────────────────────────────────
+# API Service (NestJS)
+# ─────────────────────────────────────────────────────────────────────────────
+api:
+  enabled: true
+  name: api
+
+  replicaCount: 2
+
+  image:
+    repository: "" # Uses global.imageRegistry/ac-api
+    tag: "" # Uses global.imageTag
+    pullPolicy: "" # Uses global.imagePullPolicy
+
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 4000
+
+  # Resource limits
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+  # Autoscaling
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+    targetMemoryUtilizationPercentage: 80
+
+  # Probes
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: 4000
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: 4000
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  # Environment variables (non-sensitive)
+  env:
+    NODE_ENV: production
+    PORT: "4000"
+    LOG_LEVEL: info
+
+  # Environment variables from secrets
+  envFromSecrets:
+    - ac-api-secrets
+    - ac-database-secrets
+    - ac-external-secrets
+
+  # Node selector
+  nodeSelector: {}
+
+  # Tolerations
+  tolerations: []
+
+  # Affinity rules
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: api
+            topologyKey: kubernetes.io/hostname
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Web Application (Next.js)
+# ─────────────────────────────────────────────────────────────────────────────
+web:
+  enabled: true
+  name: web
+
+  replicaCount: 2
+
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 3000
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+
+  livenessProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
+    initialDelaySeconds: 15
+    periodSeconds: 10
+
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
+    initialDelaySeconds: 5
+    periodSeconds: 5
+
+  env:
+    NODE_ENV: production
+    PORT: "3000"
+
+  envFromSecrets:
+    - ac-web-secrets
+
+  nodeSelector: {}
+  tolerations: []
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: web
+            topologyKey: kubernetes.io/hostname
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Temporal Worker
+# ─────────────────────────────────────────────────────────────────────────────
+temporalWorker:
+  enabled: true
+  name: temporal-worker
+
+  replicaCount: 2
+
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 60
+
+  env:
+    NODE_ENV: production
+
+  envFromSecrets:
+    - ac-temporal-worker-secrets
+    - ac-database-secrets
+
+  # Graceful shutdown for long-running workflows
+  terminationGracePeriodSeconds: 300
+
+  nodeSelector: {}
+  tolerations: []
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: temporal-worker
+            topologyKey: kubernetes.io/hostname
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Host Agent (Go)
+# ─────────────────────────────────────────────────────────────────────────────
+hostAgent:
+  enabled: true
+  name: host-agent
+
+  replicaCount: 1
+
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 4200
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  env:
+    HOST_AGENT_ID: host-k8s
+
+  envFromSecrets:
+    - ac-host-agent-secrets
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Slack Proxy
+# ─────────────────────────────────────────────────────────────────────────────
+slackProxy:
+  enabled: true
+  name: slack-proxy
+
+  replicaCount: 2
+
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 4101
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+  env:
+    PORT: "4101"
+
+  envFromSecrets:
+    - ac-proxy-secrets
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# HTTP Proxy
+# ─────────────────────────────────────────────────────────────────────────────
+httpProxy:
+  enabled: true
+  name: http-proxy
+
+  replicaCount: 2
+
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: ""
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 4102
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+  env:
+    PORT: "4102"
+
+  envFromSecrets:
+    - ac-proxy-secrets
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ingress Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+ingress:
+  enabled: true
+
+  # Ingress class (nginx, traefik, etc.)
+  className: nginx
+
+  # Annotations for ingress controller
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    # For cert-manager
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+
+  # TLS configuration
+  tls:
+    enabled: true
+    secretName: ac-tls-secret
+
+  # Host configurations
+  hosts:
+    api:
+      host: api.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: api
+    web:
+      host: app.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          service: web
+    # Wildcard for hosted apps (requires DNS wildcard)
+    # hosted:
+    #   host: "*.example.com"
+    #   paths:
+    #     - path: /
+    #       pathType: Prefix
+    #       service: web
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Secrets Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+# Secrets are created externally (via CI/CD, Sealed Secrets, or manually)
+# This chart references them by name
+
+secrets:
+  # API secrets
+  api:
+    name: ac-api-secrets
+    # Keys expected:
+    # - RUN_TOKEN_PRIVATE_KEY
+    # - INTERNAL_API_TOKEN
+    # - CLERK_SECRET_KEY
+
+  # Database secrets
+  database:
+    name: ac-database-secrets
+    # Keys expected:
+    # - CONTROL_DB_URL
+    # - LEDGER_DB_URL
+
+  # External service secrets
+  external:
+    name: ac-external-secrets
+    # Keys expected:
+    # - STRIPE_SECRET_KEY
+    # - STRIPE_WEBHOOK_SECRET
+    # - SLACK_CLIENT_SECRET
+    # - SLACK_SIGNING_SECRET
+    # - S3_ACCESS_KEY_ID
+    # - S3_SECRET_ACCESS_KEY
+
+  # Web app secrets
+  web:
+    name: ac-web-secrets
+    # Keys expected:
+    # - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+
+  # Temporal worker secrets
+  temporalWorker:
+    name: ac-temporal-worker-secrets
+    # Keys expected:
+    # - TEMPORAL_ADDRESS
+    # - RUNS_API_BASE_URL
+
+  # Host agent secrets
+  hostAgent:
+    name: ac-host-agent-secrets
+    # Keys expected:
+    # - API_BASE_URL
+    # - INTERNAL_API_TOKEN
+    # - RUN_TOKEN_JWKS_URL
+
+  # Proxy secrets
+  proxy:
+    name: ac-proxy-secrets
+    # Keys expected:
+    # - RUN_TOKEN_JWKS_URL
+    # - INTERNAL_API_TOKEN
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ConfigMap Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+configMap:
+  # Non-sensitive configuration shared across services
+  data:
+    TEMPORAL_NAMESPACE: default
+    TEMPORAL_TASK_QUEUE: runs.default
+    RUN_TOKEN_ISSUER: ac.control-plane
+    RUN_TOKEN_TTL_SECONDS: "300"
+    OTEL_ENABLED: "false"
+    OTEL_SERVICE_NAMESPACE: agent-commons
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Network Policies
+# ─────────────────────────────────────────────────────────────────────────────
+networkPolicies:
+  enabled: true
+
+  # Default deny all ingress/egress (except DNS)
+  defaultDeny: true
+
+  # Allow specific traffic patterns
+  rules:
+    # API can talk to databases, Temporal, and external services
+    api:
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: web
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: temporal-worker
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: host-agent
+      egress:
+        - to: [] # Allow all egress (databases, Temporal, Stripe, etc.)
+
+    # Web only talks to API
+    web:
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: api
+
+    # Temporal worker talks to API
+    temporalWorker:
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: api
+        - to: [] # Also needs Temporal server
+
+    # Proxies can reach external services
+    proxy:
+      egress:
+        - to: [] # Allow egress to Slack, HTTP services
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Pod Disruption Budget
+# ─────────────────────────────────────────────────────────────────────────────
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+  # Or use maxUnavailable: 1
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Service Account
+# ─────────────────────────────────────────────────────────────────────────────
+serviceAccount:
+  create: true
+  name: ac-platform
+  annotations: {}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Monitoring (Prometheus/OpenTelemetry)
+# ─────────────────────────────────────────────────────────────────────────────
+monitoring:
+  # ServiceMonitor for Prometheus Operator
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    path: /metrics
+
+  # PodMonitor for sidecar metrics
+  podMonitor:
+    enabled: false
