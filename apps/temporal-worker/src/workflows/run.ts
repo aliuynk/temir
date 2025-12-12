@@ -44,6 +44,7 @@ interface RunActivities {
         error: RunWorkflowError;
       }
   >;
+  dispatchNativeContainer(input: RunWorkflowInput): Promise<RunWorkflowDispatchResult>;
   finalizeRun(args: {
     runId: string;
     status: 'succeeded' | 'failed' | 'cancelled' | 'refunded';
@@ -51,6 +52,7 @@ interface RunActivities {
     outputs?: Record<string, unknown>;
     receiptId?: string | null;
     hostId?: string | null;
+    platformCostMinor?: number | null;
   }): Promise<void>;
 }
 
@@ -99,6 +101,28 @@ const dispatchActivities = proxyActivities<Pick<RunActivities, 'dispatchRun'>>({
     maximumInterval: '30s',
     maximumAttempts: 3,
     // Only retry transient failures
+    nonRetryableErrorTypes: [
+      'BadRequest',
+      'NotFound',
+      'InvalidInput',
+      'BudgetExceeded',
+      'Unauthorized',
+    ],
+  },
+});
+
+/**
+ * L2 native container dispatch activity.
+ * Calls Host Controller which creates and monitors per-run Kubernetes Jobs.
+ */
+const l2NativeContainerActivities = proxyActivities<Pick<RunActivities, 'dispatchNativeContainer'>>({
+  startToCloseTimeout: '2h',
+  heartbeatTimeout: '60s',
+  retry: {
+    initialInterval: '2s',
+    backoffCoefficient: 2,
+    maximumInterval: '30s',
+    maximumAttempts: 3,
     nonRetryableErrorTypes: [
       'BadRequest',
       'NotFound',
@@ -177,8 +201,11 @@ async function attemptDispatch(input: RunWorkflowInput): Promise<DispatchAttempt
         runToken: input.runToken,
         dispatchTarget: dispatchTarget as DispatchTarget & { type: 'external_webhook' },
       });
-    } else if (dispatchTarget?.type === 'native_container' || dispatchTarget?.type === 'byoh') {
-      // L2/L3: Call Host Agent for container execution
+    } else if (dispatchTarget?.type === 'native_container') {
+      // L2: Platform native container execution via Host Controller
+      result = await l2NativeContainerActivities.dispatchNativeContainer(input);
+    } else if (dispatchTarget?.type === 'byoh') {
+      // BYOH: Not yet implemented; fall back to legacy host-agent path for now.
       result = await dispatchActivities.dispatchRun(input);
     } else {
       // Fallback: Use legacy Host Agent path (for backwards compatibility)
@@ -230,10 +257,18 @@ async function dispatchWithRetry(
       receiptId?: string;
       receiptUrl?: string;
       hostId?: string;
+      durationMs?: number;
+      platformCostMinor?: number;
+      resourceUsage?: {
+        cpuSecondsUsed: number;
+        memoryMbSecondsUsed: number;
+        gpuSecondsUsed?: number;
+      };
     }
   | {
       status: 'failed';
       error: RunWorkflowError;
+      platformCostMinor?: number;
     }
   | {
       status: 'cancelled';
@@ -258,6 +293,9 @@ async function dispatchWithRetry(
         receiptId: attemptResult.result.receiptId,
         receiptUrl: attemptResult.result.receiptUrl,
         hostId: attemptResult.result.hostId,
+        durationMs: attemptResult.result.durationMs,
+        platformCostMinor: attemptResult.result.platformCostMinor,
+        resourceUsage: attemptResult.result.resourceUsage,
       };
     }
 
@@ -269,6 +307,7 @@ async function dispatchWithRetry(
           reason: 'unknown_error',
           message: 'Dispatch failed without error details',
         },
+        platformCostMinor: attemptResult.result?.platformCostMinor,
       };
     }
 
@@ -391,13 +430,14 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
       };
     }
 
-    if (dispatchResult.status === 'succeeded') {
+  if (dispatchResult.status === 'succeeded') {
       await shortActivities.finalizeRun({
         runId: input.runId,
         status: 'succeeded',
         outputs: dispatchResult.outputs,
         receiptId: dispatchResult.receiptId,
         hostId: dispatchResult.hostId ?? null,
+        platformCostMinor: dispatchResult.platformCostMinor ?? null,
       });
 
       return {

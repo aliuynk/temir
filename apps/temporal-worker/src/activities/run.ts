@@ -33,6 +33,7 @@ async function postTransition(
     outputs?: Record<string, unknown>;
     receiptId?: string | null;
     hostId?: string | null;
+    platformCostMinor?: number | null;
   },
 ): Promise<void> {
   if (!INTERNAL_TOKEN) {
@@ -80,6 +81,7 @@ export interface FinalizeRunArgs {
   outputs?: Record<string, unknown>;
   receiptId?: string | null;
   hostId?: string | null;
+  platformCostMinor?: number | null;
 }
 
 export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
@@ -108,6 +110,7 @@ export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
     outputs: args.outputs,
     receiptId: args.receiptId,
     hostId: args.hostId,
+    platformCostMinor: args.platformCostMinor ?? null,
   });
 }
 

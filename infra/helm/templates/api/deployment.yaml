@@ -50,6 +50,19 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            # Host Controller / Runner Jobs (L2 native execution)
+            - name: K8S_IN_CLUSTER
+              value: "true"
+            - name: K8S_ENABLED
+              value: "true"
+            - name: K8S_RUNNER_NAMESPACE
+              value: {{ .Values.runners.namespace | quote }}
+            - name: K8S_RUNNER_SERVICE_ACCOUNT
+              value: {{ .Values.runners.serviceAccountName | quote }}
+            {{- if .Values.httpProxy.enabled }}
+            - name: TOOL_PROXY_URL
+              value: "http://{{ include \"agent-commons.fullname\" . }}-http-proxy.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.httpProxy.service.port }}/invoke"
+            {{- end }}
             # Inject shared config
             - name: TEMPORAL_NAMESPACE
               valueFrom:
@@ -90,4 +103,3 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 {{- end }}
-

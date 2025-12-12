@@ -697,7 +697,9 @@ apps/web/src/features/
 
 ## Security & Proxies (Recent)
 
-- **Host Agent**: Enforces Run Token surface/currency/budget and blocks outbound webhook domains not in `allow_domains`.
+- **L1 Webhook Dispatch (Temporal Worker)**: Direct HTTP dispatch to manifest webhook URLs + receipt registration via internal API.
+- **Host Controller (Platform L2/L3)**: Creates per-run Kubernetes Jobs, injects run context, extracts outputs from logs, cleans up resources.
+- **Host Agent (BYOH / optional)**: Enforces Run Token surface/currency/budget and blocks outbound webhook domains not in `allow_domains` when used.
 - **Slack Proxy**: Verifies Run Tokens via JWKS, requires Slack connector permission, enforces Slack-domain allowlist, strips internal headers before forwarding.
 - **HTTP Proxy (new)**: A generic external HTTP Tool Proxy that verifies Run Tokens, enforces `allow_domains`, requires HTTPS (unless explicitly allowed), strips internal headers, caps body size, and times out requests.
 - **Dependency**: `apps/proxies/slack-proxy` and `apps/proxies/http-proxy` depend on `jose` for JWT/JWKS verification.
@@ -722,8 +724,8 @@ apps/web/src/features/
 # ─────────────────────────────────────────────────────────────────────────
 
 # Database
-CONTROL_DB_URL=postgres://user:pass@host:5432/app_control
-LEDGER_DB_URL=postgres://user:pass@host:5432/app_ledger
+CONTROL_DB_URL=postgres://user:pass@host:5432/ac_control
+LEDGER_DB_URL=postgres://user:pass@host:5433/ac_ledger
 
 # Redis (SSE horizontal scaling)
 REDIS_URL=redis://localhost:6379       # Optional: enables Redis event bus
@@ -759,6 +761,9 @@ RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
 # ─────────────────────────────────────────────────────────────────────────
 TEMPORAL_ADDRESS=localhost:7233
 RUNS_API_BASE_URL=http://localhost:4000
+HOST_CONTROLLER_POLL_INTERVAL_MS=2000
+
+# Optional (BYOH / legacy host-agent dispatch path)
 HOST_AGENT_URL=http://localhost:4200
 HOST_AGENT_TIMEOUT_MS=45000
 

@@ -2,7 +2,7 @@
 
 Status: Active
 Owner: Platform
-Last Updated: November 2025
+Last Updated: December 2025
 
 This document captures the current platform roadmap derived from the product spec and codebase state. It is deliberately high‑level and focused on significant capabilities rather than individual tickets.
 
@@ -19,7 +19,7 @@ This document captures the current platform roadmap derived from the product spe
 | File Upload Pipeline         | ✅ Done | [file-uploads.md](./file-uploads.md)                                                     |
 | Temporal Workflow Hardening  | ✅ Done | Retry policies, heartbeats, cancellation                                                 |
 | CI/CD Pipeline               | ✅ Done | `.github/workflows/ci.yml`, `deploy.yml`                                                 |
-| Terraform Infrastructure     | ✅ Done | `infra/terraform/`                                                                       |
+| Kubernetes + Helm Deployment | ✅ Done | `infra/helm/`                                                                            |
 | Policy & Ledger Unit Tests   | ✅ Done | `policy.service.spec.ts`, `run-ledger.builder.spec.ts`                                   |
 | Stripe Payment Integration   | ✅ Done | [payments.md](./payments.md)                                                             |
 | **Web UI Design System**     | ✅ Done | [design-system.md](./design-system.md) — 36 production components                        |

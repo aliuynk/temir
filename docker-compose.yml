@@ -232,8 +232,9 @@ services:
       - PORT=4102
       - RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
       - INTERNAL_API_TOKEN=dev-internal-token
-      - HTTP_PROXY_MAX_BODY_BYTES=5000000
-      - HTTP_PROXY_DEFAULT_TIMEOUT_MS=30000
+      - MAX_BODY_BYTES=5000000
+      - DEFAULT_TIMEOUT_MS=30000
+      - ALLOW_INSECURE_HTTP=false
     ports:
       - '4102:4102'
     profiles:

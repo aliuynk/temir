@@ -33,8 +33,8 @@ Agent Commons supports multiple execution modes for helpers:
 | **L2** | Native Container  | Platform-managed container execution on K8s           | Platform      |
 | **L3** | Trusted Container | Attestation-verified execution with hardware security | Platform/BYOH |
 
-**Current State**: L1 only (n8n webhook delegation)  
-**Target State**: L1 + L2 with full hosting credits and multi-host routing
+**Current State**: L1 + L2 implemented (L2 requires a Kubernetes cluster)  
+**Target State**: L3 attestation + multi-host routing + E2E hardening
 
 ---
 
@@ -43,10 +43,10 @@ Agent Commons supports multiple execution modes for helpers:
 ### Level 1: External Webhook (Current)
 
 ```
-┌─────────┐     ┌─────────────┐     ┌────────────┐     ┌─────────┐
-│   API   │────▶│   Temporal  │────▶│ Host Agent │────▶│   n8n   │
-│         │     │   Worker    │     │   (Go)     │     │ Webhook │
-└─────────┘     └─────────────┘     └────────────┘     └─────────┘
+┌─────────┐     ┌─────────────┐     ┌──────────────────────┐
+│   API   │────▶│   Temporal  │────▶│ External Webhook (L1) │
+│         │     │   Worker    │     │   (n8n/Make/etc.)     │
+└─────────┘     └─────────────┘     └──────────────────────┘
 ```
 
 - **Pros**: Quick integration, no infra management for builders
@@ -118,8 +118,8 @@ Same as L2, but with:
 │  └─────────────────────┘   └─────────────────────────────────────────────┘  │
 │                                                                              │
 │  ┌─────────────────────┐   ┌─────────────────────────────────────────────┐  │
-│  │   Host Agent (L1)   │   │           Tool Proxies                       │  │
-│  │   (n8n Delegator)   │   │  ┌─────────┐ ┌───────────┐ ┌───────────┐   │  │
+│  │   L1 Webhooks       │   │           Tool Proxies                       │  │
+│  │ (External Systems)  │   │  ┌─────────┐ ┌───────────┐ ┌───────────┐   │  │
 │  │                     │   │  │  HTTP   │ │   Slack   │ │   Other   │   │  │
 │  └─────────────────────┘   │  │  Proxy  │ │   Proxy   │ │   Proxy   │   │  │
 │                            │  └─────────┘ └───────────┘ └───────────┘   │  │
@@ -375,7 +375,7 @@ spec:
                   name: 'run-${runId}-token'
                   key: token
             - name: AC_TOOL_PROXY_URL
-              value: 'http://tool-proxy.ac-system.svc.cluster.local:8080'
+              value: 'http://http-proxy.ac-system.svc.cluster.local:4102/invoke'
           volumeMounts:
             - name: inputs
               mountPath: /ac/inputs
@@ -395,6 +395,32 @@ spec:
           secret:
             secretName: 'run-${runId}-secrets'
 ```
+
+### Runner Output Contract (Required)
+
+For L2 native container execution, the platform must reliably extract **structured outputs** from the job.
+
+**Current contract (enforced by Host Controller):**
+
+- The container **must emit a final outputs object** as JSON using one of these formats:
+  1) **Base64 single-line:** `AC_OUTPUTS_JSON=<base64(json)>`
+  2) **Marker block:**
+     - `AC_OUTPUTS_BEGIN`
+     - `{ ... JSON object ... }`
+     - `AC_OUTPUTS_END`
+- The JSON must be an **object** (`{}`), not an array. It must represent the run outputs (matching the manifest outputs shape).
+- Best practice: write the outputs marker as the **last log lines** so `tail`-based retrieval remains reliable.
+
+Example:
+
+```text
+... normal logs ...
+AC_OUTPUTS_BEGIN
+{"draft_bill_id":"D-8821","confidence":0.93}
+AC_OUTPUTS_END
+```
+
+If the outputs marker is missing, the run is treated as a **failure** (`RUNNER_OUTPUTS_MISSING`), even if the Kubernetes Job exits successfully.
 
 ### Network Policy
 
@@ -624,7 +650,7 @@ function computePlatformCost(
 
 | Component           | Status | Notes                               |
 | ------------------- | ------ | ----------------------------------- |
-| L1 External Webhook | ✅     | n8n delegation via Host Agent       |
+| L1 External Webhook | ✅     | Temporal worker direct dispatch     |
 | Run Token System    | ✅     | Ed25519 signed JWTs                 |
 | Temporal Workflows  | ✅     | Run orchestration with retry        |
 | Tool Proxies        | ✅     | HTTP, Slack proxies                 |
@@ -660,8 +686,8 @@ function computePlatformCost(
 
 - [Pricing & Policy](./pricing-and-policy.md) - Run pricing and hosting credits
 - [Technical Deep-Dive](./technical-deep-dive.md) - Temporal, Ledger, Security
-- [Run Token Security](./run-token-security.md) - JWT claims and verification
-- [Kubernetes Operations](./k8s-operations.md) - Cluster management
+- [Environment Configuration](./environment-configuration.md) - Required env vars
+- [Observability](./observability.md) - Logs, metrics, traces
 
 ---
 
@@ -676,4 +702,4 @@ function computePlatformCost(
 | Dec 2025 | Added Stripe integration for hosting credits top-up                  |
 | Dec 2025 | Added Builder Console UI with hosting credits dashboard              |
 | Dec 2025 | Added Kubernetes infrastructure (RBAC, NetworkPolicy, ResourceQuota) |
-| Dec 2025 | Added K8s runner manifests (RBAC, NetworkPolicy, ResourceQuota)      |
+| Dec 2025 | Added Helm-managed runner resources (RBAC, NetworkPolicy, quotas)    |

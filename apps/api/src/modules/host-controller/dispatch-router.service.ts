@@ -94,17 +94,29 @@ export class DispatchRouterService {
     const hostRequirements = manifest.host_requirements ?? { level: 'L1' };
     const executionLevel = input.executionLevelOverride ?? (hostRequirements.level as ExecutionLevel);
 
-    // Get builder tenant ID from manifest owner
-    const builderTenantId = manifest.owner_account_id;
+    // Resolve builder tenant ID from DB (authoritative). Manifest owner_account_id is a payout/account identifier.
+    // Hosting credits and platform-hosted execution must be charged to a tenant.
+    const ownerTenantId = await this.helpersRepo.findOwnerTenantId(helperId);
+    const builderTenantId = ownerTenantId ?? manifest.owner_account_id;
 
     switch (executionLevel) {
       case 'L1':
         return this.routeToWebhook(manifest, builderTenantId);
 
       case 'L2':
+        if (!ownerTenantId) {
+          throw new NotFoundException(
+            `Helper ${helperId} has no owner_tenant_id; cannot execute as L2 (platform-hosted).`,
+          );
+        }
         return this.routeToNativeContainer(manifest, builderTenantId);
 
       case 'L3':
+        if (!ownerTenantId) {
+          throw new NotFoundException(
+            `Helper ${helperId} has no owner_tenant_id; cannot execute as L3 (platform-hosted).`,
+          );
+        }
         return this.routeToTrustedContainer(manifest, builderTenantId);
 
       default:
@@ -294,5 +306,4 @@ export class DispatchRouterService {
     return levels;
   }
 }
-
 

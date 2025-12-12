@@ -369,13 +369,11 @@ export class RunsService {
       return [];
     }
 
-    // Only apply to platform-hosted helpers. BYOH/partner-hosted should not be charged here.
-    const hostProfile =
-      (manifest.host_requirements &&
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (manifest.host_requirements as any).profile) ||
-      'platform_hosted';
-    if (hostProfile !== 'platform_hosted') {
+    // Only apply to platform-hosted execution (L2/L3 without BYOH runtime).
+    const hostLevel = manifest.host_requirements?.level ?? 'L1';
+    const runtime = manifest.host_requirements?.runtime;
+    const isPlatformHosted = (hostLevel === 'L2' || hostLevel === 'L3') && !runtime;
+    if (!isPlatformHosted) {
       return [];
     }
 

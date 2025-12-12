@@ -368,8 +368,8 @@ Provide:
 
 Run dispatch
 
-1. Run Orchestrator calls Host Agent with Run Token.
-2. Host Agent (or Platform Host) executes request:
+1. Run Orchestrator issues Run Token with caps (domain allow-list, budget, duration).
+2. Temporal Worker dispatches the HTTP request (optionally via Tool Proxy for strict egress enforcement):
    - Resolves path/template & headers.
    - Injects Vault secrets.
    - Enforces timeout (max 30s default) and payload size.
@@ -429,7 +429,7 @@ Provide:
 Run dispatch
 
 1. Run Orchestrator issues Run Token with caps: max tokens, max duration, retry budget, QPS.
-2. Host Agent calls HF:
+2. Temporal Worker calls Hugging Face (direct or via Tool Proxy):
    - Shared API: `POST https://api-inference.huggingface.co/models/{model_id}`
    - Dedicated endpoint: builder URL (HTTPS required).
      Headers: `Authorization: Bearer <token>`, `X-AC-Run-Id`, `X-AC-Install-Id`, `Content-Type: application/json`.
@@ -455,7 +455,7 @@ Run dispatch
 
 Security & policy
 
-- Tokens never logged; host agents fetch via short-lived secret materialization.
+- Tokens never logged; secrets materialized short-lived (platform or BYOH).
 - Domains limited to Hugging Face endpoints declared in manifest.
 - Per-run spend derived from builder-declared price floor + optional HF usage metrics (tokens, compute time).
 - Automatic throttling when HF returns 429/503; we backoff and surface status in events.

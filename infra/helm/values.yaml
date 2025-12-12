@@ -552,3 +552,11 @@ monitoring:
   # PodMonitor for sidecar metrics
   podMonitor:
     enabled: false
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Runner Jobs (L2 Native Execution)
+# ─────────────────────────────────────────────────────────────────────────────
+runners:
+  enabled: true
+  namespace: ac-runners
+  serviceAccountName: ac-runner

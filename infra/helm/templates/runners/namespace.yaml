@@ -1,0 +1,11 @@
+{{- if .Values.runners.enabled }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.runners.namespace | quote }}
+  labels:
+    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/part-of: agent-commons
+    app.kubernetes.io/component: runners
+{{- end }}
+

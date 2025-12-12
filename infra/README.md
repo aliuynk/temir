@@ -36,6 +36,10 @@ infra/
 │       │   ├── deployment.yaml
 │       │   ├── service.yaml
 │       │   └── hpa.yaml
+│       ├── runners/                   # Runner namespace resources (platform L2/L3)
+│       │   ├── namespace.yaml
+│       │   ├── rbac.yaml
+│       │   └── network-policy.yaml
 │       ├── web/                       # Web application
 │       │   ├── deployment.yaml
 │       │   ├── service.yaml
@@ -53,7 +57,7 @@ infra/
 │           ├── deployment.yaml
 │           └── service.yaml
 └── k8s/
-    └── runners/                       # Runner namespace resources
+    └── runners/                       # Legacy/reference runner manifests (Helm is source of truth)
         ├── namespace.yaml
         ├── network-policy.yaml
         ├── priority-classes.yaml

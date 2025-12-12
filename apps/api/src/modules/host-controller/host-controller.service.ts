@@ -113,8 +113,10 @@ export class HostControllerService implements OnModuleInit {
     // Validate spec
     this.validateJobSpec(spec);
 
-    // Check concurrent job limit
-    if (this.pendingJobs.size >= this.config.maxConcurrentJobs) {
+    // Check concurrent job limit (dry-run only). In production, enforce concurrency via:
+    // - Kubernetes ResourceQuota in the runners namespace
+    // - Temporal task queue / worker concurrency
+    if (this.config.dryRun && this.pendingJobs.size >= this.config.maxConcurrentJobs) {
       throw new BadRequestException({
         code: 'MAX_CONCURRENT_JOBS_EXCEEDED',
         message: `Maximum concurrent jobs (${this.config.maxConcurrentJobs}) exceeded`,
@@ -170,13 +172,10 @@ export class HostControllerService implements OnModuleInit {
   > {
     const tracked = this.pendingJobs.get(jobId);
 
-    if (!tracked) {
-      // Job not tracked locally - might be completed or unknown
-      // In production, query Kubernetes API
-      throw new BadRequestException(`Job ${jobId} not found`);
-    }
-
     if (this.config.dryRun) {
+      if (!tracked) {
+        throw new BadRequestException(`Job ${jobId} not found`);
+      }
       // In dry-run mode, simulate job completion after timeout
       const elapsedMs = Date.now() - tracked.startedAt.getTime();
       const timeoutMs = (RESOURCE_PROFILES[tracked.spec.profile]?.timeoutSeconds ?? 60) * 1000;
@@ -189,12 +188,79 @@ export class HostControllerService implements OnModuleInit {
       }
     }
 
-    return {
-      phase: 'running',
-      jobId,
-      runId: tracked.spec.runId,
-      startedAt: tracked.k8sMetadata.createdAt,
-    };
+    if (!this.k8sClient?.isAvailable()) {
+      throw new BadRequestException(
+        'K8s client is not available. Enable K8s with K8S_ENABLED=true or use HOST_CONTROLLER_DRY_RUN=true for testing.',
+      );
+    }
+
+    const status = await this.k8sClient.getJobStatus(jobId);
+    const labels = status.labels ?? {};
+    const runId = labels['ac.run-id'] ?? tracked?.spec.runId;
+    if (!runId) {
+      throw new BadRequestException(`Job ${jobId} is missing ac.run-id label`);
+    }
+
+    const startedAt = status.startTime ?? tracked?.k8sMetadata.createdAt;
+
+    if (status.phase === 'pending') {
+      return { phase: 'pending', jobId, runId, startedAt };
+    }
+
+    if (status.phase === 'running' || status.phase === 'unknown') {
+      return { phase: 'running', jobId, runId, startedAt };
+    }
+
+    const profile = (labels['ac.profile'] as HostProfile | undefined) ?? tracked?.spec.profile;
+    if (!profile) {
+      throw new BadRequestException(`Job ${jobId} is missing ac.profile label`);
+    }
+
+    const completionTime = status.completionTime ?? new Date().toISOString();
+    const durationMs = startedAt
+      ? new Date(completionTime).getTime() - new Date(startedAt).getTime()
+      : 0;
+    const platformCostMinor = this.computePlatformCost(profile, durationMs);
+
+    try {
+      if (status.phase === 'succeeded') {
+        const outputs = await this.getJobOutputs(jobId);
+
+        await this.k8sClient.cleanupRunResources(runId);
+
+        return {
+          runId,
+          phase: 'succeeded',
+          outputs,
+          durationMs,
+          platformCostMinor,
+          resourceUsage: {
+            cpuSecondsUsed: Math.ceil(durationMs / 1000),
+            memoryMbSecondsUsed: Math.ceil((durationMs / 1000) * 256),
+          },
+        };
+      }
+
+      // status.phase === 'failed'
+      await this.k8sClient.cleanupRunResources(runId);
+
+      return {
+        runId,
+        phase: 'failed',
+        error: {
+          reason: status.terminationMessage ? 'execution_error' : 'unknown_error',
+          message: status.terminationMessage ?? 'Job failed without error message',
+          exitCode: status.exitCode,
+          retryable: (status.terminationMessage ?? '').toLowerCase().includes('deadline')
+            || (status.terminationMessage ?? '').toLowerCase().includes('timeout'),
+        },
+        durationMs,
+        platformCostMinor,
+      };
+    } catch (error) {
+      this.logger.error({ msg: 'Failed to translate K8s job status', jobId, runId, error });
+      throw error;
+    }
   }
 
   /**
@@ -203,19 +269,16 @@ export class HostControllerService implements OnModuleInit {
   async cancelJob(jobId: string): Promise<void> {
     const tracked = this.pendingJobs.get(jobId);
 
-    if (!tracked) {
-      throw new BadRequestException(`Job ${jobId} not found`);
-    }
-
     this.logger.log({
       msg: 'Cancelling job',
       jobId,
-      runId: tracked.spec.runId,
+      runId: tracked?.spec.runId,
     });
 
     if (!this.config.dryRun) {
       // Delete the Kubernetes job
-      await this.deleteK8sJob(jobId);
+      const runId = tracked?.spec.runId ?? (await this.k8sClient?.getJobStatus(jobId))?.labels?.['ac.run-id'];
+      await this.deleteK8sJob(jobId, runId);
     }
 
     this.pendingJobs.delete(jobId);
@@ -223,7 +286,7 @@ export class HostControllerService implements OnModuleInit {
     this.emitJobEvent({
       type: 'cancelled',
       jobId,
-      runId: tracked.spec.runId,
+      runId: tracked?.spec.runId ?? 'unknown',
       timestamp: new Date().toISOString(),
     });
   }
@@ -664,6 +727,79 @@ export class HostControllerService implements OnModuleInit {
     }
   }
 
+  private async getJobOutputs(jobId: string): Promise<Record<string, unknown>> {
+    if (!this.k8sClient?.isAvailable()) {
+      throw new BadRequestException('K8s client is not available');
+    }
+
+    const tailLines = Number(this.configService.get('K8S_RUNNER_LOG_TAIL_LINES') ?? 200);
+    const logs = await this.k8sClient.getJobLogs(jobId, tailLines);
+    const outputs = this.parseOutputsFromLogs(logs);
+
+    if (!outputs) {
+      throw new BadRequestException({
+        code: 'RUNNER_OUTPUTS_MISSING',
+        message:
+          'Runner did not emit outputs. L2 containers must log outputs using AC_OUTPUTS_JSON or AC_OUTPUTS_BEGIN/END markers.',
+      });
+    }
+
+    return outputs;
+  }
+
+  private parseOutputsFromLogs(logs: string): Record<string, unknown> | null {
+    if (!logs) return null;
+
+    // 1) Base64 payload: AC_OUTPUTS_JSON=<base64>
+    const b64Match = logs.match(/AC_OUTPUTS_JSON=([A-Za-z0-9+/=]+)/);
+    if (b64Match?.[1]) {
+      try {
+        const decoded = Buffer.from(b64Match[1], 'base64').toString('utf8');
+        const parsed = JSON.parse(decoded) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        // fall through
+      }
+    }
+
+    // 2) Marker block:
+    // AC_OUTPUTS_BEGIN\n{...}\nAC_OUTPUTS_END
+    const begin = logs.lastIndexOf('AC_OUTPUTS_BEGIN');
+    if (begin >= 0) {
+      const end = logs.indexOf('AC_OUTPUTS_END', begin);
+      if (end > begin) {
+        const payload = logs.slice(begin + 'AC_OUTPUTS_BEGIN'.length, end).trim();
+        try {
+          const parsed = JSON.parse(payload) as unknown;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            return parsed as Record<string, unknown>;
+          }
+        } catch {
+          // fall through
+        }
+      }
+    }
+
+    // 3) Fallback: last JSON object line.
+    const lines = logs.trim().split('\n').reverse();
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) continue;
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        // keep scanning
+      }
+    }
+
+    return null;
+  }
+
   private simulateJobCompletion(
     jobId: string,
     spec: HostJobSpec,
@@ -687,4 +823,3 @@ export class HostControllerService implements OnModuleInit {
     };
   }
 }
-

@@ -13,7 +13,7 @@ This document provides an in-depth analysis of the five most critical architectu
 1. [Temporal Workflow Orchestration](#1-temporal-workflow-orchestration)
 2. [Ledger & Double-Entry Accounting](#2-ledger--double-entry-accounting)
 3. [Run Token & Security Model](#3-run-token--security-model)
-4. [Host Agent & Tool Proxy Architecture](#4-host-agent--tool-proxy-architecture)
+4. [Execution Plane & Tool Proxies](#4-execution-plane--tool-proxies)
 5. [Observability Strategy](#5-observability-strategy)
 6. [Cross-Cutting Recommendations](#6-cross-cutting-recommendations)
 
@@ -61,7 +61,7 @@ The run orchestration workflow (`apps/temporal-worker/src/workflows/run.ts`) dem
 
 #### Gap 1.1: Missing Trace Context Propagation
 
-**Issue:** The workflow and activities don't propagate OpenTelemetry trace context. This breaks distributed tracing across API → Temporal → Host Agent.
+**Issue:** The workflow and activities don't propagate OpenTelemetry trace context. This breaks distributed tracing across API → Temporal → execution (L1 webhooks, L2 Host Controller/K8s Jobs) and tool proxies.
 
 **Location:** `apps/temporal-worker/src/activities/run.ts`
 
@@ -484,168 +484,66 @@ func (c *jwksCache) getKey(ctx context.Context, kid string) (ed25519.PublicKey, 
 
 ---
 
-## 4. Host Agent & Tool Proxy Architecture
+## 4. Execution Plane & Tool Proxies
 
-### Current Implementation Analysis
+### Current Architecture (as implemented)
 
-#### Host Agent (`apps/host-agent/main.go`)
+Agent Commons uses Temporal to orchestrate runs, but execution happens in separate “planes” depending on `manifest.host_requirements.level`:
+
+- **L1 External Webhook**: Temporal worker posts directly to the manifest webhook URL and registers a receipt via the internal API.
+- **L2 Native Container (Platform‑hosted)**: Temporal worker calls the Host Controller (internal API). The Host Controller creates a **per‑run Kubernetes Job**, monitors completion, extracts structured outputs from logs (Runner Output Contract), and performs cleanup.
+- **Host Agent (BYOH / optional)**: A legacy/optional adapter for environments where builders/operators run their own host. It is **not** the default platform L2/L3 execution path.
+
+### Host Controller (Platform‑Hosted L2/L3)
 
 **Responsibilities:**
 
-1. Verify Run Token via JWKS
-2. Validate request matches token claims
-3. Enforce budget/duration limits
-4. Invoke n8n webhook
-5. Build and register receipt
+1. Idempotent create/read/delete of K8s Jobs.
+2. Inject execution context into the pod (`AC_RUN_TOKEN`, `AC_TOOL_PROXY_URL`, `AC_INPUTS`, plus metadata env vars).
+3. Poll job/pod status and retrieve logs for output extraction.
+4. Cleanup per‑run K8s resources (run token secret, inputs configmap, job TTL).
 
-**Security Checks:**
+**Primary code locations:**
+- `apps/api/src/modules/host-controller/host-controller.service.ts`
+- `apps/api/src/modules/host-controller/k8s-client.service.ts`
 
-| Check                | Location                              | Assessment                |
-| -------------------- | ------------------------------------- | ------------------------- |
-| Token signature      | `verifyRunToken()`                    | ✅ Via JWKS               |
-| Token expiry         | JWT `exp` claim                       | ✅ Automatic via `jwt-go` |
-| Run ID match         | `claims.Subject != runID`             | ✅ Explicit check         |
-| Install/Helper match | `claims.InstallID`, `claims.HelperID` | ✅ Explicit check         |
-| Surface match        | `claims.Surface != request.Surface`   | ✅ Explicit check         |
-| Currency match       | `claims.Currency != request.Currency` | ✅ Explicit check         |
-| Budget enforcement   | `priceMinor > claims.MaxBudgetMinor`  | ✅ Returns 403            |
-| Domain allow-list    | `isDomainAllowed()`                   | ✅ Checks webhook URL     |
+### Tool Proxies
 
-#### Tool Proxies
+Tool proxies provide a hardened egress surface for runner containers and other execution planes.
 
 **HTTP Proxy (`apps/proxies/http-proxy/src/index.js`):**
-
-- Verifies Run Token
-- Enforces `allow_domains` from claims
-- Requires HTTPS (unless `ALLOW_INSECURE_HTTP=true`)
-- Strips internal headers (`x-ac-*`)
-- Respects `max_duration_ms` timeout
-- Rate-limited (120/min)
+- Accepts requests on `/invoke`.
+- Verifies `x-ac-run-token` (Run Token), enforces `allow_domains`, strips `x-ac-*` headers, caps body size, and applies timeouts.
 
 **Slack Proxy (`apps/proxies/slack-proxy/src/index.js`):**
+- Verifies Run Token and connector permissions, restricts to Slack domains, strips internal headers, rate limits.
 
-- Verifies Run Token
-- Requires `slack` in `allow_connectors`
-- Validates target is Slack domain
-- Strips internal headers
-- Rate-limited (60/min)
+**Runner usage pattern (L2 containers):**
+- Call `AC_TOOL_PROXY_URL` with header `x-ac-run-token: $AC_RUN_TOKEN`.
 
-### Identified Gaps
+### Identified Gaps (high-priority)
 
-#### Gap 4.1: Host Agent Types Not Generated from Schemas
+#### Gap 4.1: BYOH Host Agent Contract Drift Risk
 
-**Critical Issue:** The Go `RunTokenClaims` struct is manually defined and could drift from `@ac/schemas`.
+If BYOH remains a supported path, the Go Host Agent should not manually maintain Run Token claim structs.
 
-**Current (`main.go`):**
+**Recommendation:** generate Go types from `@ac/schemas` (export JSON Schema from Zod → `go generate` → CI drift check).
 
-```go
-type RunTokenClaims struct {
-  HelperID          string   `json:"helper_id"`
-  Version           string   `json:"version"`
-  // ... manually maintained
-}
-```
+#### Gap 4.2: Strengthen Internal Service Identity
 
-**Recommended Solution:**
+Internal endpoints are currently protected by bearer tokens. For production hardening:
+- Prefer **mTLS** (service identity) on internal HTTP, plus network policies.
+- Keep tokens as an additional authorization layer (defense in depth), not the only identity signal.
 
-1. Export JSON Schema from Zod:
+#### Gap 4.3: Output Contract Validation
 
-```typescript
-// packages/schemas/scripts/export-json-schema.ts
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import { RunTokenSchema } from '../src';
-import { writeFileSync } from 'fs';
+The Runner Output Contract is foundational for correctness. Add:
+- a canonical “hello outputs” runner image for E2E verification
+- contract tests that fail fast when outputs are missing/malformed
 
-const schema = zodToJsonSchema(RunTokenSchema, 'RunTokenClaims');
-writeFileSync('dist/run-token.schema.json', JSON.stringify(schema, null, 2));
-```
+#### Gap 4.4: Correlation‑Friendly Proxy Logging
 
-2. Generate Go types from JSON Schema:
-
-```bash
-# In packages/schemas
-pnpm run export:json-schema
-
-# In apps/host-agent
-go generate ./...
-```
-
-3. Add Go generate directive:
-
-```go
-//go:generate go run github.com/atombender/go-jsonschema@latest \
-//  -p contracts \
-//  -o pkg/contracts/run_token.go \
-//  ../../packages/schemas/dist/run-token.schema.json
-```
-
-4. Add CI check:
-
-```yaml
-- name: Validate Go Types Match Schemas
-  run: |
-    pnpm --filter @ac/schemas export:json-schema
-    cd apps/host-agent && go generate ./...
-    git diff --exit-code pkg/contracts/
-```
-
-#### Gap 4.2: Missing mTLS Between Services
-
-**Issue:** Host Agent and proxies communicate with API over plain HTTP with only bearer tokens.
-
-**Recommendation:** For production, implement mTLS:
-
-1. Each service gets a client certificate signed by internal CA
-2. API validates client certificates on internal endpoints
-3. Host Agent presents certificate when calling API
-
-This prevents a compromised proxy from impersonating the host agent.
-
-#### Gap 4.3: No Host Agent Health Probes
-
-**Issue:** Host Agent exposes `/health` but doesn't check dependencies (JWKS availability, n8n reachability).
-
-**Recommended Enhancement:**
-
-```go
-r.GET("/health/live", func(c *gin.Context) {
-  c.JSON(http.StatusOK, gin.H{"status": "alive"})
-})
-
-r.GET("/health/ready", func(c *gin.Context) {
-  // Check JWKS
-  ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
-  defer cancel()
-  if _, err := jwks.getKey(ctx, "any"); err != nil && !strings.Contains(err.Error(), "not found") {
-    c.JSON(http.StatusServiceUnavailable, gin.H{"status": "jwks_unavailable"})
-    return
-  }
-
-  // Check n8n (optional, with circuit breaker)
-  c.JSON(http.StatusOK, gin.H{"status": "ready"})
-})
-```
-
-#### Gap 4.4: Proxy Doesn't Log Run Context
-
-**Issue:** HTTP Proxy logs requests but doesn't include `run_id`, `tenant_id`, `helper_id` for correlation.
-
-**Recommended Fix:**
-
-```javascript
-app.post('/invoke', async (request, reply) => {
-  const runId = request.headers['x-ac-run-id'];
-  const childLogger = request.log.child({
-    runId,
-    tenantId: tokenClaims?.tenant_id,
-    helperId: tokenClaims?.helper_id,
-  });
-
-  childLogger.info({ url: request.body.url }, 'Proxy request started');
-  // ...
-  childLogger.info({ status: result.status }, 'Proxy request completed');
-});
-```
+Ensure tool proxies log `run_id`, `tenant_id`, and `helper_id` (derived from verified claims) for operational forensics and latency attribution.
 
 ---
 
@@ -916,7 +814,5 @@ Establish SLOs before scaling:
 | Date     | Change                             |
 | -------- | ---------------------------------- |
 | Dec 2025 | Initial deep-dive document created |
-
-
 
 

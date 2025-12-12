@@ -6,7 +6,7 @@ Owner: Platform / DevEx
 This document describes how to “wake up” the platform for day‑to‑day development and testing,
 using a **hybrid** approach:
 
-- **Infra in Docker**: Postgres, Temporal, n8n-mock, Host Agent (and optionally Kong/Slack proxy).
+- **Infra in Docker**: Postgres (control + ledger), Temporal, MinIO, n8n-mock (and optionally Kong/Slack proxy).
 - **Application code local**: NestJS API, Temporal worker, Next.js web.
 
 This gives fast iteration on product code while keeping infra close to production.
@@ -42,7 +42,7 @@ pnpm install
 1. **Start Postgres via Docker:**
 
 ```bash
-docker-compose up -d postgres
+docker compose up -d postgres-control postgres-ledger
 ```
 
 2. **Apply Flyway migrations:**
@@ -92,29 +92,20 @@ This runs a Docker container to apply the SQL migrations to your local Postgres 
 From the repo root:
 
 ```bash
-docker-compose up -d postgres temporal n8n-mock host-agent
+make infra-up
 ```
 
-- **postgres**: core DB (`app_control`, `app_ledger`)
+- **postgres-control**: control DB (`app_control` schema)
+- **postgres-ledger**: ledger DB (`app_ledger` schema)
 - **temporal**: workflow engine
-- **n8n-mock**: local stand‑in for an n8n Level‑1 workflow, reachable inside Docker at
-  `http://n8n-mock:5679/webhook/run`
-- **host-agent**: Go agent that receives `/runs` from Temporal and calls `N8N_WEBHOOK_URL`
+- **minio**: S3-compatible storage for uploads
+- **n8n-mock**: local stand‑in for an L1 webhook target, exposed on `http://localhost:5679` (e.g. `/webhook/invoice`, `/webhook/summarize`)
 
-Health checks:
+If you want to run infra without Make:
 
 ```bash
-curl http://localhost:4200/health    # host-agent
+docker compose up -d postgres-control postgres-ledger temporal temporal-ui minio n8n-mock
 ```
-
-The host agent expects:
-
-- `API_BASE_URL` – base URL for the control-plane API (e.g., `http://host.docker.internal:4000` in hybrid mode).
-- `INTERNAL_API_TOKEN` – shared internal token used to authenticate to internal API routes (receipts, JWKS).
-- `RUN_TOKEN_JWKS_URL` – URL of the control-plane JWKS endpoint for Run Token verification (defaults to `http://localhost:4000/v1/internal/keys/jwks`).
-- `RUN_TOKEN_JWKS_CACHE_TTL_SECONDS` – how long JWKS keys are cached in-memory (default `300`).
-- `N8N_WEBHOOK_URL` – n8n Level-1 webhook URL (e.g., `http://n8n-mock:5679/webhook/run`).
-- `N8N_HMAC_SECRET` – shared secret for signing `X-AC-Signature` HMAC sent to n8n webhooks.
 
 ### 2. Run the API locally
 
@@ -128,7 +119,8 @@ pnpm --filter @ac/api dev
 This starts the NestJS API on `http://localhost:4000` with:
 
 - `v1` prefix (`/v1/health`, `/v1/runs`, etc.)
-- Connections to Postgres at `postgres://postgres:postgres@localhost:5432/...` (the Docker Postgres)
+- Control DB at `postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control`
+- Ledger DB at `postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger`
 - Temporal client pointed at `localhost:7233` (Temporal container)
 
 Health:
@@ -156,7 +148,8 @@ This:
 - Listens on `runs.default` queue.
 - Orchestrates run lifecycle:
   - marks runs as `running`
-  - dispatches to host agent
+  - dispatches L1 external webhooks directly
+  - dispatches L2 runs via Host Controller → Kubernetes Jobs (when configured)
   - finalizes status
   - triggers ledger posting via the API.
 
@@ -221,25 +214,25 @@ Expected behavior:
 - **Runs + events in DB:**
 
 ```bash
-psql postgres://postgres:postgres@localhost:5432/postgres \
+psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
   -c "select * from app_control.runs order by created_at desc limit 3"
 
-psql postgres://postgres:postgres@localhost:5432/postgres \
+psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
   -c "select * from app_control.run_events order by created_at desc limit 5"
 ```
 
 - **Receipts:**
 
 ```bash
-psql postgres://postgres:postgres@localhost:5432/postgres \
+psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
   -c "select * from app_control.receipts order by created_at desc limit 3"
 ```
 
 - **Ledger entries:**
 
 ```bash
-psql postgres://postgres:postgres@localhost:5432/postgres \
-  -c \"select * from app_ledger.ledger_entries order by ts desc limit 5\"
+psql postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger \
+  -c "select * from app_ledger.ledger_entries order by ts desc limit 5"
 ```
 
 ---
@@ -256,10 +249,10 @@ Slack surface end-to-end.
 - Confirm a `slack_helper_installs` row linking `slack-summarizer` to that installation.
 
 ```bash
-psql postgres://postgres:postgres@localhost:5432/postgres \
+psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
   -c "select * from app_control.slack_installations limit 3"
 
-psql postgres://postgres:postgres@localhost:5432/postgres \
+psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
   -c "select * from app_control.slack_helper_installs limit 3"
 ```
 
@@ -285,10 +278,10 @@ Expected behavior:
 - In Postgres, verify the run and ledger entries:
 
 ```bash
-psql postgres://postgres:postgres@localhost:5432/postgres \
+psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
   -c "select * from app_control.runs where surface = 'slack' order by created_at desc limit 3"
 
-psql postgres://postgres:postgres@localhost:5432/postgres \
+psql postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger \
   -c "select * from app_ledger.ledger_entries order by ts desc limit 5"
 ```
 
@@ -312,10 +305,14 @@ curl -X POST "http://localhost:4000/v1/runs" \
   -H "Authorization: Bearer <YOUR_DEV_JWT>" \
   -d '{
     "tenantId": "demo-tenant",
+    "installId": "inst_console_invoice",
     "helperId": "invoice-helper",
+    "helperVersion": "0.7.0",
+    "source": "n8n",
+    "priceMinor": 50,
     "surface": "api",
     "inputs": {
-      "invoice-pdf": {"presigned_url": "https://example.com/demo.pdf", "sha256": "demo"},
+      "invoice-pdf": {"presigned_url": "https://example.com/demo.pdf", "sha256": "sha256:demo"},
       "vendor-name": "ACME",
       "currency": "USD"
     }
@@ -360,8 +357,9 @@ e.g. for CI or a more production-like smoke test.
 The `api` service in `docker-compose.yml` builds from `Dockerfile.api` and should now succeed:
 
 ```bash
-docker-compose build api
-docker-compose up -d postgres temporal n8n-mock api host-agent
+docker compose --profile services build api
+docker compose up -d postgres-control postgres-ledger temporal temporal-ui minio n8n-mock
+docker compose --profile services up -d api http-proxy slack-proxy
 ```
 
 Health:
@@ -372,7 +370,6 @@ curl http://localhost:4000/v1/health
 
 In this mode:
 
-- `API_BASE_URL` for host-agent can stay `http://api:4000` (service name inside the network).
 - Web can still run locally with `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000`.
 
 ### 2. Slack/Kong (when you need them)
@@ -380,7 +377,7 @@ In this mode:
 When you are ready to validate Slack and gateway integration:
 
 ```bash
-docker-compose up -d slack-proxy kong
+docker compose --profile gateway up -d kong
 ```
 
 - `slack-proxy` will handle Slack events, verify signatures, and forward to the API.
@@ -398,7 +395,7 @@ When you’re done with a dev session:
 - Stop infra containers:
 
 ```bash
-docker-compose down
+docker compose down
 ```
 
 If you want to keep Postgres state between sessions, avoid `make migrate_clean` or deleting `pgdata` volume.
@@ -468,7 +465,7 @@ See `packages/ui/README.md` for more details.
 ## Troubleshooting Checklist
 
 - **`curl http://localhost:4000/health` fails**
-  - Ensure `pnpm --filter @ac/api dev` is running (hybrid mode) or `docker-compose up -d api` (full Docker).
+  - Ensure `pnpm --filter @ac/api dev` is running (hybrid mode) or `docker compose --profile services up -d api` (full Docker).
   - Check API logs (terminal or `docker logs agentcommons-api-1` in full Docker mode).
 
 - **Console Runner errors “Install not registered” / “Helper version not found”**
@@ -480,8 +477,7 @@ See `packages/ui/README.md` for more details.
   - Confirm Temporal container is up (`docker ps | grep temporal`) and address matches `TEMPORAL_ADDRESS`.
 
 - **Host agent cannot reach API**
-  - In hybrid mode, ensure `API_BASE_URL` is `http://host.docker.internal:4000` in `docker-compose.yml`.
-  - In full Docker mode, ensure `API_BASE_URL` is `http://api:4000` and API container is running.
+  - Host agent is not required for the default L1 path. If you are explicitly testing BYOH/legacy host-agent dispatch, verify `API_BASE_URL` and `RUN_TOKEN_JWKS_URL` point at a reachable API.
 
 By following this runbook you can reliably “wake up” the platform, iterate quickly on API/worker/web,
 and exercise the full Console → n8n → receipts/ledger vertical slice in a way that scales with the codebase.

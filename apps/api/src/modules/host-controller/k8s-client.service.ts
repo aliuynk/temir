@@ -26,6 +26,7 @@ export interface K8sJobResult {
 export interface K8sJobStatus {
   jobName: string;
   namespace: string;
+  labels?: Record<string, string>;
   phase: 'pending' | 'running' | 'succeeded' | 'failed' | 'unknown';
   startTime?: string;
   completionTime?: string;
@@ -177,6 +178,17 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       };
     } catch (error) {
       const k8sError = error as { body?: { message?: string }; statusCode?: number };
+      if (k8sError.statusCode === 409) {
+        // Idempotency: job already exists (likely Temporal retry). Return existing metadata.
+        const existing = await this.batchApi.readNamespacedJob(jobId, this.namespace);
+        const job = existing.body;
+        return {
+          jobName: job.metadata?.name ?? jobId,
+          namespace: this.namespace,
+          uid: job.metadata?.uid ?? '',
+          createdAt: job.metadata?.creationTimestamp?.toISOString() ?? new Date().toISOString(),
+        };
+      }
       this.logger.error({
         msg: 'Failed to create K8s job',
         jobId,
@@ -220,6 +232,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       return {
         jobName: jobId,
         namespace: this.namespace,
+        labels: (job.metadata?.labels as Record<string, string> | undefined) ?? undefined,
         phase,
         startTime: status?.startTime?.toISOString(),
         completionTime: status?.completionTime?.toISOString(),
@@ -466,6 +479,13 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     const timeoutSeconds = spec.timeoutSeconds ?? resourceConfig.timeoutSeconds;
     const serviceAccount = this.config.get('K8S_RUNNER_SERVICE_ACCOUNT') ?? 'ac-runner';
     const cleanupTtl = Number(this.config.get('JOB_CLEANUP_TTL_SECONDS') ?? 300);
+    const runtimeClassName = this.config.get<string>('K8S_RUNNER_RUNTIME_CLASS') ?? undefined;
+    const imagePullSecretsRaw = this.config.get<string>('K8S_RUNNER_IMAGE_PULL_SECRETS') ?? '';
+    const imagePullSecrets = imagePullSecretsRaw
+      .split(',')
+      .map((s: string) => s.trim())
+      .filter(Boolean)
+      .map((name: string) => ({ name }));
 
     const env: k8s.V1EnvVar[] = [
       { name: 'AC_RUN_ID', value: spec.runId },
@@ -568,13 +588,22 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
         template: {
           metadata: {
             labels: {
+              'app.kubernetes.io/name': 'ac-runner',
+              'app.kubernetes.io/component': 'helper-job',
+              'app.kubernetes.io/managed-by': 'ac-host-controller',
               'ac.run-id': spec.runId,
+              'ac.helper-id': spec.helperId,
+              'ac.tenant-id': spec.tenantId,
+              'ac.builder-tenant-id': spec.builderTenantId,
+              'ac.profile': spec.profile,
               'ac.job-id': jobId,
             },
           },
           spec: {
             restartPolicy: 'Never',
             serviceAccountName: serviceAccount,
+            ...(runtimeClassName ? { runtimeClassName } : {}),
+            ...(imagePullSecrets.length ? { imagePullSecrets } : {}),
             securityContext: {
               runAsNonRoot: true,
               runAsUser: 1000,
@@ -635,5 +664,3 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     return this.namespace;
   }
 }
-
-

@@ -13,6 +13,7 @@ import { ReceiptService } from '../receipt/receipt.service';
 import { RunStatus } from './domain/run-status';
 import { Run } from './domain/run.entity';
 import { CreateRunDto, RunSource, RunSurface } from './dto/create-run.dto';
+import { DispatchRouterService } from '../host-controller/dispatch-router.service';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import { RunsRepository } from './repositories/runs.repository';
@@ -213,6 +214,21 @@ describe('RunsService', () => {
           provide: RunEventsEmitter,
           useValue: {
             emit: jest.fn(),
+          },
+        },
+        {
+          provide: DispatchRouterService,
+          useValue: {
+            route: jest.fn().mockResolvedValue({
+              executionLevel: 'L1',
+              builderTenantId: 'builder_tenant',
+              target: {
+                type: 'external_webhook',
+                url: 'http://example.com/webhook',
+                timeoutMs: 30000,
+              },
+              timeoutMs: 30000,
+            }),
           },
         },
       ],
@@ -519,6 +535,15 @@ describe('RunsService', () => {
     });
 
     it('should record hosting cost debits when platformCostMinor is set', async () => {
+      // Hosting costs apply only to platform-hosted execution (L2/L3).
+      (helpersRepository.findVersionOrThrow as jest.Mock).mockResolvedValue({
+        ...mockHelperVersion,
+        manifest: {
+          ...mockManifest,
+          host_requirements: { level: 'L2', profile: 'container_small' },
+        } as unknown as HelperManifest,
+      });
+
       const succeededRun = {
         ...mockRun,
         status: RunStatus.Succeeded,

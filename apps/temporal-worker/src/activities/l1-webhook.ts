@@ -128,7 +128,7 @@ async function registerReceipt(
     },
   };
 
-  const response = await fetch(`${API_BASE_URL}/v1/internal/receipts/register`, {
+  const response = await fetch(`${API_BASE_URL}/v1/internal/receipts`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -472,4 +472,3 @@ export async function dispatchL1Webhook(
     clearTimeout(timeout);
   }
 }
-

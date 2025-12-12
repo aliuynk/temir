@@ -41,10 +41,10 @@ This document provides a comprehensive reference for all environment variables a
 │                              AGENT COMMONS                                   │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                              │
-│  ┌─────────────┐   ┌─────────────┐   ┌──────────────┐   ┌───────────────┐  │
-│  │   Web App   │   │     API     │   │   Temporal   │   │  Host Agent   │  │
-│  │  (Next.js)  │──▶│  (NestJS)   │──▶│    Worker    │──▶│     (Go)      │  │
-│  └─────────────┘   └──────┬──────┘   └──────────────┘   └───────────────┘  │
+│  ┌─────────────┐   ┌─────────────┐   ┌──────────────┐                      │
+│  │   Web App   │   │     API     │   │   Temporal   │                      │
+│  │  (Next.js)  │──▶│  (NestJS)   │──▶│    Worker    │                      │
+│  └─────────────┘   └──────┬──────┘   └──────────────┘                      │
 │                           │                                                  │
 │              ┌────────────┼────────────┐                                    │
 │              │            │            │                                    │
@@ -52,6 +52,11 @@ This document provides a comprehensive reference for all environment variables a
 │         │ Control │  │ Ledger  │  │Temporal │                              │
 │         │   DB    │  │   DB    │  │ Server  │                              │
 │         └─────────┘  └─────────┘  └─────────┘                              │
+│                                                                              │
+│  Execution (by level):                                                       │
+│   - L1: Temporal Worker → external webhook target                            │
+│   - L2/L3: Temporal Worker → Host Controller → Kubernetes Job                │
+│   - BYOH (optional): Temporal Worker → Host Agent (builder/operator hosted)  │
 │                                                                              │
 │  External Services: Clerk, Stripe, Slack, S3, Sentry, OpenTelemetry        │
 │                                                                              │
@@ -231,6 +236,11 @@ LEDGER_DB_SSL=true
 |----------|------|---------|-------------|
 | `TEMPORAL_WORKER_MAX_CONCURRENT_ACTIVITIES` | number | `10` | Max concurrent activity executions |
 | `TEMPORAL_WORKER_MAX_CONCURRENT_WORKFLOW_TASKS` | number | `10` | Max concurrent workflow tasks |
+| `RUNS_API_BASE_URL` | string | `http://localhost:4000` | Control-plane API base URL (used by worker activities) |
+| `INTERNAL_API_TOKEN` | string | **Required** | Internal auth token for `/v1/internal/*` routes |
+| `HOST_CONTROLLER_POLL_INTERVAL_MS` | number | `2000` | Poll interval for L2 job status via Host Controller |
+| `HOST_AGENT_URL` | string | `http://localhost:4200` | Optional BYOH/legacy host-agent base URL |
+| `HOST_AGENT_TIMEOUT_MS` | number | `45000` | Optional host-agent request timeout (ms) |
 
 ---
 
@@ -380,10 +390,13 @@ https://{your-domain}/console/integrations/slack/callback
 | `K8S_IN_CLUSTER` | boolean | `false` | Use in-cluster config |
 | `K8S_RUNNER_NAMESPACE` | string | `ac-runners` | Namespace for runner jobs |
 | `K8S_RUNNER_SERVICE_ACCOUNT` | string | `ac-runner` | ServiceAccount for jobs |
+| `K8S_RUNNER_LOG_TAIL_LINES` | number | `200` | Tail lines to fetch when extracting outputs from job logs |
+| `K8S_RUNNER_RUNTIME_CLASS` | string | - | Optional `runtimeClassName` (e.g. `gvisor`, `kata`) |
+| `K8S_RUNNER_IMAGE_PULL_SECRETS` | string | - | Comma-separated image pull secret names |
 | `CONTAINER_REGISTRY_URL` | string | `ghcr.io/agent-commons` | Container registry base URL |
-| `MAX_CONCURRENT_JOBS` | number | `100` | Max concurrent K8s jobs |
+| `MAX_CONCURRENT_JOBS` | number | `100` | Soft cap (dev/dry-run); enforce with K8s quota in production |
 | `JOB_CLEANUP_TTL_SECONDS` | number | `300` | TTL for completed jobs |
-| `TOOL_PROXY_URL` | string | `http://tool-proxy...` | Tool proxy service URL |
+| `TOOL_PROXY_URL` | string | `http://http-proxy.../invoke` | HTTP Tool Proxy `/invoke` endpoint used by runner containers |
 
 ---
 
@@ -402,7 +415,10 @@ https://{your-domain}/console/integrations/slack/callback
 
 ### Host Agent
 
-The host agent primarily handles **L2/L3 native container execution**. It receives dispatched runs from the Temporal worker, creates Kubernetes jobs, and registers receipts.
+The Host Agent is an **optional** component for Bring‑Your‑Own‑Host (BYOH) or legacy dispatch paths.
+
+- **Platform L2/L3**: handled by **Host Controller (API) → Kubernetes Jobs**.
+- **L1 external webhooks**: dispatched directly by the **Temporal worker** (no host agent).
 
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
@@ -411,12 +427,8 @@ The host agent primarily handles **L2/L3 native container execution**. It receiv
 | `RUN_TOKEN_JWKS_URL` | string | `{API_BASE_URL}/v1/internal/keys/jwks` | JWKS endpoint for token verification |
 | `RUN_TOKEN_JWKS_CACHE_TTL_SECONDS` | number | `300` | JWKS cache duration |
 | `RUN_TOKEN_ISSUER` | string | `ac.control-plane` | Expected token issuer |
-| `N8N_WEBHOOK_URL` | string | - | **Fallback** n8n webhook URL (see L1 architecture below) |
-| `N8N_HMAC_SECRET` | string | - | HMAC secret for n8n request signing |
-| `CONTAINER_REGISTRY_URL` | string | - | Container registry for L2/L3 helper images |
-| `K8S_RUNNER_NAMESPACE` | string | `ac-runners` | Kubernetes namespace for helper jobs |
-| `K8S_RUNNER_SERVICE_ACCOUNT` | string | `helper-runner` | Service account for helper jobs |
-| `MAX_CONCURRENT_JOBS` | number | `10` | Max concurrent jobs per agent |
+| `N8N_WEBHOOK_URL` | string | - | Upstream webhook URL for BYOH/legacy L1 delegation |
+| `N8N_HMAC_SECRET` | string | - | HMAC secret for webhook request signing |
 
 ---
 
@@ -439,9 +451,9 @@ Agent Commons supports three execution levels, each with different dispatch path
 │                                                                              │
 │  L2 - Native Container (Platform-Managed K8s)                               │
 │  ─────────────────────────────────────────────                              │
-│    • Dispatcher: Host Controller → K8s Jobs                                 │
+│    • Dispatcher: Temporal Worker → Host Controller → K8s Jobs               │
 │    • Container image: manifest.host_requirements.container.image            │
-│    • Host Agent: Creates K8s Job, monitors, builds receipt                  │
+│    • Host Controller: Creates Job, monitors status, extracts outputs        │
 │    • Use cases: Custom Docker images, Playwright, headless browsers         │
 │                                                                              │
 │  L3 - Trusted Container (Attestation-Verified)                              │
@@ -519,7 +531,8 @@ General-purpose HTTP egress proxy with domain allowlist enforcement.
 ```bash
 # Infrastructure in Docker, apps local
 NODE_ENV=development
-CONTROL_DB_URL=postgres://postgres:postgres@localhost:5432/postgres
+CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control
+LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger
 TEMPORAL_ADDRESS=localhost:7233
 HOST_CONTROLLER_DRY_RUN=true
 K8S_ENABLED=false
@@ -715,4 +728,3 @@ SLACK_REDIRECT_URI=http://localhost:3000/console/integrations/slack/callback
 
 **Last Updated**: December 2025  
 **Maintainer**: Platform Team
-

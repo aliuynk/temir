@@ -828,38 +828,38 @@ export const RESOURCE_PROFILES: Record<HostProfile, ResourceConfig> = {
     cpu: '250m',
     memory: '256Mi',
     timeoutSeconds: 60,
-    costPerSecondMinor: 0.001, // $0.001/sec = $0.06/min
+    costPerSecondMinor: 0.1, // $0.001/sec = $0.06/min
   },
   container_medium: {
     cpu: '1000m',
     memory: '1Gi',
     timeoutSeconds: 300,
-    costPerSecondMinor: 0.005, // $0.005/sec = $0.30/min
+    costPerSecondMinor: 0.5, // $0.005/sec = $0.30/min
   },
   container_large: {
     cpu: '4000m',
     memory: '8Gi',
     timeoutSeconds: 600,
-    costPerSecondMinor: 0.02, // $0.02/sec = $1.20/min
+    costPerSecondMinor: 2, // $0.02/sec = $1.20/min
   },
   job_medium: {
     cpu: '2000m',
     memory: '4Gi',
     timeoutSeconds: 1800,
-    costPerSecondMinor: 0.01, // $0.01/sec = $0.60/min
+    costPerSecondMinor: 1, // $0.01/sec = $0.60/min
   },
   job_large: {
     cpu: '4000m',
     memory: '16Gi',
     timeoutSeconds: 3600,
-    costPerSecondMinor: 0.03, // $0.03/sec = $1.80/min
+    costPerSecondMinor: 3, // $0.03/sec = $1.80/min
   },
   gpu_small: {
     cpu: '2000m',
     memory: '8Gi',
     gpu: 1,
     timeoutSeconds: 600,
-    costPerSecondMinor: 0.1, // $0.10/sec = $6.00/min
+    costPerSecondMinor: 10, // $0.10/sec = $6.00/min
   },
 };
 

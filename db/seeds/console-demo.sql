@@ -83,7 +83,7 @@ VALUES (
     ],
     "permissions": {
       "network": {
-        "allow_domains": ["api.n8n.local", "n8n-mock"]
+        "allow_domains": ["localhost", "127.0.0.1", "n8n-mock"]
       }
     },
     "pricing": {
@@ -94,7 +94,7 @@ VALUES (
     "host_requirements": {
       "level": "L1",
       "webhook": {
-        "url": "http://n8n-mock:5679/webhook/invoice",
+        "url": "http://localhost:5679/webhook/invoice",
         "timeout_ms": 30000
       }
     },
@@ -150,7 +150,7 @@ VALUES (
     "host_requirements": {
       "level": "L1",
       "webhook": {
-        "url": "http://n8n-mock:5679/webhook/summarize",
+        "url": "http://localhost:5679/webhook/summarize",
         "timeout_ms": 30000
       }
     },

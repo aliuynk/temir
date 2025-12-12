@@ -27,7 +27,7 @@ Every helper needs a runtime configuration that specifies **how and where** the 
 | Level | Name | Description | Status |
 |-------|------|-------------|--------|
 | **L1** | External Webhook | Delegate execution to an external service (n8n, Make, Zapier, OpenAI, etc.) | ✅ Available |
-| **L2** | Native Container | Run a Docker container on platform-managed Kubernetes | 🔜 Coming Soon |
+| **L2** | Native Container | Run a Docker container on platform-managed Kubernetes | ✅ Available (platform-hosted) |
 | **L3** | Trusted Container | Hardware-attested container execution with TPM/SGX verification | 🔜 Coming Soon |
 
 ---
@@ -48,7 +48,7 @@ User triggers run → Agent Commons API → Temporal Worker → Your Webhook →
 
 The Temporal worker makes a direct HTTP POST to your configured webhook URL. No intermediate Host Agent is involved for L1 execution.
 
-### L2 – Native Container (Coming Soon)
+### L2 – Native Container
 
 **Use when:**
 - You need a custom execution environment (Playwright, headless browsers, etc.)
@@ -59,6 +59,13 @@ The Temporal worker makes a direct HTTP POST to your configured webhook URL. No 
 ```
 User triggers run → Agent Commons API → Temporal Worker → Host Controller → K8s Job → Your Container
 ```
+
+**Container contract (L2):**
+- The platform injects:
+  - `AC_RUN_TOKEN` (JWT; use for Tool Proxy calls)
+  - `AC_TOOL_PROXY_URL` (HTTP proxy `/invoke` endpoint)
+  - `AC_INPUTS` (JSON string; same content is also mounted at `/ac/inputs`)
+- To complete successfully, the container must emit **structured outputs** using the Runner Output Contract documented in `docs/native-execution.md`.
 
 ### L3 – Trusted Container (Coming Soon)
 
@@ -115,7 +122,7 @@ The Builder Wizard includes a **Runtime** step where you configure execution:
 
 Choose from:
 - **L1 External Webhook** (Available)
-- **L2 Native Container** (Coming Soon)
+- **L2 Native Container** (Available)
 - **L3 Trusted Container** (Coming Soon)
 
 ### Step 2: Configure Webhook (L1)
@@ -329,4 +336,3 @@ return {
 | - | Builder Wizard "Runtime" step added |
 | - | HMAC signing support |
 | - | Custom headers support |
-
