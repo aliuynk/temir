@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { TenantModule } from '../tenant';
-import { ControlDbModule } from '../../database';
 
 import { BuilderController } from './builder.controller';
 import { BuilderService } from './builder.service';
@@ -19,10 +18,10 @@ import { BuilderRepository } from './repositories/builder.repository';
  * Dependencies:
  * - AuthModule: JWT authentication
  * - TenantModule: Tenant context and access control
- * - ControlDbModule: Database access
+ * - DatabaseModule: Global database access (no import needed)
  */
 @Module({
-  imports: [AuthModule, TenantModule, ControlDbModule],
+  imports: [AuthModule, TenantModule],
   controllers: [BuilderController],
   providers: [BuilderService, BuilderRepository],
   exports: [BuilderService],

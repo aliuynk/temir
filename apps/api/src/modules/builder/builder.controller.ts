@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import { TenantGuard, TenantContext, TenantParam, type TenantContextPayload } from '../tenant';
+import { TenantGuard, TenantContext, TenantParam, TenantId, type TenantContextPayload } from '../tenant';
 
 import { BuilderService } from './builder.service';
 import {
@@ -75,8 +75,9 @@ export class BuilderController {
    * List all helpers owned by the current tenant.
    */
   @Get('helpers')
+  @TenantParam('tenantId')
   async listHelpers(
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ): Promise<HelperSummary[]> {
     return this.builder.listHelpersByTenant(tenantId);
   }
@@ -87,9 +88,10 @@ export class BuilderController {
    * Includes all versions and metadata.
    */
   @Get('helpers/:helperId')
+  @TenantParam('tenantId')
   async getHelper(
     @Param('helperId') helperId: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ): Promise<HelperDetail> {
     return this.builder.getHelper(helperId, tenantId);
   }
@@ -101,9 +103,10 @@ export class BuilderController {
    * For publishing a new version, use POST /helpers/:id/versions.
    */
   @Patch('helpers/:helperId')
+  @TenantParam('tenantId')
   async updateHelper(
     @Param('helperId') helperId: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Body() dto: UpdateHelperDto,
   ): Promise<HelperVersionSummary> {
     return this.builder.updateHelper(helperId, tenantId, dto);
@@ -116,9 +119,10 @@ export class BuilderController {
    * if the helper has active installs.
    */
   @Delete('helpers/:helperId')
+  @TenantParam('tenantId')
   async deleteHelper(
     @Param('helperId') helperId: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ): Promise<{ success: boolean }> {
     await this.builder.deleteHelper(helperId, tenantId);
     return { success: true };
@@ -135,9 +139,10 @@ export class BuilderController {
    * If publish=true, the version is immediately available in the catalog.
    */
   @Post('helpers/:helperId/versions')
+  @TenantParam('tenantId')
   async createVersion(
     @Param('helperId') helperId: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Body() dto: CreateVersionDto,
   ): Promise<HelperVersionSummary> {
     return this.builder.createVersion(helperId, tenantId, dto);
@@ -147,9 +152,10 @@ export class BuilderController {
    * List all versions of a helper.
    */
   @Get('helpers/:helperId/versions')
+  @TenantParam('tenantId')
   async listVersions(
     @Param('helperId') helperId: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ): Promise<HelperVersionSummary[]> {
     return this.builder.listVersions(helperId, tenantId);
   }
@@ -158,10 +164,11 @@ export class BuilderController {
    * Get a specific version of a helper.
    */
   @Get('helpers/:helperId/versions/:version')
+  @TenantParam('tenantId')
   async getVersion(
     @Param('helperId') helperId: string,
     @Param('version') version: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ): Promise<HelperVersionSummary> {
     return this.builder.getVersion(helperId, version, tenantId);
   }
@@ -173,10 +180,11 @@ export class BuilderController {
    * Validates the manifest is complete before publishing.
    */
   @Post('helpers/:helperId/versions/:version/publish')
+  @TenantParam('tenantId')
   async publishVersion(
     @Param('helperId') helperId: string,
     @Param('version') version: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
     @Body() dto: PublishVersionDto,
   ): Promise<PublishResponse> {
     return this.builder.publishVersion(helperId, version, tenantId);
@@ -188,10 +196,11 @@ export class BuilderController {
    * Deprecated versions remain accessible but are hidden from the catalog.
    */
   @Post('helpers/:helperId/versions/:version/deprecate')
+  @TenantParam('tenantId')
   async deprecateVersion(
     @Param('helperId') helperId: string,
     @Param('version') version: string,
-    @TenantParam('tenantId') tenantId: string,
+    @TenantId() tenantId: string,
   ): Promise<{ success: boolean }> {
     await this.builder.deprecateVersion(helperId, version, tenantId);
     return { success: true };

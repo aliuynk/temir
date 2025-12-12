@@ -1194,7 +1194,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefundResponse'
-  /onboarding/status:
+  /v1/onboarding/status:
     get:
       summary: Get onboarding status
       operationId: getOnboardingStatus
@@ -1205,7 +1205,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OnboardingStatusResponse'
-  /onboarding/tenants:
+  /v1/onboarding/tenants:
     get:
       summary: List user tenants
       operationId: listTenants
@@ -1234,7 +1234,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CreateTenantResponse'
-  /onboarding/tenants/{tenantId}:
+  /v1/onboarding/tenants/{tenantId}:
     get:
       summary: Get tenant details
       operationId: getTenantDetails
@@ -1251,7 +1251,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TenantDetailsResponse'
-  /onboarding/tenants/{tenantId}/invites:
+  /v1/onboarding/tenants/{tenantId}/invites:
     get:
       summary: List invitations
       operationId: listInvitations
@@ -1297,7 +1297,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InviteResponse'
-  /onboarding/tenants/{tenantId}/invites/{inviteId}:
+  /v1/onboarding/tenants/{tenantId}/invites/{inviteId}:
     delete:
       summary: Revoke invitation
       operationId: revokeInvitation
@@ -1315,7 +1315,7 @@ paths:
       responses:
         '200':
           description: Invitation revoked
-  /onboarding/invites/preview:
+  /v1/onboarding/invites/preview:
     get:
       summary: Preview invitation
       operationId: previewInvitation
@@ -1349,7 +1349,7 @@ paths:
                     enum: [pending, accepted, expired, revoked]
                   message:
                     type: string
-  /onboarding/invites/accept:
+  /v1/onboarding/invites/accept:
     post:
       summary: Accept invitation
       operationId: acceptInvitation

@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import type { RunSummary, RunStatus } from '@ac/api-client';
+import type { RunStatus, RunSummary } from '@ac/api-client';
 import {
   Alert,
   AlertDescription,
@@ -12,6 +12,10 @@ import {
   Button,
   DataTable,
   DataTableColumnHeader,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   PageHeader,
   Select,
   SelectContent,
@@ -19,17 +23,22 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
-  type ColumnDef,
+  type ColumnDef
 } from '@ac/ui';
 import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Copy,
+  Download,
+  ExternalLink,
   Loader2,
+  MoreHorizontal,
   Play,
   RefreshCw,
   XCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { useRuns } from '@/features/console/hooks/use-runs';
 import { useAuthStore } from '@/stores';
@@ -184,6 +193,47 @@ const columns: ColumnDef<RunSummary>[] = [
         {row.original.createdAt ? formatRelativeTime(row.original.createdAt) : '--'}
       </span>
     ),
+  },
+  {
+    id: 'actions',
+    header: '',
+    cell: ({ row }) => {
+      const run = row.original;
+      const handleCopyId = () => {
+        navigator.clipboard.writeText(run.runId);
+        toast.success('Run ID copied to clipboard');
+      };
+      return (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="h-8 w-8 p-0">
+              <span className="sr-only">Open menu</span>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem asChild>
+              <a href={`/console/runs/${run.runId}`}>
+                <ExternalLink className="mr-2 h-4 w-4" />
+                View Details
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={handleCopyId}>
+              <Copy className="mr-2 h-4 w-4" />
+              Copy Run ID
+            </DropdownMenuItem>
+            {run.receiptId && (
+              <DropdownMenuItem asChild>
+                <a href={`/console/receipts/${run.receiptId}`}>
+                  <Download className="mr-2 h-4 w-4" />
+                  View Receipt
+                </a>
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      );
+    },
   },
 ];
 

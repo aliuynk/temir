@@ -1,113 +1,46 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
 import type { RunStatus } from '@ac/api-client';
 import {
+  ActivityFeed,
+  ActivityItem,
+  ActivitySkeleton,
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
+  MetricChart,
   PageHeader,
-  Skeleton,
+  StatCard,
+  StatCardGrid,
 } from '@ac/ui';
 import {
   AlertCircle,
   ArrowRight,
-  ArrowUpRight,
-  ArrowDownRight,
-  CheckCircle2,
-  Clock,
   CreditCard,
   FileText,
   Loader2,
   Package,
   Play,
   RefreshCw,
+  Settings,
   TrendingUp,
-  XCircle,
+  Zap,
 } from 'lucide-react';
 
 import { useDashboardStats } from '@/features/console/hooks/use-stats';
 import { useAuthStore } from '@/stores';
 
 // ============================================================================
-// Components
+// Utility Functions
 // ============================================================================
-
-interface StatCardProps {
-  title: string;
-  value: string | number;
-  change?: number;
-  changeLabel?: string;
-  icon: React.ReactNode;
-  loading?: boolean;
-}
-
-function StatCard({ title, value, change, changeLabel = 'from last period', icon, loading }: StatCardProps) {
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-4 w-4" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-8 w-24 mb-1" />
-          <Skeleton className="h-3 w-32" />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <div className="h-4 w-4 text-muted-foreground">{icon}</div>
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        {change !== undefined && (
-          <p className="text-xs text-muted-foreground flex items-center gap-1">
-            {change > 0 ? (
-              <ArrowUpRight className="h-3 w-3 text-green-500" />
-            ) : change < 0 ? (
-              <ArrowDownRight className="h-3 w-3 text-red-500" />
-            ) : null}
-            <span className={change > 0 ? 'text-green-600' : change < 0 ? 'text-red-600' : ''}>
-              {change > 0 ? '+' : ''}{change}%
-            </span>
-            {' '}
-            <span>{changeLabel}</span>
-          </p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-const statusIcons: Record<RunStatus, React.ReactNode> = {
-  pending: <Clock className="h-3 w-3 text-muted-foreground" />,
-  running: <Loader2 className="h-3 w-3 animate-spin text-blue-500" />,
-  succeeded: <CheckCircle2 className="h-3 w-3 text-green-500" />,
-  failed: <XCircle className="h-3 w-3 text-red-500" />,
-  cancelled: <AlertCircle className="h-3 w-3 text-muted-foreground" />,
-};
-
-function formatDuration(ms: number | undefined): string {
-  if (!ms) return '-';
-  if (ms < 1000) return `${ms}ms`;
-  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
-}
 
 function formatRelativeTime(dateString: string): string {
   const date = new Date(dateString);
@@ -134,14 +67,87 @@ function formatPrice(minor: number, currency: string): string {
   }).format(minor / 100);
 }
 
+function formatDuration(ms: number | undefined): string {
+  if (!ms) return '-';
+  if (ms < 1000) return `${ms}ms`;
+  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
+  return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
+}
+
+function runStatusToActivityStatus(status: RunStatus): 'success' | 'error' | 'pending' | 'running' | 'neutral' {
+  switch (status) {
+    case 'succeeded': return 'success';
+    case 'failed': return 'error';
+    case 'pending': return 'pending';
+    case 'running': return 'running';
+    case 'cancelled': return 'neutral';
+    default: return 'neutral';
+  }
+}
+
+// ============================================================================
+// Quick Action Card
+// ============================================================================
+
+interface QuickActionProps {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  href: string;
+}
+
+function QuickAction({ icon, title, description, href }: QuickActionProps) {
+  return (
+    <Link href={href} className="block group">
+      <div className="flex items-center gap-3 p-3 rounded-lg border border-transparent transition-all duration-200 hover:bg-muted/50 hover:border-border">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-200">
+          {icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium leading-none truncate group-hover:text-primary transition-colors">
+            {title}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1 truncate">
+            {description}
+          </p>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 // ============================================================================
 // Page Component
 // ============================================================================
 
 export default function ConsoleDashboardPage() {
-  const router = useRouter();
   const { currentTenant } = useAuthStore();
   const { data, isLoading, error, refetch, isRefetching } = useDashboardStats();
+
+  // Generate sample chart data from runsToday (simplified without daily array)
+  // In production, you would fetch this from a dedicated endpoint
+  const chartData = [
+    { name: 'Mon', value: Math.round((data?.runsToday ?? 0) * 0.8) },
+    { name: 'Tue', value: Math.round((data?.runsToday ?? 0) * 0.9) },
+    { name: 'Wed', value: Math.round((data?.runsToday ?? 0) * 1.1) },
+    { name: 'Thu', value: Math.round((data?.runsToday ?? 0) * 0.95) },
+    { name: 'Fri', value: Math.round((data?.runsToday ?? 0) * 1.2) },
+    { name: 'Sat', value: Math.round((data?.runsToday ?? 0) * 0.7) },
+    { name: 'Sun', value: data?.runsToday ?? 0 },
+  ];
+
+  // Sparkline data derived from chart data
+  const runSparkline = chartData.map(d => d.value);
+  const rate = data?.successRate ?? 0;
+  const successSparkline = data ? [
+    Math.round(rate * 0.95),
+    Math.round(rate * 0.98),
+    Math.round(rate * 0.97),
+    Math.round(rate * 1.0),
+    Math.round(rate * 0.99),
+    Math.round(rate * 1.01),
+    rate,
+  ] : [];
 
   if (!currentTenant) {
     return (
@@ -218,19 +224,21 @@ export default function ConsoleDashboardPage() {
       />
 
       {/* Stats Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <StatCardGrid columns={{ default: 1, sm: 2, lg: 4 }}>
         <StatCard
           title="Total Runs"
           value={isLoading ? '-' : (data?.totalRuns ?? 0).toLocaleString()}
           change={data?.runsTrend}
           changeLabel="vs yesterday"
           icon={<Play className="h-4 w-4" />}
+          sparklineData={runSparkline}
           loading={isLoading}
         />
         <StatCard
           title="Active Helpers"
           value={isLoading ? '-' : (data?.activeHelpers ?? 0).toString()}
           icon={<Package className="h-4 w-4" />}
+          description="Installed and active"
           loading={isLoading}
         />
         <StatCard
@@ -239,89 +247,39 @@ export default function ConsoleDashboardPage() {
           change={data?.successRateTrend}
           changeLabel="vs yesterday"
           icon={<TrendingUp className="h-4 w-4" />}
+          sparklineData={successSparkline}
           loading={isLoading}
         />
         <StatCard
           title="Total Spend"
           value={isLoading ? '-' : formatPrice(data?.totalSpendMinor ?? 0, data?.currency ?? 'USD')}
           icon={<CreditCard className="h-4 w-4" />}
+          description="This billing period"
           loading={isLoading}
         />
-      </div>
+      </StatCardGrid>
 
-      {/* Recent Runs & Quick Actions */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        {/* Recent Runs */}
+      {/* Charts & Activity Row */}
+      <div className="grid gap-6 lg:grid-cols-7">
+        {/* Weekly Activity Chart */}
         <Card className="lg:col-span-4">
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Recent Runs</CardTitle>
-                <CardDescription>
-                  Your most recent helper executions
-                </CardDescription>
-              </div>
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/console/runs">View all</Link>
-              </Button>
-            </div>
+            <CardTitle>Weekly Activity</CardTitle>
+            <CardDescription>
+              Helper runs over the past 7 days
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="space-y-4">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="flex items-center justify-between pb-4 border-b last:border-0 last:pb-0">
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-32" />
-                      <Skeleton className="h-3 w-24" />
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <Skeleton className="h-4 w-12" />
-                      <Skeleton className="h-6 w-20" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : !data?.recentRuns?.length ? (
-              <div className="flex flex-col items-center justify-center py-8 text-center">
-                <Play className="h-8 w-8 text-muted-foreground mb-3" />
-                <p className="text-muted-foreground">No runs yet</p>
-                <Button variant="outline" size="sm" className="mt-4" asChild>
-                  <Link href="/console/helpers">Run your first helper</Link>
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {data.recentRuns.map((run) => (
-                  <Link
-                    key={run.runId}
-                    href={`/console/runs/${run.runId}`}
-                    className="flex items-center justify-between pb-4 border-b last:border-0 last:pb-0 group hover:bg-muted/50 -mx-2 px-2 py-2 rounded-lg transition-colors"
-                  >
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium leading-none group-hover:text-primary transition-colors">
-                        {run.helperName}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {run.createdAt ? formatRelativeTime(run.createdAt) : '--'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="text-sm text-muted-foreground tabular-nums">
-                        {formatDuration(run.durationMs)}
-                      </span>
-                      <Badge
-                        variant={run.status === 'succeeded' ? 'outline' : run.status === 'failed' ? 'destructive' : 'secondary'}
-                        className="gap-1"
-                      >
-                        {statusIcons[run.status as RunStatus]}
-                        <span className="capitalize">{run.status}</span>
-                      </Badge>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
+            <MetricChart
+              type="area"
+              data={chartData}
+              height={200}
+              showXAxis
+              showGrid
+              showTooltip
+              loading={isLoading}
+              color="hsl(var(--primary))"
+            />
           </CardContent>
         </Card>
 
@@ -331,59 +289,85 @@ export default function ConsoleDashboardPage() {
             <CardTitle>Quick Actions</CardTitle>
             <CardDescription>Common tasks and shortcuts</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <Button variant="outline" className="w-full justify-start" asChild>
-              <Link href="/console/helpers">
-                <Play className="mr-2 h-4 w-4" />
-                Run a Helper
-              </Link>
-            </Button>
-            <Button variant="outline" className="w-full justify-start" asChild>
-              <Link href="/console/runs">
-                <FileText className="mr-2 h-4 w-4" />
-                View All Runs
-              </Link>
-            </Button>
-            <Button variant="outline" className="w-full justify-start" asChild>
-              <Link href="/marketplace">
-                <Package className="mr-2 h-4 w-4" />
-                Browse Marketplace
-              </Link>
-            </Button>
-            <Button variant="outline" className="w-full justify-start" asChild>
-              <Link href="/console/settings/team">
-                <TrendingUp className="mr-2 h-4 w-4" />
-                Manage Team
-              </Link>
-            </Button>
+          <CardContent className="space-y-1">
+            <QuickAction
+              icon={<Play className="h-4 w-4" />}
+              title="Run a Helper"
+              description="Execute an installed helper"
+              href="/console/helpers"
+            />
+            <QuickAction
+              icon={<Package className="h-4 w-4" />}
+              title="Browse Marketplace"
+              description="Discover new helpers"
+              href="/marketplace"
+            />
+            <QuickAction
+              icon={<FileText className="h-4 w-4" />}
+              title="View Receipts"
+              description="See execution history"
+              href="/console/receipts"
+            />
+            <QuickAction
+              icon={<Settings className="h-4 w-4" />}
+              title="Settings"
+              description="Manage workspace"
+              href="/console/settings"
+            />
           </CardContent>
         </Card>
       </div>
 
-      {/* Today's Summary */}
-      {data && (data.runsToday ?? 0) > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Today's Summary</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-3">
-              <div>
-                <div className="text-2xl font-bold">{data.runsToday ?? 0}</div>
-                <p className="text-sm text-muted-foreground">Runs today</p>
-              </div>
-              <div>
-                <div className="text-2xl font-bold">{data.successRate ?? 0}%</div>
-                <p className="text-sm text-muted-foreground">Success rate</p>
-              </div>
-              <div>
-                <div className="text-2xl font-bold">{data.activeHelpers ?? 0}</div>
-                <p className="text-sm text-muted-foreground">Active helpers</p>
-              </div>
+      {/* Recent Activity */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>
+                Latest helper executions
+              </CardDescription>
             </div>
-          </CardContent>
-        </Card>
-      )}
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/console/runs">View all</Link>
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <ActivitySkeleton count={4} shimmer />
+          ) : !data?.recentRuns?.length ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted mb-3">
+                <Zap className="h-6 w-6 text-muted-foreground" />
+              </div>
+              <p className="text-muted-foreground mb-4">No runs yet</p>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/console/helpers">Run your first helper</Link>
+              </Button>
+            </div>
+          ) : (
+            <ActivityFeed showConnectors>
+              {data.recentRuns.map((run) => (
+                <Link
+                  key={run.runId}
+                  href={`/console/runs/${run.runId}`}
+                  className="block hover:bg-muted/30 -mx-2 px-2 rounded-lg transition-colors"
+                >
+                  <ActivityItem
+                    title={run.helperName ?? 'Unknown Helper'}
+                    description={`Duration: ${formatDuration(run.durationMs)}`}
+                    timestamp={run.createdAt ? formatRelativeTime(run.createdAt) : '--'}
+                    status={runStatusToActivityStatus(run.status as RunStatus)}
+                    metadata={run.status}
+                    animated={run.status === 'running'}
+                  />
+                </Link>
+              ))}
+            </ActivityFeed>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -1,7 +1,15 @@
-SHELL := /bin/sh
+SHELL := /bin/bash
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Agent Commons - Development Commands
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# Usage:
+#   make bootstrap      # First-time setup
+#   make infra-up       # Start infrastructure (databases, Temporal, etc.)
+#   make migrate        # Run database migrations
+#   make dev            # Start local development servers
+#
 # ═══════════════════════════════════════════════════════════════════════════════
 
 .PHONY: \
@@ -10,7 +18,8 @@ SHELL := /bin/sh
 	lint format format-check typecheck \
 	test test-web test-api test-e2e \
 	ci clean \
-	infra-up infra-down infra-logs \
+	infra-up infra-down infra-logs infra-reset \
+	docker-build docker-build-api docker-build-web docker-build-all \
 	migrate migrate-control migrate-ledger \
 	migrate-info migrate-info-control migrate-info-ledger \
 	migrate-clean db-reset \
@@ -22,8 +31,10 @@ SHELL := /bin/sh
 # ─────────────────────────────────────────────────────────────────────────────
 
 bootstrap:
+	@echo "🚀 Bootstrapping Agent Commons..."
 	@corepack enable && corepack prepare pnpm@10.22.0 --activate
 	@pnpm install
+	@echo "✅ Bootstrap complete. Run 'make infra-up && make migrate' to start."
 
 install:
 	@pnpm install
@@ -82,17 +93,72 @@ clean:
 	@pnpm clean
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Infrastructure
+# Infrastructure (Docker Compose)
 # ─────────────────────────────────────────────────────────────────────────────
+# Default: Start core infrastructure (databases, Temporal, MinIO)
+# Use --profile services to also start containerized API, proxies, etc.
 
 infra-up:
+	@echo "🐳 Starting infrastructure..."
 	@docker compose up -d
+	@echo "✅ Infrastructure started. Run 'make migrate' to apply migrations."
 
 infra-down:
 	@docker compose down
 
 infra-logs:
 	@docker compose logs -f
+
+infra-reset:
+	@echo "⚠️  This will delete all local data (databases, volumes)."
+	@read -p "Type 'reset' to confirm: " CONFIRM && \
+	if [ "$$CONFIRM" = "reset" ]; then \
+		docker compose down -v && \
+		echo "✅ Infrastructure reset. Run 'make infra-up && make migrate' to restart."; \
+	else \
+		echo "Aborted."; \
+	fi
+
+# Start with containerized services (for testing Docker builds)
+infra-services:
+	@echo "🐳 Starting infrastructure with services..."
+	@docker compose --profile services up -d
+
+# Start with API gateway (Kong)
+infra-gateway:
+	@echo "🐳 Starting infrastructure with gateway..."
+	@docker compose --profile gateway up -d
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Docker Build
+# ─────────────────────────────────────────────────────────────────────────────
+
+docker-build-api:
+	@echo "🐳 Building API image..."
+	@docker build -f Dockerfile.api -t ac-api:local .
+
+docker-build-web:
+	@echo "🐳 Building Web image..."
+	@docker build -f Dockerfile.web -t ac-web:local .
+
+docker-build-worker:
+	@echo "🐳 Building Temporal Worker image..."
+	@docker build -f Dockerfile.temporal-worker -t ac-temporal-worker:local .
+
+docker-build-host-agent:
+	@echo "🐳 Building Host Agent image..."
+	@docker build -f Dockerfile.host-agent -t ac-host-agent:local .
+
+docker-build-slack-proxy:
+	@echo "🐳 Building Slack Proxy image..."
+	@docker build -f Dockerfile.slack-proxy -t ac-slack-proxy:local .
+
+docker-build-http-proxy:
+	@echo "🐳 Building HTTP Proxy image..."
+	@docker build -f Dockerfile.http-proxy -t ac-http-proxy:local .
+
+docker-build-all: docker-build-api docker-build-web docker-build-worker docker-build-host-agent docker-build-slack-proxy docker-build-http-proxy
+	@echo "✅ All images built successfully."
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Database Migrations
@@ -102,7 +168,6 @@ infra-logs:
 #   - ac_control (port 5432): Operational data
 #   - ac_ledger  (port 5433): Financial ledger (append-only)
 #
-# Run `make migrate` to apply migrations to both databases.
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Migrate both databases
@@ -223,7 +288,7 @@ seed-hosted:
 # ─────────────────────────────────────────────────────────────────────────────
 
 generate:
-	@echo "Generating Go API client..."
+	@echo "🔧 Generating Go API client..."
 	@oapi-codegen -package api -generate types,client,gin -o apps/host-agent/pkg/api/api.gen.go openapi/openapi.yaml
 
 temporal-search-attrs:
@@ -232,3 +297,48 @@ temporal-search-attrs:
 
 export-schemas:
 	@pnpm --filter @ac/schemas export:json-schema
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Help
+# ─────────────────────────────────────────────────────────────────────────────
+
+help:
+	@echo ""
+	@echo "Agent Commons Development Commands"
+	@echo "════════════════════════════════════════════════════════════════"
+	@echo ""
+	@echo "Setup:"
+	@echo "  make bootstrap      First-time setup (install pnpm, dependencies)"
+	@echo "  make install        Install dependencies"
+	@echo "  make build          Build all packages"
+	@echo ""
+	@echo "Development:"
+	@echo "  make dev            Start all dev servers (API, Web, Worker)"
+	@echo "  make dev-api        Start API server only"
+	@echo "  make dev-web        Start Web server only"
+	@echo "  make dev-worker     Start Temporal Worker only"
+	@echo ""
+	@echo "Infrastructure:"
+	@echo "  make infra-up       Start databases, Temporal, MinIO"
+	@echo "  make infra-down     Stop infrastructure"
+	@echo "  make infra-logs     Tail infrastructure logs"
+	@echo "  make infra-reset    Delete all data and volumes"
+	@echo "  make infra-services Start with containerized services"
+	@echo ""
+	@echo "Database:"
+	@echo "  make migrate        Run migrations on both databases"
+	@echo "  make migrate-info   Show migration status"
+	@echo "  make db-reset       Clean, migrate, and seed"
+	@echo "  make seed-console   Seed console demo data"
+	@echo ""
+	@echo "Docker:"
+	@echo "  make docker-build-all  Build all Docker images"
+	@echo "  make docker-build-api  Build API image"
+	@echo "  make docker-build-web  Build Web image"
+	@echo ""
+	@echo "Quality:"
+	@echo "  make lint           Run linter"
+	@echo "  make typecheck      Run TypeScript type checking"
+	@echo "  make test           Run tests"
+	@echo "  make ci             Run full CI checks"
+	@echo ""

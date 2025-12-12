@@ -1,11 +1,11 @@
+import * as k8s from '@kubernetes/client-node';
 import {
   Injectable,
   Logger,
-  OnModuleInit,
   OnModuleDestroy,
+  OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as k8s from '@kubernetes/client-node';
 
 import type { HostJobSpec } from '@ac/schemas';
 import { RESOURCE_PROFILES } from '@ac/schemas';
@@ -57,10 +57,10 @@ export interface K8sJobStatus {
 @Injectable()
 export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(K8sClientService.name);
-  private kc: k8s.KubeConfig;
-  private batchApi: k8s.BatchV1Api;
-  private coreApi: k8s.CoreV1Api;
-  private watch: k8s.Watch;
+  private kc!: k8s.KubeConfig;
+  private batchApi!: k8s.BatchV1Api;
+  private coreApi!: k8s.CoreV1Api;
+  private watch!: k8s.Watch;
 
   private readonly namespace: string;
   private readonly enabled: boolean;

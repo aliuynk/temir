@@ -1,4 +1,4 @@
-import { Global, Module, Logger, OnApplicationShutdown } from '@nestjs/common';
+import { Global, Module, Logger, OnApplicationShutdown, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool } from 'pg';
 import { Kysely, PostgresDialect } from 'kysely';
@@ -217,7 +217,3 @@ export class DatabaseModule implements OnApplicationShutdown {
     ]);
   }
 }
-
-// Re-export for convenience
-import { Inject } from '@nestjs/common';
-export { Inject };

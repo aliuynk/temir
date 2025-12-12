@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { TenantModule } from '../tenant/tenant.module';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
@@ -11,7 +11,7 @@ import { TenantInstallService } from './tenant-install.service';
 import { HostedAppsRepository } from './repositories/hosted-apps.repository';
 
 @Module({
-  imports: [AuthModule, TenantModule],
+  imports: [AuthModule, forwardRef(() => TenantModule)],
   controllers: [InstallsController, HostedInstallController, HostedAppsController],
   providers: [
     InstallService,

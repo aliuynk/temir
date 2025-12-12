@@ -1,22 +1,103 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Agent Commons - API Service (NestJS)
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# Multi-stage build for the API service with:
+#   - Workspace dependency handling
+#   - Production optimizations
+#   - Non-root user for security
+#
+# Build: docker build -f Dockerfile.api -t ac-api .
+# Run:   docker run -p 4000:4000 ac-api
+#
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 1: Dependencies
+# ─────────────────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS deps
+
 WORKDIR /repo
-COPY package.json pnpm-workspace.yaml turbo.json .npmrc* .prettierrc eslint.config.mjs tsconfig.base.json ./
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
+
+# Copy workspace configuration files
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* turbo.json ./
+COPY .npmrc* ./
+
+# Copy all package.json files for workspace resolution
 COPY apps/api/package.json apps/api/
-RUN corepack enable && corepack prepare pnpm@10.22.0 --activate && pnpm fetch
+COPY packages/schemas/package.json packages/schemas/
+COPY packages/types/package.json packages/types/
+COPY packages/config/package.json packages/config/
+COPY packages/temporal-contracts/package.json packages/temporal-contracts/
+COPY packages/receipt/package.json packages/receipt/
 
-FROM node:20-alpine AS build
+# Install all dependencies
+RUN pnpm install --frozen-lockfile
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 2: Builder
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS builder
+
 WORKDIR /repo
-COPY --from=deps /repo /. 
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
+
+# Copy dependencies
+COPY --from=deps /repo/node_modules ./node_modules
+
+# Copy source code
 COPY . .
-RUN corepack enable && corepack prepare pnpm@10.22.0 --activate && pnpm install --offline && pnpm -C apps/api build
 
+# Build shared packages first (order matters)
+RUN pnpm --filter @ac/schemas build 2>/dev/null || true
+RUN pnpm --filter @ac/types build 2>/dev/null || true
+RUN pnpm --filter @ac/config build 2>/dev/null || true
+RUN pnpm --filter @ac/temporal-contracts build 2>/dev/null || true
+RUN pnpm --filter @ac/receipt build 2>/dev/null || true
+
+# Build the API
+RUN pnpm --filter @ac/api build
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 3: Production
+# ─────────────────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS runner
+
 WORKDIR /app
+
+# Security: Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 api
+
+# Set production environment
 ENV NODE_ENV=production
-COPY --from=build /repo/apps/api/dist ./dist
-COPY --from=build /repo/node_modules ./node_modules
-COPY --from=build /repo/apps/api/package.json ./package.json
+ENV PORT=4000
+
+# Copy built application
+COPY --from=builder --chown=api:nodejs /repo/apps/api/dist ./dist
+COPY --from=builder --chown=api:nodejs /repo/apps/api/package.json ./package.json
+COPY --from=builder --chown=api:nodejs /repo/node_modules ./node_modules
+
+# Copy built packages (for workspace imports)
+COPY --from=builder /repo/packages/schemas/dist ./node_modules/@ac/schemas/dist
+COPY --from=builder /repo/packages/types/dist ./node_modules/@ac/types/dist
+COPY --from=builder /repo/packages/temporal-contracts/dist ./node_modules/@ac/temporal-contracts/dist
+COPY --from=builder /repo/packages/receipt/dist ./node_modules/@ac/receipt/dist
+
+# Use non-root user
+USER api
+
+# Expose port
 EXPOSE 4000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:4000/health || exit 1
+
+# Start the application
 CMD ["node", "dist/main.js"]
-
-

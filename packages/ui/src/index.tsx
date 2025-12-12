@@ -15,8 +15,8 @@ export * from './utils';
 // ============================================================================
 // THEME
 // ============================================================================
-export * from './components/theme-provider';
 export * from './components/mode-toggle';
+export * from './components/theme-provider';
 export * from './components/theme-switcher';
 
 // ============================================================================
@@ -63,39 +63,46 @@ export * from './components/ui/sheet';
 // FORM COMPONENTS
 // ============================================================================
 export * from './components/ui/button';
+export * from './components/ui/form';
 export * from './components/ui/input';
+export * from './components/ui/input-addons';
 export * from './components/ui/label';
 export * from './components/ui/textarea';
-export * from './components/ui/form';
 
 // ============================================================================
 // DATA DISPLAY
 // ============================================================================
+export * from './components/ui/activity-item';
+export * from './components/ui/avatar';
 export * from './components/ui/badge';
 export * from './components/ui/card';
+export * from './components/ui/data-table';
+export * from './components/ui/metric-chart';
+export * from './components/ui/progress';
+export * from './components/ui/separator';
+export * from './components/ui/stat-card';
+export * from './components/ui/status-badge';
 export * from './components/ui/table';
 export * from './components/ui/tabs';
-export * from './components/ui/separator';
-export * from './components/ui/avatar';
-export * from './components/ui/data-table';
-export * from './components/ui/progress';
-export * from './components/ui/status-badge';
 
 // ============================================================================
 // FEEDBACK
 // ============================================================================
 export * from './components/ui/alert';
-export * from './components/ui/skeleton';
-export * from './components/ui/spinner';
-export * from './components/ui/sonner';
 export * from './components/ui/empty-state';
+export * from './components/ui/loading-states';
+export * from './components/ui/progress-toast';
+export * from './components/ui/skeleton';
+export * from './components/ui/sonner';
+export * from './components/ui/spinner';
+export * from './components/ui/success-animations';
 
 // ============================================================================
 // NAVIGATION
 // ============================================================================
 export * from './components/ui/breadcrumb';
-export * from './components/ui/sidebar';
 export * from './components/ui/command';
+export * from './components/ui/sidebar';
 
 // ============================================================================
 // LAYOUT

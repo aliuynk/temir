@@ -88,10 +88,7 @@ export class DispatchRouterService {
     });
 
     // Get helper manifest
-    const helperData = await this.helpersRepo.findByIdAndVersion(helperId, helperVersion);
-    if (!helperData) {
-      throw new NotFoundException(`Helper ${helperId}@${helperVersion} not found`);
-    }
+    const helperData = await this.helpersRepo.findVersionOrThrow(helperId, helperVersion);
 
     const manifest = helperData.manifest as HelperManifest;
     const hostRequirements = manifest.host_requirements ?? { level: 'L1' };

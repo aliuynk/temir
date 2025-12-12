@@ -16,13 +16,13 @@ import { nanoid } from 'nanoid';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
 import { InstallsRepository, type InstallRow } from '../runs/repositories/installs.repository';
+import { TenantGuard } from '../tenant/tenant.guard';
 import {
   RequiresTenantAction,
   TenantContext,
-  TenantGuard,
   TenantParam,
-  type TenantContextPayload,
-} from '../tenant';
+} from '../tenant/tenant.decorators';
+import type { TenantContextPayload } from '../tenant/tenant.types';
 import {
   CreateInstallDto,
   type InstallListResponse,

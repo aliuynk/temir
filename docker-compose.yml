@@ -1,15 +1,21 @@
-version: '3.9'
-
 # ═══════════════════════════════════════════════════════════════════════════════
 # Agent Commons - Local Development Infrastructure
 # ═══════════════════════════════════════════════════════════════════════════════
 #
-# Database Architecture:
-#   - postgres-control: ac_control database (operational data)
-#   - postgres-ledger:  ac_ledger database (financial data, append-only)
+# This Docker Compose file provides infrastructure for LOCAL DEVELOPMENT:
+#   - Databases, Temporal, and supporting services run in Docker
+#   - Application code (API, Web, Worker) typically runs locally via `pnpm dev`
 #
-# For local development, both run in separate containers on different ports.
-# In production, these would be separate RDS/Cloud SQL instances.
+# Database Architecture:
+#   - postgres-control (port 5432): Operational data (tenants, helpers, runs)
+#   - postgres-ledger  (port 5433): Financial ledger (append-only, immutable)
+#
+# Usage:
+#   make infra-up      # Start infrastructure
+#   make migrate       # Run database migrations
+#   make dev           # Start local dev servers
+#
+# For production, see: infra/helm/ (Kubernetes deployment)
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -18,7 +24,7 @@ services:
   # Control Database (Operational Data)
   # ─────────────────────────────────────────────────────────────────────────────
   postgres-control:
-    image: postgres:16
+    image: postgres:16-alpine
     container_name: ac-postgres-control
     environment:
       POSTGRES_USER: ac_control_user
@@ -33,12 +39,13 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Ledger Database (Financial Data - Append Only)
   # ─────────────────────────────────────────────────────────────────────────────
   postgres-ledger:
-    image: postgres:16
+    image: postgres:16-alpine
     container_name: ac-postgres-ledger
     environment:
       POSTGRES_USER: ac_ledger_user
@@ -53,6 +60,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Temporal (Workflow Orchestration)
@@ -71,27 +79,88 @@ services:
         condition: service_healthy
     ports:
       - '7233:7233'
+    restart: unless-stopped
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # Kong API Gateway
+  # Temporal Web UI (Optional - for debugging workflows)
+  # ─────────────────────────────────────────────────────────────────────────────
+  temporal-ui:
+    image: temporalio/ui:2.22.0
+    container_name: ac-temporal-ui
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+    depends_on:
+      - temporal
+    ports:
+      - '8088:8080'
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # MinIO (S3-compatible storage for local development)
+  # ─────────────────────────────────────────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: ac-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # n8n Mock (L1 Webhook Testing)
+  # ─────────────────────────────────────────────────────────────────────────────
+  n8n-mock:
+    image: node:20-alpine
+    container_name: ac-n8n-mock
+    working_dir: /app
+    command: ['node', 'apps/n8n-mock/server.mjs']
+    ports:
+      - '5679:5679'
+    volumes:
+      - ./apps/n8n-mock:/app/apps/n8n-mock:ro
+    environment:
+      - PORT=5679
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Kong API Gateway (Rate limiting, routing)
   # ─────────────────────────────────────────────────────────────────────────────
   kong:
-    image: kong:3.6
+    image: kong:3.6.1
     container_name: ac-kong
     environment:
       KONG_DATABASE: 'off'
       KONG_DECLARATIVE_CONFIG: /kong/kong.yaml
       KONG_LOG_LEVEL: notice
+      KONG_PROXY_LISTEN: '0.0.0.0:8000'
     ports:
       - '8080:8000'
     volumes:
       - ./apps/gateway/kong.yaml:/kong/kong.yaml:ro
-    depends_on:
-      - api
-      - slack-proxy
+    profiles:
+      - gateway
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # CONTAINERIZED SERVICES (Optional - for testing Docker builds)
+  # ═══════════════════════════════════════════════════════════════════════════
+  # These services are typically run locally with `pnpm dev` during development.
+  # Enable with: docker compose --profile services up -d
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # API (NestJS)
+  # API (NestJS) - Usually run locally
   # ─────────────────────────────────────────────────────────────────────────────
   api:
     build:
@@ -109,13 +178,17 @@ services:
       # Control Database
       - CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@postgres-control:5432/ac_control
       - CONTROL_DB_POOL_MAX=10
-      - CONTROL_DB_IDLE_TIMEOUT_MS=10000
       - CONTROL_DB_SSL=false
       # Ledger Database
       - LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@postgres-ledger:5432/ac_ledger
       - LEDGER_DB_POOL_MAX=10
-      - LEDGER_DB_IDLE_TIMEOUT_MS=10000
       - LEDGER_DB_SSL=false
+      # S3
+      - S3_ENDPOINT=http://minio:9000
+      - S3_BUCKET=ac-uploads
+      - S3_ACCESS_KEY_ID=minioadmin
+      - S3_SECRET_ACCESS_KEY=minioadmin
+      - S3_FORCE_PATH_STYLE=true
     ports:
       - '4000:4000'
     depends_on:
@@ -125,6 +198,9 @@ services:
         condition: service_healthy
       temporal:
         condition: service_started
+    profiles:
+      - services
+    restart: unless-stopped
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Slack Proxy (Egress)
@@ -140,21 +216,29 @@ services:
       - INTERNAL_API_TOKEN=dev-internal-token
     ports:
       - '4101:4101'
+    profiles:
+      - services
+    restart: unless-stopped
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # n8n Mock (Development Testing)
+  # HTTP Proxy (General Egress)
   # ─────────────────────────────────────────────────────────────────────────────
-  n8n-mock:
-    image: node:18
-    container_name: ac-n8n-mock
-    working_dir: /app
-    command: ['node', 'apps/n8n-mock/server.mjs']
-    ports:
-      - '5679:5679'
-    volumes:
-      - .:/app
+  http-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile.http-proxy
+    container_name: ac-http-proxy
     environment:
-      - PORT=5679
+      - PORT=4102
+      - RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
+      - INTERNAL_API_TOKEN=dev-internal-token
+      - HTTP_PROXY_MAX_BODY_BYTES=5000000
+      - HTTP_PROXY_DEFAULT_TIMEOUT_MS=30000
+    ports:
+      - '4102:4102'
+    profiles:
+      - services
+    restart: unless-stopped
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Host Agent (Go)
@@ -166,15 +250,26 @@ services:
     container_name: ac-host-agent
     environment:
       - HOST_AGENT_ID=host-local
-      - API_BASE_URL=http://host.docker.internal:4000/v1
+      - API_BASE_URL=http://api:4000/v1
       - INTERNAL_API_TOKEN=dev-internal-token
       - N8N_WEBHOOK_URL=http://n8n-mock:5679/webhook/run
+      - RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
     depends_on:
-      - api
       - n8n-mock
     ports:
       - '4200:4200'
+    profiles:
+      - services
+    restart: unless-stopped
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Volumes
+# ═══════════════════════════════════════════════════════════════════════════════
 
 volumes:
-  pgdata-control: {}
-  pgdata-ledger: {}
+  pgdata-control:
+    name: ac-pgdata-control
+  pgdata-ledger:
+    name: ac-pgdata-ledger
+  minio-data:
+    name: ac-minio-data

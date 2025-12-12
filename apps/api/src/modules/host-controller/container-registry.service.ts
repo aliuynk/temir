@@ -98,9 +98,9 @@ export class ContainerRegistryService {
     let imageWithoutDigest = image;
     
     if (image.includes('@sha256:')) {
-      const [imgPart, digestPart] = image.split('@');
-      imageWithoutDigest = imgPart;
-      digest = digestPart;
+      const splitResult = image.split('@');
+      imageWithoutDigest = splitResult[0] ?? image;
+      digest = splitResult[1];
     }
 
     // Default registry is Docker Hub
@@ -110,31 +110,33 @@ export class ContainerRegistryService {
 
     // Check for explicit registry
     const parts = imageWithoutDigest.split('/');
+    const firstPart = parts[0] ?? '';
+    const secondPart = parts[1] ?? '';
     
     if (parts.length === 1) {
       // Simple image name: nginx -> docker.io/library/nginx
-      repository = `library/${parts[0]}`;
+      repository = `library/${firstPart}`;
     } else if (parts.length === 2) {
       // Could be org/image or registry.io/image
-      if (parts[0].includes('.') || parts[0].includes(':')) {
+      if (firstPart.includes('.') || firstPart.includes(':')) {
         // Has dots or port - it's a registry
-        registry = parts[0];
-        repository = parts[1];
+        registry = firstPart;
+        repository = secondPart;
       } else {
         // No dots - it's docker hub org/image
         repository = imageWithoutDigest;
       }
     } else {
       // Full path: registry.io/org/image
-      registry = parts[0];
+      registry = firstPart;
       repository = parts.slice(1).join('/');
     }
 
     // Extract tag
     if (repository.includes(':')) {
-      const [repo, tagPart] = repository.split(':');
-      repository = repo;
-      tag = tagPart;
+      const tagSplit = repository.split(':');
+      repository = tagSplit[0] ?? repository;
+      tag = tagSplit[1] ?? 'latest';
     }
 
     return {

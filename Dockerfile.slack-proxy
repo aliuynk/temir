@@ -1,9 +1,59 @@
-FROM node:20-alpine
+# ═══════════════════════════════════════════════════════════════════════════════
+# Agent Commons - Slack Proxy
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# Egress proxy for Slack API calls with Run Token verification.
+#
+# Build: docker build -f Dockerfile.slack-proxy -t ac-slack-proxy .
+# Run:   docker run -p 4101:4101 ac-slack-proxy
+#
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 1: Dependencies
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS deps
+
 WORKDIR /app
-COPY apps/proxies/slack-proxy/package.json ./package.json
-RUN corepack enable && corepack prepare pnpm@10.22.0 --activate && pnpm i --prod --ignore-scripts
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
+
+# Copy package files
+COPY apps/proxies/slack-proxy/package.json ./
+
+# Install production dependencies only
+RUN pnpm install --prod --ignore-scripts
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 2: Production
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+# Security: Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 proxy
+
+# Set production environment
+ENV NODE_ENV=production
+ENV PORT=4101
+
+# Copy dependencies and source
+COPY --from=deps /app/node_modules ./node_modules
 COPY apps/proxies/slack-proxy/src ./src
+COPY apps/proxies/slack-proxy/package.json ./package.json
+
+# Use non-root user
+USER proxy
+
+# Expose port
 EXPOSE 4101
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:4101/health || exit 1
+
+# Start
 CMD ["node", "src/index.js"]
-
-

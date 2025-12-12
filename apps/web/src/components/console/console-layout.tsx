@@ -1,65 +1,65 @@
 'use client';
 
 import {
-    Breadcrumb,
-    BreadcrumbItem as BreadcrumbItemComponent,
-    BreadcrumbLink,
-    BreadcrumbList,
-    BreadcrumbPage,
-    BreadcrumbSeparator,
-    Button,
-    CommandDialog,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-    CommandSeparator,
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-    Separator,
-    Sidebar,
-    SidebarContent,
-    SidebarFooter,
-    SidebarGroup,
-    SidebarGroupContent,
-    SidebarGroupLabel,
-    SidebarHeader,
-    SidebarInset,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-    SidebarProvider,
-    SidebarRail,
-    SidebarTrigger,
-    UserAvatar
+  Breadcrumb,
+  BreadcrumbItem as BreadcrumbItemComponent,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+  Button,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Separator,
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  UserAvatar
 } from '@ac/ui';
 import { useAuth, useUser } from '@clerk/nextjs';
 import {
-    ChevronsUpDown,
-    CreditCard,
-    DollarSign,
-    FileText,
-    Hammer,
-    HelpCircle,
-    History,
-    Home,
-    LayoutDashboard,
-    LogOut,
-    Package,
-    Play,
-    Plug,
-    Plus,
-    Search,
-    Server,
-    Settings,
-    Slack,
-    Sparkles,
-    Users,
+  ChevronsUpDown,
+  CreditCard,
+  DollarSign,
+  FileText,
+  Hammer,
+  HelpCircle,
+  History,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  Play,
+  Plug,
+  Plus,
+  Search,
+  Server,
+  Settings,
+  Slack,
+  Sparkles,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -69,6 +69,7 @@ import { BalanceWidget } from '@/features/billing';
 import { TenantSwitcher } from '@/features/onboarding';
 import { useTenantInit } from '@/features/onboarding/hooks/use-tenant-init';
 import { useUIStore } from '@/stores/ui-store';
+import { MobileBottomNav } from './mobile-nav';
 
 interface ConsoleLayoutProps {
   children: ReactNode;
@@ -417,7 +418,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
         <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="mr-2 h-4" />
-          
+
           {/* Breadcrumbs */}
           <Breadcrumb>
             <BreadcrumbList>
@@ -455,10 +456,13 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 overflow-auto p-4 lg:p-6">
+        <main className="flex-1 overflow-auto p-4 lg:p-6 pb-20 md:pb-6">
           {children}
         </main>
       </SidebarInset>
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav />
 
       {/* Command Palette */}
       <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
@@ -506,31 +510,31 @@ interface BreadcrumbItemData {
 function generateBreadcrumbs(pathname: string): BreadcrumbItemData[] {
   const segments = pathname.split('/').filter(Boolean);
   const breadcrumbs: BreadcrumbItemData[] = [];
-  
+
   let currentPath = '';
-  
+
   for (const segment of segments) {
     currentPath += `/${segment}`;
-    
+
     // Format the label
     let label = segment.charAt(0).toUpperCase() + segment.slice(1);
-    
+
     // Handle special cases
     if (segment === 'console') {
       label = 'Console';
     }
-    
+
     // Check if it's a dynamic segment (UUID or ID)
     if (segment.match(/^[a-f0-9-]{36}$/i) || segment.startsWith('hlp_') || segment.startsWith('run_')) {
       label = 'Details';
     }
-    
+
     breadcrumbs.push({
       label,
       href: currentPath,
     });
   }
-  
+
   return breadcrumbs;
 }
 

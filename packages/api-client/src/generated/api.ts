@@ -22,6 +22,7 @@ import type {
   CreateInstallDto,
   CreateInstallParams,
   CreatePaymentIntentDto,
+  CreatePortalSessionDto,
   CreateRunCheckoutDto,
   CreateSubscriptionCheckoutDto,
   CreateTenantDto,
@@ -37,7 +38,10 @@ import type {
   GetOnboardingLinkDto,
   GetReceiptParams,
   GetRunParams,
+  GetSpendAlertsParams,
   GetTenantBalanceParams,
+  GetUpcomingInvoiceParams,
+  GetUsageBreakdownParams,
   GetUsageHistoryParams,
   GetUsageSummaryParams,
   GetV1BuilderAccountDashboardLink200,
@@ -52,6 +56,10 @@ import type {
   InviteResponse,
   ListInstallsParams,
   ListInvitationsParams,
+  ListInvoicesParams,
+  ListInvoicesResponse,
+  ListPaymentMethodsParams,
+  ListPaymentMethodsResponse,
   ListReceiptsParams,
   ListReceiptsResponse,
   ListRunsParams,
@@ -59,6 +67,7 @@ import type {
   OnboardingLinkResponse,
   OnboardingStatusResponse,
   PaymentIntentResponse,
+  PortalSessionResponse,
   PreviewInvitation200,
   PreviewInvitationParams,
   PublishableKeyResponse,
@@ -74,15 +83,19 @@ import type {
   ResetTrialUsageParams,
   RunRequest,
   RunResponse,
+  SpendAlertsConfig,
   SubscriptionResponse,
   TenantBalanceResponse,
   TenantDetailsResponse,
   TenantStatsDto,
   TenantSummary,
   TransferListResponse,
+  UpcomingInvoiceResponse,
   UpdateInstallPricingDto,
   UpdateInstallPricingParams,
   UpdateMemberRoleRequest,
+  UpdateSpendAlertsDto,
+  UsageBreakdownResponse,
   UsageHistoryResponse,
   UsageSummaryResponse,
   UserTenantMembership,
@@ -333,6 +346,259 @@ export const getUsageSummary = async (
   options?: RequestInit,
 ): Promise<getUsageSummaryResponse> => {
   return customFetch<getUsageSummaryResponse>(getGetUsageSummaryUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+/**
+ * @summary List invoices
+ */
+export type listInvoicesResponse200 = {
+  data: ListInvoicesResponse;
+  status: 200;
+};
+
+export type listInvoicesResponseSuccess = listInvoicesResponse200 & {
+  headers: Headers;
+};
+export type listInvoicesResponse = listInvoicesResponseSuccess;
+
+export const getListInvoicesUrl = (params: ListInvoicesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/billing/invoices?${stringifiedParams}`
+    : `/v1/billing/invoices`;
+};
+
+export const listInvoices = async (
+  params: ListInvoicesParams,
+  options?: RequestInit,
+): Promise<listInvoicesResponse> => {
+  return customFetch<listInvoicesResponse>(getListInvoicesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+/**
+ * @summary Get upcoming invoice
+ */
+export type getUpcomingInvoiceResponse200 = {
+  data: UpcomingInvoiceResponse;
+  status: 200;
+};
+
+export type getUpcomingInvoiceResponseSuccess = getUpcomingInvoiceResponse200 & {
+  headers: Headers;
+};
+export type getUpcomingInvoiceResponse = getUpcomingInvoiceResponseSuccess;
+
+export const getGetUpcomingInvoiceUrl = (params: GetUpcomingInvoiceParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/billing/invoices/upcoming?${stringifiedParams}`
+    : `/v1/billing/invoices/upcoming`;
+};
+
+export const getUpcomingInvoice = async (
+  params: GetUpcomingInvoiceParams,
+  options?: RequestInit,
+): Promise<getUpcomingInvoiceResponse> => {
+  return customFetch<getUpcomingInvoiceResponse>(getGetUpcomingInvoiceUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+/**
+ * @summary Create Stripe Customer Portal session
+ */
+export type createPortalSessionResponse200 = {
+  data: PortalSessionResponse;
+  status: 200;
+};
+
+export type createPortalSessionResponseSuccess = createPortalSessionResponse200 & {
+  headers: Headers;
+};
+export type createPortalSessionResponse = createPortalSessionResponseSuccess;
+
+export const getCreatePortalSessionUrl = () => {
+  return `/v1/billing/portal`;
+};
+
+export const createPortalSession = async (
+  createPortalSessionDto: CreatePortalSessionDto,
+  options?: RequestInit,
+): Promise<createPortalSessionResponse> => {
+  return customFetch<createPortalSessionResponse>(getCreatePortalSessionUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createPortalSessionDto),
+  });
+};
+
+/**
+ * @summary List payment methods
+ */
+export type listPaymentMethodsResponse200 = {
+  data: ListPaymentMethodsResponse;
+  status: 200;
+};
+
+export type listPaymentMethodsResponseSuccess = listPaymentMethodsResponse200 & {
+  headers: Headers;
+};
+export type listPaymentMethodsResponse = listPaymentMethodsResponseSuccess;
+
+export const getListPaymentMethodsUrl = (params: ListPaymentMethodsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/billing/payment-methods?${stringifiedParams}`
+    : `/v1/billing/payment-methods`;
+};
+
+export const listPaymentMethods = async (
+  params: ListPaymentMethodsParams,
+  options?: RequestInit,
+): Promise<listPaymentMethodsResponse> => {
+  return customFetch<listPaymentMethodsResponse>(getListPaymentMethodsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+/**
+ * @summary Get spend alerts configuration
+ */
+export type getSpendAlertsResponse200 = {
+  data: SpendAlertsConfig;
+  status: 200;
+};
+
+export type getSpendAlertsResponseSuccess = getSpendAlertsResponse200 & {
+  headers: Headers;
+};
+export type getSpendAlertsResponse = getSpendAlertsResponseSuccess;
+
+export const getGetSpendAlertsUrl = (params: GetSpendAlertsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/billing/spend-alerts?${stringifiedParams}`
+    : `/v1/billing/spend-alerts`;
+};
+
+export const getSpendAlerts = async (
+  params: GetSpendAlertsParams,
+  options?: RequestInit,
+): Promise<getSpendAlertsResponse> => {
+  return customFetch<getSpendAlertsResponse>(getGetSpendAlertsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+/**
+ * @summary Update spend alerts configuration
+ */
+export type updateSpendAlertsResponse200 = {
+  data: SpendAlertsConfig;
+  status: 200;
+};
+
+export type updateSpendAlertsResponseSuccess = updateSpendAlertsResponse200 & {
+  headers: Headers;
+};
+export type updateSpendAlertsResponse = updateSpendAlertsResponseSuccess;
+
+export const getUpdateSpendAlertsUrl = () => {
+  return `/v1/billing/spend-alerts`;
+};
+
+export const updateSpendAlerts = async (
+  updateSpendAlertsDto: UpdateSpendAlertsDto,
+  options?: RequestInit,
+): Promise<updateSpendAlertsResponse> => {
+  return customFetch<updateSpendAlertsResponse>(getUpdateSpendAlertsUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateSpendAlertsDto),
+  });
+};
+
+/**
+ * @summary Get usage breakdown
+ */
+export type getUsageBreakdownResponse200 = {
+  data: UsageBreakdownResponse;
+  status: 200;
+};
+
+export type getUsageBreakdownResponseSuccess = getUsageBreakdownResponse200 & {
+  headers: Headers;
+};
+export type getUsageBreakdownResponse = getUsageBreakdownResponseSuccess;
+
+export const getGetUsageBreakdownUrl = (params: GetUsageBreakdownParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/billing/usage/breakdown?${stringifiedParams}`
+    : `/v1/billing/usage/breakdown`;
+};
+
+export const getUsageBreakdown = async (
+  params: GetUsageBreakdownParams,
+  options?: RequestInit,
+): Promise<getUsageBreakdownResponse> => {
+  return customFetch<getUsageBreakdownResponse>(getGetUsageBreakdownUrl(params), {
     ...options,
     method: 'GET',
   });
@@ -1738,7 +2004,7 @@ export type getOnboardingStatusResponseSuccess = getOnboardingStatusResponse200 
 export type getOnboardingStatusResponse = getOnboardingStatusResponseSuccess;
 
 export const getGetOnboardingStatusUrl = () => {
-  return `/onboarding/status`;
+  return `/v1/onboarding/status`;
 };
 
 export const getOnboardingStatus = async (
@@ -1764,7 +2030,7 @@ export type listTenantsResponseSuccess = listTenantsResponse200 & {
 export type listTenantsResponse = listTenantsResponseSuccess;
 
 export const getListTenantsUrl = () => {
-  return `/onboarding/tenants`;
+  return `/v1/onboarding/tenants`;
 };
 
 export const listTenants = async (options?: RequestInit): Promise<listTenantsResponse> => {
@@ -1788,7 +2054,7 @@ export type createTenantResponseSuccess = createTenantResponse201 & {
 export type createTenantResponse = createTenantResponseSuccess;
 
 export const getCreateTenantUrl = () => {
-  return `/onboarding/tenants`;
+  return `/v1/onboarding/tenants`;
 };
 
 export const createTenant = async (
@@ -1817,7 +2083,7 @@ export type getTenantDetailsResponseSuccess = getTenantDetailsResponse200 & {
 export type getTenantDetailsResponse = getTenantDetailsResponseSuccess;
 
 export const getGetTenantDetailsUrl = (tenantId: string) => {
-  return `/onboarding/tenants/${tenantId}`;
+  return `/v1/onboarding/tenants/${tenantId}`;
 };
 
 export const getTenantDetails = async (
@@ -1855,8 +2121,8 @@ export const getListInvitationsUrl = (tenantId: string, params?: ListInvitations
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/onboarding/tenants/${tenantId}/invites?${stringifiedParams}`
-    : `/onboarding/tenants/${tenantId}/invites`;
+    ? `/v1/onboarding/tenants/${tenantId}/invites?${stringifiedParams}`
+    : `/v1/onboarding/tenants/${tenantId}/invites`;
 };
 
 export const listInvitations = async (
@@ -1884,7 +2150,7 @@ export type inviteMemberResponseSuccess = inviteMemberResponse201 & {
 export type inviteMemberResponse = inviteMemberResponseSuccess;
 
 export const getInviteMemberUrl = (tenantId: string) => {
-  return `/onboarding/tenants/${tenantId}/invites`;
+  return `/v1/onboarding/tenants/${tenantId}/invites`;
 };
 
 export const inviteMember = async (
@@ -1914,7 +2180,7 @@ export type revokeInvitationResponseSuccess = revokeInvitationResponse200 & {
 export type revokeInvitationResponse = revokeInvitationResponseSuccess;
 
 export const getRevokeInvitationUrl = (tenantId: string, inviteId: string) => {
-  return `/onboarding/tenants/${tenantId}/invites/${inviteId}`;
+  return `/v1/onboarding/tenants/${tenantId}/invites/${inviteId}`;
 };
 
 export const revokeInvitation = async (
@@ -1953,8 +2219,8 @@ export const getPreviewInvitationUrl = (params: PreviewInvitationParams) => {
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/onboarding/invites/preview?${stringifiedParams}`
-    : `/onboarding/invites/preview`;
+    ? `/v1/onboarding/invites/preview?${stringifiedParams}`
+    : `/v1/onboarding/invites/preview`;
 };
 
 export const previewInvitation = async (
@@ -1981,7 +2247,7 @@ export type acceptInvitationResponseSuccess = acceptInvitationResponse201 & {
 export type acceptInvitationResponse = acceptInvitationResponseSuccess;
 
 export const getAcceptInvitationUrl = () => {
-  return `/onboarding/invites/accept`;
+  return `/v1/onboarding/invites/accept`;
 };
 
 export const acceptInvitation = async (
