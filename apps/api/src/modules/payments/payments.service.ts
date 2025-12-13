@@ -1,19 +1,20 @@
 import {
   BadRequestException,
+  ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { randomUUID } from 'crypto';
+import type { Kysely, Transaction } from 'kysely';
 
-import type { HelperManifest, LedgerEntry } from '@ac/schemas';
-
+import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
 import { LedgerService } from '../ledger/ledger.service';
 import { RunStatus } from '../runs/domain/run-status';
-import type { Run } from '../runs/domain/run.entity';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
 import { RunsRepository } from '../runs/repositories/runs.repository';
-import { buildRunLedgerEntries } from '../runs/run-ledger.builder';
+import { buildRefundReversalLedgerEntriesFromOriginal } from '../runs/run-ledger.builder';
+import { RunEventsEmitter } from '../runs/run-events.emitter';
 import { StripeProvider } from './providers/stripe.provider';
 import { PaymentsRepository } from './repositories/payments.repository';
 import type {
@@ -59,6 +60,9 @@ export class PaymentsService {
     private readonly ledger: LedgerService,
     private readonly runsRepository: RunsRepository,
     private readonly helpersRepository: HelpersRepository,
+    private readonly eventsEmitter: RunEventsEmitter,
+    @Inject(CONTROL_DB_KYSELY)
+    private readonly controlDb: Kysely<AppControlDatabase>,
   ) {}
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -423,15 +427,22 @@ export class PaymentsService {
    */
   async refundRun(params: {
     runId: string;
+    tenantId: string;
+    requestedByUserId: string;
     reason?: string;
     amountMinor?: number;
   }): Promise<{ refundId: string; status: string }> {
-    const refundId = `rf_${randomUUID()}`;
-    this.logger.log(`Processing refund ${refundId} for run ${params.runId}`);
+    const idempotencyKey = `refund:run:${params.runId}`;
+    this.logger.log(`Processing refund request ${idempotencyKey}`);
 
+    const requestedAt = new Date();
     const run = await this.runsRepository.findById(params.runId);
     if (!run) {
       throw new NotFoundException(`Run ${params.runId} not found`);
+    }
+
+    if (run.tenantId !== params.tenantId) {
+      throw new ForbiddenException(`Run ${params.runId} does not belong to tenant ${params.tenantId}`);
     }
 
     if (run.status !== RunStatus.Succeeded) {
@@ -445,51 +456,223 @@ export class PaymentsService {
       throw new BadRequestException('Partial refunds are not supported yet');
     }
 
-    // Get payment intent for this run
-    const paymentIntent = await this.repository.findPaymentIntentByRun(params.runId);
+    const refundRow = await this.controlDb
+      .transaction()
+      .execute(async (tx: Transaction<AppControlDatabase>) => {
+        const q = tx.withSchema('app_control');
 
-    // If there was a Stripe payment, refund it
-    if (paymentIntent && paymentIntent.status === 'succeeded') {
-      await this.stripe.createRefund({
-        paymentIntentId: paymentIntent.paymentIntentId,
-        amountMinor: amount,
-        reason: 'requested_by_customer',
-        runId: params.runId,
-        idempotencyKey: `refund_${refundId}`,
+        await q
+          .insertInto('refunds')
+          .values({
+            run_id: run.runId,
+            amount_minor: amount,
+            currency: run.currency,
+            reason: params.reason ?? null,
+            status: 'pending',
+            idempotency_key: idempotencyKey,
+            metadata: {
+              requestedByUserId: params.requestedByUserId,
+              requestedAt: requestedAt.toISOString(),
+            },
+          })
+          .onConflict((oc) => oc.column('idempotency_key').doNothing())
+          .execute();
+
+        const row = await q
+          .selectFrom('refunds')
+          .selectAll()
+          .where('idempotency_key', '=', idempotencyKey)
+          .limit(1)
+          .executeTakeFirst();
+
+        if (!row) {
+          throw new Error(`Failed to create or load refund record for ${idempotencyKey}`);
+        }
+
+        return row;
+      });
+
+    if (refundRow.status === 'succeeded' && refundRow.processed_at) {
+      return { refundId: refundRow.refund_id, status: 'succeeded' };
+    }
+
+    if (refundRow.amount_minor !== amount || refundRow.currency !== run.currency) {
+      throw new BadRequestException(
+        `Refund request mismatch for ${params.runId}: expected ${amount} ${run.currency}`,
+      );
+    }
+
+    let stripeRefundId: string | null = null;
+
+    try {
+      // Build ledger reversals from actual posted entries (source of truth).
+      const runPostingEntries = await this.ledger.listEntries({
+        runId: run.runId,
+        idempotencyKeyPrefix: `${run.runId}:`,
+      });
+      if (runPostingEntries.length === 0) {
+        throw new BadRequestException(
+          `Run ${params.runId} has no ledger postings to reverse`,
+        );
+      }
+
+      // If the run was funded by a Stripe payment intent, issue a Stripe refund AND reverse the
+      // corresponding cash/balance ledger posting for the payment intent.
+      const paymentIntent = await this.repository.findSucceededPaymentIntentByRun(params.runId);
+
+      let paymentPostingEntries: typeof runPostingEntries = [];
+
+      if (paymentIntent) {
+        if (!this.stripe.isConfigured()) {
+          throw new BadRequestException('Stripe is not configured; cannot refund card payment');
+        }
+        if (paymentIntent.amountMinor !== amount || paymentIntent.currency !== run.currency) {
+          throw new BadRequestException(
+            `Payment intent mismatch for ${params.runId}: expected ${amount} ${run.currency}`,
+          );
+        }
+
+        const refund = await this.stripe.createRefund({
+          paymentIntentId: paymentIntent.paymentIntentId,
+          amountMinor: amount,
+          reason: 'requested_by_customer',
+          runId: params.runId,
+          idempotencyKey: `refund_${refundRow.refund_id}`,
+        });
+        stripeRefundId = refund.refundId;
+
+        paymentPostingEntries = await this.ledger.listEntries({
+          runId: run.runId,
+          idempotencyKeyPrefix: `ledger_${paymentIntent.paymentIntentId}_`,
+        });
+        if (paymentPostingEntries.length === 0) {
+          throw new Error(
+            `Missing ledger posting for payment intent ${paymentIntent.paymentIntentId}`,
+          );
+        }
+      }
+
+      const reversedRunEntries = buildRefundReversalLedgerEntriesFromOriginal({
+        runId: run.runId,
+        refundId: refundRow.refund_id,
+        reason: params.reason ?? null,
+        originalEntries: runPostingEntries,
+      });
+      const reversedPaymentEntries =
+        paymentPostingEntries.length > 0
+          ? buildRefundReversalLedgerEntriesFromOriginal({
+            runId: run.runId,
+            refundId: refundRow.refund_id,
+            reason: params.reason ?? null,
+            originalEntries: paymentPostingEntries,
+          })
+          : [];
+
+      await this.ledger.recordPosting([...reversedRunEntries, ...reversedPaymentEntries]);
+    } catch (error) {
+      this.logger.error(
+        { err: error, refundId: refundRow.refund_id, runId: params.runId },
+        'Refund processing failed',
+      );
+
+      await this.controlDb.transaction().execute(async (tx: Transaction<AppControlDatabase>) => {
+        const q = tx.withSchema('app_control');
+        const current = await q
+          .selectFrom('refunds')
+          .select(['refund_id', 'processed_at', 'metadata'])
+          .where('refund_id', '=', refundRow.refund_id)
+          .limit(1)
+          .executeTakeFirst();
+
+        if (!current || current.processed_at) {
+          return;
+        }
+
+        const existingMetadata = (current.metadata as Record<string, unknown> | null) ?? {};
+        await q
+          .updateTable('refunds')
+          .set({
+            status: 'failed',
+            metadata: {
+              ...existingMetadata,
+              failedAt: new Date().toISOString(),
+              errorMessage: (error as Error).message ?? String(error),
+            },
+          })
+          .where('refund_id', '=', refundRow.refund_id)
+          .where('processed_at', 'is', null)
+          .execute();
+      });
+
+      throw error;
+    }
+
+    // Mark the refund as completed and transition the run in a single transaction.
+    // Only the first completion writes the run_event and emits SSE.
+    const processedAt = new Date();
+    const completion = await this.controlDb
+      .transaction()
+      .execute(async (tx: Transaction<AppControlDatabase>) => {
+        const q = tx.withSchema('app_control');
+
+        const existingMetadata = (refundRow.metadata as Record<string, unknown> | null) ?? {};
+        const updatedRefund = await q
+          .updateTable('refunds')
+          .set({
+            status: 'succeeded',
+            processed_at: processedAt,
+            metadata: {
+              ...existingMetadata,
+              completedByUserId: params.requestedByUserId,
+              completedAt: processedAt.toISOString(),
+              stripeRefundId,
+            },
+          })
+          .where('refund_id', '=', refundRow.refund_id)
+          .where('processed_at', 'is', null)
+          .returningAll()
+          .executeTakeFirst();
+
+        if (!updatedRefund) {
+          return { didComplete: false as const };
+        }
+
+        const updatedRun = await this.runsRepository.updateStatus(
+          { runId: run.runId, status: RunStatus.Refunded },
+          tx,
+        );
+        await this.runsRepository.appendEvent(
+          run.runId,
+          RunStatus.Refunded,
+          {
+            refundId: refundRow.refund_id,
+            stripeRefundId,
+            reason: params.reason ?? null,
+            refundedBy: params.requestedByUserId,
+            refundedAt: processedAt.toISOString(),
+          },
+          tx,
+        );
+
+        return { didComplete: true as const, updatedRun };
+      });
+
+    if (completion.didComplete) {
+      this.eventsEmitter.emit({
+        runId: run.runId,
+        status: RunStatus.Refunded,
+        tenantId: run.tenantId,
+        timestamp: processedAt,
+        detail: {
+          refundId: refundRow.refund_id,
+          stripeRefundId,
+          reason: params.reason ?? null,
+        },
       });
     }
 
-    // Get helper manifest for ledger reversal
-    const helperVersion = await this.helpersRepository.findVersionOrThrow(
-      run.helperId,
-      run.helperVersion,
-    );
-
-    // Build reversal ledger entries
-    const originalEntries = buildRunLedgerEntries(run as Run, helperVersion.manifest);
-    const reversedEntries = originalEntries.map((entry) => ({
-      run_id: run.runId,
-      account_id: entry.account_id,
-      account_type: entry.account_type,
-      direction: entry.direction === 'debit' ? ('credit' as const) : ('debit' as const),
-      minor: entry.minor,
-      currency: entry.currency,
-      description: `Refund ${refundId} reversing ${entry.description ?? 'run posting'}`,
-      idempotency_key: `${refundId}:${entry.idempotency_key ?? entry.account_id}`,
-      metadata: { ...(entry.metadata ?? {}), refundId },
-    }));
-
-    // Update run status and record ledger in transaction
-    // Note: This uses the existing refunds table from V10
-    await this.runsRepository.updateStatus(
-      { runId: run.runId, status: RunStatus.Refunded },
-    );
-
-    await this.ledger.recordPosting(reversedEntries);
-
-    this.logger.log(`Refund ${refundId} completed for run ${params.runId}`);
-
-    return { refundId, status: 'succeeded' };
+    this.logger.log(`Refund ${refundRow.refund_id} completed for run ${params.runId}`);
+    return { refundId: refundRow.refund_id, status: 'succeeded' };
   }
 
   // ─────────────────────────────────────────────────────────────────────────────

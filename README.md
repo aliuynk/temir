@@ -74,6 +74,12 @@ Manifest: The helper’s contract: inputs, outputs, permissions, pricing, depend
 
 Run Token: A short‑lived token carried by each run that encodes budgets, timeouts, and allowed tools.
 
+Actor: A stable end‑user identity across surfaces (Console/Slack/Hosted). Used for audit and for per‑user connector grants.
+
+Connector: A first‑class integration surface (e.g., GA4, Notion, Xero). Connectors expose discovery APIs and Tool Proxy operations.
+
+Connector Grant: A per‑actor OAuth2 authorization stored server‑side (tokens in Vault/secret store). Grants satisfy a helper’s declared connector permissions at runtime.
+
 3. Personas
    Buyer Admin (Ops/Finance lead): Installs helpers, sets budgets/policies, reviews receipts.
 
@@ -714,12 +720,14 @@ Telemetry: Prometheus (metrics), Loki (logs), Tempo/Jaeger (traces).
 
   14.3 Run Token (claims)
   {
-  "iss": "control-plane",
+  "iss": "ac.control-plane",
   "sub": "run_01HF...",
+  "aud": ["hosts","proxies"],
   "helper_id": "invoice-helper",
   "version": "0.7.0",
   "install_id": "inst_01H...",
   "tenant_id": "acme-co",
+  "surface": "slack",
   "allow_connectors": ["slack","xero","notion"],
   "allow_domains": ["api.xero.com","files.slack.com"],
   "data_classes": ["financial","pii_read"],
@@ -727,6 +735,9 @@ Telemetry: Prometheus (metrics), Loki (logs), Tempo/Jaeger (traces).
   "currency": "USD",
   "max_duration_ms": 60000,
   "max_model_tokens": 100000,
+  "rate_limit_strategy": "reject",
+  "sandbox": false,
+  "user_context": { "id": "slack:T12345:U67890", "role": "member", "locale": "en-US" },
   "iat": 1757422992,
   "exp": 1757423052,
   "jti": "uuid"
@@ -737,7 +748,7 @@ Telemetry: Prometheus (metrics), Loki (logs), Tempo/Jaeger (traces).
 
 Catalog: Helpers/parts/versions/manifests; search indexing; dependency graph.
 
-Install Service: Where a helper is installed (Slack workspace, hosted app, embed, API). Handles OAuth to Slack/Notion and stores connector secrets in Vault.
+Install Service: Where a helper is installed (Slack workspace, hosted app, embed, API). Owns install config, and manages connector prerequisites via OAuth2 connect sessions + per‑actor Connector Grants (tokens stored in Vault/secret store).
 
 Policy Service: Org rules (allow‑lists, residency, schedules, human‑in‑loop). Evaluated before issuing Run Tokens.
 
@@ -752,6 +763,8 @@ Host Registry: Registers hosts, health, region tags, public keys, attestation le
 Artifact Registry: Stores signed helper/part images; verifies SBOM and signatures at publish.
 
 Tool Proxies: Gateways to Slack/Notion/Xero/etc.; verify Run Tokens; enforce policy; record step summaries.
+
+Picker Registry: Versioned catalog of dynamic input pickers (GA4 properties, metrics, etc.) used by Console/Hosted wizards and Slack modals. Tiered openness: platform-owned defaults, tenant private declarative compositions, and reviewed community inclusion (no arbitrary runtime code).
 
 16. Execution Flow (step‑by‑step)
     Slack run
@@ -793,7 +806,7 @@ Current implementation: runs now record `platform_cost_minor` and post hosting d
 18. Security & Compliance
     Isolation: gVisor/Kata; network default‑deny; only proxies reachable.
 
-Secrets: per‑install tokens in Vault; short TTL; never stored in receipts.
+Secrets: per‑install secrets and per‑actor OAuth2 Connector Grants (refresh tokens) stored in Vault/secret manager; never stored in receipts.
 
 Redaction: sensitive fields omitted from receipts; hashes stored for integrity.
 

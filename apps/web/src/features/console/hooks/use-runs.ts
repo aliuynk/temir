@@ -6,13 +6,15 @@
  */
 
 import { useAuth } from '@clerk/nextjs';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '@/lib/query-client';
 import { useAuthStore } from '@/stores';
 import {
+  cancelRun,
   getRun,
   listRuns,
+  postV1PaymentsRefunds,
   type ListRunsParams,
   type ListRunsResponse,
   type RunResponse,
@@ -254,3 +256,83 @@ export function useInvalidateRuns() {
   };
 }
 
+// ============================================================================
+// Mutation Hooks
+// ============================================================================
+
+export function useCancelRun() {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (params: { runId: string; reason?: string }) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      const { data } = await cancelRun(
+        params.runId,
+        { tenantId },
+        params.reason ? { reason: params.reason } : undefined,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      return data;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs.detail(variables.runId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs.lists() });
+    },
+  });
+}
+
+export function useRefundRun() {
+  const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (params: { runId: string; reason?: string }) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
+      const token = await getToken();
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
+
+      const { data } = await postV1PaymentsRefunds(
+        {
+          runId: params.runId,
+          reason: params.reason,
+        },
+        { tenantId },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      return data;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs.detail(variables.runId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs.lists() });
+      queryClient.invalidateQueries({ queryKey: ['billing'] });
+    },
+  });
+}

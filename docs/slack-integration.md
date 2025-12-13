@@ -159,6 +159,52 @@ payload={"type":"block_actions","user":{"id":"U789"},...}
 
 Handles button clicks, modal submissions, and other interactive elements.
 
+## Per‑User OAuth Connectors (e.g., GA4)
+
+Slack workspace installation (bot OAuth) is **not** sufficient for connectors where each Slack user must connect their own account (GA4, Gmail, etc.).
+
+We standardize this as **per‑user Connector Grants** keyed by:
+
+- `tenant_id` (derived from the Slack installation mapping)
+- `actor_id = slack:{team_id}:{user_id}`
+- `connector` (e.g., `ga4`)
+
+See:
+
+- `docs/connectors-and-grants.md` (model + storage + Tool Proxy resolution)
+- `docs/oauth2-surface-flows.md` (Slack connect + callback + resumption behavior)
+- `docs/interactive-wizards.md` (Slack modal wizards and dynamic inputs)
+
+### Connect UX
+
+When a user triggers a helper that requires a connector grant:
+
+1. Check grant exists for `(tenant_id, actor_id, connector)`.
+2. If missing, respond ephemerally with a **Connect** button (opens a browser OAuth2 flow).
+3. After callback, post a DM/ephemeral “Connected” message and instruct the user to continue.
+
+**Note:** Slack `trigger_id` expires quickly. Auto-opening the wizard modal after OAuth should be treated as best‑effort; always support “re-run the command”.
+
+### Multi‑step pickers (Slack modals)
+
+Dynamic pickers (e.g., GA4 property → metrics/dimensions) should use:
+
+- `external_select` / `multi_external_select` blocks, backed by fast discovery endpoints with caching.
+- `views.update` to progressively reveal dependent fields and validate selections.
+
+The wizard must resolve final, stable IDs before creating a run. The run remains atomic.
+
+#### Picker Registry
+
+Slack pickers should not be implemented ad-hoc per helper. They must be backed by the **Picker Registry** so that:
+
+- latency/caching requirements are enforced consistently
+- pickers are reusable across thousands of helpers
+- tenants can define private (declarative) picker variants without code
+- community contributions are possible via reviewed inclusion
+
+See `docs/picker-registry.md`.
+
 ## Security
 
 ### Signature Verification
@@ -332,4 +378,3 @@ Navigate to: `http://localhost:4000/v1/slack/oauth/authorize` (with auth headers
 - Check Events API subscription in Slack app
 - Verify URL verification succeeded (check logs)
 - Ensure ngrok/tunnel is running for local dev
-

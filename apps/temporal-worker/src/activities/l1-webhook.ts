@@ -1,10 +1,15 @@
 import { createHmac } from 'crypto';
+
+import type { DispatchTarget, RunWorkflowDispatchResult } from '@ac/temporal-contracts';
+import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
-import type { RunWorkflowDispatchResult, DispatchTarget } from '@ac/temporal-contracts';
-import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
-
 import { withRun } from '../observability/logger';
+import {
+  injectActiveTraceContext,
+  type TraceContextCarrier,
+  withTraceContext,
+} from '../observability/trace-context';
 
 /**
  * Configuration for L1 webhook dispatch.
@@ -34,6 +39,8 @@ export interface L1WebhookDispatchInput {
   metadata?: Record<string, unknown>;
   /** Run Token JWT */
   runToken: string;
+  /** W3C trace context carrier from workflow start */
+  traceContext?: TraceContextCarrier;
   /** Dispatch target (resolved from manifest) */
   dispatchTarget: DispatchTarget & { type: 'external_webhook' };
 }
@@ -79,6 +86,7 @@ async function registerReceipt(
   durationMs: number,
   webhookUrl: string,
   executionId?: string,
+  traceContext?: TraceContextCarrier,
 ): Promise<{ receiptId: string }> {
   const now = new Date();
   const startTime = new Date(now.getTime() - durationMs);
@@ -128,13 +136,18 @@ async function registerReceipt(
     },
   };
 
-  const response = await fetch(`${API_BASE_URL}/v1/internal/receipts`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-ac-internal-token': INTERNAL_TOKEN,
-    },
-    body: JSON.stringify(receiptPayload),
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'x-ac-internal-token': INTERNAL_TOKEN,
+  };
+
+  const response = await withTraceContext(traceContext, async () => {
+    injectActiveTraceContext(headers);
+    return await fetch(`${API_BASE_URL}/v1/internal/receipts`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(receiptPayload),
+    });
   });
 
   if (!response.ok) {
@@ -338,11 +351,14 @@ export async function dispatchL1Webhook(
     log.debug({ url: webhookUrl, headers: Object.keys(headers) }, 'Sending L1 webhook request');
 
     // Make the request
-    const response = await fetch(webhookUrl, {
-      method: 'POST',
-      headers,
-      body: bodyString,
-      signal: controller.signal,
+    const response = await withTraceContext(input.traceContext, async () => {
+      injectActiveTraceContext(headers);
+      return await fetch(webhookUrl, {
+        method: 'POST',
+        headers,
+        body: bodyString,
+        signal: controller.signal,
+      });
     });
 
     // Heartbeat after response received
@@ -419,6 +435,7 @@ export async function dispatchL1Webhook(
         durationMs,
         webhookUrl,
         normalized.executionId,
+        input.traceContext,
       );
       receiptId = receiptResult.receiptId;
     } catch (receiptError) {

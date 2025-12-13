@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Connection, WorkflowClient, WorkflowIdReusePolicy } from '@temporalio/client';
 
 import {
+  CANCEL_RUN_SIGNAL,
   RUNS_TASK_QUEUE,
   RUN_WORKFLOW_TYPE,
   RunWorkflowInput,
@@ -70,5 +71,11 @@ export class TemporalClient implements OnModuleDestroy {
       // Search attributes are set inside the workflow via upsertSearchAttributes.
       // This ensures they're available even if the first activity fails.
     });
+  }
+
+  async signalCancelRun(runId: string): Promise<void> {
+    const client = await this.workflowClientPromise;
+    const handle = client.getHandle(runId);
+    await handle.signal(CANCEL_RUN_SIGNAL);
   }
 }

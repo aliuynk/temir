@@ -50,6 +50,27 @@ We strictly separate these surfaces using Next.js Route Groups and Layouts to en
 - **Implementation**: Uses the same manifest form engine and run pipeline as Console, via `HostedRunner`.
 - **Data source**: Looks up installs and manifests via `/hosted-apps/{subdomain}`.
 
+#### Hosted Sessions (End‑User Auth)
+
+Hosted/Embed are end-user surfaces; end users are not Clerk users by default. For long-term correctness and security, Hosted/Embed should rely on a **hosted session** (HTTP-only cookie) rather than Clerk auth:
+
+- Cookie identifies a `hosted_session_id` which the API uses to resolve an end-user `actor_id`.
+- Per-user OAuth connectors (GA4, Gmail, etc.) bind grants to this `actor_id` (see `docs/connectors-and-grants.md`).
+- Hosted “Connect” flows are browser-native and resume the wizard after callback (see `docs/oauth2-surface-flows.md`).
+
+This implies a dedicated set of Hosted endpoints for:
+
+- creating runs on behalf of a hosted install (rate-limited, token-bound)
+- discovery endpoints for dynamic inputs (properties, metrics, validation)
+
+Runs remain atomic; the stepper UI resolves inputs before run creation (see `docs/interactive-wizards.md`).
+
+#### Picker Registry (Dynamic Inputs)
+
+Hosted/Console/Slack should not implement connector pickers ad-hoc. Dynamic enums and dependent selections should be backed by the **Picker Registry** (Tier 1 platform pickers, Tier 2 tenant declarative compositions, Tier 3 reviewed community inclusion) so the same manifest-driven input renders consistently across surfaces.
+
+See `docs/picker-registry.md`.
+
 ### Embed (`/embed`)
 
 - **URL**: `/embed`

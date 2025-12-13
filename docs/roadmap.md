@@ -72,6 +72,8 @@ This document captures the current platform roadmap derived from the product spe
 
 - Ship Level‑1 support for External HTTP and Hugging Face helpers, including builder UX, invocation semantics, and receipts mapping.
 - Harden tool proxies with strict domain allow‑lists driven by manifest and run token claims.
+- Introduce **per-user OAuth2 connector grants** (Actor + Connector Grant model) for connectors like GA4, enabling interactive pickers across Console/Slack/Hosted without embedding secrets in helpers.
+- Ship the **Picker Registry** (Tier 1 platform pickers, Tier 2 tenant declarative compositions, Tier 3 reviewed community inclusion) to standardize dynamic inputs and scale connector pickers safely.
 - Introduce additional host levels and attestation paths while keeping receipts and run tokens consistent across hosts.
 
 ## 6. Security, Guardrails, and Compliance

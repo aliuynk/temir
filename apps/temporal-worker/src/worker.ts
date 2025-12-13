@@ -1,6 +1,5 @@
-import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
-
 import { RUNS_TASK_QUEUE } from '@ac/temporal-contracts';
+import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 
 import * as activities from './activities';
 import { temporalLogger } from './observability/logger';
@@ -37,7 +36,6 @@ async function run() {
 }
 
 run().catch((err) => {
-  // eslint-disable-next-line no-console
   console.error(err);
   process.exit(1);
 });

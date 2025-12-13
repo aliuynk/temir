@@ -218,12 +218,12 @@ describe('Run Lifecycle E2E', () => {
 
       const { runId } = createResponse.body;
 
-      // TODO: Implement cancel endpoint and test
-      // await request(ctx.app.getHttpServer())
-      //   .post(`/v1/runs/${runId}/cancel`)
-      //   .set('Authorization', `Bearer ${ctx.authToken}`)
-      //   .query({ tenantId: tenant.tenant_id })
-      //   .expect(200);
+      await request(ctx.app.getHttpServer())
+        .post(`/v1/runs/${runId}/cancel`)
+        .set('Authorization', `Bearer ${ctx.authToken}`)
+        .query({ tenantId: tenant.tenant_id })
+        .send({ reason: 'E2E cancellation test' })
+        .expect(200);
 
       // Wait for run to complete (either cancelled or succeeded/failed)
       await waitForRunStatus(ctx, runId, ['succeeded', 'failed', 'cancelled'], 30000);
@@ -248,7 +248,6 @@ describe('Run Lifecycle E2E - Hero Helpers', () => {
     it.todo('should post result back to Slack');
   });
 });
-
 
 
 

@@ -46,7 +46,7 @@ This document defines how we instrument, observe, and debug the platform across 
 ## Tracing
 - **OpenTelemetry** end-to-end:
   - API: start a span on intake; attach correlation attributes.
-  - Temporal: enable OTEL for workflows/activities; propagate context into activity calls.
+  - Temporal: enable OTEL for workflows/activities; propagate context into activity calls. Because Temporal is an async boundary, capture a W3C carrier at workflow start (`RunWorkflowInput.traceContext`) and inject it into outbound calls from worker activities.
   - Host agent: accept/extract W3C trace headers; start spans for external calls and receipt signing.
   - External calls: include `run_id` metadata where possible (e.g., n8n/OpenAI payloads).
 - **Receipts**: include the top-level `trace_id` so UI/operators can jump from receipt → trace.
@@ -87,6 +87,7 @@ This document defines how we instrument, observe, and debug the platform across 
 ### Current state (Temporal worker)
 - **Logging**: Pino logger with safe defaults and redaction; correlation child logger helper (`withRun`) used in activities to stamp `run_id`, `install_id`, `helper_id`, `surface`, `source`, `tenant_id`.
 - **Tracing/Metrics bootstrap**: OTEL Node SDK in `apps/temporal-worker/src/observability/otel.ts`, enabled with `OTEL_ENABLED=true` and OTLP endpoint envs; service name defaults to `ac-temporal-worker`.
+- **Trace propagation**: Workflow start carrier (`RunWorkflowInput.traceContext`) is extracted in activities and injected into outbound HTTP calls (host-agent dispatch, L1 webhooks, L2 Host Controller, internal control-plane calls).
 - **Process lifecycle**: Worker starts OTEL before connecting and shuts OTEL down on SIGINT/SIGTERM.
 
 ### Config reference (API)

@@ -311,6 +311,18 @@ export class PaymentsRepository {
     return row ? this.mapPaymentIntentRow(row) : null;
   }
 
+  async findSucceededPaymentIntentByRun(runId: string): Promise<PaymentIntent | null> {
+    const row = await this.db
+      .selectFrom('payment_intents' as any)
+      .selectAll()
+      .where('run_id', '=', runId)
+      .where('status', '=', 'succeeded')
+      .orderBy('created_at', 'desc')
+      .executeTakeFirst();
+
+    return row ? this.mapPaymentIntentRow(row) : null;
+  }
+
   async findPaymentIntentsByTenant(
     tenantId: string,
     limit = 100,
@@ -761,4 +773,3 @@ export class PaymentsRepository {
       .execute();
   }
 }
-

@@ -2,9 +2,10 @@
 
 Status: Active  
 Owner: Platform  
-Last Updated: November 2024
+Last Updated: November 2024 (Phase 1–2 baseline)
 
-This document tracks the implementation status of all major platform features against the project specification (README.md) and roadmap. It serves as the single source of truth for what's built, what's in progress, and what remains.
+This document tracks the implementation status of major platform features against the project specification (README.md) and roadmap, with concrete pointers into the codebase. It is a Phase 1–2 baseline and does not attempt to stay fully current as features evolve.
+For the current high-level platform state and priorities, see `docs/roadmap.md` (Last Updated: December 2025).
 
 ---
 

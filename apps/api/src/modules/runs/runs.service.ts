@@ -1,19 +1,32 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 import type { Kysely, Transaction } from 'kysely';
 
-import { InstallPricingSchema, type HelperManifest, type InstallPricing } from '@ac/schemas';
+import { InstallPricingSchema, type InstallPricing } from '@ac/schemas';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import { injectTraceContext } from '../../observability/otel';
 import { DispatchRouterService } from '../host-controller/dispatch-router.service';
 import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { PolicyService, PolicySurface } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
+import type { TenantContextPayload } from '../tenant';
 import { RunStatus } from './domain/run-status';
 import { Run } from './domain/run.entity';
-import { buildRunLedgerEntries, type LedgerEntryInput } from './run-ledger.builder';
+import {
+  buildSuccessfulRunLedgerEntries,
+  isPlatformHostedHelper,
+  type LedgerEntryInput,
+} from './run-ledger.builder';
 import { CreateRunDto, RunSurface } from './dto/create-run.dto';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
@@ -221,6 +234,11 @@ export class RunsService {
       builderTenantId: dispatchResult.builderTenantId,
     });
 
+    const traceContextCarrier: Record<string, string> = {};
+    injectTraceContext(traceContextCarrier);
+    const traceContext =
+      Object.keys(traceContextCarrier).length > 0 ? traceContextCarrier : undefined;
+
     try {
       await this.temporal.startRunWorkflow({
         runId,
@@ -235,6 +253,7 @@ export class RunsService {
         inputs,
         metadata: dto.metadata,
         runToken: runToken.token,
+        traceContext,
         // Pass dispatch routing info to Temporal workflow
         executionLevel: dispatchResult.executionLevel,
         builderTenantId: dispatchResult.builderTenantId,
@@ -296,6 +315,51 @@ export class RunsService {
     };
   }
 
+  async requestCancelRun(
+    runId: string,
+    reason: string | undefined,
+    ctx: TenantContextPayload,
+  ) {
+    const run = await this.runsRepository.findById(runId);
+    if (!run) {
+      throw new NotFoundException(`Run ${runId} not found`);
+    }
+    if (run.tenantId !== ctx.tenantId) {
+      throw new ForbiddenException(`Run ${runId} does not belong to tenant ${ctx.tenantId}`);
+    }
+
+    if (run.status === RunStatus.Cancelled) {
+      return { runId, status: run.status, cancelRequested: false };
+    }
+
+    if (run.status !== RunStatus.Pending && run.status !== RunStatus.Running) {
+      throw new BadRequestException(
+        `Run ${runId} cannot be cancelled (status=${run.status})`,
+      );
+    }
+
+    await this.temporal.signalCancelRun(runId);
+
+    const detail = {
+      action: 'cancel_requested',
+      requestedBy: ctx.userId,
+      reason: reason ?? null,
+      requestedAt: new Date().toISOString(),
+    };
+
+    // Record an audit event without changing status.
+    await this.runsRepository.appendEvent(runId, run.status, detail);
+    this.eventsEmitter.emit({
+      runId,
+      status: run.status,
+      tenantId: run.tenantId,
+      timestamp: new Date(),
+      detail,
+    });
+
+    return { runId, status: run.status, cancelRequested: true };
+  }
+
   async transitionStatus(input: UpdateRunStatusInput) {
     const run = await this.controlDb
       .transaction()
@@ -346,74 +410,27 @@ export class RunsService {
       run.helperId,
       run.helperVersion,
     );
-    const entries: LedgerEntryInput[] = buildRunLedgerEntries(run, helperVersion.manifest);
+    const needsHostingPosting =
+      (run.platformCostMinor ?? 0) > 0 && isPlatformHostedHelper(helperVersion.manifest);
 
-    const hostingEntries = await this.buildHostingCostEntries(run, helperVersion.manifest);
-    if (hostingEntries.length > 0) {
-      entries.push(...hostingEntries);
+    let ownerTenantId: string | null | undefined;
+    if (needsHostingPosting) {
+      ownerTenantId = await this.helpersRepository.findOwnerTenantId(run.helperId);
+      if (!ownerTenantId) {
+        this.logger.warn(
+          { runId: run.runId, helperId: run.helperId },
+          'Skipping hosting cost posting because helper owner_tenant_id is missing',
+        );
+      }
     }
+
+    const entries: LedgerEntryInput[] = buildSuccessfulRunLedgerEntries({
+      run,
+      manifest: helperVersion.manifest,
+      ownerTenantId,
+    });
 
     await this.ledger.recordPosting(entries);
-  }
-
-  /**
-   * Build hosting cost ledger entries for platform-hosted helpers.
-   * Debit builder hosting credits and credit platform cost recovery.
-   */
-  private async buildHostingCostEntries(
-    run: Run,
-    manifest: HelperManifest,
-  ): Promise<LedgerEntryInput[]> {
-    const platformCostMinor = run.platformCostMinor ?? 0;
-    if (platformCostMinor <= 0) {
-      return [];
-    }
-
-    // Only apply to platform-hosted execution (L2/L3 without BYOH runtime).
-    const hostLevel = manifest.host_requirements?.level ?? 'L1';
-    const runtime = manifest.host_requirements?.runtime;
-    const isPlatformHosted = (hostLevel === 'L2' || hostLevel === 'L3') && !runtime;
-    if (!isPlatformHosted) {
-      return [];
-    }
-
-    const ownerTenantId = await this.helpersRepository.findOwnerTenantId(run.helperId);
-    if (!ownerTenantId) {
-      this.logger.warn(
-        { runId: run.runId, helperId: run.helperId },
-        'Skipping hosting cost posting because helper owner_tenant_id is missing',
-      );
-      return [];
-    }
-
-    const hostingAccount = `hosting:tenant:${ownerTenantId}`;
-    const currency = run.currency;
-
-    const debit: LedgerEntryInput = {
-      run_id: run.runId,
-      account_id: hostingAccount,
-      account_type: 'liability',
-      direction: 'debit',
-      minor: platformCostMinor,
-      currency,
-      description: 'Platform hosting cost',
-      idempotency_key: `${run.runId}:hosting:${ownerTenantId}`,
-      metadata: { helperId: run.helperId },
-    };
-
-    const credit: LedgerEntryInput = {
-      run_id: run.runId,
-      account_id: 'platform_cost_recovery',
-      account_type: 'revenue',
-      direction: 'credit',
-      minor: platformCostMinor,
-      currency,
-      description: 'Platform hosting cost recovery',
-      idempotency_key: `${run.runId}:platform_cost_recovery`,
-      metadata: { helperId: run.helperId },
-    };
-
-    return [debit, credit];
   }
 
   private async safeGetReceipt(run: Run) {

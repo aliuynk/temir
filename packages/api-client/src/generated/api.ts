@@ -10,6 +10,9 @@ import type {
   AddMemberRequest,
   BuilderDashboardStats,
   BuilderEarnings,
+  CancelRunDto,
+  CancelRunParams,
+  CancelRunResponse,
   CancelSubscriptionDto,
   CatalogHelper,
   CheckoutSessionResponse,
@@ -68,6 +71,7 @@ import type {
   OnboardingStatusResponse,
   PaymentIntentResponse,
   PortalSessionResponse,
+  PostV1PaymentsRefundsParams,
   PreviewInvitation200,
   PreviewInvitationParams,
   PublishableKeyResponse,
@@ -204,6 +208,49 @@ export const getRun = async (
   return customFetch<getRunResponse>(getGetRunUrl(id, params), {
     ...options,
     method: 'GET',
+  });
+};
+
+/**
+ * @summary Cancel run
+ */
+export type cancelRunResponse200 = {
+  data: CancelRunResponse;
+  status: 200;
+};
+
+export type cancelRunResponseSuccess = cancelRunResponse200 & {
+  headers: Headers;
+};
+export type cancelRunResponse = cancelRunResponseSuccess;
+
+export const getCancelRunUrl = (id: string, params: CancelRunParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/runs/${id}/cancel?${stringifiedParams}`
+    : `/v1/runs/${id}/cancel`;
+};
+
+export const cancelRun = async (
+  id: string,
+  params: CancelRunParams,
+  cancelRunDto?: CancelRunDto,
+  options?: RequestInit,
+): Promise<cancelRunResponse> => {
+  return customFetch<cancelRunResponse>(getCancelRunUrl(id, params), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(cancelRunDto),
   });
 };
 
@@ -1974,15 +2021,28 @@ export type postV1PaymentsRefundsResponseSuccess = postV1PaymentsRefundsResponse
 };
 export type postV1PaymentsRefundsResponse = postV1PaymentsRefundsResponseSuccess;
 
-export const getPostV1PaymentsRefundsUrl = () => {
-  return `/v1/payments/refunds`;
+export const getPostV1PaymentsRefundsUrl = (params: PostV1PaymentsRefundsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/payments/refunds?${stringifiedParams}`
+    : `/v1/payments/refunds`;
 };
 
 export const postV1PaymentsRefunds = async (
   refundRunDto: RefundRunDto,
+  params: PostV1PaymentsRefundsParams,
   options?: RequestInit,
 ): Promise<postV1PaymentsRefundsResponse> => {
-  return customFetch<postV1PaymentsRefundsResponse>(getPostV1PaymentsRefundsUrl(), {
+  return customFetch<postV1PaymentsRefundsResponse>(getPostV1PaymentsRefundsUrl(params), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },

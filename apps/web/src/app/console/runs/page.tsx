@@ -73,6 +73,11 @@ const statusConfig: Record<RunStatus, { icon: React.ReactNode; variant: 'default
     variant: 'secondary',
     label: 'Cancelled',
   },
+  refunded: {
+    icon: <RefreshCw className="h-3 w-3" />,
+    variant: 'secondary',
+    label: 'Refunded',
+  },
 };
 
 function StatusBadge({ status }: { status: RunStatus }) {
@@ -348,6 +353,7 @@ export default function RunsPage() {
               <SelectItem value="succeeded">Succeeded</SelectItem>
               <SelectItem value="failed">Failed</SelectItem>
               <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="refunded">Refunded</SelectItem>
             </SelectContent>
           </Select>
         </div>

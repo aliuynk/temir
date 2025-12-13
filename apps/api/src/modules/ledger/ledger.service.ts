@@ -46,6 +46,69 @@ export class LedgerService {
 
   constructor(private readonly ledgerDb: LedgerDbService) { }
 
+  async listEntries(params: {
+    runId?: string;
+    idempotencyKeyPrefix?: string;
+  }): Promise<LedgerEntryInput[]> {
+    const conditions: string[] = [];
+    const values: any[] = [];
+
+    if (params.runId) {
+      values.push(params.runId);
+      conditions.push(`run_id = $${values.length}`);
+    }
+
+    if (params.idempotencyKeyPrefix) {
+      values.push(`${params.idempotencyKeyPrefix}%`);
+      conditions.push(`idempotency_key like $${values.length}`);
+    }
+
+    if (conditions.length === 0) {
+      throw new Error('listEntries requires at least one filter (runId or idempotencyKeyPrefix)');
+    }
+
+    const result = await this.ledgerDb.query<{
+      run_id: string | null;
+      account_id: string;
+      account_type: string;
+      direction: string;
+      minor: string;
+      currency: string;
+      description: string | null;
+      idempotency_key: string;
+      metadata: Record<string, unknown> | null;
+    }>(
+      `
+      SELECT
+        run_id,
+        account_id,
+        account_type,
+        direction,
+        minor,
+        currency,
+        description,
+        idempotency_key,
+        metadata
+      FROM app_ledger.ledger_entries
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY ts ASC
+      `,
+      values,
+    );
+
+    return result.rows.map((row) => ({
+      run_id: row.run_id ?? undefined,
+      account_id: row.account_id,
+      account_type: row.account_type as LedgerEntry['account_type'],
+      direction: row.direction as LedgerEntry['direction'],
+      minor: Number(row.minor),
+      currency: row.currency,
+      description: row.description ?? undefined,
+      idempotency_key: row.idempotency_key,
+      metadata: row.metadata ?? {},
+    }));
+  }
+
   async recordPosting(entries: LedgerEntryInput[]): Promise<void> {
     this.logger.log(`Starting recordPosting with ${entries.length} entries`);
     if (entries.length === 0) {

@@ -14,4 +14,5 @@ export const RunStatus = {
   succeeded: 'succeeded',
   failed: 'failed',
   cancelled: 'cancelled',
+  refunded: 'refunded',
 } as const;

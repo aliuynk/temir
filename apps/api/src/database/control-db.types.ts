@@ -108,6 +108,7 @@ export interface RefundsTable {
   idempotency_key: string | null;
   metadata: unknown;
   created_at: ColumnType<Date, Date | undefined, never>;
+  processed_at: Date | null;
 }
 
 /**

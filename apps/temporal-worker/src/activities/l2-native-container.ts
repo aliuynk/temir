@@ -1,13 +1,17 @@
-import { Context } from '@temporalio/activity';
-
 import type {
   RunWorkflowDispatchResult,
   RunWorkflowError,
   RunWorkflowInput,
 } from '@ac/temporal-contracts';
 import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
+import { Context } from '@temporalio/activity';
 
 import { withRun } from '../observability/logger';
+import {
+  injectActiveTraceContext,
+  type TraceContextCarrier,
+  withTraceContext,
+} from '../observability/trace-context';
 
 const API_BASE_URL = process.env.RUNS_API_BASE_URL ?? 'http://localhost:4000';
 const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
@@ -108,6 +112,7 @@ async function registerReceipt(args: {
   jobId: string;
   profile: string;
   platformCostMinor: number;
+  traceContext?: TraceContextCarrier;
 }): Promise<{ receiptId: string }> {
   const now = new Date();
   const startTime = new Date(now.getTime() - args.durationMs);
@@ -158,13 +163,18 @@ async function registerReceipt(args: {
     },
   };
 
-  const response = await fetch(`${API_BASE_URL}/v1/internal/receipts`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-ac-internal-token': INTERNAL_TOKEN,
-    },
-    body: JSON.stringify(receiptPayload),
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'x-ac-internal-token': INTERNAL_TOKEN,
+  };
+
+  const response = await withTraceContext(args.traceContext, async () => {
+    injectActiveTraceContext(headers);
+    return await fetch(`${API_BASE_URL}/v1/internal/receipts`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(receiptPayload),
+    });
   });
 
   if (!response.ok) {
@@ -244,14 +254,19 @@ export async function dispatchNativeContainer(
   try {
     Context.current().heartbeat({ runId: input.runId, stage: 'l2_create_job' });
 
-    const createResponse = await fetch(`${API_BASE_URL}/v1/internal/host/jobs`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-ac-internal-token': INTERNAL_TOKEN,
-      },
-      body: JSON.stringify({ spec: jobSpec }),
-      signal: controller.signal,
+    const createHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-ac-internal-token': INTERNAL_TOKEN,
+    };
+
+    const createResponse = await withTraceContext(input.traceContext, async () => {
+      injectActiveTraceContext(createHeaders);
+      return await fetch(`${API_BASE_URL}/v1/internal/host/jobs`, {
+        method: 'POST',
+        headers: createHeaders,
+        body: JSON.stringify({ spec: jobSpec }),
+        signal: controller.signal,
+      });
     });
 
     if (!createResponse.ok) {
@@ -271,12 +286,17 @@ export async function dispatchNativeContainer(
     while (true) {
       Context.current().heartbeat({ runId: input.runId, stage: 'l2_polling', jobId });
 
-      const statusResponse = await fetch(`${API_BASE_URL}/v1/internal/host/jobs/${jobId}`, {
-        method: 'GET',
-        headers: {
-          'x-ac-internal-token': INTERNAL_TOKEN,
-        },
-        signal: controller.signal,
+      const statusHeaders: Record<string, string> = {
+        'x-ac-internal-token': INTERNAL_TOKEN,
+      };
+
+      const statusResponse = await withTraceContext(input.traceContext, async () => {
+        injectActiveTraceContext(statusHeaders);
+        return await fetch(`${API_BASE_URL}/v1/internal/host/jobs/${jobId}`, {
+          method: 'GET',
+          headers: statusHeaders,
+          signal: controller.signal,
+        });
       });
 
     if (!statusResponse.ok) {
@@ -326,6 +346,7 @@ export async function dispatchNativeContainer(
         jobId,
         profile: dispatchTarget.profile,
         platformCostMinor: succeeded.platformCostMinor,
+        traceContext: input.traceContext,
       });
 
       return runWorkflowDispatchResultSchema.parse({
@@ -343,11 +364,16 @@ export async function dispatchNativeContainer(
       try {
         // Best effort cancel. If the workflow is cancelled, do not leave jobs running.
         if (createdJobId) {
-          await fetch(`${API_BASE_URL}/v1/internal/host/jobs/${createdJobId}`, {
-            method: 'DELETE',
-            headers: {
-              'x-ac-internal-token': INTERNAL_TOKEN,
-            },
+          const deleteHeaders: Record<string, string> = {
+            'x-ac-internal-token': INTERNAL_TOKEN,
+          };
+
+          await withTraceContext(input.traceContext, async () => {
+            injectActiveTraceContext(deleteHeaders);
+            await fetch(`${API_BASE_URL}/v1/internal/host/jobs/${createdJobId}`, {
+              method: 'DELETE',
+              headers: deleteHeaders,
+            });
           });
         }
       } catch {

@@ -1,13 +1,13 @@
+import type { RunWorkflowDispatchResult, RunWorkflowError, RunWorkflowInput } from '@ac/temporal-contracts';
+import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
-import type {
-    RunWorkflowDispatchResult,
-    RunWorkflowError,
-    RunWorkflowInput,
-} from '@ac/temporal-contracts';
-
-import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
 import { withRun } from '../observability/logger';
+import {
+  injectActiveTraceContext,
+  type TraceContextCarrier,
+  withTraceContext,
+} from '../observability/trace-context';
 
 const API_BASE_URL = process.env.RUNS_API_BASE_URL ?? 'http://localhost:4000';
 const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
@@ -19,7 +19,6 @@ const HOST_AGENT_TIMEOUT_MS = Number(process.env.HOST_AGENT_TIMEOUT_MS ?? '45000
 const HEARTBEAT_INTERVAL_MS = 15_000; // 15 seconds
 
 if (USING_DEFAULT_INTERNAL_TOKEN) {
-  // eslint-disable-next-line no-console
   console.warn(
     'INTERNAL_API_TOKEN not provided; using default dev-internal-token. Override in production.',
   );
@@ -35,26 +34,32 @@ async function postTransition(
     hostId?: string | null;
     platformCostMinor?: number | null;
   },
+  traceContext?: TraceContextCarrier,
 ): Promise<void> {
   if (!INTERNAL_TOKEN) {
     throw new Error('INTERNAL_API_TOKEN must be configured for run status transitions');
   }
 
   const url = `${API_BASE_URL}/v1/internal/runs/${runId}/transition`;
-  console.log(`[Worker] calling transition URL: ${url}`);
+  withRun({ runId }).debug({ url }, 'Calling run transition');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout
 
   try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-ac-internal-token': INTERNAL_TOKEN,
-        'x-ac-run-id': runId,
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'x-ac-internal-token': INTERNAL_TOKEN,
+      'x-ac-run-id': runId,
+    };
+
+    const response = await withTraceContext(traceContext, async () => {
+      injectActiveTraceContext(headers);
+      return await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
     });
     clearTimeout(timeout);
 
@@ -71,7 +76,7 @@ async function postTransition(
 export async function markRunAsRunning(input: RunWorkflowInput): Promise<void> {
   const log = withRun(input);
   log.info({ status: 'running' }, 'Marking run as running');
-  await postTransition(input.runId, { status: 'running' });
+  await postTransition(input.runId, { status: 'running' }, input.traceContext);
 }
 
 export interface FinalizeRunArgs {
@@ -82,6 +87,7 @@ export interface FinalizeRunArgs {
   receiptId?: string | null;
   hostId?: string | null;
   platformCostMinor?: number | null;
+  traceContext?: TraceContextCarrier;
 }
 
 export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
@@ -111,7 +117,7 @@ export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
     receiptId: args.receiptId,
     hostId: args.hostId,
     platformCostMinor: args.platformCostMinor ?? null,
-  });
+  }, args.traceContext);
 }
 
 interface HostDispatchResponse {
@@ -229,28 +235,27 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
       'x-ac-run-token': input.runToken,
     };
 
-    // TODO: Inject OpenTelemetry trace context when OTEL is enabled in worker
-    // import { propagation, context } from '@opentelemetry/api';
-    // propagation.inject(context.active(), headers);
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        runId: input.runId,
-        installId: input.installId,
-        helperId: input.helperId,
-        helperVersion: input.helperVersion,
-        tenantId: input.tenantId,
-        surface: input.surface,
-        priceMinor: input.priceMinor,
-        currency: input.currency,
-        source: input.source,
-        inputs: input.inputs,
-        metadata: input.metadata ?? {},
-        runToken: input.runToken,
-      }),
-      signal: controller.signal,
+    const response = await withTraceContext(input.traceContext, async () => {
+      injectActiveTraceContext(headers);
+      return await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          runId: input.runId,
+          installId: input.installId,
+          helperId: input.helperId,
+          helperVersion: input.helperVersion,
+          tenantId: input.tenantId,
+          surface: input.surface,
+          priceMinor: input.priceMinor,
+          currency: input.currency,
+          source: input.source,
+          inputs: input.inputs,
+          metadata: input.metadata ?? {},
+          runToken: input.runToken,
+        }),
+        signal: controller.signal,
+      });
     });
 
     // Heartbeat after response received

@@ -1,20 +1,20 @@
-import {
-    ApplicationFailure,
-    condition,
-    defineSignal,
-    proxyActivities,
-    setHandler,
-    upsertSearchAttributes,
-    workflowInfo
-} from '@temporalio/workflow';
-
 import type {
-    DispatchTarget,
-    RunWorkflowDispatchResult,
-    RunWorkflowError,
-    RunWorkflowInput,
-    RunWorkflowResult,
+  DispatchTarget,
+  RunWorkflowDispatchResult,
+  RunWorkflowError,
+  RunWorkflowInput,
+  RunWorkflowResult,
 } from '@ac/temporal-contracts';
+import { CANCEL_RUN_SIGNAL } from '@ac/temporal-contracts';
+import {
+  ApplicationFailure,
+  condition,
+  defineSignal,
+  proxyActivities,
+  setHandler,
+  upsertSearchAttributes,
+  workflowInfo,
+} from '@temporalio/workflow';
 
 import type { L1WebhookDispatchInput } from '../activities/l1-webhook';
 
@@ -24,7 +24,7 @@ import type { L1WebhookDispatchInput } from '../activities/l1-webhook';
 /**
  * Signal to request cancellation of a running workflow.
  */
-export const cancelRunSignal = defineSignal('cancelRun');
+export const cancelRunSignal = defineSignal(CANCEL_RUN_SIGNAL);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Activity Interface
@@ -53,6 +53,7 @@ interface RunActivities {
     receiptId?: string | null;
     hostId?: string | null;
     platformCostMinor?: number | null;
+    traceContext?: Record<string, string>;
   }): Promise<void>;
 }
 
@@ -179,7 +180,6 @@ interface DispatchAttemptResult {
 async function attemptDispatch(input: RunWorkflowInput): Promise<DispatchAttemptResult> {
   try {
     const dispatchTarget = input.dispatchTarget;
-    const executionLevel = input.executionLevel ?? 'L1';
 
     let result: RunWorkflowDispatchResult;
 
@@ -199,6 +199,7 @@ async function attemptDispatch(input: RunWorkflowInput): Promise<DispatchAttempt
         inputs: input.inputs,
         metadata: input.metadata,
         runToken: input.runToken,
+        traceContext: input.traceContext,
         dispatchTarget: dispatchTarget as DispatchTarget & { type: 'external_webhook' },
       });
     } else if (dispatchTarget?.type === 'native_container') {
@@ -405,6 +406,7 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
         runId: input.runId,
         status: 'cancelled',
         error: { reason: 'cancelled', message: 'Run cancelled before dispatch' },
+        traceContext: input.traceContext,
       });
       return {
         runId: input.runId,
@@ -422,6 +424,7 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
         runId: input.runId,
         status: 'cancelled',
         error: { reason: 'cancelled', message: 'Run cancelled during dispatch' },
+        traceContext: input.traceContext,
       });
       return {
         runId: input.runId,
@@ -430,7 +433,7 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
       };
     }
 
-  if (dispatchResult.status === 'succeeded') {
+    if (dispatchResult.status === 'succeeded') {
       await shortActivities.finalizeRun({
         runId: input.runId,
         status: 'succeeded',
@@ -438,6 +441,7 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
         receiptId: dispatchResult.receiptId,
         hostId: dispatchResult.hostId ?? null,
         platformCostMinor: dispatchResult.platformCostMinor ?? null,
+        traceContext: input.traceContext,
       });
 
       return {
@@ -454,6 +458,7 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
       runId: input.runId,
       status: 'failed',
       error: dispatchResult.error,
+      traceContext: input.traceContext,
     });
 
     return {
@@ -478,8 +483,9 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
         runId: input.runId,
         status: 'failed',
         error: runError,
+        traceContext: input.traceContext,
       });
-    } catch (finalizeError) {
+    } catch {
       // Log but don't mask the original error
       // The control plane will eventually detect orphaned runs
     }

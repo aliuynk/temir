@@ -3,6 +3,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  HttpCode,
   Param,
   Post,
   Query,
@@ -13,8 +14,10 @@ import {
   TenantGuard,
   TenantContext,
   TenantParam,
+  RequiresTenantAction,
   type TenantContextPayload,
 } from '../tenant';
+import { CancelRunDto } from './dto/cancel-run.dto';
 import { CreateRunDto } from './dto/create-run.dto';
 import { ListRunsQueryDto, type ListRunsResponseDto } from './dto/list-runs.dto';
 import { InstallsRepository } from './repositories/installs.repository';
@@ -153,5 +156,30 @@ export class RunsController {
 
     // Return full run details with receipt and events
     return this.runs.getRun(id);
+  }
+
+  /**
+   * Request cancellation of a running or pending run.
+   *
+   * This signals the Temporal workflow. The run will eventually transition to
+   * `cancelled` (or complete if it finishes before the cancel takes effect).
+   */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @TenantParam('tenantId')
+  @RequiresTenantAction('run')
+  async cancelRun(
+    @Param('id') id: string,
+    @Query('tenantId') _tenantId: string,
+    @Body() body: CancelRunDto,
+    @TenantContext() ctx: TenantContextPayload,
+  ) {
+    // Ensure the run belongs to this tenant
+    const run = await this.runsRepo.findById(id);
+    if (run && run.tenantId !== ctx.tenantId) {
+      throw new ForbiddenException(`Run ${id} does not belong to tenant ${ctx.tenantId}`);
+    }
+
+    return this.runs.requestCancelRun(id, body.reason, ctx);
   }
 }

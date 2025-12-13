@@ -4,16 +4,27 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Logger,
   NotFoundException,
   Param,
   Post,
+  Query,
   RawBodyRequest,
   Req,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import {
+  RequiresTenantAction,
+  TenantContext,
+  TenantGuard,
+  TenantParam,
+  type TenantContextPayload,
+} from '../tenant';
 import {
   CancelSubscriptionDto,
   CreateCheckoutDto,
@@ -439,9 +450,19 @@ export class PaymentsController {
    * Refund a run.
    */
   @Post('refunds')
-  async refundRun(@Body() dto: RefundRunDto): Promise<RefundResponse> {
+  @HttpCode(200)
+  @UseGuards(ClerkAuthGuard, TenantGuard)
+  @TenantParam('tenantId')
+  @RequiresTenantAction('manage_billing')
+  async refundRun(
+    @Body() dto: RefundRunDto,
+    @Query('tenantId') _tenantId: string,
+    @TenantContext() ctx: TenantContextPayload,
+  ): Promise<RefundResponse> {
     const result = await this.payments.refundRun({
       runId: dto.runId,
+      tenantId: ctx.tenantId,
+      requestedByUserId: ctx.userId,
       reason: dto.reason,
       amountMinor: dto.amountMinor,
     });

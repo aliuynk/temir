@@ -65,6 +65,12 @@ export const runWorkflowInputSchema = z.object({
   inputs: z.record(z.any()),
   metadata: z.record(z.any()).optional(),
   runToken: z.string().min(10),
+  /**
+   * W3C trace context carrier captured at workflow start (e.g. `traceparent`, `tracestate`).
+   *
+   * This enables correlation across API → Temporal → dispatch targets even though Temporal is an async boundary.
+   */
+  traceContext: z.record(z.string()).optional(),
   
   // New fields for multi-level execution
   /** Execution level (L1, L2, L3) */
@@ -138,3 +144,9 @@ export type RunStatusTransition = z.infer<typeof runStatusTransitionSchema>;
 
 export const RUN_WORKFLOW_TYPE = 'runOrchestratorWorkflow';
 export const RUNS_TASK_QUEUE = 'runs.default';
+
+/**
+ * Signal names are part of the control-plane ↔ worker contract.
+ * Keep them versioned and centralized here to prevent drift.
+ */
+export const CANCEL_RUN_SIGNAL = 'cancelRun';

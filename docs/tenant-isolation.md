@@ -13,6 +13,8 @@ Agent Commons is a multi-tenant platform where:
 - **Resources** (helpers, installs, runs, uploads) are scoped to tenants
 - **Access** is controlled by role-based permissions
 
+Connector grants (OAuth2 authorizations) are also tenant-scoped, but **owned by an end-user actor** (Console user, Slack user, Hosted visitor). They are not shared across users by default; Tool Proxies resolve them at runtime via Run Token + actor identity. See `docs/connectors-and-grants.md`.
+
 ## Architecture
 
 ```
@@ -326,4 +328,3 @@ this.logger.debug(
 2. **SSO Integration** — Auto-provision based on IdP groups
 3. **Tenant Hierarchy** — Parent/child tenant relationships
 4. **Resource Quotas** — Per-tenant limits on runs, uploads, etc.
-

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import type { RunStatus } from '@ac/api-client';
 import {
@@ -15,6 +16,14 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
   PageHeader,
   Skeleton,
   Tabs,
@@ -37,7 +46,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@ac/ui';
 
-import { useActiveRun } from '@/features/console/hooks/use-runs';
+import { useActiveRun, useCancelRun, useRefundRun } from '@/features/console/hooks/use-runs';
 import { useAuthStore } from '@/stores';
 
 // ============================================================================
@@ -79,6 +88,12 @@ const statusConfig: Record<RunStatus, {
     variant: 'secondary',
     label: 'Cancelled',
     description: 'Execution was cancelled',
+  },
+  refunded: {
+    icon: <RefreshCw className="h-4 w-4" />,
+    variant: 'secondary',
+    label: 'Refunded',
+    description: 'Execution was refunded',
   },
 };
 
@@ -142,9 +157,15 @@ export default function RunDetailPage() {
   const params = useParams();
   const router = useRouter();
   const runId = params.runId as string;
-  const { currentTenant } = useAuthStore();
+  const { currentTenant, hasPermission, canManageBilling } = useAuthStore();
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [isRefundDialogOpen, setIsRefundDialogOpen] = useState(false);
+  const [refundReason, setRefundReason] = useState('');
 
   const { data: run, isLoading, error, refetch, isRefetching } = useActiveRun(runId);
+  const cancelMutation = useCancelRun();
+  const refundMutation = useRefundRun();
 
   if (!currentTenant) {
     return (
@@ -257,6 +278,38 @@ export default function RunDetailPage() {
     ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
     : 0;
   const isActive = run.status === 'pending' || run.status === 'running';
+  const canCancel = isActive && hasPermission('run');
+  const canRefund = run.status === 'succeeded' && canManageBilling();
+
+  const handleCancel = async () => {
+    try {
+      await cancelMutation.mutateAsync({
+        runId,
+        reason: cancelReason.trim() || undefined,
+      });
+      toast.success('Cancellation requested');
+      setIsCancelDialogOpen(false);
+      setCancelReason('');
+      await refetch();
+    } catch (e) {
+      toast.error((e as Error).message ?? 'Failed to cancel run');
+    }
+  };
+
+  const handleRefund = async () => {
+    try {
+      await refundMutation.mutateAsync({
+        runId,
+        reason: refundReason.trim() || undefined,
+      });
+      toast.success('Refund processed');
+      setIsRefundDialogOpen(false);
+      setRefundReason('');
+      await refetch();
+    } catch (e) {
+      toast.error((e as Error).message ?? 'Failed to refund run');
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -273,6 +326,28 @@ export default function RunDetailPage() {
         description={run.surface ? `Surface: ${run.surface}` : undefined}
         actions={
           <div className="flex items-center gap-2">
+            {canRefund && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsRefundDialogOpen(true)}
+                disabled={refundMutation.isPending}
+                className="text-destructive hover:text-destructive"
+              >
+                Refund
+              </Button>
+            )}
+            {canCancel && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCancelDialogOpen(true)}
+                disabled={cancelMutation.isPending}
+                className="text-destructive hover:text-destructive"
+              >
+                Cancel
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -299,6 +374,7 @@ export default function RunDetailPage() {
         run.status === 'succeeded' ? 'border-l-green-500' :
         run.status === 'failed' ? 'border-l-red-500' :
         run.status === 'running' ? 'border-l-blue-500' :
+        run.status === 'refunded' ? 'border-l-purple-500' :
         'border-l-muted-foreground'
       }`}>
         <CardContent className="flex items-center justify-between py-4">
@@ -506,7 +582,99 @@ export default function RunDetailPage() {
 	            )}
 	          </dl>
 	        </CardContent>
-	      </Card>
+      </Card>
+
+      <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel this run?</DialogTitle>
+            <DialogDescription>
+              This requests cancellation via Temporal. The run may still finish if it completes
+              before the cancel takes effect.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="cancel-reason">Reason (optional)</Label>
+            <Input
+              id="cancel-reason"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="e.g. Wrong inputs, no longer needed"
+              maxLength={500}
+              disabled={cancelMutation.isPending}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsCancelDialogOpen(false)}
+              disabled={cancelMutation.isPending}
+            >
+              Back
+            </Button>
+            <Button
+              onClick={handleCancel}
+              disabled={cancelMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {cancelMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Cancelling...
+                </>
+              ) : (
+                'Cancel Run'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isRefundDialogOpen} onOpenChange={setIsRefundDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Refund this run?</DialogTitle>
+            <DialogDescription>
+              This reverses the run’s ledger postings. If the run was funded by card, it also
+              issues a Stripe refund.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="refund-reason">Reason (optional)</Label>
+            <Input
+              id="refund-reason"
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              placeholder="e.g. Incorrect result, billing correction"
+              maxLength={500}
+              disabled={refundMutation.isPending}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setIsRefundDialogOpen(false)}
+              disabled={refundMutation.isPending}
+            >
+              Back
+            </Button>
+            <Button
+              onClick={handleRefund}
+              disabled={refundMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {refundMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Refunding...
+                </>
+              ) : (
+                'Refund Run'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

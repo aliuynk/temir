@@ -346,6 +346,30 @@ https://{your-domain}/console/integrations/slack/callback
 
 ---
 
+### Google OAuth (Connectors)
+
+Agent Commons owns OAuth2 app credentials for platform connectors (GA4, Gmail, etc.). These credentials are used to mint per-user **Connector Grants** (refresh tokens stored server-side) as described in `docs/connectors-and-grants.md`.
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `GOOGLE_OAUTH_CLIENT_ID` | string | **Required for Google connectors** | Google OAuth2 client ID |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | string | **Required for Google connectors** | Google OAuth2 client secret |
+| `GOOGLE_OAUTH_REDIRECT_URI` | string | **Required for Google connectors** | OAuth callback URL (platform endpoint) |
+| `GOOGLE_OAUTH_STATE_SECRET` | string | **Required for Google connectors** | State signing secret (HMAC) |
+
+**Recommended redirect URI (platform-managed):**
+```
+https://api.agentcommons.io/v1/connectors/ga4/oauth/callback
+```
+
+**Security notes**
+
+- Store `GOOGLE_OAUTH_CLIENT_SECRET` in your secret manager; never commit it.
+- Rotate secrets periodically; support overlap during rotation.
+- Always validate `returnTo`/redirects against an allow-list to prevent open redirects.
+
+---
+
 ### Observability
 
 #### OpenTelemetry

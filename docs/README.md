@@ -34,6 +34,10 @@ This directory contains the core engineering and product documentation for the p
 
 - **Builder Runtime Configuration** (`builder-runtime-configuration.md`) — L1 webhook configuration, execution levels
 - **Slack Integration** (`slack-integration.md`) — OAuth, commands, events, bot responses
+- **Connectors & Grants** (`connectors-and-grants.md`) — Per-user OAuth2, connector grants, Tool Proxy resolution
+- **OAuth2 Surface Flows** (`oauth2-surface-flows.md`) — Console/Slack/Hosted OAuth2 end-to-end flows
+- **Interactive Wizards** (`interactive-wizards.md`) — Multi-step inputs/outputs without interactive runs
+- **Picker Registry** (`picker-registry.md`) — Tiered openness for dynamic connector pickers (platform, private declarative, reviewed community)
 - **SSE Run Events** (`sse-run-events.md`) — Real-time status updates via Server-Sent Events
 - **File Uploads** (`file-uploads.md`) — Presigned URLs, S3 storage, integrity hashes
 - **Payments** (`payments.md`) — Stripe integration, checkout, webhooks, Connect

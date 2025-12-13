@@ -67,6 +67,23 @@ Signing and distribution:
 - Run Tokens are signed by the control plane using EdDSA (Ed25519) with a short TTL (typically ≤60 s).  
 - Public verification keys are exposed via an internal JWKS endpoint; hosts and Tool Proxies validate `alg`, `kid`, `iss`, `aud=hosts|proxies`, and `sub=run_id` before trusting claims.
 
+## Actors & Connector Grants (Per‑User OAuth2)
+
+Some connectors (GA4, Gmail, etc.) must be connected by each end user. We standardize this as:
+
+- `actor_id` — a stable cross-surface identity string (Console/Slack/Hosted) stored in `RunTokenClaims.user_context.id`.
+- `connector_grant` — a per-actor OAuth2 authorization stored server-side (tokens in Vault/secret store), resolved at runtime by Tool Proxies using `(tenant_id, connector, actor_id)`.
+
+The detailed design lives in:
+
+- `docs/connectors-and-grants.md`
+- `docs/oauth2-surface-flows.md`
+
+Contract direction:
+
+- Control plane exposes connect-session + callback endpoints per connector.
+- Discovery endpoints (properties, metadata, validation) are surface-authenticated but all resolve to the same `(tenant_id, actor_id)` grant lookup.
+
 ## Ledger Entries
 
 Double-entry accounting record for every charge, refund, and payout allocation.

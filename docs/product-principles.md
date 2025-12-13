@@ -20,11 +20,17 @@ This document records a few explicit decisions about what Agent Commons is **and
   - A helper is a product, not a single UI.
   - The same helper should be usable from Slack, hosted apps, embedded widgets, and direct API calls, with consistent receipts and billing.
   - New surfaces (e.g. a Console Runner) plug into the same run/receipt/ledger pipeline.
+  - **Interactivity is pre-run, not mid-run**: OAuth consent, pickers, and confirmations happen in surface-native wizards (Console stepper, Slack modals, Hosted stepper). A run is created only when inputs are fully resolved. See `docs/interactive-wizards.md`.
 
 - **Monetization**
   - Automatic per-run royalties for helpers and parts.
   - Support for resale/white-label, with clear price floors and splits.
   - A ledger that finance teams can trust (double-entry, idempotent, auditable).
+
+- **Per-user connectors without secret sprawl**
+  - Connectors (GA4, Notion, Xero, etc.) are first-class and satisfy helper permissions via **per-user OAuth2 Connector Grants** stored server-side (Vault/secret store).
+  - Helpers never carry OAuth secrets; Tool Proxies resolve grants via Run Token + Actor identity and enforce policy. See `docs/connectors-and-grants.md`.
+  - Dynamic connector pickers (properties, metrics, etc.) are governed through the **Picker Registry**: platform-owned by default, tenant-defined via declarative compositions, and community contributions via reviewed inclusion. See `docs/picker-registry.md`.
 
 ## Market pains we explicitly solve
 

@@ -61,106 +61,32 @@ The run orchestration workflow (`apps/temporal-worker/src/workflows/run.ts`) dem
 
 #### Gap 1.1: Missing Trace Context Propagation
 
-**Issue:** The workflow and activities don't propagate OpenTelemetry trace context. This breaks distributed tracing across API → Temporal → execution (L1 webhooks, L2 Host Controller/K8s Jobs) and tool proxies.
+**Status:** ✅ Implemented
 
-**Location:** `apps/temporal-worker/src/activities/run.ts`
-
-**Current:**
-
-```typescript
-const response = await fetch(url, {
-  headers: {
-    'content-type': 'application/json',
-    'x-ac-run-id': input.runId,
-    'x-ac-run-token': input.runToken,
-  },
-  // ...
-});
-```
-
-**Recommended:**
-
-```typescript
-import { propagation, context, trace } from '@opentelemetry/api';
-
-// In dispatchRun activity:
-const headers: Record<string, string> = {
-  'content-type': 'application/json',
-  'x-ac-run-id': input.runId,
-  'x-ac-run-token': input.runToken,
-};
-
-// Inject trace context into outbound headers
-propagation.inject(context.active(), headers);
-
-const response = await fetch(url, { headers /* ... */ });
-```
+**Implementation:**
+- Workflow start captures W3C trace context into `RunWorkflowInput.traceContext` (`apps/api/src/modules/runs/runs.service.ts`).
+- Temporal worker extracts/injects this carrier for internal control-plane calls and dispatch targets (`apps/temporal-worker/src/observability/trace-context.ts`, `apps/temporal-worker/src/activities/*.ts`).
 
 #### Gap 1.2: No Workflow Search Attributes
 
-**Issue:** Workflows can't be efficiently queried by `tenant_id`, `helper_id`, or `surface` in Temporal UI or programmatically.
+**Status:** ✅ Implemented
 
-**Recommended Fix:**
+Search attributes are set inside the workflow via `upsertSearchAttributes` using
+`AcRunId`, `AcTenantId`, `AcHelperId`, `AcSurface`, `AcInstallId` (`apps/temporal-worker/src/workflows/run.ts`).
 
-```typescript
-// In runOrchestratorWorkflow:
-import { upsertSearchAttributes } from '@temporalio/workflow';
-
-export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<RunWorkflowResult> {
-  // Set searchable attributes for operational visibility
-  upsertSearchAttributes({
-    TenantId: [input.tenantId],
-    HelperId: [input.helperId],
-    Surface: [input.surface],
-    RunId: [input.runId],
-  });
-
-  // ... rest of workflow
-}
-```
-
-Requires adding custom search attributes to Temporal server configuration.
+Register attributes in your Temporal cluster with `make temporal-search-attrs` (`scripts/register-temporal-search-attributes.sh`).
 
 #### Gap 1.3: Missing Timeout Enforcement at Workflow Level
 
-**Issue:** The workflow doesn't set an overall execution timeout. A stuck workflow could run indefinitely.
+**Status:** ✅ Implemented
 
-**Recommended Fix:**
-
-In the Temporal client that starts workflows (`apps/api/src/modules/runs/temporal.client.ts`):
-
-```typescript
-await workflowClient.start(runOrchestratorWorkflow, {
-  taskQueue: RUNS_TASK_QUEUE,
-  workflowId: `run:${runId}`,
-  args: [workflowInput],
-  // Add overall timeout
-  workflowRunTimeout: '10m', // Max time for a single run attempt
-  workflowExecutionTimeout: '30m', // Max time including retries
-});
-```
+Workflow timeouts are enforced in the Temporal client (`apps/api/src/modules/runs/temporal.client.ts`).
 
 #### Gap 1.4: Activity Timeout Hierarchy Mismatch
 
-**Issue:** `startToCloseTimeout: '2m'` for dispatch, but `heartbeatTimeout: '30s'` and `HOST_AGENT_TIMEOUT_MS: 45000`. If the host agent takes 60s, the heartbeat will timeout before the HTTP response.
+**Status:** ✅ Implemented
 
-**Recommendation:** Align timeouts:
-
-```typescript
-const dispatchActivities = proxyActivities<Pick<RunActivities, 'dispatchRun'>>({
-  startToCloseTimeout: '3m', // Allow for host + network latency
-  heartbeatTimeout: '60s', // Must be > HOST_AGENT_TIMEOUT_MS
-  retry: {
-    /* ... */
-  },
-});
-```
-
-And update the activity heartbeat interval:
-
-```typescript
-const HEARTBEAT_INTERVAL_MS = 15_000; // 15 seconds (4 heartbeats before 60s timeout)
-```
+Dispatch activity timeouts and heartbeat intervals are aligned (`apps/temporal-worker/src/workflows/run.ts`, `apps/temporal-worker/src/activities/run.ts`).
 
 ---
 
@@ -814,5 +740,4 @@ Establish SLOs before scaling:
 | Date     | Change                             |
 | -------- | ---------------------------------- |
 | Dec 2025 | Initial deep-dive document created |
-
 

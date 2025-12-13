@@ -1,14 +1,13 @@
 'use client';
 
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from '@ac/ui';
 import { Loader2 } from 'lucide-react';
 import { useSlackStore } from '@/stores';
@@ -47,11 +46,11 @@ export function DisconnectDialog({ teamName, onSuccess }: DisconnectDialogProps)
   };
 
   return (
-    <AlertDialog open={isDisconnectConfirmOpen} onOpenChange={closeDisconnectConfirm}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Disconnect Slack Workspace?</AlertDialogTitle>
-          <AlertDialogDescription>
+    <Dialog open={isDisconnectConfirmOpen} onOpenChange={closeDisconnectConfirm}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Disconnect Slack Workspace?</DialogTitle>
+          <DialogDescription>
             {teamName ? (
               <>
                 This will disconnect <strong>{teamName}</strong> from Agent Commons.
@@ -66,13 +65,17 @@ export function DisconnectDialog({ teamName, onSuccess }: DisconnectDialogProps)
             • Slash commands will no longer work
             <br />
             • You can reconnect anytime by installing the app again
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={disconnectMutation.isPending}>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => closeDisconnectConfirm()}
+            disabled={disconnectMutation.isPending}
+          >
             Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction
+          </Button>
+          <Button
             onClick={handleDisconnect}
             disabled={disconnectMutation.isPending}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -85,11 +88,10 @@ export function DisconnectDialog({ teamName, onSuccess }: DisconnectDialogProps)
             ) : (
               'Disconnect'
             )}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
-
 

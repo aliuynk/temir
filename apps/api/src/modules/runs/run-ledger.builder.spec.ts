@@ -2,7 +2,12 @@ import type { HelperManifest } from '@ac/schemas';
 
 import { RunStatus } from './domain/run-status';
 import type { Run } from './domain/run.entity';
-import { buildRunLedgerEntries } from './run-ledger.builder';
+import {
+  buildHostingCostLedgerEntries,
+  buildRefundReversalLedgerEntriesFromOriginal,
+  buildRunLedgerEntries,
+  buildSuccessfulRunLedgerEntries,
+} from './run-ledger.builder';
 
 describe('buildRunLedgerEntries', () => {
   // ─────────────────────────────────────────────────────────────────────────────
@@ -609,6 +614,94 @@ describe('buildRunLedgerEntries', () => {
       const credits = entries.filter((e) => e.direction === 'credit');
 
       expect(credits.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Hosting Cost Postings
+  // ─────────────────────────────────────────────────────────────────────────────
+  describe('buildHostingCostLedgerEntries', () => {
+    it('should build hosting cost entries for platform-hosted helpers', () => {
+      const run = makeRun({ platformCostMinor: 50 });
+      const manifest = makeManifest({
+        host_requirements: { level: 'L2' },
+      });
+
+      const entries = buildHostingCostLedgerEntries({
+        run,
+        manifest,
+        ownerTenantId: 'tenant_builder',
+      });
+
+      expect(entries).toHaveLength(2);
+      const debits = entries.filter((e) => e.direction === 'debit').reduce((sum, e) => sum + e.minor, 0);
+      const credits = entries.filter((e) => e.direction === 'credit').reduce((sum, e) => sum + e.minor, 0);
+      expect(debits).toBe(credits);
+      expect(debits).toBe(50);
+
+      expect(entries[0]!.account_id).toBe('hosting:tenant:tenant_builder');
+      expect(entries[1]!.account_id).toBe('platform_cost_recovery');
+    });
+
+    it('should skip hosting cost entries when ownerTenantId is missing', () => {
+      const run = makeRun({ platformCostMinor: 50 });
+      const manifest = makeManifest({
+        host_requirements: { level: 'L2' },
+      });
+
+      const entries = buildHostingCostLedgerEntries({
+        run,
+        manifest,
+        ownerTenantId: null,
+      });
+
+      expect(entries).toEqual([]);
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Refund Reversal
+  // ─────────────────────────────────────────────────────────────────────────────
+  describe('buildRefundReversalLedgerEntriesFromOriginal', () => {
+    it('should flip directions and keep posting balanced', () => {
+      const run = makeRun({ priceMinor: 100, platformCostMinor: 50 });
+      const manifest = makeManifest({
+        host_requirements: { level: 'L2' },
+      });
+
+      const original = buildSuccessfulRunLedgerEntries({
+        run,
+        manifest,
+        ownerTenantId: 'tenant_builder',
+      });
+
+      const reversed = buildRefundReversalLedgerEntriesFromOriginal({
+        runId: run.runId,
+        refundId: 'rfnd_test_123',
+        reason: 'test',
+        originalEntries: original,
+      });
+
+      const debits = reversed
+        .filter((e) => e.direction === 'debit')
+        .reduce((sum, e) => sum + e.minor, 0);
+      const credits = reversed
+        .filter((e) => e.direction === 'credit')
+        .reduce((sum, e) => sum + e.minor, 0);
+
+      expect(debits).toBe(credits);
+
+      const originalByKey = new Map(original.map((e) => [e.idempotency_key, e]));
+      for (const entry of reversed) {
+        expect(entry.idempotency_key).toContain('refund:rfnd_test_123:');
+        const originalKey = (entry.metadata as any)?.originalIdempotencyKey as string | undefined;
+        expect(originalKey).toBeDefined();
+        const originalEntry = originalByKey.get(originalKey!);
+        expect(originalEntry).toBeDefined();
+        expect(entry.account_id).toBe(originalEntry!.account_id);
+        expect(entry.minor).toBe(originalEntry!.minor);
+        expect(entry.direction).toBe(originalEntry!.direction === 'debit' ? 'credit' : 'debit');
+      }
     });
   });
 });

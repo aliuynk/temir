@@ -7,7 +7,7 @@
 
 import type { RunStatus } from '@ac/api-client';
 import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@ac/ui';
-import { AlertCircle, CheckCircle2, Clock, Copy, Download, ExternalLink, Loader2, MoreHorizontal, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Copy, Download, ExternalLink, Loader2, MoreHorizontal, RefreshCw, XCircle } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 
@@ -114,6 +114,12 @@ export const runStatusConfig: Record<RunStatus, {
         variant: 'secondary',
         label: 'Cancelled',
         color: 'text-muted-foreground',
+    },
+    refunded: {
+        icon: <RefreshCw className="h-3 w-3" />,
+        variant: 'secondary',
+        label: 'Refunded',
+        color: 'text-purple-500',
     },
 };
 
