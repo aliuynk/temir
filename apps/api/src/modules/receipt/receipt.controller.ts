@@ -17,7 +17,7 @@ import {
 } from '../tenant';
 import { RunsRepository } from '../runs/repositories/runs.repository';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
-import { ReceiptService, type ReceiptSummary } from './receipt.service';
+import { ReceiptService, type ReceiptListItem } from './receipt.service';
 
 interface ListReceiptsQueryDto {
   tenantId: string;
@@ -29,7 +29,7 @@ interface ListReceiptsQueryDto {
 }
 
 interface ListReceiptsResponseDto {
-  receipts: ReceiptSummary[];
+  receipts: ReceiptListItem[];
   total: number;
   limit: number;
   offset: number;
@@ -118,6 +118,8 @@ export class ReceiptsListController {
       throw new ForbiddenException('Receipt does not belong to this tenant');
     }
 
+    const verification = await this.receipts.verifyStoredReceipt(receipt);
+
     return {
       receiptId: receipt.receiptId,
       runId: receipt.runId,
@@ -131,6 +133,7 @@ export class ReceiptsListController {
             jws: receipt.signatureJws,
           }
         : null,
+      verification,
       createdAt: receipt.createdAt.toISOString(),
     };
   }
@@ -140,13 +143,28 @@ export class ReceiptsListController {
  * Legacy controller for GET /runs/:id/receipt
  */
 @Controller('runs')
+@UseGuards(ClerkAuthGuard, TenantGuard)
 export class ReceiptController {
-  constructor(private readonly receipts: ReceiptService) {}
+  constructor(
+    private readonly receipts: ReceiptService,
+    private readonly runsRepo: RunsRepository,
+  ) {}
 
   @Get(':id/receipt')
-  async getReceipt(@Param('id') runId: string) {
+  @TenantParam('tenantId')
+  async getReceipt(
+    @Param('id') runId: string,
+    @Query('tenantId') _tenantId: string,
+    @TenantContext() ctx: TenantContextPayload,
+  ) {
     try {
       const receipt = await this.receipts.getByRunId(runId);
+      const run = await this.runsRepo.findById(runId);
+      if (run && run.tenantId !== ctx.tenantId) {
+        throw new ForbiddenException('Receipt does not belong to this tenant');
+      }
+
+      const verification = await this.receipts.verifyStoredReceipt(receipt);
       return {
         receiptId: receipt.receiptId,
         runId: receipt.runId,
@@ -160,6 +178,7 @@ export class ReceiptController {
               jws: receipt.signatureJws,
             }
           : null,
+        verification,
         createdAt: receipt.createdAt.toISOString(),
       };
     } catch (error) {

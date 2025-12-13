@@ -28,7 +28,7 @@ import {
   Filter,
   Loader2,
 } from 'lucide-react';
-import type { ReceiptListItem } from '@/features/console/hooks/use-receipts';
+import type { ReceiptListRow } from '@/features/console/hooks/use-receipts';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -36,7 +36,7 @@ const ITEMS_PER_PAGE = 20;
 // Column Definitions
 // ============================================================================
 
-const columns: ColumnDef<ReceiptListItem>[] = [
+const columns: ColumnDef<ReceiptListRow>[] = [
   {
     accessorKey: 'receiptId',
     header: 'Receipt',
@@ -78,13 +78,13 @@ const columns: ColumnDef<ReceiptListItem>[] = [
     ),
   },
   {
-    accessorKey: 'verified',
+    accessorKey: 'signed',
     header: 'Signed',
     cell: ({ row }) =>
-      row.original.verified ? (
+      row.original.signed ? (
         <div className="flex items-center gap-1 text-success">
           <CheckCircle2 className="h-4 w-4" />
-          <span className="text-xs">Verified</span>
+          <span className="text-xs">Signed</span>
         </div>
       ) : (
         <div className="flex items-center gap-1 text-muted-foreground">
@@ -163,7 +163,7 @@ export default function ConsoleReceiptsPage() {
 
   // Sum up the amounts
   const totalAmount = receipts.reduce((acc, r) => acc + r.priceMinor, 0);
-  const verifiedCount = receipts.filter((r) => r.verified).length;
+  const signedCount = receipts.filter((r) => r.signed).length;
 
   if (!isSignedIn || !currentTenant) {
     return (
@@ -223,11 +223,11 @@ export default function ConsoleReceiptsPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Verified Signatures</CardDescription>
+            <CardDescription>Signed Receipts</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {verifiedCount}/{receipts.length}
+              {signedCount}/{receipts.length}
             </div>
           </CardContent>
         </Card>

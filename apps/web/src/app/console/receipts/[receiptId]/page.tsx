@@ -33,6 +33,13 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
+const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+const normalizedApiBaseUrl = rawApiBaseUrl.replace(/\/$/, '');
+const apiBaseUrl = normalizedApiBaseUrl.endsWith('/v1')
+  ? normalizedApiBaseUrl.slice(0, -3)
+  : normalizedApiBaseUrl;
+const receiptsJwksUrl = `${apiBaseUrl}/v1/.well-known/receipts-jwks.json`;
+
 // ============================================================================
 // JSON Viewer Component
 // ============================================================================
@@ -80,9 +87,13 @@ interface SignatureVerificationProps {
     kid?: string;
     jws?: string;
   } | null;
+  verification?: {
+    verified?: boolean;
+    reason?: string;
+  } | null;
 }
 
-function SignatureVerification({ signature }: SignatureVerificationProps) {
+function SignatureVerification({ signature, verification }: SignatureVerificationProps) {
   if (!signature) {
     return (
       <Card className="border-dashed">
@@ -97,6 +108,9 @@ function SignatureVerification({ signature }: SignatureVerificationProps) {
     );
   }
 
+  const isVerified = Boolean(verification?.verified);
+  const isInvalid = verification != null && !verification.verified;
+
   return (
     <Card>
       <CardHeader>
@@ -110,15 +124,31 @@ function SignatureVerification({ signature }: SignatureVerificationProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Verification Status */}
-        <div className="flex items-center gap-3 p-4 bg-success/10 rounded-lg border border-success/20">
-          <CheckCircle2 className="h-6 w-6 text-success" />
-          <div>
-            <p className="font-semibold text-success">Signature Valid</p>
-            <p className="text-sm text-muted-foreground">
-              This receipt has been cryptographically verified.
-            </p>
+        {isVerified ? (
+          <div className="flex items-center gap-3 p-4 bg-success/10 rounded-lg border border-success/20">
+            <CheckCircle2 className="h-6 w-6 text-success" />
+            <div>
+              <p className="font-semibold text-success">Signature Verified</p>
+              <p className="text-sm text-muted-foreground">
+                The signed payload matches the stored receipt JSON.
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center gap-3 p-4 bg-destructive/10 rounded-lg border border-destructive/20">
+            <XCircle className="h-6 w-6 text-destructive" />
+            <div>
+              <p className="font-semibold text-destructive">
+                {isInvalid ? 'Signature Invalid' : 'Signature Unverified'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {isInvalid
+                  ? `Verification failed (${verification?.reason ?? 'unknown_error'}).`
+                  : 'No verification result is available.'}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Signature Details */}
         <div className="space-y-3">
@@ -153,7 +183,7 @@ function SignatureVerification({ signature }: SignatureVerificationProps) {
         {/* Verification Link */}
         <div className="pt-2">
           <Button variant="outline" className="w-full" asChild>
-            <a href="/.well-known/jwks.json" target="_blank" rel="noopener noreferrer">
+            <a href={receiptsJwksUrl} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="mr-2 h-4 w-4" />
               View Public Keys (JWKS)
             </a>
@@ -328,7 +358,10 @@ export default function ReceiptDetailPage() {
 
         {/* Signature Verification */}
         <div className="lg:col-span-1">
-          <SignatureVerification signature={receipt.signature ?? null} />
+          <SignatureVerification
+            signature={receipt.signature ?? null}
+            verification={receipt.verification ?? null}
+          />
         </div>
       </div>
 
@@ -347,7 +380,7 @@ export default function ReceiptDetailPage() {
               </Link>
             </Button>
             <Button variant="outline" asChild>
-              <a href="/.well-known/jwks.json" target="_blank" rel="noopener noreferrer">
+              <a href={receiptsJwksUrl} target="_blank" rel="noopener noreferrer">
                 <Key className="mr-2 h-4 w-4" />
                 Public Keys (JWKS)
               </a>

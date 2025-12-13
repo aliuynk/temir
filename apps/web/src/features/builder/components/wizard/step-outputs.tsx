@@ -76,15 +76,10 @@ export function StepOutputs() {
 
       {outputs.length === 0 ? (
         <EmptyState
-          icon={<GripVertical className="h-10 w-10" />}
+          icon={GripVertical}
           title="No outputs defined"
           description="Define output fields to document what your helper returns."
-          action={
-            <Button onClick={addOutput}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Your First Output
-            </Button>
-          }
+          action={{ label: 'Add Your First Output', onClick: addOutput }}
         />
       ) : (
         <div className="space-y-4">
@@ -244,5 +239,4 @@ function OutputFieldEditor({
     </Card>
   );
 }
-
 

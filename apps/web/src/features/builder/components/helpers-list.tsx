@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Badge,
   Button,
@@ -23,7 +24,6 @@ import {
   MoreHorizontal,
   Package,
   Play,
-  Plus,
   Trash2,
 } from 'lucide-react';
 
@@ -38,6 +38,7 @@ import type { HelperSummary } from '@ac/api-client';
  */
 
 export function HelpersList() {
+  const router = useRouter();
   const { data: helpers, isLoading, error } = useHelpers();
   const deleteMutation = useDeleteHelper();
 
@@ -60,17 +61,13 @@ export function HelpersList() {
   if (!helpers || helpers.length === 0) {
     return (
       <EmptyState
-        icon={<Package className="h-12 w-12" />}
+        icon={Package}
         title="No helpers yet"
         description="Create your first AI helper to get started. You can build helpers that work across Slack, Notion, and the web."
-        action={
-          <Button asChild>
-            <Link href="/console/builder/new">
-              <Plus className="h-4 w-4 mr-2" />
-              Create Your First Helper
-            </Link>
-          </Button>
-        }
+        action={{
+          label: 'Create Your First Helper',
+          onClick: () => router.push('/console/builder/new'),
+        }}
       />
     );
   }
@@ -222,5 +219,3 @@ function HelpersListSkeleton() {
     </div>
   );
 }
-
-

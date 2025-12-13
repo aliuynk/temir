@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import {
   calculateJwkThumbprint,
   CompactSign,
+  compactVerify,
+  decodeProtectedHeader,
   exportJWK,
+  importJWK,
   importPKCS8,
   type JWK,
   type KeyLike,
@@ -53,19 +56,67 @@ export class ReceiptSigner {
     return { keys: [publicJwk] };
   }
 
+  async verifyJws(jws: string): Promise<{
+    payload: Record<string, unknown>;
+    protectedHeader: { alg?: string; kid?: string };
+  }> {
+    const protectedHeader = decodeProtectedHeader(jws) as { alg?: string; kid?: string };
+    if (protectedHeader.alg && protectedHeader.alg !== this.algorithm) {
+      throw new Error('unsupported_alg');
+    }
+
+    const kid = protectedHeader.kid;
+    const jwks = await this.getJwks();
+    const jwk = kid ? jwks.keys.find((k) => k.kid === kid) : jwks.keys[0];
+    if (!jwk) {
+      throw new Error('unknown_kid');
+    }
+
+    const key = await importJWK(jwk, this.algorithm);
+    const result = await compactVerify(jws, key);
+    const payloadString = Buffer.from(result.payload).toString('utf8');
+
+    try {
+      const parsed = JSON.parse(payloadString) as Record<string, unknown>;
+      return { payload: parsed, protectedHeader: result.protectedHeader as any };
+    } catch {
+      throw new Error('malformed_payload');
+    }
+  }
+
   private async loadSigningKey(): Promise<KeyLike> {
-    const privateKeyPem =
+    const configuredKey =
       this.config.get<string>('RECEIPT_SIGNING_PRIVATE_KEY') ??
-      this.config.get<string>('RUN_TOKEN_PRIVATE_KEY') ?? // fallback to run-token key if shared
-      DEFAULT_DEV_ED25519_PRIVATE_KEY;
+      this.config.get<string>('RUN_TOKEN_PRIVATE_KEY'); // fallback to run-token key if shared
+
+    const nodeEnv = this.config.get<string>('NODE_ENV') || process.env.NODE_ENV;
+    const isProduction = nodeEnv === 'production';
+
+    if (!configuredKey) {
+      if (isProduction) {
+        const errorMessage =
+          'FATAL: RECEIPT_SIGNING_PRIVATE_KEY (or RUN_TOKEN_PRIVATE_KEY) must be configured in production. ' +
+          'Refusing to fall back to a development receipt-signing key.';
+        this.logger.error(errorMessage);
+        throw new Error(errorMessage);
+      }
+
+      this.logger.warn(
+        'RECEIPT_SIGNING_PRIVATE_KEY not configured; falling back to a development key. ' +
+          'This is acceptable for local development but MUST NOT be used in production.',
+      );
+
+      return importPKCS8(DEFAULT_DEV_ED25519_PRIVATE_KEY, this.algorithm);
+    }
 
     if (!this.config.get<string>('RECEIPT_SIGNING_PRIVATE_KEY')) {
       this.logger.warn(
-        'RECEIPT_SIGNING_PRIVATE_KEY not configured; using development fallback key. Do not use in production.',
+        'RECEIPT_SIGNING_PRIVATE_KEY not configured; using RUN_TOKEN_PRIVATE_KEY as the receipt key. ' +
+          'This is acceptable but key separation is recommended for production.',
       );
     }
 
-    return importPKCS8(privateKeyPem, this.algorithm);
+    return importPKCS8(configuredKey, this.algorithm);
   }
 
   private async buildPublicJwk(privateKey: KeyLike): Promise<JWK> {

@@ -13,11 +13,9 @@ import {
   getReceipt,
   listReceipts,
   type ListReceiptsParams,
-  type ListReceiptsResponse,
   type ReceiptResponse,
-  type ReceiptSummary,
+  type ReceiptListItem as ApiReceiptListItem,
 } from '@ac/api-client';
-import type { ReceiptJsonV1 } from '@ac/types';
 
 // ============================================================================
 // Types
@@ -35,8 +33,9 @@ export interface UseReceiptsOptions {
   enabled?: boolean;
 }
 
-export interface ReceiptListItem {
+export interface ReceiptListRow {
   receiptId: string;
+  runId: string;
   hostId: string;
   createdAt: string;
   pdfUrl?: string | null;
@@ -46,40 +45,31 @@ export interface ReceiptListItem {
   surface?: string;
   priceMinor: number;
   currency: string;
-  verified: boolean;
+  signed: boolean;
 }
 
 export interface ReceiptsListResult {
-  receipts: ReceiptListItem[];
+  receipts: ReceiptListRow[];
   total: number;
   limit: number;
   offset: number;
   hasMore: boolean;
 }
 
-function mapSummaryToListItem(summary: ReceiptSummary): ReceiptListItem {
-  const json = summary.json as unknown as ReceiptJsonV1 | undefined;
-
-  const helperId = json?.helper?.id ?? 'unknown';
-  const helperVersion = json?.helper?.version ?? '';
-  const helperName = json?.helper?.id ?? undefined;
-  const surface = json?.surface;
-  const priceMinor = json?.costs?.run_minor ?? 0;
-  const currency = json?.costs?.currency ?? 'USD';
-  const verified = Boolean(json?.signature?.jws);
-
+function mapSummaryToListItem(summary: ApiReceiptListItem): ReceiptListRow {
   return {
     receiptId: summary.receiptId ?? '',
+    runId: summary.runId ?? '',
     hostId: summary.hostId ?? '',
     createdAt: summary.createdAt ?? new Date().toISOString(),
     pdfUrl: summary.pdfUrl ?? null,
-    helperId,
-    helperVersion,
-    helperName,
-    surface,
-    priceMinor,
-    currency,
-    verified,
+    helperId: summary.helperId ?? 'unknown',
+    helperVersion: summary.helperVersion ?? '',
+    helperName: summary.helperName ?? undefined,
+    surface: summary.surface ?? undefined,
+    priceMinor: summary.priceMinor ?? 0,
+    currency: summary.currency ?? 'USD',
+    signed: Boolean(summary.signed),
   };
 }
 

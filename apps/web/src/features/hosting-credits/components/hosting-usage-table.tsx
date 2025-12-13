@@ -16,12 +16,31 @@ import {
 } from '@ac/ui';
 import { History, Loader2 } from 'lucide-react';
 import { formatMinorCurrency, formatDuration, getProfileDisplayName } from '@ac/api-client';
-import { formatDistanceToNow } from 'date-fns';
 
 import { useHostingUsage } from '../hooks/use-hosting-credits';
 
 interface HostingUsageTableProps {
   limit?: number;
+}
+
+function formatRelativeTime(timestamp: string): string {
+  const date = new Date(timestamp);
+  const diffSeconds = Math.round((date.getTime() - Date.now()) / 1000);
+
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const absSeconds = Math.abs(diffSeconds);
+
+  if (absSeconds < 60) return rtf.format(diffSeconds, 'second');
+  const diffMinutes = Math.round(diffSeconds / 60);
+  if (Math.abs(diffMinutes) < 60) return rtf.format(diffMinutes, 'minute');
+  const diffHours = Math.round(diffSeconds / 3600);
+  if (Math.abs(diffHours) < 24) return rtf.format(diffHours, 'hour');
+  const diffDays = Math.round(diffSeconds / 86400);
+  if (Math.abs(diffDays) < 30) return rtf.format(diffDays, 'day');
+  const diffMonths = Math.round(diffSeconds / 2_592_000);
+  if (Math.abs(diffMonths) < 12) return rtf.format(diffMonths, 'month');
+  const diffYears = Math.round(diffSeconds / 31_536_000);
+  return rtf.format(diffYears, 'year');
 }
 
 export function HostingUsageTable({ limit = 20 }: HostingUsageTableProps) {
@@ -107,7 +126,7 @@ export function HostingUsageTable({ limit = 20 }: HostingUsageTableProps) {
                   {entries.map((entry, index) => (
                     <TableRow key={`${entry.runId}-${index}`}>
                       <TableCell className="text-muted-foreground">
-                        {formatDistanceToNow(new Date(entry.timestamp), { addSuffix: true })}
+                        {formatRelativeTime(entry.timestamp)}
                       </TableCell>
                       <TableCell>
                         <code className="text-xs bg-muted px-1.5 py-0.5 rounded">
@@ -134,5 +153,4 @@ export function HostingUsageTable({ limit = 20 }: HostingUsageTableProps) {
     </Card>
   );
 }
-
 

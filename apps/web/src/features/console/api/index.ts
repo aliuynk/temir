@@ -8,6 +8,7 @@ import {
   type ReceiptSummary,
   type RunEvent,
   type GetRunParams,
+  type GetRunReceiptParams,
 } from '@ac/api-client';
 
 // Re-export enums / types that callers expect
@@ -50,6 +51,15 @@ export function getRun(runIdWithQuery: string, options?: RequestInit) {
   return getRunApi(runId, params, options);
 }
 
-export function getRunReceipt(id: string, options?: RequestInit) {
-  return getRunReceiptApi(id, options);
+export function getRunReceipt(runIdWithQuery: string, options?: RequestInit) {
+  const url = new URL(runIdWithQuery, 'http://localhost');
+  const runId = url.pathname.replace(/^\//, '');
+  const tenantIdFromQuery = url.searchParams.get('tenantId');
+
+  if (!tenantIdFromQuery) {
+    throw new Error('tenantId is required when fetching a run receipt');
+  }
+
+  const params: GetRunReceiptParams = { tenantId: tenantIdFromQuery };
+  return getRunReceiptApi(runId, params, options);
 }

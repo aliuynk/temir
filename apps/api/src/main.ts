@@ -48,10 +48,16 @@ function createCorsOriginValidator(): (
     for (const allowed of allowedOrigins) {
       if (allowed.startsWith('*.')) {
         const domain = allowed.slice(2); // Remove '*.'
-        const originUrl = new URL(origin);
-        if (originUrl.hostname.endsWith(domain) || originUrl.hostname === domain.slice(1)) {
-          callback(null, true);
-          return;
+        try {
+          const originUrl = new URL(origin);
+          const hostname = originUrl.hostname.toLowerCase();
+          const normalizedDomain = domain.toLowerCase();
+          if (hostname === normalizedDomain || hostname.endsWith(`.${normalizedDomain}`)) {
+            callback(null, true);
+            return;
+          }
+        } catch {
+          // If origin is not a valid URL, treat it as not allowed.
         }
       }
     }

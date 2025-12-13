@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
+import { isDeepStrictEqual } from 'node:util';
 
 import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
 import { ReceiptSigner } from './receipt.signer';
@@ -24,7 +25,7 @@ export interface ReceiptRecord {
   createdAt: Date;
 }
 
-export interface ReceiptSummary {
+export interface ReceiptListItem {
   receiptId: string;
   runId: string;
   hostId: string;
@@ -35,7 +36,7 @@ export interface ReceiptSummary {
   priceMinor: number;
   currency: string;
   surface: string;
-  verified: boolean;
+  signed: boolean;
   pdfUrl: string | null;
   createdAt: string;
 }
@@ -67,6 +68,40 @@ export class ReceiptService {
     @Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>,
     private readonly signer: ReceiptSigner,
   ) {}
+
+  async verifyStoredReceipt(receipt: ReceiptRecord): Promise<{
+    verified: boolean;
+    reason?: 'unsigned' | 'unknown_kid' | 'unsupported_alg' | 'invalid_signature' | 'payload_mismatch' | 'malformed_payload';
+  }> {
+    if (!receipt.signatureJws) {
+      return { verified: false, reason: 'unsigned' };
+    }
+
+    try {
+      const verified = await this.signer.verifyJws(receipt.signatureJws);
+      if (
+        receipt.signatureKid &&
+        verified.protectedHeader.kid &&
+        receipt.signatureKid !== verified.protectedHeader.kid
+      ) {
+        return { verified: false, reason: 'invalid_signature' };
+      }
+      if (!isDeepStrictEqual(verified.payload, receipt.json)) {
+        return { verified: false, reason: 'payload_mismatch' };
+      }
+      return { verified: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (
+        message === 'unknown_kid' ||
+        message === 'unsupported_alg' ||
+        message === 'malformed_payload'
+      ) {
+        return { verified: false, reason: message };
+      }
+      return { verified: false, reason: 'invalid_signature' };
+    }
+  }
 
   async register(input: RegisterReceiptInput): Promise<ReceiptRecord> {
     const signature = await this.signer.sign(input.json);
@@ -143,7 +178,7 @@ export class ReceiptService {
    */
   async listForTenant(
     params: ListReceiptsParams,
-  ): Promise<{ receipts: ReceiptSummary[]; total: number }> {
+  ): Promise<{ receipts: ReceiptListItem[]; total: number }> {
     const limit = params.limit ?? 20;
     const offset = params.offset ?? 0;
 
@@ -192,7 +227,7 @@ export class ReceiptService {
       .offset(offset)
       .execute();
 
-    const receipts: ReceiptSummary[] = rows.map((row) => ({
+    const receipts: ReceiptListItem[] = rows.map((row) => ({
       receiptId: row.receipt_id,
       runId: row.run_id,
       hostId: row.host_id,
@@ -202,7 +237,7 @@ export class ReceiptService {
       priceMinor: row.price_minor,
       currency: row.currency,
       surface: row.surface,
-      verified: !!row.signature_alg,
+      signed: !!row.signature_alg,
       pdfUrl: row.pdf_url,
       createdAt: new Date(row.created_at).toISOString(),
     }));

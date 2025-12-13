@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { HelperManifest } from '@ac/api-client';
+import type { HelperManifestInput as HelperManifest } from '@ac/types';
 
 /**
  * Builder Store
@@ -233,12 +233,16 @@ export function getStepIndex(step: WizardStep): number {
 
 export function getNextStep(current: WizardStep): WizardStep | null {
   const index = getStepIndex(current);
-  return index < WIZARD_STEPS.length - 1 ? WIZARD_STEPS[index + 1] : null;
+  if (index < 0) return null;
+  const next = WIZARD_STEPS[index + 1];
+  return next ?? null;
 }
 
 export function getPreviousStep(current: WizardStep): WizardStep | null {
   const index = getStepIndex(current);
-  return index > 0 ? WIZARD_STEPS[index - 1] : null;
+  if (index < 0) return null;
+  const prev = WIZARD_STEPS[index - 1];
+  return prev ?? null;
 }
 
 export function getStepLabel(step: WizardStep): string {
@@ -267,11 +271,11 @@ export function canProceedToStep(
 
   // Can only go forward if all previous steps are complete
   for (let i = 0; i < targetIndex; i++) {
-    if (!completedSteps.includes(WIZARD_STEPS[i])) {
+    const step = WIZARD_STEPS[i];
+    if (!step) return false;
+    if (!completedSteps.includes(step)) {
       return false;
     }
   }
   return true;
 }
-
-

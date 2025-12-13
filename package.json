@@ -21,6 +21,7 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "clean": "rimraf **/node_modules **/dist **/.turbo && rimraf .turbo",
     "ci:check": "turbo run typecheck lint test"
   },

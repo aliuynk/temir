@@ -388,7 +388,12 @@ function EnumOptions({
 
   const updateOption = (optIndex: number, updates: { value?: string; label?: string }) => {
     const newOptions = [...options];
-    newOptions[optIndex] = { ...newOptions[optIndex], ...updates };
+    const current = newOptions[optIndex];
+    if (!current) return;
+    newOptions[optIndex] = {
+      value: updates.value ?? current.value,
+      label: updates.label ?? current.label,
+    };
     onUpdate({ options: newOptions });
   };
 
@@ -513,5 +518,4 @@ function JsonOptions({
     </div>
   );
 }
-
 

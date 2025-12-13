@@ -42,7 +42,9 @@ const SURFACES = [
   { value: 'hosted', label: 'Hosted', description: 'White-label web apps' },
   { value: 'embed', label: 'Embed', description: 'Embeddable widgets' },
   { value: 'notion', label: 'Notion', description: 'Notion integrations' },
-];
+] as const;
+
+type Surface = (typeof SURFACES)[number]['value'];
 
 export function StepBasics() {
   const { draft, updateDraft, markStepComplete } = useBuilderStore();
@@ -51,7 +53,7 @@ export function StepBasics() {
   const description = (draft.description as string) || '';
   const longDescription = (draft.long_description as string) || '';
   const categories = (draft.categories as string[]) || [];
-  const surfaces = (draft.surfaces as string[]) || ['api'];
+  const surfaces = (draft.surfaces as Surface[] | undefined) ?? (['api'] as Surface[]);
 
   // Auto-generate helper ID from name
   useEffect(() => {
@@ -75,13 +77,13 @@ export function StepBasics() {
     updateDraft({ categories: newCategories });
   };
 
-  const toggleSurface = (surface: string) => {
+  const toggleSurface = (surface: Surface) => {
     const newSurfaces = surfaces.includes(surface)
       ? surfaces.filter((s) => s !== surface)
       : [...surfaces, surface];
     // Ensure at least one surface is selected
     if (newSurfaces.length > 0) {
-      updateDraft({ surfaces: newSurfaces as typeof SURFACES[number]['value'][] });
+      updateDraft({ surfaces: newSurfaces });
     }
   };
 
@@ -224,5 +226,4 @@ export function StepBasics() {
     </div>
   );
 }
-
 

@@ -4,10 +4,10 @@
  * Agent Commons API
  * OpenAPI spec version: 0.1.0
  */
-import type { ReceiptSummary } from './receiptSummary';
+import type { ReceiptListItem } from './receiptListItem';
 
 export interface ListReceiptsResponse {
-  receipts?: ReceiptSummary[];
+  receipts?: ReceiptListItem[];
   total?: number;
   limit?: number;
   offset?: number;

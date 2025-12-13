@@ -154,13 +154,18 @@ paths:
           required: true
           schema:
             type: string
+        - in: query
+          name: tenantId
+          required: true
+          schema:
+            type: string
       responses:
         '200':
           description: Receipt JSON
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReceiptSummary'
+                $ref: '#/components/schemas/ReceiptResponse'
   /v1/billing/balance:
     get:
       summary: Get tenant balance
@@ -1852,6 +1857,8 @@ components:
       properties:
         receiptId:
           type: string
+        runId:
+          type: string
         hostId:
           type: string
         createdAt:
@@ -1863,6 +1870,37 @@ components:
         pdfUrl:
           type: string
           nullable: true
+    ReceiptListItem:
+      type: object
+      properties:
+        receiptId:
+          type: string
+        runId:
+          type: string
+        hostId:
+          type: string
+        helperId:
+          type: string
+        helperName:
+          type: string
+        helperVersion:
+          type: string
+        status:
+          type: string
+        priceMinor:
+          type: integer
+        currency:
+          type: string
+        surface:
+          type: string
+        signed:
+          type: boolean
+        pdfUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
     ReceiptRegistrationRequest:
       type: object
       required:
@@ -2112,7 +2150,7 @@ components:
         receipts:
           type: array
           items:
-            $ref: '#/components/schemas/ReceiptSummary'
+            $ref: '#/components/schemas/ReceiptListItem'
         total:
           type: integer
         limit:
@@ -2132,6 +2170,7 @@ components:
           type: string
         json:
           type: object
+          additionalProperties: true
         pdfUrl:
           type: string
         signature:
@@ -2144,6 +2183,14 @@ components:
             jws:
               type: string
           nullable: true
+        verification:
+          type: object
+          nullable: true
+          properties:
+            verified:
+              type: boolean
+            reason:
+              type: string
         createdAt:
           type: string
           format: date-time

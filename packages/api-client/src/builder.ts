@@ -10,108 +10,30 @@
 // Types
 // ============================================================================
 
-export interface HelperManifestInput {
-  name: string;
-  label?: string;
-  description?: string;
-  type: 'string' | 'number' | 'boolean' | 'enum' | 'file' | 'json';
-  required?: boolean;
-  default?: unknown;
-  ui?: {
-    placeholder?: string;
-    helper_text?: string;
-  };
-  // Type-specific fields
-  multiline?: boolean;
-  min_length?: number;
-  max_length?: number;
-  pattern?: { regex: string; message?: string };
-  options?: Array<{ value: string; label?: string }>;
-  min?: number;
-  max?: number;
-  step?: number;
-  accept?: string[];
-  max_size_mb?: number;
-  schema_ref?: string;
-}
+import type { HelperManifest, HelperManifestInput as HelperManifestDraft } from '@ac/types';
 
-export interface HelperManifestOutput {
-  name: string;
-  label?: string;
-  description?: string;
-  type: 'string' | 'number' | 'boolean' | 'file' | 'json';
-  mime_type?: string;
-  schema_ref?: string;
-}
+/**
+ * Manifest input field definition (discriminated union).
+ *
+ * This matches the `ManifestInputSchema` in `@ac/schemas` via `@ac/types`,
+ * enabling correct narrowing (e.g. `Extract<..., { type: 'string' }>`).
+ */
+export type HelperManifestInput = HelperManifest['inputs'][number];
 
-export interface HelperManifestPricing {
-  model: 'per_run' | 'credit_bucket' | 'hybrid';
-  amount_minor?: number;
-  package_minor?: number;
-  credits?: number;
-  overage_minor?: number;
-  base_minor?: number;
-  per_run_minor?: number;
-  currency?: string;
-  platform_take_pct?: number;
-}
+/**
+ * Manifest output field definition (discriminated union).
+ */
+export type HelperManifestOutput = HelperManifest['outputs'][number];
 
-export interface HelperManifestPermissions {
-  slack?: { scopes: string[]; bot_user?: string };
-  notion?: { capabilities: string[] };
-  network?: { allow_domains: string[]; deny_domains?: string[] };
-  connectors?: Array<{ name: string; scopes?: string[]; doc_url?: string }>;
-  secrets?: Array<{ name: string; description?: string; optional?: boolean }>;
-}
+/**
+ * Manifest pricing block (discriminated union).
+ */
+export type HelperManifestPricing = HelperManifest['pricing'];
 
-export interface HelperManifest {
-  schema: 'ac.manifest.v1';
-  name: string;
-  version: string;
-  description: string;
-  long_description?: string;
-  categories?: string[];
-  surfaces: Array<'slack' | 'notion' | 'hosted' | 'embed' | 'api'>;
-  owner_account_id: string;
-  inputs?: HelperManifestInput[];
-  outputs?: HelperManifestOutput[];
-  permissions?: HelperManifestPermissions;
-  pricing: HelperManifestPricing;
-  resale?: {
-    allowed?: boolean;
-    min_price_minor?: number;
-    currency?: string;
-    policy_url?: string;
-  };
-  dependencies?: Array<{
-    artifact: string;
-    version: string;
-    split_pct: number;
-    required?: boolean;
-  }>;
-  guardrails?: {
-    budgets?: { max_budget_minor?: number; currency?: string };
-    data_classes?: string[];
-    dry_run_supported?: boolean;
-  };
-  host_requirements?: {
-    level?: 'L1' | 'L2' | 'L3';
-    regions?: string[];
-    runtime?: string;
-    profile?: string;
-  };
-  receipt?: {
-    redact?: string[];
-    sample_url?: string;
-  };
-  onboarding?: {
-    auto_install?: boolean;
-    auto_install_surfaces?: string[];
-    featured?: boolean;
-    setup_instructions?: string;
-    setup_url?: string;
-  };
-}
+/**
+ * Manifest permissions block.
+ */
+export type HelperManifestPermissions = HelperManifest['permissions'];
 
 export interface HelperSummary {
   helperId: string;
@@ -130,7 +52,7 @@ export interface HelperVersionSummary {
   helperId: string;
   version: string;
   status: 'draft' | 'published' | 'deprecated';
-  manifest: HelperManifest;
+  manifest: HelperManifestDraft;
   createdAt: string;
   publishedAt: string | null;
 }
@@ -148,7 +70,7 @@ export interface HelperDetail {
 export interface CreateHelperRequest {
   helperId: string;
   tenantId: string;
-  manifest: HelperManifest;
+  manifest: HelperManifestDraft;
   draft?: boolean;
 }
 
@@ -160,13 +82,13 @@ export interface CreateHelperResponse {
 }
 
 export interface UpdateHelperRequest {
-  manifest: HelperManifest;
+  manifest: HelperManifestDraft;
   draft?: boolean;
 }
 
 export interface CreateVersionRequest {
   version: string;
-  manifest: HelperManifest;
+  manifest: HelperManifestDraft;
   publish?: boolean;
 }
 
@@ -439,8 +361,15 @@ export function incrementVersion(
   if (parts.length !== 3) {
     return '1.0.0';
   }
-  
-  const [major, minor, patch] = parts.map(Number);
+
+  const [majorRaw, minorRaw, patchRaw] = parts;
+  const major = Number(majorRaw);
+  const minor = Number(minorRaw);
+  const patch = Number(patchRaw);
+
+  if (![major, minor, patch].every(Number.isFinite)) {
+    return '1.0.0';
+  }
   
   switch (type) {
     case 'major':
@@ -459,7 +388,7 @@ export function incrementVersion(
 export function createDefaultManifest(
   helperId: string,
   ownerAccountId: string,
-): HelperManifest {
+): HelperManifestDraft {
   return {
     schema: 'ac.manifest.v1',
     name: helperId,
@@ -480,5 +409,3 @@ export function createDefaultManifest(
     },
   };
 }
-
-

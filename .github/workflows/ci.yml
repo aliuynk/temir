@@ -47,7 +47,7 @@ jobs:
         run: pnpm lint
 
       - name: Check Prettier formatting
-        run: pnpm format --check
+        run: pnpm format:check
 
   typecheck:
     name: Type Check
@@ -243,32 +243,35 @@ jobs:
 
       - name: Create databases
         run: |
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE app_control;"
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE app_ledger;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE ac_control;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE ac_ledger;"
 
       - name: Run migrations (control)
         run: |
-          flyway -url="jdbc:postgresql://localhost:5432/app_control" \
+          flyway -url="jdbc:postgresql://localhost:5432/ac_control" \
             -user=postgres -password=postgres \
-            -locations="filesystem:db/migrations" \
-            -schemas=app_control \
+            -locations="filesystem:db/migrations/control" \
             -baselineOnMigrate=true \
             migrate
 
       - name: Run migrations (ledger)
         run: |
-          flyway -url="jdbc:postgresql://localhost:5432/app_ledger" \
+          flyway -url="jdbc:postgresql://localhost:5432/ac_ledger" \
             -user=postgres -password=postgres \
-            -locations="filesystem:db/migrations" \
-            -schemas=app_ledger \
+            -locations="filesystem:db/migrations/ledger" \
             -baselineOnMigrate=true \
             migrate
 
       - name: Validate migrations are clean
         run: |
-          flyway -url="jdbc:postgresql://localhost:5432/app_control" \
+          flyway -url="jdbc:postgresql://localhost:5432/ac_control" \
             -user=postgres -password=postgres \
-            -schemas=app_control \
+            -locations="filesystem:db/migrations/control" \
+            validate
+
+          flyway -url="jdbc:postgresql://localhost:5432/ac_ledger" \
+            -user=postgres -password=postgres \
+            -locations="filesystem:db/migrations/ledger" \
             validate
 
   # ─────────────────────────────────────────────────────────────────────────────

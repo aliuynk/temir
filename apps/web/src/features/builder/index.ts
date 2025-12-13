@@ -41,6 +41,8 @@ export { BuilderWizard } from './components/builder-wizard';
 export { HelpersList } from './components/helpers-list';
 export { TestSandbox } from './components/test-sandbox';
 export { VersionManager } from './components/version-manager';
+export { ConnectOnboarding } from './components/connect-onboarding';
+export { EarningsDashboard } from './components/earnings-dashboard';
 
 // Manifest Editor Components
 export * from './components/manifest-editor';

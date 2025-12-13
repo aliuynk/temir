@@ -33,7 +33,8 @@ import {
   Shield,
   Webhook,
 } from 'lucide-react';
-import type { HelperManifest, HelperManifestInput, HelperManifestOutput, HelperManifestPricing } from '@ac/api-client';
+import type { HelperManifestInput as HelperManifest } from '@ac/types';
+import type { HelperManifestInput, HelperManifestOutput, HelperManifestPricing } from '@ac/api-client';
 import { useBuilderStore } from '@/stores/builder-store';
 import { useCreateHelper, useValidateManifest } from '../../hooks/use-builder';
 
@@ -471,5 +472,4 @@ function PricingSummary({ pricing }: { pricing?: HelperManifestPricing }) {
       return null;
   }
 }
-
 

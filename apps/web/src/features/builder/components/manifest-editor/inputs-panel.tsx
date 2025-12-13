@@ -3,11 +3,6 @@
 import { useCallback } from 'react';
 import {
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   EmptyState,
 } from '@ac/ui';
 import { Plus, GripVertical } from 'lucide-react';
@@ -33,6 +28,7 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
       name: `input-${inputs.length + 1}`,
       type: 'string',
       required: true,
+      multiline: false,
     };
     onChange([...inputs, newInput]);
   }, [inputs, onChange]);
@@ -59,6 +55,7 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
 
       const newInputs = [...inputs];
       const [moved] = newInputs.splice(fromIndex, 1);
+      if (!moved) return;
       newInputs.splice(toIndex, 0, moved);
       onChange(newInputs);
     },
@@ -82,15 +79,10 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
 
       {inputs.length === 0 ? (
         <EmptyState
-          icon={<GripVertical className="h-10 w-10" />}
+          icon={GripVertical}
           title="No inputs defined"
           description="Add input fields to collect data from users when they run your helper."
-          action={
-            <Button onClick={addInput}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Your First Input
-            </Button>
-          }
+          action={{ label: 'Add Your First Input', onClick: addInput }}
         />
       ) : (
         <div className="space-y-4">
@@ -121,5 +113,3 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
     </div>
   );
 }
-
-

@@ -190,9 +190,11 @@ export function StepRuntime() {
     const headers: Record<string, string> = {};
     text.split('\n').forEach((line) => {
       const match = line.match(/^([^:]+):\s*(.+)$/);
-      if (match) {
-        headers[match[1].trim()] = match[2].trim();
-      }
+      if (!match) return;
+      const key = match[1];
+      const value = match[2];
+      if (!key || !value) return;
+      headers[key.trim()] = value.trim();
     });
     return headers;
   };
@@ -656,4 +658,3 @@ export function StepRuntime() {
     </div>
   );
 }
-

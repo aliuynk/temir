@@ -29,7 +29,9 @@ export class LedgerDbService implements OnModuleDestroy, DbExecutor {
   async runInTransaction<T>(callback: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      // Ledger writes must be strongly consistent. Serializable prevents subtle
+      // anomalies around balances/idempotency under concurrent postings.
+      await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
       const result = await callback(client);
       await client.query('COMMIT');
       return result;

@@ -30,27 +30,32 @@ interface PricingEditorProps {
   onChange: (pricing: HelperManifestPricing) => void;
 }
 
+type PerRunPricing = Extract<HelperManifestPricing, { model: 'per_run' }>;
+type CreditBucketPricing = Extract<HelperManifestPricing, { model: 'credit_bucket' }>;
+type HybridPricing = Extract<HelperManifestPricing, { model: 'hybrid' }>;
+
 export function PricingEditor({ pricing, onChange }: PricingEditorProps) {
   const handleModelChange = useCallback(
     (model: 'per_run' | 'credit_bucket' | 'hybrid') => {
-      const defaults: Record<string, HelperManifestPricing> = {
+      const currency = pricing.currency ?? 'USD';
+      const defaults: Record<'per_run' | 'credit_bucket' | 'hybrid', HelperManifestPricing> = {
         per_run: {
           model: 'per_run',
-          amount_minor: pricing.amount_minor || 100,
-          currency: pricing.currency || 'USD',
-          platform_take_pct: pricing.platform_take_pct ?? 20,
+          amount_minor: pricing.model === 'per_run' ? pricing.amount_minor : 100,
+          currency,
+          platform_take_pct: pricing.model === 'per_run' ? pricing.platform_take_pct : 20,
         },
         credit_bucket: {
           model: 'credit_bucket',
           package_minor: 1000,
           credits: 10,
-          currency: pricing.currency || 'USD',
+          currency,
         },
         hybrid: {
           model: 'hybrid',
           base_minor: 50,
           per_run_minor: 50,
-          currency: pricing.currency || 'USD',
+          currency,
         },
       };
       onChange(defaults[model]);
@@ -159,13 +164,13 @@ function PricingModelCard({
 // ============================================================================
 
 interface PerRunConfigProps {
-  pricing: HelperManifestPricing;
+  pricing: PerRunPricing;
   onChange: (pricing: HelperManifestPricing) => void;
 }
 
 function PerRunConfig({ pricing, onChange }: PerRunConfigProps) {
-  const amountMinor = pricing.amount_minor || 0;
-  const platformTake = pricing.platform_take_pct ?? 20;
+  const amountMinor = pricing.amount_minor;
+  const platformTake = pricing.platform_take_pct;
 
   return (
     <div className="space-y-6">
@@ -222,9 +227,15 @@ function PerRunConfig({ pricing, onChange }: PerRunConfigProps) {
 // Credit Bucket Configuration
 // ============================================================================
 
-function CreditBucketConfig({ pricing, onChange }: PerRunConfigProps) {
-  const packageMinor = pricing.package_minor || 0;
-  const credits = pricing.credits || 1;
+function CreditBucketConfig({
+  pricing,
+  onChange,
+}: {
+  pricing: CreditBucketPricing;
+  onChange: (pricing: HelperManifestPricing) => void;
+}) {
+  const packageMinor = pricing.package_minor;
+  const credits = pricing.credits;
   const overageMinor = pricing.overage_minor;
 
   return (
@@ -300,9 +311,15 @@ function CreditBucketConfig({ pricing, onChange }: PerRunConfigProps) {
 // Hybrid Configuration
 // ============================================================================
 
-function HybridConfig({ pricing, onChange }: PerRunConfigProps) {
-  const baseMinor = pricing.base_minor || 0;
-  const perRunMinor = pricing.per_run_minor || 0;
+function HybridConfig({
+  pricing,
+  onChange,
+}: {
+  pricing: HybridPricing;
+  onChange: (pricing: HelperManifestPricing) => void;
+}) {
+  const baseMinor = pricing.base_minor;
+  const perRunMinor = pricing.per_run_minor;
 
   return (
     <div className="space-y-6">
@@ -412,5 +429,3 @@ function EarningsPreview({ pricing }: EarningsPreviewProps) {
     </Card>
   );
 }
-
-

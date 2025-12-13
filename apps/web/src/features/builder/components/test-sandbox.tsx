@@ -26,7 +26,8 @@ import {
   Play,
   XCircle,
 } from 'lucide-react';
-import type { HelperManifest, HelperManifestInput } from '@ac/api-client';
+import type { HelperManifestInput as HelperManifest } from '@ac/types';
+import type { HelperManifestInput } from '@ac/api-client';
 
 import { ManifestForm } from '@/features/manifest-form';
 
@@ -446,5 +447,4 @@ function TestResultView({ result }: TestResultViewProps) {
     </div>
   );
 }
-
 

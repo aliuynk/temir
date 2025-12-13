@@ -18,7 +18,6 @@ import {
   type UpdateHelperRequest,
   type CreateVersionRequest,
   type ManifestValidationResult,
-  type HelperManifest,
 } from '@ac/api-client';
 
 import { useAuthStore } from '@/stores';
@@ -300,5 +299,3 @@ export function useInvalidateBuilderQueries() {
     }, [queryClient]),
   };
 }
-
-

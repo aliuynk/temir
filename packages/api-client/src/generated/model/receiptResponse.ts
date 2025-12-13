@@ -6,6 +6,7 @@
  */
 import type { ReceiptResponseJson } from './receiptResponseJson';
 import type { ReceiptResponseSignature } from './receiptResponseSignature';
+import type { ReceiptResponseVerification } from './receiptResponseVerification';
 
 export interface ReceiptResponse {
   receiptId?: string;
@@ -15,5 +16,7 @@ export interface ReceiptResponse {
   pdfUrl?: string;
   /** @nullable */
   signature?: ReceiptResponseSignature;
+  /** @nullable */
+  verification?: ReceiptResponseVerification;
   createdAt?: string;
 }

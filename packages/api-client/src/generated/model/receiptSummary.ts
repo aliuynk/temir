@@ -8,6 +8,7 @@ import type { ReceiptSummaryJson } from './receiptSummaryJson';
 
 export interface ReceiptSummary {
   receiptId?: string;
+  runId?: string;
   hostId?: string;
   createdAt?: string;
   json?: ReceiptSummaryJson;

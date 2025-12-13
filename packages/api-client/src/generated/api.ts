@@ -41,6 +41,7 @@ import type {
   GetOnboardingLinkDto,
   GetReceiptParams,
   GetRunParams,
+  GetRunReceiptParams,
   GetSpendAlertsParams,
   GetTenantBalanceParams,
   GetUpcomingInvoiceParams,
@@ -78,7 +79,6 @@ import type {
   PublisherBalanceResponse,
   ReceiptRegistrationRequest,
   ReceiptResponse,
-  ReceiptSummary,
   RefundResponse,
   RefundRunDto,
   RegisterReceipt200,
@@ -258,7 +258,7 @@ export const cancelRun = async (
  * @summary Get receipt JSON for a run
  */
 export type getRunReceiptResponse200 = {
-  data: ReceiptSummary;
+  data: ReceiptResponse;
   status: 200;
 };
 
@@ -267,15 +267,28 @@ export type getRunReceiptResponseSuccess = getRunReceiptResponse200 & {
 };
 export type getRunReceiptResponse = getRunReceiptResponseSuccess;
 
-export const getGetRunReceiptUrl = (id: string) => {
-  return `/v1/runs/${id}/receipt`;
+export const getGetRunReceiptUrl = (id: string, params: GetRunReceiptParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/runs/${id}/receipt?${stringifiedParams}`
+    : `/v1/runs/${id}/receipt`;
 };
 
 export const getRunReceipt = async (
   id: string,
+  params: GetRunReceiptParams,
   options?: RequestInit,
 ): Promise<getRunReceiptResponse> => {
-  return customFetch<getRunReceiptResponse>(getGetRunReceiptUrl(id), {
+  return customFetch<getRunReceiptResponse>(getGetRunReceiptUrl(id, params), {
     ...options,
     method: 'GET',
   });

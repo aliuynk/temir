@@ -77,9 +77,10 @@ export interface HostingSpendSummary {
 
 type GetAuthToken = () => Promise<string | null | undefined>;
 
-const getAuthHeaders = async (getToken: GetAuthToken) => {
+const getAuthHeaders = async (getToken: GetAuthToken): Promise<HeadersInit> => {
   const token = await getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  if (!token) return {};
+  return { Authorization: `Bearer ${token}` };
 };
 
 /**
@@ -220,5 +221,4 @@ export function formatDuration(durationMs: number | null): string {
   const remainingSeconds = seconds % 60;
   return `${minutes}m ${remainingSeconds}s`;
 }
-
 
