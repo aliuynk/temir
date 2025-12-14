@@ -16,12 +16,20 @@ export * from './hosting';
 // Exports are now handled via generated/api and generated/model
 
 // Backward compatibility aliases
-import type { RunRequest, RunRequestSource, RunResponse } from './generated/model';
+import type {
+  CreateRunRequest,
+  CreateRunRequestSource,
+  GetRunResponse,
+  RunResponse,
+} from './generated/model';
 
-export type CreateRunPayload = RunRequest;
+export type CreateRunPayload = CreateRunRequest;
 export type CreateRunResponse = RunResponse;
-export type GetRunResponse = RunResponse;
-export type RunSourceDto = RunRequestSource;
+export type RunSourceDto = CreateRunRequestSource;
+
+// Historically this repo treated `getRun` as returning a flat `RunResponse`.
+// The actual API returns `{ run, receipt, events }`. Keep the name but point to the real shape.
+export type GetRunResponseDto = GetRunResponse;
 
 // Re-export specific types if they were manually defined and are still needed by consumers
 // but ideally consumers should migrate to the generated types.

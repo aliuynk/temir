@@ -2,10 +2,10 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@ac/ui'
 import { motion } from 'framer-motion';
 import { AlertCircle, FileText } from 'lucide-react';
 import Link from 'next/link';
-import type { CreateRunResponse, GetRunResponse, ReceiptSummary } from '../../api';
+import type { CreateRunResponse, ReceiptSummary } from '../../api';
 
 interface RunStatusProps {
-  run: CreateRunResponse | GetRunResponse;
+  run: CreateRunResponse;
   receipt?: ReceiptSummary | null;
   error?: string | null;
 }

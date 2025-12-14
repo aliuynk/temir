@@ -84,10 +84,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RunRequest'
+              $ref: '#/components/schemas/CreateRunRequest'
       responses:
-        '200':
-          description: Run started
+        '201':
+          description: Run created
           content:
             application/json:
               schema:
@@ -114,7 +114,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RunResponse'
+                $ref: '#/components/schemas/GetRunResponse'
   /v1/runs/{id}/cancel:
     post:
       summary: Cancel run
@@ -1422,6 +1422,55 @@ paths:
                     $ref: '#/components/schemas/TenantRole'
 components:
   schemas:
+    ResaleConfig:
+      type: object
+      properties:
+        minPriceMinor:
+          type: integer
+          minimum: 0
+          description: Optional override for resale minimum price (minor units).
+    CreateRunRequest:
+      type: object
+      required:
+        - tenantId
+        - installId
+        - helperId
+        - helperVersion
+        - source
+        - priceMinor
+      properties:
+        tenantId:
+          type: string
+          description: Tenant ID for multi-tenancy isolation. Must match the install's tenant.
+        installId:
+          type: string
+        helperId:
+          type: string
+        helperVersion:
+          type: string
+        source:
+          type: string
+          enum: [n8n, openai_workflow, external_http, huggingface_model]
+        surface:
+          type: string
+          enum: [console, hosted, embed, api, slack]
+          description: Optional surface override. If omitted, defaults to the install surface.
+        priceMinor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          description: Optional currency override. If omitted, defaults to install/manifest currency.
+        resale:
+          $ref: '#/components/schemas/ResaleConfig'
+        inputs:
+          type: object
+          additionalProperties: true
+          description: Helper inputs (manifest-driven). Omit or send {} if no inputs.
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Optional metadata for audit trail (surface/user context).
     RunRequest:
       type: object
       required:
@@ -1798,12 +1847,16 @@ components:
           type: string
         hostId:
           type: string
+          nullable: true
         status:
           $ref: '#/components/schemas/RunStatus'
         surface:
           type: string
         priceMinor:
           type: integer
+        platformCostMinor:
+          type: integer
+          description: Platform hosting cost charged to the builder (minor units). Present for platform-hosted runs.
         currency:
           type: string
         outputs:
@@ -1811,6 +1864,7 @@ components:
           additionalProperties: true
         receiptId:
           type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -1825,6 +1879,21 @@ components:
             $ref: '#/components/schemas/RunEvent'
         error:
           $ref: '#/components/schemas/RunError'
+    GetRunResponse:
+      type: object
+      required:
+        - run
+        - events
+      properties:
+        run:
+          $ref: '#/components/schemas/RunResponse'
+        receipt:
+          $ref: '#/components/schemas/ReceiptSummary'
+          nullable: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunEvent'
     RunEvent:
       type: object
       properties:
@@ -1833,10 +1902,11 @@ components:
         runId:
           type: string
         status:
-          type: string
+          $ref: '#/components/schemas/RunStatus'
         detail:
           type: object
           additionalProperties: true
+          nullable: true
         createdAt:
           type: string
           format: date-time

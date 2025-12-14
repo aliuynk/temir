@@ -109,6 +109,5 @@ function buildCreateRunPayload(
         role: 'end_user',
       },
     },
-    runToken: crypto.randomUUID(),
   };
 }

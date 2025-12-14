@@ -422,6 +422,25 @@ AC_OUTPUTS_END
 
 If the outputs marker is missing, the run is treated as a **failure** (`RUNNER_OUTPUTS_MISSING`), even if the Kubernetes Job exits successfully.
 
+### Outputs Persistence + Signed Output Artifacts
+
+To harden execution at scale, the Host Controller persists job state and outputs:
+
+- **Persisted job state**: job lifecycle state is stored in `app_control.host_jobs` (no in-memory tracking dependency).
+- **Signed output artifacts**: on successful completion, the Host Controller:
+  - extracts the structured outputs once (from logs, per contract above),
+  - writes `outputs.json` to object storage (S3 / MinIO) under a deterministic key:
+    - `outputs/{tenantId}/{runId}/__structured__/outputs.json`
+  - computes `sha256` and signs an artifact manifest (`schema: ac.output_artifact.v1`) using the platform signing key.
+- **Idempotent completion**: subsequent status polls return the persisted completion result without re-scraping logs.
+- **Cleanup guarantees**: a cleanup sweeper retries deletion of per-run K8s resources (token secret, inputs configmap, secrets bundle) for terminal jobs until cleanup is confirmed.
+
+Operational knobs:
+
+- `HOST_CONTROLLER_OUTPUTS_ARTIFACT_MAX_BYTES` (default: `262144`) — max allowed size for the serialized outputs JSON artifact.
+- `HOST_CONTROLLER_CLEANUP_SWEEP_INTERVAL_MS` (default: `60000`) — enable/disable and tune cleanup retries.
+- `HOST_CONTROLLER_CLEANUP_SWEEP_BATCH_SIZE` (default: `25`) — max jobs processed per sweep tick.
+
 ### Network Policy
 
 ```yaml

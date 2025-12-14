@@ -12,13 +12,17 @@ import type { RunError } from './runError';
 
 export interface RunResponse {
   runId?: string;
-  hostId?: string;
+  /** @nullable */
+  hostId?: string | null;
   status?: RunStatus;
   surface?: string;
   priceMinor?: number;
+  /** Platform hosting cost charged to the builder (minor units). Present for platform-hosted runs. */
+  platformCostMinor?: number;
   currency?: string;
   outputs?: RunResponseOutputs;
-  receiptId?: string;
+  /** @nullable */
+  receiptId?: string | null;
   createdAt?: string;
   updatedAt?: string;
   receipt?: ReceiptSummary;

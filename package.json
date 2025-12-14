@@ -20,6 +20,7 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
+    "openapi:lint": "spectral lint openapi/openapi.yaml --ruleset .spectral.yaml --fail-severity error",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "clean": "rimraf **/node_modules **/dist **/.turbo && rimraf .turbo",
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@stoplight/spectral-cli": "^6.15.0",
     "@typescript-eslint/eslint-plugin": "^8.7.0",
     "@typescript-eslint/parser": "^8.7.0",
     "eslint": "^9.11.1",

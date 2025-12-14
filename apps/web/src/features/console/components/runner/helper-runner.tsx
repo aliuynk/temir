@@ -139,7 +139,6 @@ function buildCreateRunPayload(
         locale: 'en-US',
       },
     },
-    runToken: crypto.randomUUID(),
   };
 }
 

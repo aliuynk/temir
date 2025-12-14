@@ -112,6 +112,78 @@ export interface RefundsTable {
 }
 
 /**
+ * Execution hosts registry (platform and BYOH).
+ */
+export interface HostsTable {
+  host_id: string;
+  name: string;
+  endpoint: string;
+  public_key: string | null;
+  attestation_level: string | null;
+  regions: string[];
+  capabilities: string[];
+  status: string;
+  last_heartbeat_at: Date | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+  metadata: ColumnType<unknown, unknown | undefined, unknown>;
+}
+
+/**
+ * Persisted Kubernetes job execution tracking.
+ *
+ * NOTE: This is a control-plane table (app_control.host_jobs). It is intentionally
+ * minimal and focuses on the columns the API reads/writes.
+ */
+export interface HostJobsTable {
+  job_id: string;
+  run_id: string;
+  host_id: string;
+  status: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+  tenant_id: string | null;
+  builder_tenant_id: string | null;
+  helper_id: string | null;
+  helper_version: string | null;
+  profile: string | null;
+  image: string | null;
+
+  k8s_job_name: string | null;
+  k8s_job_uid: string | null;
+  k8s_namespace: string | null;
+  k8s_pod_name: string | null;
+  k8s_node_name: string | null;
+
+  started_at: Date | null;
+  completed_at: Date | null;
+  duration_ms: number | null;
+  platform_cost_minor: number | null;
+
+  exit_code: number | null;
+  error_message: string | null;
+  error_details: unknown | null;
+
+  outputs: unknown | null;
+  resource_usage: ColumnType<unknown, unknown | undefined, unknown>;
+
+  outputs_artifact_bucket: string | null;
+  outputs_artifact_key: string | null;
+  outputs_artifact_content_type: string | null;
+  outputs_artifact_size_bytes: number | null;
+  outputs_artifact_sha256: string | null;
+  outputs_artifact_signature_alg: string | null;
+  outputs_artifact_signature_kid: string | null;
+  outputs_artifact_signature_jws: string | null;
+
+  cleanup_started_at: Date | null;
+  cleanup_completed_at: Date | null;
+  cleanup_error: string | null;
+
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+
+/**
  * User-tenant membership for multi-tenancy isolation.
  * Each user can belong to multiple tenants with different roles.
  */
@@ -251,6 +323,8 @@ export interface AppControlDatabase {
   run_events: RunEventsTable;
   receipts: ReceiptsTable;
   refunds: RefundsTable;
+  hosts: HostsTable;
+  host_jobs: HostJobsTable;
   user_tenants: UserTenantsTable;
   tenant_invitations: TenantInvitationsTable;
   slack_installations: SlackInstallationsTable;

@@ -3,19 +3,20 @@ import {
   createRun as createRunApi,
   getRun as getRunApi,
   getRunReceipt as getRunReceiptApi,
-  type RunRequest,
+  type CreateRunRequest,
   type RunResponse,
   type ReceiptSummary,
   type RunEvent,
+  type GetRunResponse as GetRunResponseModel,
   type GetRunParams,
   type GetRunReceiptParams,
 } from '@ac/api-client';
 
 // Re-export enums / types that callers expect
 export { RunRequestSource };
-export type CreateRunPayload = RunRequest;
+export type CreateRunPayload = CreateRunRequest;
 export type CreateRunResponse = RunResponse;
-export type GetRunResponse = RunResponse;
+export type GetRunResponse = GetRunResponseModel;
 export type RunSourceDto = RunRequestSource;
 export type { ReceiptSummary, RunEvent };
 
@@ -23,7 +24,7 @@ export type { ReceiptSummary, RunEvent };
  * Thin wrapper over the generated createRun to keep the existing
  * `(payload, options?)` signature used by the run engine.
  */
-export function createRun(payload: RunRequest, options?: RequestInit) {
+export function createRun(payload: CreateRunRequest, options?: RequestInit) {
   return createRunApi(payload, options);
 }
 

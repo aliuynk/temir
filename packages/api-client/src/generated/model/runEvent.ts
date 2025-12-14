@@ -4,12 +4,14 @@
  * Agent Commons API
  * OpenAPI spec version: 0.1.0
  */
+import type { RunStatus } from './runStatus';
 import type { RunEventDetail } from './runEventDetail';
 
 export interface RunEvent {
   eventId?: string;
   runId?: string;
-  status?: string;
+  status?: RunStatus;
+  /** @nullable */
   detail?: RunEventDetail;
   createdAt?: string;
 }

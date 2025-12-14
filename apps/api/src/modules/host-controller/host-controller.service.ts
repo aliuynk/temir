@@ -2,11 +2,13 @@ import {
   Injectable,
   Logger,
   OnModuleInit,
+  OnModuleDestroy,
   BadRequestException,
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { createHash } from 'crypto';
 
 import { RESOURCE_PROFILES, type HostProfile, type HostJobSpec } from '@ac/schemas';
 
@@ -20,7 +22,10 @@ import type {
   JobEvent,
   ResourceUsage,
 } from './host-controller.types';
-import { K8sClientService } from './k8s-client.service';
+import { K8sClientService, type K8sJobStatus } from './k8s-client.service';
+import { ReceiptSigner } from '../receipt/receipt.signer';
+import { StorageService } from '../uploads/storage.service';
+import { HostJobsRepository, type HostJobRow } from './repositories/host-jobs.repository';
 
 /**
  * HostControllerService orchestrates native container execution on Kubernetes.
@@ -38,24 +43,19 @@ import { K8sClientService } from './k8s-client.service';
  * - K8S: Real K8s operations via K8sClientService
  */
 @Injectable()
-export class HostControllerService implements OnModuleInit {
+export class HostControllerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(HostControllerService.name);
   private readonly config: HostControllerConfig;
+  private cleanupSweepTimer?: ReturnType<typeof setInterval>;
 
-  // In-memory job tracking (for MVP; production would use DB or K8s watch)
-  private readonly pendingJobs = new Map<
-    string,
-    {
-      spec: HostJobSpec;
-      k8sMetadata: K8sJobMetadata;
-      startedAt: Date;
-      callbackUrl?: string;
-    }
-  >();
+  private static readonly OUTPUT_ARTIFACT_CONTENT_TYPE = 'application/json';
 
   constructor(
     private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly hostJobs: HostJobsRepository,
+    private readonly storage: StorageService,
+    private readonly signer: ReceiptSigner,
     @Optional() private readonly k8sClient?: K8sClientService,
   ) {
     this.config = this.loadConfig();
@@ -81,6 +81,33 @@ export class HostControllerService implements OnModuleInit {
         'HostController: K8s client not available. Jobs will fail until K8s is connected.',
       );
     }
+
+    const sweepIntervalMs = Number(
+      this.configService.get('HOST_CONTROLLER_CLEANUP_SWEEP_INTERVAL_MS') ?? 60_000,
+    );
+    if (!this.config.dryRun && k8sAvailable && sweepIntervalMs > 0) {
+      const batchSize = Number(this.configService.get('HOST_CONTROLLER_CLEANUP_SWEEP_BATCH_SIZE') ?? 25);
+
+      this.cleanupSweepTimer = setInterval(() => {
+        this.sweepPendingCleanup(batchSize).catch((error) => {
+          this.logger.error({ msg: 'Cleanup sweep failed', error });
+        });
+      }, sweepIntervalMs);
+
+      this.cleanupSweepTimer.unref?.();
+      this.logger.log({
+        msg: 'HostController cleanup sweeper enabled',
+        sweepIntervalMs,
+        batchSize,
+      });
+    }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.cleanupSweepTimer) {
+      clearInterval(this.cleanupSweepTimer);
+      this.cleanupSweepTimer = undefined;
+    }
   }
 
   /**
@@ -98,7 +125,7 @@ export class HostControllerService implements OnModuleInit {
    * Create and start a Kubernetes job for helper execution.
    */
   async createJob(request: CreateJobRequest): Promise<CreateJobResponse> {
-    const { spec, callbackUrl } = request;
+    const { spec } = request;
     const jobId = `job-${spec.runId.replace('run_', '')}`;
 
     this.logger.log({
@@ -113,29 +140,93 @@ export class HostControllerService implements OnModuleInit {
     // Validate spec
     this.validateJobSpec(spec);
 
-    // Check concurrent job limit (dry-run only). In production, enforce concurrency via:
-    // - Kubernetes ResourceQuota in the runners namespace
-    // - Temporal task queue / worker concurrency
-    if (this.config.dryRun && this.pendingJobs.size >= this.config.maxConcurrentJobs) {
-      throw new BadRequestException({
-        code: 'MAX_CONCURRENT_JOBS_EXCEEDED',
-        message: `Maximum concurrent jobs (${this.config.maxConcurrentJobs}) exceeded`,
-        currentJobs: this.pendingJobs.size,
+    const outputsArtifactKey = StorageService.generateOutputKey(
+      spec.tenantId,
+      spec.runId,
+      '__structured__',
+      'outputs.json',
+    );
+
+    const job = await this.hostJobs.getOrCreate({
+      job_id: jobId,
+      run_id: spec.runId,
+      host_id: 'platform-default',
+      status: 'pending',
+      tenant_id: spec.tenantId,
+      builder_tenant_id: spec.builderTenantId,
+      helper_id: spec.helperId,
+      helper_version: spec.helperVersion,
+      profile: spec.profile,
+      image: spec.image,
+      outputs_artifact_bucket: this.storage.bucket,
+      outputs_artifact_key: outputsArtifactKey,
+      outputs_artifact_content_type: HostControllerService.OUTPUT_ARTIFACT_CONTENT_TYPE,
+    });
+
+    // Backfill artifact fields for jobs created before V12.
+    if (!job.outputs_artifact_key || !job.outputs_artifact_bucket) {
+      await this.hostJobs.update(jobId, {
+        outputs_artifact_bucket: this.storage.bucket,
+        outputs_artifact_key: outputsArtifactKey,
+        outputs_artifact_content_type: HostControllerService.OUTPUT_ARTIFACT_CONTENT_TYPE,
       });
     }
 
-    // Build Kubernetes job manifest
-    const k8sJobManifest = this.buildK8sJobManifest(jobId, spec);
+    // Defensive idempotency: refuse to reuse an existing job ID with a mismatched spec.
+    const mismatches: Record<string, { existing: unknown; requested: unknown }> = {};
+    if (job.run_id !== spec.runId) mismatches.run_id = { existing: job.run_id, requested: spec.runId };
+    if (job.tenant_id && job.tenant_id !== spec.tenantId) mismatches.tenant_id = { existing: job.tenant_id, requested: spec.tenantId };
+    if (job.builder_tenant_id && job.builder_tenant_id !== spec.builderTenantId) {
+      mismatches.builder_tenant_id = { existing: job.builder_tenant_id, requested: spec.builderTenantId };
+    }
+    if (job.helper_id && job.helper_id !== spec.helperId) mismatches.helper_id = { existing: job.helper_id, requested: spec.helperId };
+    if (job.helper_version && job.helper_version !== spec.helperVersion) {
+      mismatches.helper_version = { existing: job.helper_version, requested: spec.helperVersion };
+    }
+    if (job.profile && job.profile !== spec.profile) mismatches.profile = { existing: job.profile, requested: spec.profile };
+    if (job.image && job.image !== spec.image) mismatches.image = { existing: job.image, requested: spec.image };
 
-    // Create the job in Kubernetes (or simulate in dry-run mode)
-    const k8sMetadata = await this.applyK8sJob(jobId, spec, k8sJobManifest);
+    if (Object.keys(mismatches).length > 0) {
+      throw new BadRequestException({
+        code: 'HOST_JOB_SPEC_MISMATCH',
+        message: 'Job already exists with a different spec; refusing to reuse jobId',
+        jobId,
+        mismatches,
+      });
+    }
 
-    // Track the job
-    this.pendingJobs.set(jobId, {
-      spec,
-      k8sMetadata,
-      startedAt: new Date(),
-      callbackUrl,
+    // Idempotency: if the job is already terminal, do not (re)create K8s resources.
+    if (job.status === 'succeeded' || job.status === 'failed' || job.status === 'cancelled') {
+      const k8sMetadata: K8sJobMetadata = {
+        jobName: job.k8s_job_name ?? jobId,
+        namespace: job.k8s_namespace ?? this.config.namespace,
+        createdAt: job.created_at.toISOString(),
+        labels: {
+          'ac.run-id': spec.runId,
+          'ac.helper-id': spec.helperId,
+        },
+      };
+
+      return {
+        jobId,
+        runId: spec.runId,
+        k8sMetadata,
+        status: {
+          phase: 'pending',
+          jobId,
+          runId: spec.runId,
+          startedAt: job.started_at?.toISOString() ?? undefined,
+        },
+      };
+    }
+
+    // Create the job in Kubernetes (or simulate in dry-run mode).
+    const k8sMetadata = await this.applyK8sJob(jobId, spec);
+
+    await this.hostJobs.update(jobId, {
+      k8s_job_name: k8sMetadata.jobName,
+      k8s_namespace: k8sMetadata.namespace,
+      k8s_job_uid: k8sMetadata.uid ?? null,
     });
 
     // Emit creation event
@@ -170,22 +261,68 @@ export class HostControllerService implements OnModuleInit {
     | { phase: 'pending' | 'running'; jobId: string; runId: string; startedAt?: string }
     | JobCompletionResult
   > {
-    const tracked = this.pendingJobs.get(jobId);
+    const job = await this.hostJobs.findByJobId(jobId);
+    if (!job) {
+      throw new BadRequestException(`Job ${jobId} not found`);
+    }
+
+    const runId = job.run_id;
 
     if (this.config.dryRun) {
-      if (!tracked) {
-        throw new BadRequestException(`Job ${jobId} not found`);
+      // In dry-run mode, simulate completion after a short delay and persist the result.
+      if (job.status === 'succeeded' || job.status === 'failed') {
+        await this.tryCleanup(job);
+        return this.toCompletionResult(job);
       }
-      // In dry-run mode, simulate job completion after timeout
-      const elapsedMs = Date.now() - tracked.startedAt.getTime();
-      const timeoutMs = (RESOURCE_PROFILES[tracked.spec.profile]?.timeoutSeconds ?? 60) * 1000;
+
+      const startedAt = job.started_at ?? job.created_at;
+      const elapsedMs = Date.now() - startedAt.getTime();
+      const profile = (job.profile as HostProfile | null) ?? 'container_small';
+      const timeoutMs = (RESOURCE_PROFILES[profile]?.timeoutSeconds ?? 60) * 1000;
 
       if (elapsedMs > Math.min(timeoutMs, 5000)) {
-        // Simulate completion
-        const result = this.simulateJobCompletion(jobId, tracked.spec, elapsedMs);
-        this.pendingJobs.delete(jobId);
-        return result;
+        const platformCostMinor = this.computePlatformCost(profile, elapsedMs);
+        const outputs = {
+          message: `Simulated completion for ${job.helper_id ?? 'unknown'}`,
+          dryRun: true,
+        };
+
+        await this.hostJobs.update(jobId, {
+          status: 'succeeded',
+          started_at: startedAt,
+          completed_at: new Date(),
+          duration_ms: elapsedMs,
+          platform_cost_minor: platformCostMinor,
+          outputs,
+        });
+
+        const updated = await this.hostJobs.findByJobId(jobId);
+        if (!updated) throw new BadRequestException(`Job ${jobId} not found`);
+        return this.toCompletionResult(updated);
       }
+
+      return { phase: 'running', jobId, runId, startedAt: startedAt.toISOString() };
+    }
+
+    // Idempotent completion: once terminal, serve from persisted state (and opportunistically retry cleanup).
+    if (job.status === 'succeeded' || job.status === 'failed') {
+      await this.tryCleanup(job);
+      return this.toCompletionResult(job);
+    }
+
+    if (job.status === 'cancelled') {
+      await this.tryCleanup(job);
+      return {
+        runId,
+        phase: 'failed',
+        error: {
+          reason: 'cancelled',
+          message: 'Job was cancelled',
+          retryable: true,
+        },
+        durationMs: job.duration_ms ?? 0,
+        platformCostMinor: job.platform_cost_minor ?? 0,
+      };
     }
 
     if (!this.k8sClient?.isAvailable()) {
@@ -195,13 +332,15 @@ export class HostControllerService implements OnModuleInit {
     }
 
     const status = await this.k8sClient.getJobStatus(jobId);
-    const labels = status.labels ?? {};
-    const runId = labels['ac.run-id'] ?? tracked?.spec.runId;
-    if (!runId) {
-      throw new BadRequestException(`Job ${jobId} is missing ac.run-id label`);
-    }
+    const startedAt = status.startTime ?? job.started_at?.toISOString();
 
-    const startedAt = status.startTime ?? tracked?.k8sMetadata.createdAt;
+    // Update K8s observations opportunistically (idempotent).
+    await this.hostJobs.update(jobId, {
+      status: status.phase === 'running' ? 'running' : job.status,
+      k8s_pod_name: status.podName ?? job.k8s_pod_name,
+      k8s_node_name: status.nodeName ?? job.k8s_node_name,
+      started_at: status.startTime ? new Date(status.startTime) : job.started_at,
+    });
 
     if (status.phase === 'pending') {
       return { phase: 'pending', jobId, runId, startedAt };
@@ -211,52 +350,13 @@ export class HostControllerService implements OnModuleInit {
       return { phase: 'running', jobId, runId, startedAt };
     }
 
-    const profile = (labels['ac.profile'] as HostProfile | undefined) ?? tracked?.spec.profile;
-    if (!profile) {
-      throw new BadRequestException(`Job ${jobId} is missing ac.profile label`);
-    }
-
-    const completionTime = status.completionTime ?? new Date().toISOString();
-    const durationMs = startedAt
-      ? new Date(completionTime).getTime() - new Date(startedAt).getTime()
-      : 0;
-    const platformCostMinor = this.computePlatformCost(profile, durationMs);
-
     try {
       if (status.phase === 'succeeded') {
-        const outputs = await this.getJobOutputs(jobId);
-
-        await this.k8sClient.cleanupRunResources(runId);
-
-        return {
-          runId,
-          phase: 'succeeded',
-          outputs,
-          durationMs,
-          platformCostMinor,
-          resourceUsage: {
-            cpuSecondsUsed: Math.ceil(durationMs / 1000),
-            memoryMbSecondsUsed: Math.ceil((durationMs / 1000) * 256),
-          },
-        };
+        return await this.finalizeSucceededJob(jobId, runId, status);
       }
 
       // status.phase === 'failed'
-      await this.k8sClient.cleanupRunResources(runId);
-
-      return {
-        runId,
-        phase: 'failed',
-        error: {
-          reason: status.terminationMessage ? 'execution_error' : 'unknown_error',
-          message: status.terminationMessage ?? 'Job failed without error message',
-          exitCode: status.exitCode,
-          retryable: (status.terminationMessage ?? '').toLowerCase().includes('deadline')
-            || (status.terminationMessage ?? '').toLowerCase().includes('timeout'),
-        },
-        durationMs,
-        platformCostMinor,
-      };
+      return await this.finalizeFailedJob(jobId, runId, status);
     } catch (error) {
       this.logger.error({ msg: 'Failed to translate K8s job status', jobId, runId, error });
       throw error;
@@ -267,26 +367,32 @@ export class HostControllerService implements OnModuleInit {
    * Cancel a running job.
    */
   async cancelJob(jobId: string): Promise<void> {
-    const tracked = this.pendingJobs.get(jobId);
+    const job = await this.hostJobs.findByJobId(jobId);
 
     this.logger.log({
       msg: 'Cancelling job',
       jobId,
-      runId: tracked?.spec.runId,
+      runId: job?.run_id,
     });
 
     if (!this.config.dryRun) {
       // Delete the Kubernetes job
-      const runId = tracked?.spec.runId ?? (await this.k8sClient?.getJobStatus(jobId))?.labels?.['ac.run-id'];
-      await this.deleteK8sJob(jobId, runId);
+      await this.deleteK8sJob(jobId, job?.run_id);
     }
 
-    this.pendingJobs.delete(jobId);
+    if (job && job.status !== 'cancelled') {
+      await this.hostJobs.update(jobId, {
+        status: 'cancelled',
+        completed_at: new Date(),
+        error_message: 'cancelled',
+        error_details: { reason: 'cancelled', message: 'Job was cancelled', retryable: true },
+      });
+    }
 
     this.emitJobEvent({
       type: 'cancelled',
       jobId,
-      runId: tracked?.spec.runId ?? 'unknown',
+      runId: job?.run_id ?? 'unknown',
       timestamp: new Date().toISOString(),
     });
   }
@@ -303,47 +409,117 @@ export class HostControllerService implements OnModuleInit {
       resourceUsage?: ResourceUsage;
     },
   ): Promise<JobCompletionResult> {
-    const tracked = this.pendingJobs.get(jobId);
-
-    if (!tracked) {
-      throw new BadRequestException(`Job ${jobId} not found or already completed`);
+    const job = await this.hostJobs.findByJobId(jobId);
+    if (!job) {
+      throw new BadRequestException(`Job ${jobId} not found`);
     }
 
-    const durationMs = Date.now() - tracked.startedAt.getTime();
-    const platformCostMinor = this.computePlatformCost(
-      tracked.spec.profile,
-      durationMs,
-      result.resourceUsage,
-    );
+    // Idempotency: if already terminal, return persisted result.
+    if (job.status === 'succeeded' || job.status === 'failed') {
+      await this.tryCleanup(job);
+      return this.toCompletionResult(job);
+    }
 
-    const completionResult: JobCompletionResult = {
-      runId: tracked.spec.runId,
-      phase: result.success ? 'succeeded' : 'failed',
-      outputs: result.outputs,
-      error: result.error
-        ? { ...result.error, retryable: result.error.reason === 'timeout' }
-        : undefined,
-      durationMs,
-      platformCostMinor,
-      resourceUsage: result.resourceUsage,
+    const now = new Date();
+    const startedAt = job.started_at ?? job.created_at;
+    const durationMs = Math.max(0, now.getTime() - startedAt.getTime());
+    const profile = (job.profile as HostProfile | null) ?? 'container_small';
+    const platformCostMinor = this.computePlatformCost(profile, durationMs, result.resourceUsage);
+
+    if (result.success) {
+      if (!result.outputs) {
+        throw new BadRequestException('Successful completion must include outputs');
+      }
+
+      const artifactKey =
+        job.outputs_artifact_key
+        ?? StorageService.generateOutputKey(
+          job.tenant_id ?? 'unknown',
+          job.run_id,
+          '__structured__',
+          'outputs.json',
+        );
+
+      const artifact = await this.persistSignedOutputsArtifact({
+        jobId,
+        runId: job.run_id,
+        outputs: result.outputs,
+        artifactKey,
+      });
+
+      const updated = await this.hostJobs.update(jobId, {
+        status: 'succeeded',
+        started_at: job.started_at ?? startedAt,
+        completed_at: now,
+        duration_ms: durationMs,
+        platform_cost_minor: platformCostMinor,
+        outputs: result.outputs,
+        resource_usage: result.resourceUsage ?? job.resource_usage,
+        outputs_artifact_bucket: artifact.bucket,
+        outputs_artifact_key: artifact.key,
+        outputs_artifact_content_type: artifact.contentType,
+        outputs_artifact_size_bytes: artifact.sizeBytes,
+        outputs_artifact_sha256: artifact.sha256,
+        outputs_artifact_signature_alg: artifact.signature.alg,
+        outputs_artifact_signature_kid: artifact.signature.kid,
+        outputs_artifact_signature_jws: artifact.signature.jws,
+        exit_code: 0,
+        error_message: null,
+        error_details: null,
+      });
+
+      const finalRow = updated ?? (await this.hostJobs.findByJobId(jobId));
+      if (!finalRow) throw new BadRequestException(`Job ${jobId} not found`);
+
+      await this.tryCleanup(finalRow);
+      const completionResult = this.toCompletionResult(finalRow);
+
+      this.emitJobEvent({
+        type: 'completed',
+        jobId,
+        runId: finalRow.run_id,
+        result: completionResult,
+        timestamp: new Date().toISOString(),
+      });
+
+      return completionResult;
+    }
+
+    const error = result.error ?? {
+      reason: 'execution_error',
+      message: 'Job reported failure',
     };
 
-    this.pendingJobs.delete(jobId);
+    const retryable =
+      error.reason === 'timeout'
+      || error.reason === 'host_controller_timeout'
+      || error.reason === 'artifact_upload_failed';
+
+    const updated = await this.hostJobs.update(jobId, {
+      status: 'failed',
+      started_at: job.started_at ?? startedAt,
+      completed_at: now,
+      duration_ms: durationMs,
+      platform_cost_minor: platformCostMinor,
+      exit_code: error.exitCode ?? null,
+      error_message: error.message,
+      error_details: { ...error, retryable },
+      resource_usage: result.resourceUsage ?? job.resource_usage,
+    });
+
+    const finalRow = updated ?? (await this.hostJobs.findByJobId(jobId));
+    if (!finalRow) throw new BadRequestException(`Job ${jobId} not found`);
+
+    await this.tryCleanup(finalRow);
+    const completionResult = this.toCompletionResult(finalRow);
 
     this.emitJobEvent({
       type: 'completed',
       jobId,
-      runId: tracked.spec.runId,
+      runId: finalRow.run_id,
       result: completionResult,
       timestamp: new Date().toISOString(),
     });
-
-    // Notify callback if configured
-    if (tracked.callbackUrl) {
-      this.notifyCallback(tracked.callbackUrl, completionResult).catch((err) => {
-        this.logger.error({ msg: 'Failed to notify callback', err, jobId });
-      });
-    }
 
     return completionResult;
   }
@@ -351,23 +527,392 @@ export class HostControllerService implements OnModuleInit {
   /**
    * List jobs matching a filter.
    */
-  async listJobs(filter: JobFilter): Promise<Array<{ jobId: string; spec: HostJobSpec; status: string }>> {
-    const results: Array<{ jobId: string; spec: HostJobSpec; status: string }> = [];
+  async listJobs(filter: JobFilter): Promise<Array<{ jobId: string; runId: string; status: string }>> {
+    const rows = await this.hostJobs.list({
+      tenantId: filter.tenantId,
+      helperId: filter.helperId,
+      status: filter.status,
+      limit: filter.limit,
+    });
 
-    for (const [jobId, tracked] of this.pendingJobs) {
-      if (filter.tenantId && tracked.spec.tenantId !== filter.tenantId) continue;
-      if (filter.helperId && tracked.spec.helperId !== filter.helperId) continue;
+    return rows.map((row) => ({
+      jobId: row.job_id,
+      runId: row.run_id,
+      status: row.status,
+    }));
+  }
 
-      results.push({
-        jobId,
-        spec: tracked.spec,
-        status: 'running',
-      });
-
-      if (filter.limit && results.length >= filter.limit) break;
+  private async finalizeSucceededJob(
+    jobId: string,
+    runId: string,
+    status: K8sJobStatus,
+  ): Promise<JobCompletionResult> {
+    const job = await this.hostJobs.findByJobId(jobId);
+    if (!job) {
+      throw new BadRequestException(`Job ${jobId} not found`);
     }
 
-    return results;
+    // Fast path: already persisted.
+    if (
+      job.status === 'succeeded'
+      && job.outputs
+      && job.outputs_artifact_signature_jws
+      && job.outputs_artifact_sha256
+    ) {
+      await this.tryCleanup(job);
+      return this.toCompletionResult(job);
+    }
+
+    const profile =
+      (job.profile as HostProfile | null)
+      ?? ((status.labels?.['ac.profile'] as HostProfile | undefined) ?? null);
+    if (!profile || !RESOURCE_PROFILES[profile]) {
+      throw new BadRequestException(`Job ${jobId} is missing a valid profile`);
+    }
+
+    const startedAt = status.startTime ? new Date(status.startTime) : (job.started_at ?? job.created_at);
+    const completedAt = status.completionTime ? new Date(status.completionTime) : new Date();
+    const durationMs = Math.max(0, completedAt.getTime() - startedAt.getTime());
+    const platformCostMinor = this.computePlatformCost(profile, durationMs);
+
+    const getExceptionCode = (error: unknown): string | undefined => {
+      if (!(error instanceof BadRequestException)) return undefined;
+      const response = error.getResponse() as unknown;
+      if (typeof response === 'object' && response && 'code' in response) {
+        const code = (response as { code?: unknown }).code;
+        return typeof code === 'string' ? code : undefined;
+      }
+      return undefined;
+    };
+
+    const getExceptionMessage = (error: unknown): string => {
+      if (error instanceof BadRequestException) {
+        const response = error.getResponse() as unknown;
+        if (typeof response === 'string') return response;
+        if (typeof response === 'object' && response && 'message' in response) {
+          const msg = (response as { message?: unknown }).message;
+          if (typeof msg === 'string') return msg;
+          if (Array.isArray(msg)) return msg.filter((v) => typeof v === 'string').join('; ');
+        }
+      }
+      return error instanceof Error ? error.message : String(error);
+    };
+
+    let outputs: Record<string, unknown>;
+    try {
+      outputs =
+        (job.outputs && typeof job.outputs === 'object' && !Array.isArray(job.outputs))
+          ? (job.outputs as Record<string, unknown>)
+          : await this.getJobOutputs(jobId);
+    } catch (error) {
+      const code = getExceptionCode(error);
+      const message = getExceptionMessage(error);
+      const reason = code === 'RUNNER_OUTPUTS_MISSING' ? 'runner_outputs_missing' : 'host_controller_error';
+      const retryable = reason !== 'runner_outputs_missing';
+
+      await this.hostJobs.update(jobId, {
+        status: 'failed',
+        started_at: startedAt,
+        completed_at: completedAt,
+        duration_ms: durationMs,
+        platform_cost_minor: platformCostMinor,
+        exit_code: status.exitCode ?? null,
+        error_message: message,
+        error_details: { reason, message, exitCode: status.exitCode, retryable },
+        outputs: null,
+      });
+
+      const failedRow = await this.hostJobs.findByJobId(jobId);
+      if (!failedRow) throw error;
+
+      await this.tryCleanup(failedRow);
+      return this.toCompletionResult(failedRow);
+    }
+
+    const artifactKey =
+      job.outputs_artifact_key
+      ?? StorageService.generateOutputKey(job.tenant_id ?? 'unknown', runId, '__structured__', 'outputs.json');
+
+    let artifact: {
+      bucket: string;
+      key: string;
+      contentType: string;
+      sizeBytes: number;
+      sha256: string;
+      signature: { alg: string; kid: string; jws: string };
+    };
+    try {
+      artifact =
+        job.outputs_artifact_signature_jws && job.outputs_artifact_sha256 && job.outputs_artifact_size_bytes != null
+          ? {
+              bucket: job.outputs_artifact_bucket ?? this.storage.bucket,
+              key: artifactKey,
+              contentType: job.outputs_artifact_content_type ?? HostControllerService.OUTPUT_ARTIFACT_CONTENT_TYPE,
+              sizeBytes: Number(job.outputs_artifact_size_bytes),
+              sha256: job.outputs_artifact_sha256,
+              signature: {
+                alg: job.outputs_artifact_signature_alg ?? 'EdDSA',
+                kid: job.outputs_artifact_signature_kid ?? 'unknown',
+                jws: job.outputs_artifact_signature_jws,
+              },
+            }
+          : await this.persistSignedOutputsArtifact({
+              jobId,
+              runId,
+              outputs,
+              artifactKey,
+            });
+    } catch (error) {
+      const code = getExceptionCode(error);
+      const message = getExceptionMessage(error);
+      const reason = code === 'OUTPUT_ARTIFACT_TOO_LARGE' ? 'outputs_too_large' : 'artifact_persist_failed';
+      const retryable = reason === 'artifact_persist_failed';
+
+      await this.hostJobs.update(jobId, {
+        status: 'failed',
+        started_at: startedAt,
+        completed_at: completedAt,
+        duration_ms: durationMs,
+        platform_cost_minor: platformCostMinor,
+        exit_code: status.exitCode ?? null,
+        error_message: message,
+        error_details: { reason, message, exitCode: status.exitCode, retryable },
+        outputs: null,
+      });
+
+      const failedRow = await this.hostJobs.findByJobId(jobId);
+      if (!failedRow) throw error;
+
+      await this.tryCleanup(failedRow);
+      return this.toCompletionResult(failedRow);
+    }
+
+    const updated = await this.hostJobs.update(jobId, {
+      status: 'succeeded',
+      started_at: startedAt,
+      completed_at: completedAt,
+      duration_ms: durationMs,
+      platform_cost_minor: platformCostMinor,
+      outputs,
+      k8s_pod_name: status.podName ?? job.k8s_pod_name,
+      k8s_node_name: status.nodeName ?? job.k8s_node_name,
+      exit_code: 0,
+      error_message: null,
+      error_details: null,
+      outputs_artifact_bucket: artifact.bucket,
+      outputs_artifact_key: artifact.key,
+      outputs_artifact_content_type: artifact.contentType,
+      outputs_artifact_size_bytes: artifact.sizeBytes,
+      outputs_artifact_sha256: artifact.sha256,
+      outputs_artifact_signature_alg: artifact.signature.alg,
+      outputs_artifact_signature_kid: artifact.signature.kid,
+      outputs_artifact_signature_jws: artifact.signature.jws,
+    });
+
+    const finalRow = updated ?? (await this.hostJobs.findByJobId(jobId));
+    if (!finalRow) {
+      throw new BadRequestException(`Job ${jobId} not found`);
+    }
+
+    await this.tryCleanup(finalRow);
+    return this.toCompletionResult(finalRow);
+  }
+
+  private async finalizeFailedJob(
+    jobId: string,
+    runId: string,
+    status: K8sJobStatus,
+  ): Promise<JobCompletionResult> {
+    const job = await this.hostJobs.findByJobId(jobId);
+    if (!job) {
+      throw new BadRequestException(`Job ${jobId} not found`);
+    }
+
+    // Fast path: already persisted.
+    if (job.status === 'failed' && job.error_details) {
+      await this.tryCleanup(job);
+      return this.toCompletionResult(job);
+    }
+
+    const startedAt = status.startTime ? new Date(status.startTime) : (job.started_at ?? job.created_at);
+    const completedAt = status.completionTime ? new Date(status.completionTime) : new Date();
+    const durationMs = Math.max(0, completedAt.getTime() - startedAt.getTime());
+
+    const profile =
+      (job.profile as HostProfile | null)
+      ?? ((status.labels?.['ac.profile'] as HostProfile | undefined) ?? null);
+    const platformCostMinor = profile && RESOURCE_PROFILES[profile]
+      ? this.computePlatformCost(profile, durationMs)
+      : 0;
+
+    const message = status.terminationMessage ?? 'Job failed without an error message';
+    const retryable =
+      message.toLowerCase().includes('deadline')
+      || message.toLowerCase().includes('timeout')
+      || message.toLowerCase().includes('temporarily');
+
+    const errorDetails = {
+      reason: status.terminationMessage ? 'execution_error' : 'unknown_error',
+      message,
+      exitCode: status.exitCode,
+      retryable,
+    };
+
+    const updated = await this.hostJobs.update(jobId, {
+      status: 'failed',
+      started_at: startedAt,
+      completed_at: completedAt,
+      duration_ms: durationMs,
+      platform_cost_minor: platformCostMinor,
+      exit_code: status.exitCode ?? null,
+      error_message: message,
+      error_details: errorDetails,
+      k8s_pod_name: status.podName ?? job.k8s_pod_name,
+      k8s_node_name: status.nodeName ?? job.k8s_node_name,
+      outputs: null,
+    });
+
+    const finalRow = updated ?? (await this.hostJobs.findByJobId(jobId));
+    if (!finalRow) {
+      throw new BadRequestException(`Job ${jobId} not found`);
+    }
+
+    await this.tryCleanup(finalRow);
+    return this.toCompletionResult(finalRow);
+  }
+
+  private async sweepPendingCleanup(batchSize: number): Promise<void> {
+    const jobs = await this.hostJobs.findCleanupPending(batchSize);
+    if (jobs.length === 0) return;
+
+    for (const job of jobs) {
+      await this.tryCleanup(job);
+    }
+  }
+
+  private async tryCleanup(job: HostJobRow): Promise<void> {
+    if (job.cleanup_completed_at) return;
+
+    const startedAt = job.cleanup_started_at ?? new Date();
+    if (!job.cleanup_started_at) {
+      await this.hostJobs.update(job.job_id, { cleanup_started_at: startedAt });
+    }
+
+    if (this.config.dryRun) {
+      await this.hostJobs.update(job.job_id, {
+        cleanup_completed_at: new Date(),
+        cleanup_error: null,
+      });
+      return;
+    }
+
+    if (!this.k8sClient?.isAvailable()) {
+      return;
+    }
+
+    try {
+      await this.k8sClient.cleanupRunResources(job.run_id);
+      await this.hostJobs.update(job.job_id, {
+        cleanup_completed_at: new Date(),
+        cleanup_error: null,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await this.hostJobs.update(job.job_id, { cleanup_error: message });
+    }
+  }
+
+  private toCompletionResult(job: HostJobRow): JobCompletionResult {
+    const durationMs = job.duration_ms ?? 0;
+    const platformCostMinor = job.platform_cost_minor ?? 0;
+
+    if (job.status === 'succeeded') {
+      const outputs =
+        job.outputs && typeof job.outputs === 'object' && !Array.isArray(job.outputs)
+          ? (job.outputs as Record<string, unknown>)
+          : undefined;
+
+      return {
+        runId: job.run_id,
+        phase: 'succeeded',
+        outputs,
+        durationMs,
+        platformCostMinor,
+        resourceUsage: (job.resource_usage as ResourceUsage | undefined) ?? undefined,
+      };
+    }
+
+    const errorDetails = (job.error_details as any) ?? null;
+    const reason = typeof errorDetails?.reason === 'string' ? errorDetails.reason : 'execution_error';
+    const message =
+      typeof errorDetails?.message === 'string'
+        ? errorDetails.message
+        : (job.error_message ?? 'Job failed');
+    const exitCode = typeof errorDetails?.exitCode === 'number'
+      ? errorDetails.exitCode
+      : (job.exit_code ?? undefined);
+    const retryable = typeof errorDetails?.retryable === 'boolean' ? errorDetails.retryable : false;
+
+    return {
+      runId: job.run_id,
+      phase: 'failed',
+      error: { reason, message, exitCode, retryable },
+      durationMs,
+      platformCostMinor,
+    };
+  }
+
+  private async persistSignedOutputsArtifact(args: {
+    jobId: string;
+    runId: string;
+    outputs: Record<string, unknown>;
+    artifactKey: string;
+  }): Promise<{
+    bucket: string;
+    key: string;
+    contentType: string;
+    sizeBytes: number;
+    sha256: string;
+    signature: { alg: string; kid: string; jws: string };
+  }> {
+    const maxBytes = Number(this.configService.get('HOST_CONTROLLER_OUTPUTS_ARTIFACT_MAX_BYTES') ?? 262_144);
+    const contentType = HostControllerService.OUTPUT_ARTIFACT_CONTENT_TYPE;
+
+    const json = JSON.stringify(args.outputs);
+    const buffer = Buffer.from(json, 'utf8');
+    if (buffer.length > maxBytes) {
+      throw new BadRequestException({
+        code: 'OUTPUT_ARTIFACT_TOO_LARGE',
+        message: `Outputs JSON exceeds maximum size (${buffer.length} > ${maxBytes} bytes)`,
+      });
+    }
+
+    const sha256 = createHash('sha256').update(buffer).digest('hex');
+
+    await this.storage.uploadBuffer(args.artifactKey, buffer, contentType);
+
+    const manifestPayload = {
+      schema: 'ac.output_artifact.v1',
+      run_id: args.runId,
+      job_id: args.jobId,
+      bucket: this.storage.bucket,
+      key: args.artifactKey,
+      content_type: contentType,
+      sha256,
+      size_bytes: buffer.length,
+      created_at: new Date().toISOString(),
+    };
+
+    const signature = await this.signer.sign(manifestPayload);
+
+    return {
+      bucket: this.storage.bucket,
+      key: args.artifactKey,
+      contentType,
+      sizeBytes: buffer.length,
+      sha256,
+      signature,
+    };
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -375,127 +920,12 @@ export class HostControllerService implements OnModuleInit {
   // ─────────────────────────────────────────────────────────────────────────────
 
   /**
-   * Build a Kubernetes Job manifest from the spec.
-   */
-  private buildK8sJobManifest(
-    jobId: string,
-    spec: HostJobSpec,
-  ): Record<string, unknown> {
-    const resourceConfig = RESOURCE_PROFILES[spec.profile];
-    const timeoutSeconds = spec.timeoutSeconds ?? resourceConfig.timeoutSeconds;
-
-    return {
-      apiVersion: 'batch/v1',
-      kind: 'Job',
-      metadata: {
-        name: jobId,
-        namespace: this.config.namespace,
-        labels: {
-          'app.kubernetes.io/name': 'ac-runner',
-          'app.kubernetes.io/component': 'helper-job',
-          'ac.run-id': spec.runId,
-          'ac.helper-id': spec.helperId,
-          'ac.tenant-id': spec.tenantId,
-          'ac.builder-tenant-id': spec.builderTenantId,
-          'ac.profile': spec.profile,
-        },
-      },
-      spec: {
-        ttlSecondsAfterFinished: this.config.jobCleanupTtlSeconds,
-        activeDeadlineSeconds: timeoutSeconds,
-        backoffLimit: 0,
-        template: {
-          metadata: {
-            labels: {
-              'ac.run-id': spec.runId,
-              'ac.job-id': jobId,
-            },
-          },
-          spec: {
-            restartPolicy: 'Never',
-            serviceAccountName: this.config.serviceAccount,
-            securityContext: {
-              runAsNonRoot: true,
-              runAsUser: 1000,
-              fsGroup: 1000,
-            },
-            containers: [
-              {
-                name: 'runner',
-                image: spec.image,
-                imagePullPolicy: spec.pullPolicy,
-                resources: {
-                  requests: {
-                    cpu: resourceConfig.cpu,
-                    memory: resourceConfig.memory,
-                    ...(resourceConfig.gpu ? { 'nvidia.com/gpu': resourceConfig.gpu } : {}),
-                  },
-                  limits: {
-                    cpu: resourceConfig.cpu,
-                    memory: resourceConfig.memory,
-                    ...(resourceConfig.gpu ? { 'nvidia.com/gpu': resourceConfig.gpu } : {}),
-                  },
-                },
-                env: [
-                  { name: 'AC_RUN_ID', value: spec.runId },
-                  { name: 'AC_HELPER_ID', value: spec.helperId },
-                  { name: 'AC_HELPER_VERSION', value: spec.helperVersion },
-                  { name: 'AC_TENANT_ID', value: spec.tenantId },
-                  { name: 'AC_TOOL_PROXY_URL', value: this.config.toolProxyUrl },
-                  { name: 'AC_INPUTS', value: JSON.stringify(spec.inputs) },
-                  {
-                    name: 'AC_RUN_TOKEN',
-                    valueFrom: {
-                      secretKeyRef: {
-                        name: `run-${spec.runId}-token`,
-                        key: 'token',
-                      },
-                    },
-                  },
-                  ...(spec.env
-                    ? Object.entries(spec.env).map(([name, value]) => ({ name, value }))
-                    : []),
-                ],
-                ...(spec.entrypoint ? { command: spec.entrypoint } : {}),
-                ...(spec.command ? { args: spec.command } : {}),
-                volumeMounts: [
-                  { name: 'outputs', mountPath: '/ac/outputs' },
-                  ...(spec.secrets?.length
-                    ? [{ name: 'secrets', mountPath: '/ac/secrets', readOnly: true }]
-                    : []),
-                ],
-                securityContext: {
-                  allowPrivilegeEscalation: false,
-                  capabilities: { drop: ['ALL'] },
-                  readOnlyRootFilesystem: true,
-                },
-              },
-            ],
-            volumes: [
-              { name: 'outputs', emptyDir: {} },
-              ...(spec.secrets?.length
-                ? [
-                    {
-                      name: 'secrets',
-                      secret: { secretName: `run-${spec.runId}-secrets` },
-                    },
-                  ]
-                : []),
-            ],
-          },
-        },
-      },
-    };
-  }
-
-  /**
    * Apply a Kubernetes job (or simulate in dry-run mode).
    */
   private async applyK8sJob(
     jobId: string,
     spec: HostJobSpec,
-    _manifest: Record<string, unknown>,
-  ): Promise<K8sJobMetadata> {
+  ): Promise<K8sJobMetadata & { uid?: string }> {
     const now = new Date().toISOString();
 
     // DRY RUN mode - simulate K8s operations
@@ -511,6 +941,7 @@ export class HostControllerService implements OnModuleInit {
         jobName: jobId,
         namespace: this.config.namespace,
         createdAt: now,
+        uid: undefined,
         labels: {
           'ac.run-id': spec.runId,
           'ac.helper-id': spec.helperId,
@@ -538,6 +969,7 @@ export class HostControllerService implements OnModuleInit {
       jobName: result.jobName,
       namespace: result.namespace,
       createdAt: result.createdAt,
+      uid: result.uid,
       labels: {
         'ac.run-id': spec.runId,
         'ac.helper-id': spec.helperId,
@@ -572,61 +1004,12 @@ export class HostControllerService implements OnModuleInit {
    * Poll K8s for job status and update internal tracking.
    */
   async pollJobStatus(jobId: string): Promise<JobCompletionResult | null> {
-    const tracked = this.pendingJobs.get(jobId);
-    if (!tracked) return null;
-
-    // In dry-run mode, simulate completion
-    if (this.config.dryRun) {
-      const elapsedMs = Date.now() - tracked.startedAt.getTime();
-      const timeoutMs = (RESOURCE_PROFILES[tracked.spec.profile]?.timeoutSeconds ?? 60) * 1000;
-
-      if (elapsedMs > Math.min(timeoutMs, 5000)) {
-        const result = this.simulateJobCompletion(jobId, tracked.spec, elapsedMs);
-        this.pendingJobs.delete(jobId);
-        return result;
-      }
-      return null;
-    }
-
-    // Poll K8s for actual status
-    if (!this.k8sClient?.isAvailable()) {
-      return null;
-    }
-
     try {
-      const status = await this.k8sClient.getJobStatus(jobId);
-
-      if (status.phase === 'succeeded') {
-        const durationMs = status.completionTime && status.startTime
-          ? new Date(status.completionTime).getTime() - new Date(status.startTime).getTime()
-          : Date.now() - tracked.startedAt.getTime();
-
-        const result = await this.reportCompletion(jobId, {
-          success: true,
-          outputs: {}, // Would need to retrieve from job output
-          resourceUsage: {
-            cpuSecondsUsed: Math.ceil(durationMs / 1000),
-            memoryMbSecondsUsed: Math.ceil((durationMs / 1000) * 256),
-          },
-        });
-
-        return result;
+      const status = await this.getJobStatus(jobId);
+      if (status.phase === 'succeeded' || status.phase === 'failed') {
+        return status;
       }
-
-      if (status.phase === 'failed') {
-        const result = await this.reportCompletion(jobId, {
-          success: false,
-          error: {
-            reason: status.terminationMessage ? 'execution_error' : 'unknown_error',
-            message: status.terminationMessage ?? 'Job failed without error message',
-            exitCode: status.exitCode,
-          },
-        });
-
-        return result;
-      }
-
-      return null; // Still running or pending
+      return null;
     } catch (error) {
       this.logger.error({ msg: 'Failed to poll job status', jobId, error });
       return null;
@@ -715,18 +1098,6 @@ export class HostControllerService implements OnModuleInit {
     this.logger.debug({ msg: 'Job event emitted', event });
   }
 
-  private async notifyCallback(url: string, result: JobCompletionResult): Promise<void> {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(result),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Callback failed: ${response.status}`);
-    }
-  }
-
   private async getJobOutputs(jobId: string): Promise<Record<string, unknown>> {
     if (!this.k8sClient?.isAvailable()) {
       throw new BadRequestException('K8s client is not available');
@@ -800,26 +1171,4 @@ export class HostControllerService implements OnModuleInit {
     return null;
   }
 
-  private simulateJobCompletion(
-    jobId: string,
-    spec: HostJobSpec,
-    durationMs: number,
-  ): JobCompletionResult {
-    const platformCostMinor = this.computePlatformCost(spec.profile, durationMs);
-
-    return {
-      runId: spec.runId,
-      phase: 'succeeded',
-      outputs: {
-        message: `Simulated completion for ${spec.helperId}`,
-        dryRun: true,
-      },
-      durationMs,
-      platformCostMinor,
-      resourceUsage: {
-        cpuSecondsUsed: Math.ceil(durationMs / 1000),
-        memoryMbSecondsUsed: Math.ceil((durationMs / 1000) * 256),
-      },
-    };
-  }
 }

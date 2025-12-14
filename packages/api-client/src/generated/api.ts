@@ -27,6 +27,7 @@ import type {
   CreatePaymentIntentDto,
   CreatePortalSessionDto,
   CreateRunCheckoutDto,
+  CreateRunRequest,
   CreateSubscriptionCheckoutDto,
   CreateTenantDto,
   CreateTenantResponse,
@@ -42,6 +43,7 @@ import type {
   GetReceiptParams,
   GetRunParams,
   GetRunReceiptParams,
+  GetRunResponse,
   GetSpendAlertsParams,
   GetTenantBalanceParams,
   GetUpcomingInvoiceParams,
@@ -85,7 +87,6 @@ import type {
   RemoveTenantMember200,
   ResetTrialUsage200,
   ResetTrialUsageParams,
-  RunRequest,
   RunResponse,
   SpendAlertsConfig,
   SubscriptionResponse,
@@ -147,12 +148,12 @@ export const listRuns = async (
 /**
  * @summary Start a run
  */
-export type createRunResponse200 = {
+export type createRunResponse201 = {
   data: RunResponse;
-  status: 200;
+  status: 201;
 };
 
-export type createRunResponseSuccess = createRunResponse200 & {
+export type createRunResponseSuccess = createRunResponse201 & {
   headers: Headers;
 };
 export type createRunResponse = createRunResponseSuccess;
@@ -162,14 +163,14 @@ export const getCreateRunUrl = () => {
 };
 
 export const createRun = async (
-  runRequest: RunRequest,
+  createRunRequest: CreateRunRequest,
   options?: RequestInit,
 ): Promise<createRunResponse> => {
   return customFetch<createRunResponse>(getCreateRunUrl(), {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(runRequest),
+    body: JSON.stringify(createRunRequest),
   });
 };
 
@@ -177,7 +178,7 @@ export const createRun = async (
  * @summary Get run result
  */
 export type getRunResponse200 = {
-  data: RunResponse;
+  data: GetRunResponse;
   status: 200;
 };
 

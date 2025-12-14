@@ -422,10 +422,17 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     this.assertAvailable();
 
     const secretName = `run-${runId}-token`;
+    const secretsBundleName = `run-${runId}-secrets`;
     const configMapName = `run-${runId}-inputs`;
 
     try {
       await this.coreApi.deleteNamespacedSecret(secretName, this.namespace);
+    } catch {
+      // Ignore if not found
+    }
+
+    try {
+      await this.coreApi.deleteNamespacedSecret(secretsBundleName, this.namespace);
     } catch {
       // Ignore if not found
     }
