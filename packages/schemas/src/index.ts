@@ -387,6 +387,7 @@ const ReceiptInputValueSchema = z.union([
   z.object({
     hash: z.string(),
     presigned_url: UrlSchema.optional(),
+    redacted: z.boolean().optional(),
   }),
 ]);
 
@@ -471,6 +472,15 @@ export const ReceiptSchema = z.object({
 });
 
 export type ReceiptJsonV1 = z.infer<typeof ReceiptSchema>;
+
+/**
+ * Unsigned receipt payload (canonical signing input).
+ *
+ * Receipts are signed over the payload excluding the `signature` field.
+ * The stored receipt JSON typically embeds `signature` for portability.
+ */
+export const ReceiptUnsignedSchema = ReceiptSchema.omit({ signature: true });
+export type ReceiptUnsignedJsonV1 = z.infer<typeof ReceiptUnsignedSchema>;
 
 /**
  * Run Token Contract

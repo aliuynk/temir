@@ -10,6 +10,7 @@ export {
   ManifestDependencySchema,
   HostRequirementSchema,
   ReceiptSchema,
+  ReceiptUnsignedSchema,
   RunTokenSchema,
   LedgerEntrySchema,
   LedgerPostingSchema,
@@ -20,6 +21,7 @@ export type {
   HelperManifestInput,
   HelperManifestOutput,
   ReceiptJsonV1,
+  ReceiptUnsignedJsonV1,
   RunTokenClaims,
   LedgerEntry,
 } from '@ac/schemas';

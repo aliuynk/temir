@@ -20,15 +20,15 @@ export class InternalTokenGuard implements CanActivate {
     const nodeEnv = this.config.get<string>('NODE_ENV') || process.env.NODE_ENV;
     const isProduction = nodeEnv === 'production';
 
-    if (!token) {
-      if (isProduction) {
-        const errorMessage =
-          'FATAL: INTERNAL_API_TOKEN must be configured in production. ' +
-          'Refusing to fall back to the development internal token.';
-        this.logger.error(errorMessage);
-        throw new Error(errorMessage);
-      }
+    if (isProduction && (!token || token === 'dev-internal-token')) {
+      const errorMessage =
+        'FATAL: INTERNAL_API_TOKEN must be configured in production and must not be "dev-internal-token". ' +
+        'Refusing to start with an insecure internal token.';
+      this.logger.error(errorMessage);
+      throw new Error(errorMessage);
+    }
 
+    if (!token) {
       this.logger.warn(
         'INTERNAL_API_TOKEN is not configured. Falling back to "dev-internal-token" for local development. ' +
           'Override this in production.',
