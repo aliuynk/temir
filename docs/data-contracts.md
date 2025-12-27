@@ -5,7 +5,7 @@ Owner: Platform / Data Contracts
 
 > Source of truth lives in `packages/schemas/src/index.ts`. The schemas are expressed in Zod and shared across API services, Temporal workers, the builder console, and SDKs. This document paraphrases the critical fields so product, design, and engineering stay aligned.
 
-## Helper Manifest — `ac.manifest.v1`
+## Helper Manifest — `temir.manifest.v1`
 
 Describes what a helper is allowed to do, the surfaces it runs on, and how it should be presented and monetized.
 
@@ -25,7 +25,7 @@ Describes what a helper is allowed to do, the surfaces it runs on, and how it sh
 | `host_requirements`                | Required host trust level (`L1` signed receipts → `L3` platform-hosted) plus region/runtime hints and optional host `profile` (e.g., `container_small`, `container_medium`).                     |
 | `receipt.redact[]`                 | List of manifest paths to omit from receipts.                                                                                                                                                    |
 
-## Receipt — `ac.receipt.v1`
+## Receipt — `temir.receipt.v1`
 
 Immutable, signed evidence for every run.
 
@@ -64,7 +64,7 @@ JWT issued by the control plane per run; enforced by hosts and Tool Proxies.
 
 Signing and distribution:
 
-- Run Tokens are signed by the control plane using EdDSA (Ed25519) with a short TTL (typically ≤60 s).  
+- Run Tokens are signed by the control plane using EdDSA (Ed25519) with a short TTL (typically ≤60 s).
 - Public verification keys are exposed via an internal JWKS endpoint; hosts and Tool Proxies validate `alg`, `kid`, `iss`, `aud=hosts|proxies`, and `sub=run_id` before trusting claims.
 
 ## Actors & Connector Grants (Per‑User OAuth2)
@@ -106,16 +106,16 @@ Use `LedgerPostingSchema` when inserting multiple entries at once—it refuses t
 
 Per-install pricing configuration that controls how a helper is sold and billed on a specific tenant/surface.
 
-Source: `InstallPricingSchema` in `@ac/schemas`. Stored as `app_control.installs.install_pricing` with usage counters `trial_runs_used` and `trial_credits_used_minor`.
+Source: `InstallPricingSchema` in `@temir/schemas`. Stored as `app_control.installs.install_pricing` with usage counters `trial_runs_used` and `trial_credits_used_minor`.
 
-| Field                     | Description                                                                                                      |
-|---------------------------|------------------------------------------------------------------------------------------------------------------|
-| `mode`                    | One of `free`, `trial`, `paid` (default `paid`).                                                                |
-| `paid_price_minor`        | Optional per-install paid price override (minor units). Must be ≥ enforced floor if set.                        |
-| `currency`                | ISO 3-letter code; currently expected to be `USD` across manifest, install, and run.                            |
-| `trial.runs_limit`        | Optional max count of free trial runs for this install.                                                         |
-| `trial.credits_limit_minor` | Optional max sum of list-price credits (minor units) granted for trials.                                      |
-| `trial.until`             | Optional ISO timestamp; trials apply only while `now <= until`.                                                |
+| Field                       | Description                                                                              |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `mode`                      | One of `free`, `trial`, `paid` (default `paid`).                                         |
+| `paid_price_minor`          | Optional per-install paid price override (minor units). Must be ≥ enforced floor if set. |
+| `currency`                  | ISO 3-letter code; currently expected to be `USD` across manifest, install, and run.     |
+| `trial.runs_limit`          | Optional max count of free trial runs for this install.                                  |
+| `trial.credits_limit_minor` | Optional max sum of list-price credits (minor units) granted for trials.                 |
+| `trial.until`               | Optional ISO timestamp; trials apply only while `now <= until`.                          |
 
 Runtime accounting:
 
@@ -131,7 +131,7 @@ These counters are updated transactionally with run creation to prevent double-s
 All public data contracts are implemented in TypeScript using Zod in
 `packages/schemas/src/index.ts`. This single source of truth is consumed by:
 
-- **API (NestJS)** — DTOs and validation logic import `@ac/schemas` directly for manifests,
+- **API (NestJS)** — DTOs and validation logic import `@temir/schemas` directly for manifests,
   run tokens, receipts, ledger postings, and install pricing.
 - **Temporal worker** — Workflow payloads and activities use the same Zod schemas to
   ensure run orchestration semantics stay aligned with API contracts.
@@ -139,15 +139,15 @@ All public data contracts are implemented in TypeScript using Zod in
   structs in `apps/host-agent`. The long‑term direction is to generate these types
   from the Zod schemas so host execution and receipt signing remain strictly
   contract-compatible with the control plane.
-- **SDKs and clients** — `@ac/sdk-js`, `@ac/api-client`, and the embed widget use the
+- **SDKs and clients** — `@temir/sdk-js`, `@temir/api-client`, and the embed widget use the
   Zod schemas (or generated types) to validate responses at runtime and provide strong
   typing at compile time.
 
 Versioning rules:
 
 - Where applicable, top-level JSON contracts carry a `schema` discriminator (e.g.
-  `ac.manifest.v1`, `ac.receipt.v1`). Backwards-compatible changes extend the same
-  version; breaking changes require a new version constant (e.g. `ac.receipt.v2`)
+  `temir.manifest.v1`, `temir.receipt.v1`). Backwards-compatible changes extend the same
+  version; breaking changes require a new version constant (e.g. `temir.receipt.v2`)
   and migration code.
 - All services must treat the schema field as authoritative when present and gracefully
   reject or down-level unknown versions rather than making assumptions.

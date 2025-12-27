@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS receipts (
     run_id VARCHAR(64) NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
     host_id VARCHAR(64) NOT NULL,
     
-    -- Receipt content (JSON following ac.receipt.v1 schema)
+    -- Receipt content (JSON following temir.receipt.v1 schema)
     json JSONB NOT NULL,
     
     -- Optional PDF rendering
@@ -28,7 +28,7 @@ CREATE INDEX idx_receipts_run ON receipts(run_id);
 CREATE INDEX idx_receipts_host ON receipts(host_id);
 CREATE INDEX idx_receipts_created ON receipts(created_at DESC);
 
-COMMENT ON TABLE receipts IS 'Signed execution receipts following ac.receipt.v1 schema';
+COMMENT ON TABLE receipts IS 'Signed execution receipts following temir.receipt.v1 schema';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Refunds

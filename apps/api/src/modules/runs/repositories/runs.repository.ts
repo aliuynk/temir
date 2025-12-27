@@ -2,9 +2,10 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Kysely, Selectable, Transaction } from 'kysely';
 import { sql } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
-import { RunStatus } from '../domain/run-status';
-import { Run, RunEvent } from '../domain/run.entity';
+import type { AppControlDatabase } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
+import type { RunStatus } from '../domain/run-status';
+import type { Run, RunEvent } from '../domain/run.entity';
 import type { ListRunsQueryDto, RunSummaryDto } from '../dto/list-runs.dto';
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
@@ -42,7 +43,7 @@ export interface UpdateRunStatusInput {
 
 @Injectable()
 export class RunsRepository {
-  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) { }
+  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
 
   async create(record: CreateRunRecord, executor?: DbOrTx): Promise<Run> {
     const q = (executor ?? this.db).withSchema('app_control');
@@ -178,9 +179,7 @@ export class RunsRepository {
     const offset = query.offset ?? 0;
 
     // Build base query with tenant filter
-    let baseQuery = q
-      .selectFrom('runs')
-      .where('tenant_id', '=', query.tenantId);
+    let baseQuery = q.selectFrom('runs').where('tenant_id', '=', query.tenantId);
 
     // Apply filters
     if (query.helperId) {
@@ -209,8 +208,12 @@ export class RunsRepository {
     const total = Number(countResult?.count ?? 0);
 
     // Get paginated results with sorting
-    const sortColumn = query.sortBy === 'updatedAt' ? 'updated_at' :
-                       query.sortBy === 'status' ? 'status' : 'created_at';
+    const sortColumn =
+      query.sortBy === 'updatedAt'
+        ? 'updated_at'
+        : query.sortBy === 'status'
+          ? 'status'
+          : 'created_at';
     const sortOrder = query.sortOrder === 'asc' ? 'asc' : 'desc';
 
     const rows = await baseQuery
@@ -239,10 +242,12 @@ export class RunsRepository {
         createdAt: createdAt.toISOString(),
         updatedAt: updatedAt.toISOString(),
         durationMs: row.status !== 'pending' && row.status !== 'running' ? durationMs : undefined,
-        error: row.error ? {
-          code: (row.error as Record<string, unknown>).code as string | undefined,
-          message: (row.error as Record<string, unknown>).message as string | undefined,
-        } : null,
+        error: row.error
+          ? {
+              code: (row.error as Record<string, unknown>).code as string | undefined,
+              message: (row.error as Record<string, unknown>).message as string | undefined,
+            }
+          : null,
       };
     });
 
@@ -269,9 +274,7 @@ export class RunsRepository {
   }> {
     const q = (executor ?? this.db).withSchema('app_control');
 
-    let baseQuery = q
-      .selectFrom('runs')
-      .where('tenant_id', '=', tenantId);
+    let baseQuery = q.selectFrom('runs').where('tenant_id', '=', tenantId);
 
     if (startDate) {
       baseQuery = baseQuery.where('created_at', '>=', startDate);
@@ -289,7 +292,9 @@ export class RunsRepository {
         sql<number>`COUNT(*) FILTER (WHERE status = 'running')`.as('running_runs'),
         sql<number>`COUNT(*) FILTER (WHERE status = 'cancelled')`.as('cancelled_runs'),
         sql<number>`COALESCE(SUM(price_minor), 0)`.as('total_spend_minor'),
-        sql<number>`COALESCE(AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000) FILTER (WHERE status IN ('succeeded', 'failed')), 0)`.as('avg_duration_ms'),
+        sql<number>`COALESCE(AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000) FILTER (WHERE status IN ('succeeded', 'failed')), 0)`.as(
+          'avg_duration_ms',
+        ),
       ])
       .executeTakeFirst();
 
@@ -312,15 +317,17 @@ export class RunsRepository {
     tenantId: string,
     days: number = 7,
     executor?: DbOrTx,
-  ): Promise<Array<{
-    date: string;
-    runs: number;
-    successful: number;
-    failed: number;
-    spendMinor: number;
-  }>> {
+  ): Promise<
+    Array<{
+      date: string;
+      runs: number;
+      successful: number;
+      failed: number;
+      spendMinor: number;
+    }>
+  > {
     const q = (executor ?? this.db).withSchema('app_control');
-    
+
     // Calculate the date N days ago
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);
@@ -386,10 +393,12 @@ export class RunsRepository {
         createdAt: createdAt.toISOString(),
         updatedAt: updatedAt.toISOString(),
         durationMs: row.status !== 'pending' && row.status !== 'running' ? durationMs : undefined,
-        error: row.error ? {
-          code: (row.error as Record<string, unknown>).code as string | undefined,
-          message: (row.error as Record<string, unknown>).message as string | undefined,
-        } : null,
+        error: row.error
+          ? {
+              code: (row.error as Record<string, unknown>).code as string | undefined,
+              message: (row.error as Record<string, unknown>).message as string | undefined,
+            }
+          : null,
       };
     });
   }
@@ -401,12 +410,14 @@ export class RunsRepository {
     tenantId: string,
     limit: number = 5,
     executor?: DbOrTx,
-  ): Promise<Array<{
-    helperId: string;
-    runCount: number;
-    successCount: number;
-    spendMinor: number;
-  }>> {
+  ): Promise<
+    Array<{
+      helperId: string;
+      runCount: number;
+      successCount: number;
+      spendMinor: number;
+    }>
+  > {
     const q = (executor ?? this.db).withSchema('app_control');
 
     const results = await q

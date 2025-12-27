@@ -2,7 +2,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Kysely, Transaction } from 'kysely';
 import { sql } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
+import type { AppControlDatabase } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
 import type {
   PaymentIntent,
   PayoutBatch,
@@ -42,10 +43,7 @@ export class PaymentsRepository {
   // Customers
   // ─────────────────────────────────────────────────────────────────────────────
 
-  async upsertCustomer(
-    customer: StripeCustomer,
-    trx?: TransactionOrDb,
-  ): Promise<void> {
+  async upsertCustomer(customer: StripeCustomer, trx?: TransactionOrDb): Promise<void> {
     const db = trx ?? this.db;
     await db
       .insertInto('stripe_customers' as any)
@@ -254,10 +252,7 @@ export class PaymentsRepository {
   // Payment Intents
   // ─────────────────────────────────────────────────────────────────────────────
 
-  async upsertPaymentIntent(
-    intent: PaymentIntent,
-    trx?: TransactionOrDb,
-  ): Promise<void> {
+  async upsertPaymentIntent(intent: PaymentIntent, trx?: TransactionOrDb): Promise<void> {
     const db = trx ?? this.db;
     await db
       .insertInto('payment_intents' as any)
@@ -323,10 +318,7 @@ export class PaymentsRepository {
     return row ? this.mapPaymentIntentRow(row) : null;
   }
 
-  async findPaymentIntentsByTenant(
-    tenantId: string,
-    limit = 100,
-  ): Promise<PaymentIntent[]> {
+  async findPaymentIntentsByTenant(tenantId: string, limit = 100): Promise<PaymentIntent[]> {
     const rows = await this.db
       .selectFrom('payment_intents' as any)
       .selectAll()
@@ -365,10 +357,7 @@ export class PaymentsRepository {
   // Subscriptions
   // ─────────────────────────────────────────────────────────────────────────────
 
-  async upsertSubscription(
-    subscription: Subscription,
-    trx?: TransactionOrDb,
-  ): Promise<void> {
+  async upsertSubscription(subscription: Subscription, trx?: TransactionOrDb): Promise<void> {
     const db = trx ?? this.db;
     await db
       .insertInto('subscriptions' as any)
@@ -500,10 +489,7 @@ export class PaymentsRepository {
       .execute();
   }
 
-  async findTransfersByAccount(
-    accountId: string,
-    limit = 100,
-  ): Promise<StripeTransfer[]> {
+  async findTransfersByAccount(accountId: string, limit = 100): Promise<StripeTransfer[]> {
     const rows = await this.db
       .selectFrom('stripe_transfers' as any)
       .selectAll()
@@ -566,19 +552,14 @@ export class PaymentsRepository {
     }
   }
 
-  async markWebhookEventProcessed(
-    eventId: string,
-    error?: string,
-  ): Promise<void> {
+  async markWebhookEventProcessed(eventId: string, error?: string): Promise<void> {
     await this.db
       .updateTable('stripe_webhook_events' as any)
       .set({
         processed: !error,
         processed_at: new Date(),
         processing_error: error ?? null,
-        retry_count: error
-          ? sql`retry_count + 1`
-          : sql`retry_count`,
+        retry_count: error ? sql`retry_count + 1` : sql`retry_count`,
       })
       .where('event_id', '=', eventId)
       .execute();
@@ -616,10 +597,7 @@ export class PaymentsRepository {
   // Publisher Balances
   // ─────────────────────────────────────────────────────────────────────────────
 
-  async upsertPublisherBalance(
-    balance: PublisherBalance,
-    trx?: TransactionOrDb,
-  ): Promise<void> {
+  async upsertPublisherBalance(balance: PublisherBalance, trx?: TransactionOrDb): Promise<void> {
     const db = trx ?? this.db;
     await db
       .insertInto('publisher_balances' as any)

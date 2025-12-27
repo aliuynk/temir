@@ -152,7 +152,7 @@ The `upload:` prefix tells the API to resolve the file reference.
 ## Storage Structure
 
 ```
-s3://ac-uploads/
+s3://temir-uploads/
 ├── uploads/
 │   └── {tenantId}/
 │       └── {uploadId}/
@@ -170,12 +170,12 @@ When files are passed to helpers, they include:
 
 ```typescript
 interface FileReference {
-  uploadId: string;        // "upl_abc123"
-  filename: string;        // "invoice.pdf"
-  mimeType: string;        // "application/pdf"
-  sizeBytes: number;       // 102400
-  sha256Hash: string;      // "a1b2c3d4..."
-  presignedUrl?: string;   // Download URL (1hr expiry)
+  uploadId: string; // "upl_abc123"
+  filename: string; // "invoice.pdf"
+  mimeType: string; // "application/pdf"
+  sizeBytes: number; // 102400
+  sha256Hash: string; // "a1b2c3d4..."
+  presignedUrl?: string; // Download URL (1hr expiry)
 }
 ```
 
@@ -294,7 +294,7 @@ Environment variables:
 
 ```bash
 # S3 Configuration
-S3_BUCKET=ac-uploads
+S3_BUCKET=temir-uploads
 S3_REGION=us-east-1
 S3_ENDPOINT=                    # For S3-compatible services
 S3_FORCE_PATH_STYLE=false       # For MinIO
@@ -316,6 +316,7 @@ S3_SECRET_ACCESS_KEY=minioadmin
 Default allowed types:
 
 **Documents:**
+
 - `application/pdf`
 - `application/msword` (doc)
 - `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (docx)
@@ -325,14 +326,17 @@ Default allowed types:
 - `application/json`, `application/xml`
 
 **Images:**
+
 - `image/jpeg`, `image/png`, `image/gif`, `image/webp`
 - `image/svg+xml`, `image/tiff`
 
 **Audio/Video:**
+
 - `audio/mpeg`, `audio/wav`, `audio/ogg`
 - `video/mp4`, `video/webm`
 
 **Archives:**
+
 - `application/zip`, `application/gzip`
 
 ## Database Schema
@@ -361,11 +365,11 @@ CREATE TABLE app_control.uploads (
 
 ## Error Handling
 
-| Status | Error | Action |
-|--------|-------|--------|
-| `pending` | Presigned URL expired | Create new upload |
-| `pending` | File not in S3 | Re-upload file |
-| `ready` | Cannot delete (linked to run) | Contact support |
+| Status    | Error                         | Action            |
+| --------- | ----------------------------- | ----------------- |
+| `pending` | Presigned URL expired         | Create new upload |
+| `pending` | File not in S3                | Re-upload file    |
+| `ready`   | Cannot delete (linked to run) | Contact support   |
 
 ## Cleanup
 
@@ -385,4 +389,3 @@ Key metrics:
 - `uploads_expired_total` - Expired pending uploads
 - `uploads_size_bytes` - Histogram of file sizes
 - `uploads_duration_seconds` - Time from presign to confirm
-

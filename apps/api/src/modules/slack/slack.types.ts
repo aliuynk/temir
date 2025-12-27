@@ -1,5 +1,5 @@
 /**
- * Slack integration types for Agent Commons.
+ * Slack integration types for Temir.
  *
  * These types model:
  * - OAuth flow data
@@ -124,10 +124,7 @@ export interface SlackUrlVerification {
 /**
  * Slack event types we handle.
  */
-export type SlackEvent =
-  | SlackMessageEvent
-  | SlackAppMentionEvent
-  | SlackAppHomeOpenedEvent;
+export type SlackEvent = SlackMessageEvent | SlackAppMentionEvent | SlackAppHomeOpenedEvent;
 
 /**
  * Slack message event.
@@ -379,4 +376,3 @@ export interface SlackRunContext {
   threadTs?: string;
   triggerId?: string;
 }
-

@@ -78,7 +78,7 @@ export interface TenantDetailsResponse {
 
 /**
  * Response for invitation creation.
- * 
+ *
  * Note: `token` is only included when creating a new invitation.
  * It should be sent to the invitee via email and is not stored in plain text.
  */
@@ -88,7 +88,7 @@ export interface InviteResponse {
   role: TenantRole;
   expiresAt: Date;
   status: 'pending' | 'accepted' | 'expired' | 'revoked';
-  /** 
+  /**
    * The invitation token (only returned on creation).
    * This is the secret that the invitee uses to accept the invitation.
    * Send this to the invitee's email address.

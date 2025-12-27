@@ -40,12 +40,12 @@ type CatalogHelper struct {
 	CreatedAt *time.Time `json:"createdAt,omitempty"`
 	HelperId  *string    `json:"helperId,omitempty"`
 
-	// Manifest Validated helper manifest (ac.manifest.v1)
+	// Manifest Validated helper manifest (temir.manifest.v1)
 	Manifest *HelperManifest `json:"manifest,omitempty"`
 	Version  *string         `json:"version,omitempty"`
 }
 
-// HelperManifest Validated helper manifest (ac.manifest.v1)
+// HelperManifest Validated helper manifest (temir.manifest.v1)
 type HelperManifest = map[string]interface{}
 
 // HostedApp defines model for HostedApp.
@@ -56,7 +56,7 @@ type HostedApp struct {
 	HostedAppId   *string `json:"hostedAppId,omitempty"`
 	InstallId     *string `json:"installId,omitempty"`
 
-	// Manifest Validated helper manifest (ac.manifest.v1)
+	// Manifest Validated helper manifest (temir.manifest.v1)
 	Manifest   *HelperManifest         `json:"manifest,omitempty"`
 	PriceMinor *int                    `json:"priceMinor,omitempty"`
 	Published  *bool                   `json:"published,omitempty"`

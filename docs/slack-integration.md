@@ -3,7 +3,7 @@
 Status: Active  
 Owner: Platform
 
-This document describes the Slack surface integration for Agent Commons, enabling users to run helpers directly from Slack workspaces.
+This document describes the Slack surface integration for Temir, enabling users to run helpers directly from Slack workspaces.
 
 ## Architecture Overview
 
@@ -17,7 +17,7 @@ This document describes the Slack surface integration for Agent Commons, enablin
           │                │                │
           ▼                ▼                ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│                       Agent Commons API                           │
+│                       Temir API                           │
 │  ┌────────────────────────────────────────────────────────────┐  │
 │  │                    SlackEventsController                    │  │
 │  │  • POST /v1/slack/commands                                  │  │
@@ -46,45 +46,45 @@ This document describes the Slack surface integration for Agent Commons, enablin
 
 Stores Slack workspace installations. One row per team-tenant pair.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| slack_installation_id | TEXT PK | Internal ID |
-| team_id | TEXT | Slack workspace ID |
-| team_name | TEXT | Workspace name |
-| bot_user_id | TEXT | Bot user ID |
-| bot_access_token | TEXT | Bot OAuth token |
-| installed_by_user_id | TEXT | Installing Slack user |
-| app_id | TEXT | Slack app ID |
-| scopes | TEXT[] | Granted OAuth scopes |
-| tenant_id | TEXT FK | Linked Agent Commons tenant |
-| is_active | BOOLEAN | Installation status |
+| Column                | Type    | Description           |
+| --------------------- | ------- | --------------------- |
+| slack_installation_id | TEXT PK | Internal ID           |
+| team_id               | TEXT    | Slack workspace ID    |
+| team_name             | TEXT    | Workspace name        |
+| bot_user_id           | TEXT    | Bot user ID           |
+| bot_access_token      | TEXT    | Bot OAuth token       |
+| installed_by_user_id  | TEXT    | Installing Slack user |
+| app_id                | TEXT    | Slack app ID          |
+| scopes                | TEXT[]  | Granted OAuth scopes  |
+| tenant_id             | TEXT FK | Linked Temir tenant   |
+| is_active             | BOOLEAN | Installation status   |
 
 ### slack_helper_installs
 
 Links helpers to Slack installations with optional slash commands.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| slack_helper_install_id | TEXT PK | Internal ID |
-| slack_installation_id | TEXT FK | Parent installation |
-| install_id | TEXT FK | Base install record |
-| helper_id | TEXT FK | Helper being installed |
-| slash_command | TEXT | e.g., "summarize" for /summarize |
-| default_channel_id | TEXT | Default response channel |
-| is_default | BOOLEAN | Default helper for workspace |
+| Column                  | Type    | Description                      |
+| ----------------------- | ------- | -------------------------------- |
+| slack_helper_install_id | TEXT PK | Internal ID                      |
+| slack_installation_id   | TEXT FK | Parent installation              |
+| install_id              | TEXT FK | Base install record              |
+| helper_id               | TEXT FK | Helper being installed           |
+| slash_command           | TEXT    | e.g., "summarize" for /summarize |
+| default_channel_id      | TEXT    | Default response channel         |
+| is_default              | BOOLEAN | Default helper for workspace     |
 
 ### slack_events
 
 Audit log for debugging and monitoring.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| event_id | TEXT PK | Event ID |
-| team_id | TEXT | Source workspace |
-| event_type | TEXT | e.g., "slash_command" |
-| payload | JSONB | Sanitized event data |
-| status | TEXT | received/processing/completed/failed |
-| run_id | TEXT FK | Linked run if triggered |
+| Column     | Type    | Description                          |
+| ---------- | ------- | ------------------------------------ |
+| event_id   | TEXT PK | Event ID                             |
+| team_id    | TEXT    | Source workspace                     |
+| event_type | TEXT    | e.g., "slash_command"                |
+| payload    | JSONB   | Sanitized event data                 |
+| status     | TEXT    | received/processing/completed/failed |
+| run_id     | TEXT FK | Linked run if triggered              |
 
 ## OAuth Flow
 
@@ -118,6 +118,7 @@ team_id=T123&channel_id=C456&user_id=U789&command=/summarize&text=hello
 ```
 
 Flow:
+
 1. Verify signature via `x-slack-signature` header
 2. Find installation for team
 3. Find helper by command or default
@@ -144,6 +145,7 @@ Content-Type: application/json
 ```
 
 Supported events:
+
 - `app_mention` - @bot mentions
 - `message` - Direct messages
 - `app_home_opened` - Home tab opened
@@ -210,10 +212,12 @@ See `docs/picker-registry.md`.
 ### Signature Verification
 
 All Slack requests include:
+
 - `x-slack-signature`: HMAC-SHA256 signature
 - `x-slack-request-timestamp`: Unix timestamp
 
 Verification:
+
 1. Check timestamp is within 5 minutes
 2. Compute expected signature: `v0=HMAC-SHA256(v0:timestamp:body)`
 3. Compare with `timingSafeEqual`
@@ -221,13 +225,15 @@ Verification:
 ### OAuth State
 
 State parameter is encrypted with tenant info:
+
 ```
 state = base64url(JSON) + "." + HMAC-SHA256(JSON, secret)
 ```
 
 Contains:
+
 - tenantId
-- userId  
+- userId
 - nonce
 - expiresAt (10 minutes)
 
@@ -242,13 +248,13 @@ SLACK_CLIENT_SECRET=<client_secret>
 SLACK_SIGNING_SECRET=<signing_secret>
 
 # OAuth callback URL (must match Slack app config)
-SLACK_REDIRECT_URI=https://api.agentcommons.io/v1/slack/oauth/callback
+SLACK_REDIRECT_URI=https://api.temir.ai/v1/slack/oauth/callback
 
 # Optional: Custom state encryption secret
 SLACK_STATE_SECRET=<random_32_byte_hex>
 
 # Console URL for redirect after OAuth
-CONSOLE_URL=https://console.agentcommons.io
+CONSOLE_URL=https://console.temir.ai
 ```
 
 ### Slack App Configuration
@@ -263,7 +269,7 @@ CONSOLE_URL=https://console.agentcommons.io
    - `users:read`
    - `files:read`
 3. Set redirect URL to `SLACK_REDIRECT_URI`
-4. Enable Events API with URL: `https://api.agentcommons.io/v1/slack/events`
+4. Enable Events API with URL: `https://api.temir.ai/v1/slack/events`
 5. Subscribe to events: `app_mention`, `message.im`, `app_home_opened`
 6. Create slash commands as needed
 
@@ -272,6 +278,7 @@ CONSOLE_URL=https://console.agentcommons.io
 ### Management Endpoints
 
 #### List Installations
+
 ```
 GET /v1/slack/installations
 Headers: Authorization: Bearer <token>
@@ -281,6 +288,7 @@ Response: { installations: [...] }
 ```
 
 #### Get Installation Details
+
 ```
 GET /v1/slack/installations/:slackInstallationId
 Headers: Authorization: Bearer <token>
@@ -290,6 +298,7 @@ Response: { installation: {...}, helpers: [...] }
 ```
 
 #### Configure Helper
+
 ```
 POST /v1/slack/installations/:slackInstallationId/helpers
 Headers: Authorization: Bearer <token>
@@ -304,6 +313,7 @@ Response: { slackHelperInstallId: "...", ... }
 ```
 
 #### Update Helper Config
+
 ```
 PUT /v1/slack/installations/:slackInstallationId/helpers/:slackHelperInstallId
 Headers: Authorization: Bearer <token>
@@ -312,11 +322,13 @@ Body: { "slashCommand": "sum", "isDefault": false }
 ```
 
 #### Remove Helper
+
 ```
 DELETE /v1/slack/installations/:slackInstallationId/helpers/:slackHelperInstallId
 ```
 
 #### Disconnect Installation
+
 ```
 DELETE /v1/slack/installations/:slackInstallationId
 ```
@@ -348,7 +360,7 @@ export SLACK_REDIRECT_URI=https://<ngrok>.ngrok.io/v1/slack/oauth/callback
 ### 4. Run the API
 
 ```bash
-pnpm --filter @ac/api dev
+pnpm --filter @temir/api dev
 ```
 
 ### 5. Install app to test workspace

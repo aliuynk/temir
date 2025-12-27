@@ -1,22 +1,10 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { IsInt, IsString, Min, Max, IsOptional } from 'class-validator';
 
-import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import {
-  TenantGuard,
-  TenantContext,
-  TenantParam,
-  type TenantContextPayload,
-} from '../tenant';
-import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { PaymentsService } from './payments.service';
+import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { TenantBalanceService } from '../ledger/tenant-balance.service';
+import { TenantGuard, TenantContext, TenantParam, type TenantContextPayload } from '../tenant';
 
 // ============================================================================
 // DTOs
@@ -172,9 +160,8 @@ export class CreditsController {
 
     // TODO: Calculate average run cost from recent runs
     const averageRunCostMinor = 100; // Placeholder: $1 average
-    const estimatedRuns = averageRunCostMinor > 0
-      ? Math.floor(balanceMinor / averageRunCostMinor)
-      : 0;
+    const estimatedRuns =
+      averageRunCostMinor > 0 ? Math.floor(balanceMinor / averageRunCostMinor) : 0;
 
     return {
       tenantId: ctx.tenantId,
@@ -220,9 +207,7 @@ export class CreditsController {
     if (dto.packageId) {
       const selectedPackage = this.packages.find((p) => p.id === dto.packageId);
       if (selectedPackage && selectedPackage.bonusPercent > 0) {
-        bonusMinor = Math.floor(
-          (dto.amountMinor * selectedPackage.bonusPercent) / 100,
-        );
+        bonusMinor = Math.floor((dto.amountMinor * selectedPackage.bonusPercent) / 100);
         totalCreditsMinor = dto.amountMinor + bonusMinor;
       }
     }
@@ -251,4 +236,3 @@ export class CreditsController {
     };
   }
 }
-

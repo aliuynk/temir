@@ -1,8 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-
-import type { RunStatus } from '@ac/api-client';
+import type { RunStatus } from '@temir/api-client';
 import {
   ActivityFeed,
   ActivityItem,
@@ -20,7 +18,7 @@ import {
   PageHeader,
   StatCard,
   StatCardGrid,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   ArrowRight,
@@ -34,6 +32,7 @@ import {
   TrendingUp,
   Zap,
 } from 'lucide-react';
+import Link from 'next/link';
 
 import { useDashboardStats } from '@/features/console/hooks/use-stats';
 import { useAuthStore } from '@/stores';
@@ -74,14 +73,22 @@ function formatDuration(ms: number | undefined): string {
   return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
 }
 
-function runStatusToActivityStatus(status: RunStatus): 'success' | 'error' | 'pending' | 'running' | 'neutral' {
+function runStatusToActivityStatus(
+  status: RunStatus,
+): 'success' | 'error' | 'pending' | 'running' | 'neutral' {
   switch (status) {
-    case 'succeeded': return 'success';
-    case 'failed': return 'error';
-    case 'pending': return 'pending';
-    case 'running': return 'running';
-    case 'cancelled': return 'neutral';
-    default: return 'neutral';
+    case 'succeeded':
+      return 'success';
+    case 'failed':
+      return 'error';
+    case 'pending':
+      return 'pending';
+    case 'running':
+      return 'running';
+    case 'cancelled':
+      return 'neutral';
+    default:
+      return 'neutral';
   }
 }
 
@@ -107,9 +114,7 @@ function QuickAction({ icon, title, description, href }: QuickActionProps) {
           <p className="text-sm font-medium leading-none truncate group-hover:text-primary transition-colors">
             {title}
           </p>
-          <p className="text-xs text-muted-foreground mt-1 truncate">
-            {description}
-          </p>
+          <p className="text-xs text-muted-foreground mt-1 truncate">{description}</p>
         </div>
       </div>
     </Link>
@@ -137,25 +142,24 @@ export default function ConsoleDashboardPage() {
   ];
 
   // Sparkline data derived from chart data
-  const runSparkline = chartData.map(d => d.value);
+  const runSparkline = chartData.map((d) => d.value);
   const rate = data?.successRate ?? 0;
-  const successSparkline = data ? [
-    Math.round(rate * 0.95),
-    Math.round(rate * 0.98),
-    Math.round(rate * 0.97),
-    Math.round(rate * 1.0),
-    Math.round(rate * 0.99),
-    Math.round(rate * 1.01),
-    rate,
-  ] : [];
+  const successSparkline = data
+    ? [
+        Math.round(rate * 0.95),
+        Math.round(rate * 0.98),
+        Math.round(rate * 0.97),
+        Math.round(rate * 1.0),
+        Math.round(rate * 0.99),
+        Math.round(rate * 1.01),
+        rate,
+      ]
+    : [];
 
   if (!currentTenant) {
     return (
       <div className="space-y-8">
-        <PageHeader
-          title="Dashboard"
-          description="Welcome to your workspace dashboard."
-        />
+        <PageHeader title="Dashboard" description="Welcome to your workspace dashboard." />
         <Alert>
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>No workspace selected</AlertTitle>
@@ -170,21 +174,13 @@ export default function ConsoleDashboardPage() {
   if (error) {
     return (
       <div className="space-y-8">
-        <PageHeader
-          title="Dashboard"
-          description={`Welcome back, ${currentTenant.name}!`}
-        />
+        <PageHeader title="Dashboard" description={`Welcome back, ${currentTenant.name}!`} />
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error loading dashboard</AlertTitle>
           <AlertDescription>
             {error.message}
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-4"
-              onClick={() => refetch()}
-            >
+            <Button variant="outline" size="sm" className="ml-4" onClick={() => refetch()}>
               Try again
             </Button>
           </AlertDescription>
@@ -200,12 +196,7 @@ export default function ConsoleDashboardPage() {
         description={`Welcome back! Here's an overview of ${currentTenant.name}'s activity.`}
         actions={
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isRefetching}
-            >
+            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
               {isRefetching ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -265,9 +256,7 @@ export default function ConsoleDashboardPage() {
         <Card className="lg:col-span-4">
           <CardHeader>
             <CardTitle>Weekly Activity</CardTitle>
-            <CardDescription>
-              Helper runs over the past 7 days
-            </CardDescription>
+            <CardDescription>Helper runs over the past 7 days</CardDescription>
           </CardHeader>
           <CardContent>
             <MetricChart
@@ -324,9 +313,7 @@ export default function ConsoleDashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle>Recent Activity</CardTitle>
-              <CardDescription>
-                Latest helper executions
-              </CardDescription>
+              <CardDescription>Latest helper executions</CardDescription>
             </div>
             <Button variant="outline" size="sm" asChild>
               <Link href="/console/runs">View all</Link>

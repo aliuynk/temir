@@ -1,5 +1,5 @@
 {
-  "name": "@ac/types",
+  "name": "@temir/types",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "dev": "tsc -w -p tsconfig.json"
   },
   "dependencies": {
-    "@ac/schemas": "workspace:*"
+    "@temir/schemas": "workspace:*"
   },
   "devDependencies": {}
 }

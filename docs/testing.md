@@ -3,7 +3,7 @@ Owner: Platform / QA
 
 # Testing Guide
 
-This document outlines the testing strategy and commands for the AgentCommons project. We employ a "Testing Pyramid" approach with Unit, Integration.
+This document outlines the testing strategy and commands for the Temir project. We employ a "Testing Pyramid" approach with Unit, Integration.
 
 ---
 
@@ -13,8 +13,8 @@ This document outlines the testing strategy and commands for the AgentCommons pr
 
 We use **Vitest** and **React Testing Library** for fast, component-level testing.
 
-- **Command**: `pnpm --filter @ac/web test`
-- **Watch Mode**: `pnpm --filter @ac/web test:watch`
+- **Command**: `pnpm --filter @temir/web test`
+- **Watch Mode**: `pnpm --filter @temir/web test:watch`
 - **Location**: `*.spec.tsx` or `*.test.ts` files co-located with components
 
 **What to test:**
@@ -32,9 +32,9 @@ We use **Vitest** and **React Testing Library** for fast, component-level testin
 
 We use **Jest** (standard for NestJS) for backend testing.
 
-- **Command**: `pnpm --filter @ac/api test`
-- **Watch Mode**: `pnpm --filter @ac/api test -- --watch`
-- **Coverage**: `pnpm --filter @ac/api test -- --coverage`
+- **Command**: `pnpm --filter @temir/api test`
+- **Watch Mode**: `pnpm --filter @temir/api test -- --watch`
+- **Coverage**: `pnpm --filter @temir/api test -- --coverage`
 - **Location**: `*.spec.ts` files co-located with source files
 
 ### Test Files
@@ -123,19 +123,19 @@ describe('runOrchestratorWorkflow', () => {
 ### schemas (`packages/schemas`)
 
 ```bash
-pnpm --filter @ac/schemas test
+pnpm --filter @temir/schemas test
 ```
 
 ### UI (`packages/ui`)
 
 ```bash
-pnpm --filter @ac/ui test
+pnpm --filter @temir/ui test
 ```
 
 ### Visual Testing (Storybook)
 
 ```bash
-pnpm --filter @ac/ui storybook
+pnpm --filter @temir/ui storybook
 ```
 
 ---
@@ -150,7 +150,7 @@ pnpm test
 pnpm turbo run test
 
 # Specific package
-pnpm --filter @ac/api test
+pnpm --filter @temir/api test
 ```
 
 ---

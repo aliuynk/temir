@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import type { HelperManifestInput } from '@temir/api-client';
+import type { HelperManifestInput as HelperManifest } from '@temir/types';
 import {
   Alert,
   AlertDescription,
@@ -17,19 +18,9 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@ac/ui';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Play,
-  XCircle,
-} from 'lucide-react';
-import type { HelperManifestInput as HelperManifest } from '@ac/types';
-import type { HelperManifestInput } from '@ac/api-client';
-
-import { ManifestForm } from '@/features/manifest-form';
+} from '@temir/ui';
+import { CheckCircle2, Clock, Loader2, Play, XCircle } from 'lucide-react';
+import { useState, useCallback } from 'react';
 
 /**
  * Test Sandbox
@@ -122,7 +113,7 @@ export function TestSandbox({ manifest }: TestSandboxProps) {
       setInputValues(values);
       runTest();
     },
-    [runTest]
+    [runTest],
   );
 
   return (
@@ -166,14 +157,14 @@ export function TestSandbox({ manifest }: TestSandboxProps) {
             </CardHeader>
             <CardContent className="space-y-6">
               {inputs.length > 0 ? (
-                <TestInputForm inputs={inputs} onSubmit={handleSubmit} isRunning={testStatus === 'running'} />
+                <TestInputForm
+                  inputs={inputs}
+                  onSubmit={handleSubmit}
+                  isRunning={testStatus === 'running'}
+                />
               ) : (
                 <div className="flex justify-center py-8">
-                  <Button
-                    size="lg"
-                    onClick={runTest}
-                    disabled={testStatus === 'running'}
-                  >
+                  <Button size="lg" onClick={runTest} disabled={testStatus === 'running'}>
                     {testStatus === 'running' ? (
                       <>
                         <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -300,7 +291,9 @@ function TestInputField({ input, value, onChange }: TestInputFieldProps) {
           type="number"
           id={input.name}
           value={(value as number) ?? ''}
-          onChange={(e) => onChange(input.name, e.target.value ? Number(e.target.value) : undefined)}
+          onChange={(e) =>
+            onChange(input.name, e.target.value ? Number(e.target.value) : undefined)
+          }
           min={input.min}
           max={input.max}
           step={input.step}
@@ -447,4 +440,3 @@ function TestResultView({ result }: TestResultViewProps) {
     </div>
   );
 }
-

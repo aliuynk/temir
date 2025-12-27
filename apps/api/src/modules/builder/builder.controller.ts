@@ -1,18 +1,13 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import { TenantGuard, TenantContext, TenantParam, TenantId, type TenantContextPayload } from '../tenant';
-
+import {
+  TenantGuard,
+  TenantContext,
+  TenantParam,
+  TenantId,
+  type TenantContextPayload,
+} from '../tenant';
 import { BuilderService } from './builder.service';
 import {
   CreateHelperDto,
@@ -20,13 +15,14 @@ import {
   CreateVersionDto,
   PublishVersionDto,
   ValidateManifestDto,
-  ListHelpersQueryDto,
-  type HelperSummary,
-  type HelperDetail,
-  type HelperVersionSummary,
-  type CreateHelperResponse,
-  type PublishResponse,
-  type ManifestValidationResult,
+} from './dto/builder.dto';
+import type {
+  CreateHelperResponse,
+  HelperDetail,
+  HelperSummary,
+  HelperVersionSummary,
+  ManifestValidationResult,
+  PublishResponse,
 } from './dto/builder.dto';
 
 /**
@@ -76,9 +72,7 @@ export class BuilderController {
    */
   @Get('helpers')
   @TenantParam('tenantId')
-  async listHelpers(
-    @TenantId() tenantId: string,
-  ): Promise<HelperSummary[]> {
+  async listHelpers(@TenantId() tenantId: string): Promise<HelperSummary[]> {
     return this.builder.listHelpersByTenant(tenantId);
   }
 
@@ -221,5 +215,3 @@ export class BuilderController {
     return this.builder.validateManifest(dto.manifest);
   }
 }
-
-

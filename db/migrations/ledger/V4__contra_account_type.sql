@@ -2,7 +2,7 @@
 -- V4: Add Contra Account Type Support
 -- ═══════════════════════════════════════════════════════════════════════════════
 --
--- The @ac/schemas ledger contract supports `account_type = 'contra'`.
+-- The @temir/schemas ledger contract supports `account_type = 'contra'`.
 -- The initial ledger migrations did not include it in CHECK constraints,
 -- which made `LedgerService.recordRefund()` unusable.
 --

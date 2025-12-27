@@ -1,10 +1,5 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  Logger,
-  UnauthorizedException,
-} from '@nestjs/common';
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 
 import { SlackService } from './slack.service';
@@ -52,4 +47,3 @@ export class SlackSignatureGuard implements CanActivate {
     return true;
   }
 }
-

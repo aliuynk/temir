@@ -4,8 +4,8 @@ import type {
   RunEvent,
   RunResponse,
   ReceiptSummary,
-} from '@ac/api-client';
-import type { HelperManifest } from '@ac/types';
+} from '@temir/api-client';
+import type { HelperManifest } from '@temir/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export type RunLifecycleStatus =
@@ -111,8 +111,8 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           if (snapshotStatus !== 'succeeded') {
             setError(
-              (normalized.events?.at(-1)?.detail as { message?: string } | undefined)
-                ?.message ?? 'Run failed',
+              (normalized.events?.at(-1)?.detail as { message?: string } | undefined)?.message ??
+                'Run failed',
             );
           }
           setConnection('idle');
@@ -177,7 +177,12 @@ export function useRunEngine(options: UseRunEngineOptions): UseRunEngineResult {
           events: normalized.events ?? [],
         });
         const snapshotStatus = normalized.run.status as RunLifecycleStatus;
-        if (snapshotStatus === 'succeeded' || snapshotStatus === 'failed' || snapshotStatus === 'cancelled' || snapshotStatus === 'refunded') {
+        if (
+          snapshotStatus === 'succeeded' ||
+          snapshotStatus === 'failed' ||
+          snapshotStatus === 'cancelled' ||
+          snapshotStatus === 'refunded'
+        ) {
           setStatus(snapshotStatus === 'succeeded' ? 'succeeded' : 'failed');
           setConnection('idle');
           return;
@@ -239,7 +244,10 @@ function computeBackoffDelay(base: number, cap: number, attempt: number) {
   return Math.min(cap, Math.max(base, exp + jitter));
 }
 
-function classifyError(err: unknown): { message: string; kind: 'network' | 'server' | 'validation' | 'unknown' } {
+function classifyError(err: unknown): {
+  message: string;
+  kind: 'network' | 'server' | 'validation' | 'unknown';
+} {
   if (err instanceof TypeError) {
     return { message: 'Network error. Please retry.', kind: 'network' };
   }
@@ -258,11 +266,15 @@ function classifyError(err: unknown): { message: string; kind: 'network' | 'serv
  * and an object with { run, receipt, events } for getRun. This helper standardizes
  * the shape so the UI can treat it uniformly.
  */
-type RunApiResponse = RunResponse | { run: RunResponse; receipt?: ReceiptSummary; events?: RunEvent[] };
+type RunApiResponse =
+  | RunResponse
+  | { run: RunResponse; receipt?: ReceiptSummary; events?: RunEvent[] };
 
-function normalizeRunResponse(
-  data: RunApiResponse,
-): { run: RunResponse; receipt?: ReceiptSummary; events?: RunEvent[] } {
+function normalizeRunResponse(data: RunApiResponse): {
+  run: RunResponse;
+  receipt?: ReceiptSummary;
+  events?: RunEvent[];
+} {
   if ((data as any).run) {
     return {
       run: (data as any).run as RunResponse,

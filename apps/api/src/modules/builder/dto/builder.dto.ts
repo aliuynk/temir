@@ -1,21 +1,10 @@
-import {
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  IsObject,
-  ValidateNested,
-  IsArray,
-  IsBoolean,
-  IsEnum,
-  Matches,
-} from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsString, IsNotEmpty, IsOptional, IsObject, IsBoolean, Matches } from 'class-validator';
 
 /**
  * Builder DTOs for helper creation and management.
  *
  * These DTOs define the contract for the builder API endpoints.
- * The manifest itself is validated using Zod schemas from @ac/schemas
+ * The manifest itself is validated using Zod schemas from @temir/schemas
  * for full contract alignment.
  */
 
@@ -189,5 +178,3 @@ export class ValidateManifestDto {
   @IsNotEmpty()
   manifest!: Record<string, unknown>;
 }
-
-

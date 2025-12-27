@@ -5,9 +5,8 @@
  * Provides data fetching, caching, and mutations.
  */
 
-import { useCallback } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/nextjs';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   listSlackInstallations,
   getSlackInstallation,
@@ -15,13 +14,13 @@ import {
   updateSlackHelper,
   removeSlackHelper,
   disconnectSlackInstallation,
-  type SlackInstallation,
   type SlackHelperConfig,
   type ConfigureSlackHelperRequest,
   type UpdateSlackHelperRequest,
   type GetInstallationResponse,
   type ListInstallationsResponse,
-} from '@ac/api-client';
+} from '@temir/api-client';
+import { useCallback } from 'react';
 
 // =============================================================================
 // Query Keys
@@ -219,5 +218,3 @@ export function useInvalidateSlackQueries() {
     queryClient.invalidateQueries({ queryKey: slackKeys.all });
   }, [queryClient]);
 }
-
-

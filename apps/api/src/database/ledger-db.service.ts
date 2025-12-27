@@ -1,5 +1,6 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import type { OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
 import { LEDGER_DB_POOL } from './database.constants';
 import type { DbExecutor, Sql } from './db.executor';
@@ -8,7 +9,7 @@ import type { DbExecutor, Sql } from './db.executor';
 export class LedgerDbService implements OnModuleDestroy, DbExecutor {
   private readonly logger = new Logger(LedgerDbService.name);
 
-  constructor(@Inject(LEDGER_DB_POOL) private readonly pool: Pool) { }
+  constructor(@Inject(LEDGER_DB_POOL) private readonly pool: Pool) {}
 
   async onModuleDestroy(): Promise<void> {
     await this.pool.end();

@@ -31,7 +31,7 @@ This gives fast iteration on product code while keeping infra close to productio
 From the repo root:
 
 ```bash
-cd /Users/mac/PhpstormProjects/AgentCommons
+cd /path/to/temir
 pnpm install
 ```
 
@@ -112,15 +112,15 @@ docker compose up -d postgres-control postgres-ledger temporal temporal-ui minio
 In a new terminal:
 
 ```bash
-cd /Users/mac/PhpstormProjects/AgentCommons
-pnpm --filter @ac/api dev
+cd /path/to/temir
+pnpm --filter @temir/api dev
 ```
 
 This starts the NestJS API on `http://localhost:4000` with:
 
 - `v1` prefix (`/v1/health`, `/v1/runs`, etc.)
-- Control DB at `postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control`
-- Ledger DB at `postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger`
+- Control DB at `postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control`
+- Ledger DB at `postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger`
 - Temporal client pointed at `localhost:7233` (Temporal container)
 
 Health:
@@ -138,8 +138,8 @@ curl http://localhost:4000/v1/health
 In another terminal:
 
 ```bash
-cd /Users/mac/PhpstormProjects/AgentCommons
-pnpm --filter @ac/temporal-worker dev
+cd /path/to/temir
+pnpm --filter @temir/temporal-worker dev
 ```
 
 This:
@@ -160,8 +160,8 @@ You should see logs when runs are started and completed.
 In another terminal:
 
 ```bash
-cd /Users/mac/PhpstormProjects/AgentCommons
-pnpm --filter @ac/web dev
+cd /path/to/temir
+pnpm --filter @temir/web dev
 ```
 
 This starts Next.js on `http://localhost:3000`. By default the web app uses:
@@ -207,31 +207,31 @@ Expected behavior:
   - `Run ID`, `Status`, `Created` time, `Price`, `Surface`.
   - Outputs panel with `draft_bill_id`, `amount_total`, `confidence`, etc. (from n8n-mock).
 - Receipt section:
-  - Shows `ac.receipt.v1` JSON containing steps, costs, and host information.
+  - Shows `temir.receipt.v1` JSON containing steps, costs, and host information.
 
 ### 3. Optional backend verifications
 
 - **Runs + events in DB:**
 
 ```bash
-psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
+psql postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control \
   -c "select * from app_control.runs order by created_at desc limit 3"
 
-psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
+psql postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control \
   -c "select * from app_control.run_events order by created_at desc limit 5"
 ```
 
 - **Receipts:**
 
 ```bash
-psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
+psql postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control \
   -c "select * from app_control.receipts order by created_at desc limit 3"
 ```
 
 - **Ledger entries:**
 
 ```bash
-psql postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger \
+psql postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger \
   -c "select * from app_ledger.ledger_entries order by ts desc limit 5"
 ```
 
@@ -249,10 +249,10 @@ Slack surface end-to-end.
 - Confirm a `slack_helper_installs` row linking `slack-summarizer` to that installation.
 
 ```bash
-psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
+psql postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control \
   -c "select * from app_control.slack_installations limit 3"
 
-psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
+psql postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control \
   -c "select * from app_control.slack_helper_installs limit 3"
 ```
 
@@ -278,10 +278,10 @@ Expected behavior:
 - In Postgres, verify the run and ledger entries:
 
 ```bash
-psql postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control \
+psql postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control \
   -c "select * from app_control.runs where surface = 'slack' order by created_at desc limit 3"
 
-psql postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger \
+psql postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger \
   -c "select * from app_ledger.ledger_entries order by ts desc limit 5"
 ```
 
@@ -404,14 +404,14 @@ If you want to keep Postgres state between sessions, avoid `make migrate_clean` 
 
 ## UI Development with Storybook
 
-For working on the shared UI components (`@ac/ui`), we use **Storybook** for isolated development and visual testing.
+For working on the shared UI components (`@temir/ui`), we use **Storybook** for isolated development and visual testing.
 
 ### Starting Storybook
 
 From the repository root:
 
 ```bash
-pnpm --filter @ac/ui storybook
+pnpm --filter @temir/ui storybook
 ```
 
 This starts Storybook on `http://localhost:6006`.
@@ -465,15 +465,15 @@ See `packages/ui/README.md` for more details.
 ## Troubleshooting Checklist
 
 - **`curl http://localhost:4000/health` fails**
-  - Ensure `pnpm --filter @ac/api dev` is running (hybrid mode) or `docker compose --profile services up -d api` (full Docker).
-  - Check API logs (terminal or `docker logs agentcommons-api-1` in full Docker mode).
+  - Ensure `pnpm --filter @temir/api dev` is running (hybrid mode) or `docker compose --profile services up -d api` (full Docker).
+  - Check API logs (terminal or `docker logs temir-api-1` in full Docker mode).
 
 - **Console Runner errors “Install not registered” / “Helper version not found”**
   - Confirm `make seed-console` ran successfully.
   - Inspect `app_control.installs` and `app_control.helper_versions` via `psql`.
 
 - **Temporal worker seems idle**
-  - Check that the worker dev process is running (`pnpm --filter @ac/temporal-worker dev`).
+  - Check that the worker dev process is running (`pnpm --filter @temir/temporal-worker dev`).
   - Confirm Temporal container is up (`docker ps | grep temporal`) and address matches `TEMPORAL_ADDRESS`.
 
 - **Host agent cannot reach API**
@@ -495,8 +495,8 @@ We have a comprehensive testing suite. See `docs/testing.md` for full details.
 pnpm test
 
 # Run Web Unit Tests
-pnpm --filter @ac/web test
+pnpm --filter @temir/web test
 
 # Run API Tests
-pnpm --filter @ac/api test
+pnpm --filter @temir/api test
 ```

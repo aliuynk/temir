@@ -1,13 +1,7 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 
-import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 import { UploadsService } from './uploads.service';
+import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 
 /**
  * Internal controller for file operations.
@@ -50,11 +44,7 @@ export class UploadsInternalController {
     @Query('tenantId') tenantId: string,
     @Query('includeUrl') includeUrl: string | undefined,
   ) {
-    return this.uploadsService.getFileReference(
-      uploadId,
-      tenantId,
-      includeUrl === 'true',
-    );
+    return this.uploadsService.getFileReference(uploadId, tenantId, includeUrl === 'true');
   }
 
   /**
@@ -70,4 +60,3 @@ export class UploadsInternalController {
   // Note: This would be a POST endpoint, but keeping simple for now
   // The service method can be called directly by RunsService
 }
-

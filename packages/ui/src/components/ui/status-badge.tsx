@@ -39,7 +39,7 @@ const statusBadgeVariants = cva(
       variant: 'default',
       size: 'default',
     },
-  }
+  },
 );
 
 const iconSizes = {
@@ -71,7 +71,7 @@ const StatusBadge = React.forwardRef<HTMLSpanElement, StatusBadgeProps>(
       children,
       ...props
     },
-    ref
+    ref,
   ) => {
     const iconMap: Record<string, LucideIcon> = {
       default: Circle,
@@ -90,23 +90,12 @@ const StatusBadge = React.forwardRef<HTMLSpanElement, StatusBadgeProps>(
     const shouldAnimate = animate || variant === 'running';
 
     return (
-      <span
-        ref={ref}
-        className={cn(statusBadgeVariants({ variant, size }), className)}
-        {...props}
-      >
-        {showIcon && Icon && (
-          <Icon
-            className={cn(
-              iconSize,
-              shouldAnimate && 'animate-spin'
-            )}
-          />
-        )}
+      <span ref={ref} className={cn(statusBadgeVariants({ variant, size }), className)} {...props}>
+        {showIcon && Icon && <Icon className={cn(iconSize, shouldAnimate && 'animate-spin')} />}
         {children}
       </span>
     );
-  }
+  },
 );
 StatusBadge.displayName = 'StatusBadge';
 
@@ -152,15 +141,11 @@ const statusTextMap: Record<RunStatus, string> = {
 const RunStatusBadge = React.forwardRef<HTMLSpanElement, RunStatusBadgeProps>(
   ({ status, showText = true, ...props }, ref) => {
     return (
-      <StatusBadge
-        ref={ref}
-        variant={statusVariantMap[status]}
-        {...props}
-      >
+      <StatusBadge ref={ref} variant={statusVariantMap[status]} {...props}>
         {showText && statusTextMap[status]}
       </StatusBadge>
     );
-  }
+  },
 );
 RunStatusBadge.displayName = 'RunStatusBadge';
 
@@ -191,20 +176,13 @@ const StatusDot = React.forwardRef<HTMLSpanElement, StatusDotProps>(
           'inline-block h-2 w-2 rounded-full',
           statusDotColors[variant || 'default'],
           pulse && 'animate-pulse',
-          className
+          className,
         )}
         {...props}
       />
     );
-  }
+  },
 );
 StatusDot.displayName = 'StatusDot';
 
-export {
-  RunStatusBadge,
-  StatusBadge,
-  statusBadgeVariants,
-  StatusDot,
-  type RunStatus,
-};
-
+export { RunStatusBadge, StatusBadge, statusBadgeVariants, StatusDot, type RunStatus };

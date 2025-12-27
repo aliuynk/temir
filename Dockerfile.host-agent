@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Host Agent (Go)
+# Temir - Host Agent (Go)
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Multi-stage build for the Host Agent service with:
@@ -7,8 +7,8 @@
 #   - CA certificates for HTTPS connections
 #   - Non-root user for security
 #
-# Build: docker build -f Dockerfile.host-agent -t ac-host-agent .
-# Run:   docker run -p 4200:4200 ac-host-agent
+# Build: docker build -f Dockerfile.host-agent -t temir-host-agent .
+# Run:   docker run -p 4200:4200 temir-host-agent
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 

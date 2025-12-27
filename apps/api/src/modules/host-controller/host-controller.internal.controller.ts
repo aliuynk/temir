@@ -1,9 +1,17 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { HostJobSpecSchema } from '@temir/schemas';
 
-import { HostJobSpecSchema } from '@ac/schemas';
-
-import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 import { HostControllerService } from './host-controller.service';
+import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 
 @Controller('internal/host/jobs')
 @UseGuards(InternalTokenGuard)
@@ -63,4 +71,3 @@ export class HostControllerInternalController {
     return this.hostController.reportCompletion(jobId, body);
   }
 }
-

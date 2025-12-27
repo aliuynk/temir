@@ -3,12 +3,12 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
 --
 -- This seed creates a hosted app for the invoice-helper demo.
--- Run against the ac_control database AFTER console-demo.sql.
+-- Run against the temir_control database AFTER console-demo.sql.
 --
 -- Usage:
 --   make seed-hosted
 --   # or directly:
---   docker exec -i ac-postgres-control psql -U ac_control_user -d ac_control < db/seeds/hosted-demo.sql
+--   docker exec -i temir-postgres-control psql -U temir_control_user -d temir_control < db/seeds/hosted-demo.sql
 --
 -- ═══════════════════════════════════════════════════════════════════════════════
 

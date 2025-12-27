@@ -1,4 +1,4 @@
-export { NonEmptyStringSchema, CurrencyCodeSchema, MinorCurrencySchema } from '@ac/schemas';
+export { NonEmptyStringSchema, CurrencyCodeSchema, MinorCurrencySchema } from '@temir/schemas';
 
 export {
   HelperManifestSchema,
@@ -14,7 +14,7 @@ export {
   RunTokenSchema,
   LedgerEntrySchema,
   LedgerPostingSchema,
-} from '@ac/schemas';
+} from '@temir/schemas';
 
 export type {
   HelperManifest,
@@ -24,7 +24,7 @@ export type {
   ReceiptUnsignedJsonV1,
   RunTokenClaims,
   LedgerEntry,
-} from '@ac/schemas';
+} from '@temir/schemas';
 
 export type MinorCurrency = number; // cents
 
@@ -41,4 +41,4 @@ export {
   type GetRunResponseDto,
   type CatalogHelperDto,
   type HostedAppDto,
-} from '@ac/schemas';
+} from '@temir/schemas';

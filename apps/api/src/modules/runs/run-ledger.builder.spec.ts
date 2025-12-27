@@ -1,4 +1,4 @@
-import type { HelperManifest } from '@ac/schemas';
+import type { HelperManifest } from '@temir/schemas';
 
 import { RunStatus } from './domain/run-status';
 import type { Run } from './domain/run.entity';
@@ -35,25 +35,26 @@ describe('buildRunLedgerEntries', () => {
     ...overrides,
   });
 
-  const makeManifest = (overrides: Partial<HelperManifest> = {}): HelperManifest => ({
-    schema: 'ac.manifest.v1',
-    name: 'invoice-helper',
-    version: '1.0.0',
-    description: 'Test helper',
-    surfaces: ['api'],
-    owner_account_id: 'alice',
-    inputs: [],
-    outputs: [],
-    pricing: {
-      model: 'per_run',
-      amount_minor: 100,
-      currency: 'USD',
-      platform_take_pct: 20,
-    },
-    dependencies: [],
-    host_requirements: { level: 'L1' },
-    ...overrides,
-  } as HelperManifest);
+  const makeManifest = (overrides: Partial<HelperManifest> = {}): HelperManifest =>
+    ({
+      schema: 'temir.manifest.v1',
+      name: 'invoice-helper',
+      version: '1.0.0',
+      description: 'Test helper',
+      surfaces: ['api'],
+      owner_account_id: 'alice',
+      inputs: [],
+      outputs: [],
+      pricing: {
+        model: 'per_run',
+        amount_minor: 100,
+        currency: 'USD',
+        platform_take_pct: 20,
+      },
+      dependencies: [],
+      host_requirements: { level: 'L1' },
+      ...overrides,
+    }) as HelperManifest;
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Core Invariant: Double-Entry Must Balance
@@ -296,13 +297,11 @@ describe('buildRunLedgerEntries', () => {
           currency: 'USD',
           platform_take_pct: 20,
         },
-        dependencies: [
-          { artifact: 'pdf-reader', version: '1.0', split_pct: 25, required: true },
-        ],
+        dependencies: [{ artifact: 'pdf-reader', version: '1.0', split_pct: 25, required: true }],
       });
 
       const entries = buildRunLedgerEntries(run, manifest);
-      
+
       // Platform take: 20% of 1000 = 200
       // Available for publishers: 800
       // pdf-reader gets 25% of 800 = 200
@@ -355,9 +354,7 @@ describe('buildRunLedgerEntries', () => {
           currency: 'USD',
           platform_take_pct: 20,
         },
-        dependencies: [
-          { artifact: 'dep1', version: '1.0', split_pct: 0, required: true },
-        ],
+        dependencies: [{ artifact: 'dep1', version: '1.0', split_pct: 0, required: true }],
       });
 
       const entries = buildRunLedgerEntries(run, manifest);
@@ -376,9 +373,7 @@ describe('buildRunLedgerEntries', () => {
           currency: 'USD',
           platform_take_pct: 20,
         },
-        dependencies: [
-          { artifact: 'dep1', version: '1.0', required: true } as any,
-        ],
+        dependencies: [{ artifact: 'dep1', version: '1.0', required: true } as any],
       });
 
       const entries = buildRunLedgerEntries(run, manifest);
@@ -426,9 +421,7 @@ describe('buildRunLedgerEntries', () => {
     it('should generate unique idempotency keys for each entry', () => {
       const run = makeRun({ priceMinor: 1000 });
       const manifest = makeManifest({
-        dependencies: [
-          { artifact: 'dep1', version: '1.0', split_pct: 10, required: true },
-        ],
+        dependencies: [{ artifact: 'dep1', version: '1.0', split_pct: 10, required: true }],
       });
 
       const entries = buildRunLedgerEntries(run, manifest);
@@ -469,9 +462,7 @@ describe('buildRunLedgerEntries', () => {
     it('should include dependency artifact in dependency entry metadata', () => {
       const run = makeRun({ priceMinor: 1000 });
       const manifest = makeManifest({
-        dependencies: [
-          { artifact: 'special-dep', version: '1.0', split_pct: 10, required: true },
-        ],
+        dependencies: [{ artifact: 'special-dep', version: '1.0', split_pct: 10, required: true }],
       });
 
       const entries = buildRunLedgerEntries(run, manifest);
@@ -634,8 +625,12 @@ describe('buildRunLedgerEntries', () => {
       });
 
       expect(entries).toHaveLength(2);
-      const debits = entries.filter((e) => e.direction === 'debit').reduce((sum, e) => sum + e.minor, 0);
-      const credits = entries.filter((e) => e.direction === 'credit').reduce((sum, e) => sum + e.minor, 0);
+      const debits = entries
+        .filter((e) => e.direction === 'debit')
+        .reduce((sum, e) => sum + e.minor, 0);
+      const credits = entries
+        .filter((e) => e.direction === 'credit')
+        .reduce((sum, e) => sum + e.minor, 0);
       expect(debits).toBe(credits);
       expect(debits).toBe(50);
 

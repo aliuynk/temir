@@ -1,10 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
-
-import type { RunStatus } from '@ac/api-client';
+import type { RunStatus } from '@temir/api-client';
 import {
   Alert,
   AlertDescription,
@@ -30,21 +26,23 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@ac/ui';
+  toast,
+} from '@temir/ui';
 import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Clock,
   Copy,
-  ExternalLink,
   FileText,
   Loader2,
   Play,
   RefreshCw,
   XCircle,
 } from 'lucide-react';
-import { toast } from '@ac/ui';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 import { useActiveRun, useCancelRun, useRefundRun } from '@/features/console/hooks/use-runs';
 import { useAuthStore } from '@/stores';
@@ -53,12 +51,15 @@ import { useAuthStore } from '@/stores';
 // Status Configuration
 // ============================================================================
 
-const statusConfig: Record<RunStatus, {
-  icon: React.ReactNode;
-  variant: 'default' | 'secondary' | 'destructive' | 'outline';
-  label: string;
-  description: string;
-}> = {
+const statusConfig: Record<
+  RunStatus,
+  {
+    icon: React.ReactNode;
+    variant: 'default' | 'secondary' | 'destructive' | 'outline';
+    label: string;
+    description: string;
+  }
+> = {
   pending: {
     icon: <Clock className="h-4 w-4" />,
     variant: 'secondary',
@@ -174,9 +175,7 @@ export default function RunDetailPage() {
         <Alert>
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>No workspace selected</AlertTitle>
-          <AlertDescription>
-            Please select a workspace to view run details.
-          </AlertDescription>
+          <AlertDescription>Please select a workspace to view run details.</AlertDescription>
         </Alert>
       </div>
     );
@@ -199,12 +198,7 @@ export default function RunDetailPage() {
           <AlertTitle>Error loading run</AlertTitle>
           <AlertDescription>
             {error.message}
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-4"
-              onClick={() => refetch()}
-            >
+            <Button variant="outline" size="sm" className="ml-4" onClick={() => refetch()}>
               Try again
             </Button>
           </AlertDescription>
@@ -274,9 +268,10 @@ export default function RunDetailPage() {
 
   const statusKey = (run.status ?? 'pending') as RunStatus;
   const statusInfo = statusConfig[statusKey];
-  const duration = run.updatedAt && run.createdAt
-    ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
-    : 0;
+  const duration =
+    run.updatedAt && run.createdAt
+      ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
+      : 0;
   const isActive = run.status === 'pending' || run.status === 'running';
   const canCancel = isActive && hasPermission('run');
   const canRefund = run.status === 'succeeded' && canManageBilling();
@@ -348,12 +343,7 @@ export default function RunDetailPage() {
                 Cancel
               </Button>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isRefetching}
-            >
+            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
               {isRefetching ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -369,14 +359,20 @@ export default function RunDetailPage() {
         }
       />
 
-	      {/* Status Banner */}
-      <Card className={`border-l-4 ${
-        run.status === 'succeeded' ? 'border-l-green-500' :
-        run.status === 'failed' ? 'border-l-red-500' :
-        run.status === 'running' ? 'border-l-blue-500' :
-        run.status === 'refunded' ? 'border-l-purple-500' :
-        'border-l-muted-foreground'
-      }`}>
+      {/* Status Banner */}
+      <Card
+        className={`border-l-4 ${
+          run.status === 'succeeded'
+            ? 'border-l-green-500'
+            : run.status === 'failed'
+              ? 'border-l-red-500'
+              : run.status === 'running'
+                ? 'border-l-blue-500'
+                : run.status === 'refunded'
+                  ? 'border-l-purple-500'
+                  : 'border-l-muted-foreground'
+        }`}
+      >
         <CardContent className="flex items-center justify-between py-4">
           <div className="flex items-center gap-4">
             <Badge variant={statusInfo.variant} className="gap-1.5 px-3 py-1.5 text-sm">
@@ -385,9 +381,7 @@ export default function RunDetailPage() {
             </Badge>
             <span className="text-muted-foreground">{statusInfo.description}</span>
             {isActive && (
-              <span className="text-xs text-muted-foreground animate-pulse">
-                • Auto-refreshing
-              </span>
+              <span className="text-xs text-muted-foreground animate-pulse">• Auto-refreshing</span>
             )}
           </div>
           {run.receiptId && (
@@ -404,10 +398,8 @@ export default function RunDetailPage() {
       {/* Metrics Grid */}
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
-	          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Surface
-            </CardTitle>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Surface</CardTitle>
           </CardHeader>
           <CardContent>
             <Badge variant="outline" className="capitalize text-base">
@@ -418,22 +410,18 @@ export default function RunDetailPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Cost
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Cost</CardTitle>
           </CardHeader>
           <CardContent>
-	            <div className="text-2xl font-bold">
-	              {formatPrice(run.priceMinor ?? 0, run.currency ?? 'USD')}
+            <div className="text-2xl font-bold">
+              {formatPrice(run.priceMinor ?? 0, run.currency ?? 'USD')}
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Duration
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Duration</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold tabular-nums">
@@ -451,13 +439,11 @@ export default function RunDetailPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Created
-            </CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Created</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-sm font-medium">
-	              {run.createdAt ? formatDateTime(run.createdAt) : '--'}
+              {run.createdAt ? formatDateTime(run.createdAt) : '--'}
             </div>
           </CardContent>
         </Card>
@@ -478,18 +464,18 @@ export default function RunDetailPage() {
 
       {/* Inputs/Outputs Tabs */}
       <Card>
-	        <Tabs defaultValue="outputs">
+        <Tabs defaultValue="outputs">
           <CardHeader className="pb-0">
             <TabsList>
-	              <TabsTrigger value="outputs">Outputs</TabsTrigger>
-	              {run.events && run.events.length > 0 && (
+              <TabsTrigger value="outputs">Outputs</TabsTrigger>
+              {run.events && run.events.length > 0 && (
                 <TabsTrigger value="events">Events ({run.events.length})</TabsTrigger>
               )}
             </TabsList>
           </CardHeader>
           <CardContent className="pt-6">
             <TabsContent value="outputs" className="mt-0">
-	              {run.outputs && Object.keys(run.outputs).length > 0 ? (
+              {run.outputs && Object.keys(run.outputs).length > 0 ? (
                 <JsonViewer data={run.outputs} title="Run Outputs" />
               ) : (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -501,7 +487,7 @@ export default function RunDetailPage() {
               )}
             </TabsContent>
 
-	            {/* Inputs are not currently returned by the Get Run API; this tab is reserved for future use */}
+            {/* Inputs are not currently returned by the Get Run API; this tab is reserved for future use */}
 
             {run.events && run.events.length > 0 && (
               <TabsContent value="events" className="mt-0">
@@ -536,52 +522,48 @@ export default function RunDetailPage() {
         </Tabs>
       </Card>
 
-	      {/* Metadata */}
-	      <Card>
-	        <CardHeader>
-	          <CardTitle>Run Metadata</CardTitle>
-	          <CardDescription>Technical details about this run</CardDescription>
-	        </CardHeader>
-	        <CardContent>
-	          <dl className="grid gap-4 sm:grid-cols-2">
-	            <div>
-	              <dt className="text-sm font-medium text-muted-foreground">Run ID</dt>
-	              <dd className="mt-1 font-mono text-sm">{run.runId ?? ''}</dd>
-	            </div>
-	            <div>
-	              <dt className="text-sm font-medium text-muted-foreground">Surface</dt>
-	              <dd className="mt-1 font-mono text-sm">{run.surface ?? '-'}</dd>
-	            </div>
-	            {run.hostId && (
-	              <div>
-	                <dt className="text-sm font-medium text-muted-foreground">Host</dt>
-	                <dd className="mt-1 font-mono text-sm">{run.hostId}</dd>
-	              </div>
-	            )}
-	            {run.receiptId && (
-	              <div>
-	                <dt className="text-sm font-medium text-muted-foreground">Receipt</dt>
-	                <dd className="mt-1 font-mono text-sm">{run.receiptId}</dd>
-	              </div>
-	            )}
-	            {run.createdAt && (
-	              <div>
-	                <dt className="text-sm font-medium text-muted-foreground">Created</dt>
-	                <dd className="mt-1 font-mono text-sm">
-	                  {formatDateTime(run.createdAt)}
-	                </dd>
-	              </div>
-	            )}
-	            {run.updatedAt && (
-	              <div>
-	                <dt className="text-sm font-medium text-muted-foreground">Last Updated</dt>
-	                <dd className="mt-1 font-mono text-sm">
-	                  {formatDateTime(run.updatedAt)}
-	                </dd>
-	              </div>
-	            )}
-	          </dl>
-	        </CardContent>
+      {/* Metadata */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Run Metadata</CardTitle>
+          <CardDescription>Technical details about this run</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Run ID</dt>
+              <dd className="mt-1 font-mono text-sm">{run.runId ?? ''}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Surface</dt>
+              <dd className="mt-1 font-mono text-sm">{run.surface ?? '-'}</dd>
+            </div>
+            {run.hostId && (
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Host</dt>
+                <dd className="mt-1 font-mono text-sm">{run.hostId}</dd>
+              </div>
+            )}
+            {run.receiptId && (
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Receipt</dt>
+                <dd className="mt-1 font-mono text-sm">{run.receiptId}</dd>
+              </div>
+            )}
+            {run.createdAt && (
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Created</dt>
+                <dd className="mt-1 font-mono text-sm">{formatDateTime(run.createdAt)}</dd>
+              </div>
+            )}
+            {run.updatedAt && (
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Last Updated</dt>
+                <dd className="mt-1 font-mono text-sm">{formatDateTime(run.updatedAt)}</dd>
+              </div>
+            )}
+          </dl>
+        </CardContent>
       </Card>
 
       <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
@@ -635,8 +617,8 @@ export default function RunDetailPage() {
           <DialogHeader>
             <DialogTitle>Refund this run?</DialogTitle>
             <DialogDescription>
-              This reverses the run’s ledger postings. If the run was funded by card, it also
-              issues a Stripe refund.
+              This reverses the run’s ledger postings. If the run was funded by card, it also issues
+              a Stripe refund.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

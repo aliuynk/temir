@@ -2,7 +2,7 @@
 -- V1: Control Database Initialization
 -- ═══════════════════════════════════════════════════════════════════════════════
 --
--- Database: ac_control
+-- Database: temir_control
 -- Purpose: Operational control plane data
 --
 -- Tables:
@@ -75,7 +75,7 @@ CREATE INDEX idx_helper_versions_created ON helper_versions(created_at DESC);
 CREATE INDEX idx_helper_versions_execution_level 
     ON helper_versions ((manifest->'host_requirements'->>'level'));
 
-COMMENT ON TABLE helper_versions IS 'Versioned helper manifests following ac.manifest.v1 schema';
+COMMENT ON TABLE helper_versions IS 'Versioned helper manifests following temir.manifest.v1 schema';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Installs (Helper Installations per Tenant)

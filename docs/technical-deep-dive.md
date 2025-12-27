@@ -4,7 +4,7 @@ Status: Active
 Owner: Platform / Engineering  
 Created: December 2025
 
-This document provides an in-depth analysis of the five most critical architectural subsystems in AgentCommons, with specific recommendations for hardening, scalability, and long-term maintainability.
+This document provides an in-depth analysis of the five most critical architectural subsystems in Temir, with specific recommendations for hardening, scalability, and long-term maintainability.
 
 ---
 
@@ -64,6 +64,7 @@ The run orchestration workflow (`apps/temporal-worker/src/workflows/run.ts`) dem
 **Status:** ✅ Implemented
 
 **Implementation:**
+
 - Workflow start captures W3C trace context into `RunWorkflowInput.traceContext` (`apps/api/src/modules/runs/runs.service.ts`).
 - Temporal worker extracts/injects this carrier for internal control-plane calls and dispatch targets (`apps/temporal-worker/src/observability/trace-context.ts`, `apps/temporal-worker/src/activities/*.ts`).
 
@@ -72,7 +73,7 @@ The run orchestration workflow (`apps/temporal-worker/src/workflows/run.ts`) dem
 **Status:** ✅ Implemented
 
 Search attributes are set inside the workflow via `upsertSearchAttributes` using
-`AcRunId`, `AcTenantId`, `AcHelperId`, `AcSurface`, `AcInstallId` (`apps/temporal-worker/src/workflows/run.ts`).
+`TemirRunId`, `TemirTenantId`, `TemirHelperId`, `TemirSurface`, `TemirInstallId` (`apps/temporal-worker/src/workflows/run.ts`).
 
 Register attributes in your Temporal cluster with `make temporal-search-attrs` (`scripts/register-temporal-search-attributes.sh`).
 
@@ -285,7 +286,7 @@ The Run Token system (`apps/api/src/modules/runs/run-token.service.ts`) implemen
 
 ```json
 {
-  "iss": "ac.control-plane",
+  "iss": "temir.control-plane",
   "sub": "run_01HF...",
   "aud": ["hosts", "proxies"],
   "helper_id": "invoice-helper",
@@ -414,7 +415,7 @@ func (c *jwksCache) getKey(ctx context.Context, kid string) (ed25519.PublicKey, 
 
 ### Current Architecture (as implemented)
 
-Agent Commons uses Temporal to orchestrate runs, but execution happens in separate “planes” depending on `manifest.host_requirements.level`:
+Temir uses Temporal to orchestrate runs, but execution happens in separate “planes” depending on `manifest.host_requirements.level`:
 
 - **L1 External Webhook**: Temporal worker posts directly to the manifest webhook URL and registers a receipt via the internal API.
 - **L2 Native Container (Platform‑hosted)**: Temporal worker calls the Host Controller (internal API). The Host Controller creates a **per‑run Kubernetes Job**, monitors completion, extracts structured outputs from logs (Runner Output Contract), and performs cleanup.
@@ -425,11 +426,12 @@ Agent Commons uses Temporal to orchestrate runs, but execution happens in separa
 **Responsibilities:**
 
 1. Idempotent create/read/delete of K8s Jobs.
-2. Inject execution context into the pod (`AC_RUN_TOKEN`, `AC_TOOL_PROXY_URL`, `AC_INPUTS`, plus metadata env vars).
+2. Inject execution context into the pod (`TEMIR_RUN_TOKEN`, `TEMIR_TOOL_PROXY_URL`, `TEMIR_INPUTS`, plus metadata env vars).
 3. Poll job/pod status and retrieve logs for output extraction.
 4. Cleanup per‑run K8s resources (run token secret, inputs configmap, job TTL).
 
 **Primary code locations:**
+
 - `apps/api/src/modules/host-controller/host-controller.service.ts`
 - `apps/api/src/modules/host-controller/k8s-client.service.ts`
 
@@ -438,14 +440,17 @@ Agent Commons uses Temporal to orchestrate runs, but execution happens in separa
 Tool proxies provide a hardened egress surface for runner containers and other execution planes.
 
 **HTTP Proxy (`apps/proxies/http-proxy/src/index.js`):**
+
 - Accepts requests on `/invoke`.
-- Verifies `x-ac-run-token` (Run Token), enforces `allow_domains`, strips `x-ac-*` headers, caps body size, and applies timeouts.
+- Verifies `x-temir-run-token` (Run Token), enforces `allow_domains`, strips `x-temir-*` headers, caps body size, and applies timeouts.
 
 **Slack Proxy (`apps/proxies/slack-proxy/src/index.js`):**
+
 - Verifies Run Token and connector permissions, restricts to Slack domains, strips internal headers, rate limits.
 
 **Runner usage pattern (L2 containers):**
-- Call `AC_TOOL_PROXY_URL` with header `x-ac-run-token: $AC_RUN_TOKEN`.
+
+- Call `TEMIR_TOOL_PROXY_URL` with header `x-temir-run-token: $TEMIR_RUN_TOKEN`.
 
 ### Identified Gaps (high-priority)
 
@@ -453,17 +458,19 @@ Tool proxies provide a hardened egress surface for runner containers and other e
 
 If BYOH remains a supported path, the Go Host Agent should not manually maintain Run Token claim structs.
 
-**Recommendation:** generate Go types from `@ac/schemas` (export JSON Schema from Zod → `go generate` → CI drift check).
+**Recommendation:** generate Go types from `@temir/schemas` (export JSON Schema from Zod → `go generate` → CI drift check).
 
 #### Gap 4.2: Strengthen Internal Service Identity
 
 Internal endpoints are currently protected by bearer tokens. For production hardening:
+
 - Prefer **mTLS** (service identity) on internal HTTP, plus network policies.
 - Keep tokens as an additional authorization layer (defense in depth), not the only identity signal.
 
 #### Gap 4.3: Output Contract Validation
 
 The Runner Output Contract is foundational for correctness. Add:
+
 - a canonical “hello outputs” runner image for E2E verification
 - contract tests that fail fast when outputs are missing/malformed
 
@@ -479,9 +486,9 @@ Ensure tool proxies log `run_id`, `tenant_id`, and `helper_id` (derived from ver
 
 **Existing:**
 
-- Prometheus metrics in Host Agent (`ac_host_runs_*`)
+- Prometheus metrics in Host Agent (`temir_host_runs_*`)
 - Structured logging via `slog` (Host Agent) and Pino/Fastify (Proxies)
-- Basic correlation ID via `x-ac-run-id` header
+- Basic correlation ID via `x-temir-run-id` header
 - `apps/api/src/observability/correlation.ts` (minimal)
 
 **Missing:**
@@ -527,7 +534,7 @@ import { SEMRESATTRS_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 export function initOtel() {
   const sdk = new NodeSDK({
     resource: new Resource({
-      [SEMRESATTRS_SERVICE_NAME]: 'ac-api',
+      [SEMRESATTRS_SERVICE_NAME]: 'temir-api',
     }),
     traceExporter: new OTLPTraceExporter({
       url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318/v1/traces',
@@ -573,8 +580,8 @@ export class TraceContextInterceptor implements NestInterceptor {
 
     if (span) {
       // Add custom attributes
-      span.setAttribute('ac.run_id', request.headers['x-ac-run-id'] || '');
-      span.setAttribute('ac.tenant_id', request.user?.tenantId || '');
+      span.setAttribute('temir.run_id', request.headers['x-temir-run-id'] || '');
+      span.setAttribute('temir.tenant_id', request.user?.tenantId || '');
     }
 
     return next.handle();
@@ -584,14 +591,14 @@ export class TraceContextInterceptor implements NestInterceptor {
 
 #### Step 5.4: Key Metrics to Instrument
 
-| Metric                        | Type      | Labels                           | Source     |
-| ----------------------------- | --------- | -------------------------------- | ---------- |
-| `ac_runs_total`               | Counter   | `status`, `surface`, `helper_id` | API        |
-| `ac_run_duration_ms`          | Histogram | `surface`, `helper_id`           | Temporal   |
-| `ac_ledger_postings_total`    | Counter   | `type` (charge/refund)           | API        |
-| `ac_host_dispatch_latency_ms` | Histogram | `source`, `host_id`              | Host Agent |
-| `ac_proxy_requests_total`     | Counter   | `proxy`, `status`                | Proxies    |
-| `ac_tenant_balance_minor`     | Gauge     | `tenant_id`                      | API        |
+| Metric                           | Type      | Labels                           | Source     |
+| -------------------------------- | --------- | -------------------------------- | ---------- |
+| `temir_runs_total`               | Counter   | `status`, `surface`, `helper_id` | API        |
+| `temir_run_duration_ms`          | Histogram | `surface`, `helper_id`           | Temporal   |
+| `temir_ledger_postings_total`    | Counter   | `type` (charge/refund)           | API        |
+| `temir_host_dispatch_latency_ms` | Histogram | `source`, `host_id`              | Host Agent |
+| `temir_proxy_requests_total`     | Counter   | `proxy`, `status`                | Proxies    |
+| `temir_tenant_balance_minor`     | Gauge     | `tenant_id`                      | API        |
 
 ---
 
@@ -601,7 +608,7 @@ export class TraceContextInterceptor implements NestInterceptor {
 
 **Priority: P0**
 
-Create a unified pipeline that generates types from `@ac/schemas`:
+Create a unified pipeline that generates types from `@temir/schemas`:
 
 ```yaml
 # .github/workflows/contracts.yml
@@ -619,7 +626,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Generate JSON Schemas
-        run: pnpm --filter @ac/schemas export:json-schema
+        run: pnpm --filter @temir/schemas export:json-schema
 
       - name: Generate Go Types
         run: |
@@ -627,7 +634,7 @@ jobs:
           go generate ./...
 
       - name: Generate API Client Types
-        run: pnpm --filter @ac/api-client codegen
+        run: pnpm --filter @temir/api-client codegen
 
       - name: Check for Drift
         run: |
@@ -678,7 +685,7 @@ describe('Run Lifecycle E2E', () => {
 
     // 4. Verify receipt exists and is signed
     const receipt = await request(app.getHttpServer()).get(`/v1/runs/${runId}/receipt`).expect(200);
-    expect(receipt.body.json.schema).toBe('ac.receipt.v1');
+    expect(receipt.body.json.schema).toBe('temir.receipt.v1');
     expect(receipt.body.json.signature.alg).toBe('EdDSA');
 
     // 5. Verify ledger balance
@@ -740,5 +747,3 @@ Establish SLOs before scaling:
 | Date     | Change                             |
 | -------- | ---------------------------------- |
 | Dec 2025 | Initial deep-dive document created |
-
-

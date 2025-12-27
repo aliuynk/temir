@@ -6,15 +6,15 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useQuery } from '@tanstack/react-query';
-
-import { queryKeys } from '@/lib/query-client';
-import { useAuthStore } from '@/stores';
 import {
   getV1Stats,
   getV1StatsDashboard,
   type DashboardStatsDto,
   type TenantStatsDto,
-} from '@ac/api-client';
+} from '@temir/api-client';
+
+import { queryKeys } from '@/lib/query-client';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Types
@@ -94,10 +94,7 @@ export function useDashboardStats(options: UseStatsOptions = {}) {
  * });
  * ```
  */
-export function useTenantStats(
-  params: UseTenantStatsParams = {},
-  options: UseStatsOptions = {},
-) {
+export function useTenantStats(params: UseTenantStatsParams = {}, options: UseStatsOptions = {}) {
   const { getToken } = useAuth();
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
@@ -130,4 +127,3 @@ export function useTenantStats(
     staleTime: 60 * 1000, // 1 minute for detailed stats
   });
 }
-

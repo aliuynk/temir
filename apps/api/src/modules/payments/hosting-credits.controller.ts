@@ -1,14 +1,9 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { IsInt, IsString, Min, Max, IsOptional } from 'class-validator';
 
+import { PaymentsService } from './payments.service';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { HostingCreditsService } from '../ledger/hosting-credits.service';
 import {
   TenantGuard,
   TenantContext,
@@ -16,8 +11,6 @@ import {
   RequiresTenantAction,
   type TenantContextPayload,
 } from '../tenant';
-import { HostingCreditsService, type HostingBalance } from '../ledger/hosting-credits.service';
-import { PaymentsService } from './payments.service';
 
 // ============================================================================
 // DTOs
@@ -206,9 +199,8 @@ export class HostingCreditsController {
 
     // Estimate runs based on container_small profile ($0.06 per 60s run)
     const avgCostPerRun = 6; // $0.06 in cents
-    const estimatedRuns = avgCostPerRun > 0
-      ? Math.floor(balance.availableMinor / avgCostPerRun)
-      : 0;
+    const estimatedRuns =
+      avgCostPerRun > 0 ? Math.floor(balance.availableMinor / avgCostPerRun) : 0;
 
     return {
       tenantId: ctx.tenantId,
@@ -284,9 +276,7 @@ export class HostingCreditsController {
     if (dto.packageId) {
       const selectedPackage = this.packages.find((p) => p.id === dto.packageId);
       if (selectedPackage && selectedPackage.bonusPercent > 0) {
-        bonusMinor = Math.floor(
-          (dto.amountMinor * selectedPackage.bonusPercent) / 100,
-        );
+        bonusMinor = Math.floor((dto.amountMinor * selectedPackage.bonusPercent) / 100);
         totalCreditsMinor = dto.amountMinor + bonusMinor;
       }
     }
@@ -327,7 +317,9 @@ export class HostingCreditsController {
     @Query('endDate') endDateStr: string,
     @TenantContext() ctx: TenantContextPayload,
   ): Promise<{ totalMinor: number; currency: string; startDate: string; endDate: string }> {
-    const startDate = startDateStr ? new Date(startDateStr) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = startDateStr
+      ? new Date(startDateStr)
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = endDateStr ? new Date(endDateStr) : new Date();
 
     const { totalMinor, currency } = await this.hostingCredits.getTotalSpendForPeriod(
@@ -344,5 +336,3 @@ export class HostingCreditsController {
     };
   }
 }
-
-

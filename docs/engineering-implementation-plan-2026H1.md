@@ -43,7 +43,7 @@ By end of H1 2026:
   - Server-side verification in receipt APIs; UI consumes verification status.
 - Contract alignment:
   - Ensure OpenAPI matches actual responses (especially receipts list vs run receipt previews).
-  - Enforce contract generation workflows (`@ac/api-client` regeneration in CI when spec changes).
+  - Enforce contract generation workflows (`@temir/api-client` regeneration in CI when spec changes).
 - Security baselines:
   - Fail-fast for production secrets (no dev fallbacks in prod for internal tokens and signing keys).
 
@@ -108,4 +108,3 @@ Every merged capability must meet:
 ## Changelog
 
 - December 2025: Initial draft created.
-

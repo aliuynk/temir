@@ -1,16 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import {
-  Check,
-  CreditCard,
-  Loader2,
-  Plus,
-  Sparkles,
-  Star,
-  Zap,
-} from 'lucide-react';
-
+import type { CreditPackage } from '@temir/api-client';
 import {
   Badge,
   Button,
@@ -24,20 +14,18 @@ import {
   Input,
   Label,
   Separator,
-} from '@ac/ui';
-import { cn } from '@ac/ui';
-import { useAuthStore } from '@/stores';
+  cn,
+} from '@temir/ui';
+import { Check, CreditCard, Loader2, Plus, Sparkles, Star, Zap } from 'lucide-react';
+import { useState } from 'react';
+
+import { calculateBonus, calculateTotalCredits, formatCredits } from '@/features/billing/utils';
 import {
   useCreditPackages,
   useCreditsBalance,
   useCreditsCheckout,
 } from '@/features/console/hooks/use-credits';
-import type { CreditPackage } from '@ac/api-client';
-import {
-  calculateBonus,
-  calculateTotalCredits,
-  formatCredits,
-} from '@/features/billing/utils';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Types
@@ -70,9 +58,7 @@ function PackageCard({ pkg, selected, onSelect }: PackageCardProps) {
       className={cn(
         'relative flex flex-col items-center p-4 rounded-xl border-2 transition-all',
         'hover:border-primary/50 hover:bg-accent/50',
-        selected
-          ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
-          : 'border-border bg-card',
+        selected ? 'border-primary bg-primary/5 ring-2 ring-primary/20' : 'border-border bg-card',
         pkg.popular && 'ring-1 ring-primary/30',
       )}
     >
@@ -96,9 +82,7 @@ function PackageCard({ pkg, selected, onSelect }: PackageCardProps) {
       )}
 
       {/* Package name */}
-      <span className="text-sm font-medium text-muted-foreground mb-1">
-        {pkg.name}
-      </span>
+      <span className="text-sm font-medium text-muted-foreground mb-1">{pkg.name}</span>
 
       {/* Price */}
       <span className="text-2xl font-bold">
@@ -114,9 +98,7 @@ function PackageCard({ pkg, selected, onSelect }: PackageCardProps) {
       )}
 
       {/* Total credits */}
-      <div className="mt-2 text-xs text-muted-foreground">
-        {formatCredits(total)} total
-      </div>
+      <div className="mt-2 text-xs text-muted-foreground">{formatCredits(total)} total</div>
     </button>
   );
 }
@@ -269,7 +251,7 @@ export function CreditsTopUpDialog({
     }
   };
 
-  const selectedAmount = isCustom ? customAmount : selectedPackage?.amountMinor ?? 0;
+  const selectedAmount = isCustom ? customAmount : (selectedPackage?.amountMinor ?? 0);
   const selectedBonus = selectedPackage ? calculateBonus(selectedPackage) : 0;
   const totalCredits = selectedAmount + selectedBonus;
 

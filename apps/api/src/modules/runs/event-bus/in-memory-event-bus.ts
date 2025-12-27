@@ -1,11 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { EventEmitter } from 'events';
 
-import type {
-    IRunEventBus,
-    RunEventListener,
-    RunStatusEvent,
-} from './run-event-bus.interface';
+import type { OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+
+import type { IRunEventBus, RunEventListener, RunStatusEvent } from './run-event-bus.interface';
 
 /**
  * In-memory implementation of the run event bus.
@@ -108,12 +106,3 @@ export class InMemoryRunEventBus implements IRunEventBus, OnModuleDestroy {
     return `tenant:${tenantId}`;
   }
 }
-
-
-
-
-
-
-
-
-

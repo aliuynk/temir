@@ -8,4 +8,3 @@ export type {
 } from './use-file-upload';
 
 export { useFileUpload, useMultiFileUpload } from './use-file-upload';
-

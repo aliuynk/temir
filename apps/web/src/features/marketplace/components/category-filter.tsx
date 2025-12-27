@@ -1,22 +1,19 @@
-import { FilterGroup } from '@ac/ui';
+import { FilterGroup } from '@temir/ui';
+
 import type { Category } from '../types';
 
 interface CategoryFilterProps {
-    categories: Category[];
-    selectedCategory: string;
-    onSelectCategory: (id: string) => void;
+  categories: Category[];
+  selectedCategory: string;
+  onSelectCategory: (id: string) => void;
 }
 
 export function CategoryFilter({
-    categories,
-    selectedCategory,
-    onSelectCategory,
+  categories,
+  selectedCategory,
+  onSelectCategory,
 }: CategoryFilterProps) {
-    return (
-        <FilterGroup
-            items={categories}
-            selectedId={selectedCategory}
-            onSelect={onSelectCategory}
-        />
-    );
+  return (
+    <FilterGroup items={categories} selectedId={selectedCategory} onSelect={onSelectCategory} />
+  );
 }

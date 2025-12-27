@@ -2,9 +2,9 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-http-proxy
+  name: {{ include "temir.fullname" . }}-http-proxy
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: http-proxy
     app.kubernetes.io/name: tool-proxy
 spec:
@@ -15,7 +15,7 @@ spec:
       protocol: TCP
       name: http
   selector:
-    {{- include "agent-commons.selectorLabels" . | nindent 4 }}
+    {{- include "temir.selectorLabels" . | nindent 4 }}
     app.kubernetes.io/component: http-proxy
 {{- end }}
 

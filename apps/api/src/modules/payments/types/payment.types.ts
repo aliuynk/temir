@@ -1,5 +1,5 @@
 /**
- * Payment Types for Agent Commons
+ * Payment Types for Temir
  *
  * This file defines all types for the payment system, including:
  * - Stripe Connect for marketplace payouts
@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface StripeCustomer {
-  customerId: string;           // cus_xxx
+  customerId: string; // cus_xxx
   tenantId: string;
   email: string | null;
   name: string | null;
@@ -39,8 +39,8 @@ export type ConnectedAccountType = 'express' | 'standard' | 'custom';
 export type BusinessType = 'individual' | 'company';
 
 export interface StripeConnectedAccount {
-  accountId: string;            // acct_xxx
-  userId: string;               // Our internal user ID
+  accountId: string; // acct_xxx
+  userId: string; // Our internal user ID
   tenantId: string;
   accountType: ConnectedAccountType;
   businessType: BusinessType | null;
@@ -70,8 +70,8 @@ export interface StripeConnectedAccount {
 
 export interface PayoutSchedule {
   interval: 'daily' | 'weekly' | 'monthly' | 'manual';
-  weeklyAnchor?: string;      // e.g., 'monday'
-  monthlyAnchor?: number;     // 1-31
+  weeklyAnchor?: string; // e.g., 'monday'
+  monthlyAnchor?: number; // 1-31
   delayDays?: number;
 }
 
@@ -111,7 +111,7 @@ export type PaymentIntentStatus =
   | 'succeeded';
 
 export interface PaymentIntent {
-  paymentIntentId: string;      // pi_xxx
+  paymentIntentId: string; // pi_xxx
   customerId: string | null;
   tenantId: string;
   amountMinor: number;
@@ -141,8 +141,8 @@ export interface PaymentIntent {
 }
 
 export interface TransferData {
-  destination: string;          // acct_xxx
-  amount?: number;              // Amount to transfer (if different from payment)
+  destination: string; // acct_xxx
+  amount?: number; // Amount to transfer (if different from payment)
 }
 
 export interface CreatePaymentIntentParams {
@@ -172,7 +172,7 @@ export interface ConfirmPaymentIntentParams {
 
 export interface CapturePaymentIntentParams {
   paymentIntentId: string;
-  amountToCapture?: number;     // For partial capture
+  amountToCapture?: number; // For partial capture
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -221,7 +221,7 @@ export interface CheckoutLineItem {
 }
 
 export interface CheckoutSession {
-  sessionId: string;            // cs_xxx
+  sessionId: string; // cs_xxx
   url: string;
   status: 'open' | 'complete' | 'expired';
   paymentIntentId: string | null;
@@ -247,7 +247,7 @@ export type SubscriptionStatus =
   | 'paused';
 
 export interface Subscription {
-  subscriptionId: string;       // sub_xxx
+  subscriptionId: string; // sub_xxx
   customerId: string;
   tenantId: string;
   status: SubscriptionStatus;
@@ -300,7 +300,7 @@ export type TransferStatus = 'pending' | 'paid' | 'failed' | 'canceled';
 export type TransferSourceType = 'run' | 'payout_batch' | 'manual';
 
 export interface StripeTransfer {
-  transferId: string;           // tr_xxx
+  transferId: string; // tr_xxx
   destinationAccountId: string;
   amountMinor: number;
   currency: string;
@@ -359,7 +359,7 @@ export interface PayoutBatch {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface PublisherBalance {
-  publisherId: string;          // publisher:{user_id}
+  publisherId: string; // publisher:{user_id}
   connectedAccountId: string | null;
   availableBalanceMinor: number;
   pendingBalanceMinor: number;
@@ -376,7 +376,7 @@ export interface PublisherBalance {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface StripeWebhookEvent {
-  eventId: string;              // evt_xxx
+  eventId: string; // evt_xxx
   eventType: string;
   apiVersion: string | null;
   processed: boolean;
@@ -395,7 +395,7 @@ export interface StripeWebhookEvent {
 export interface CreateRefundParams {
   paymentIntentId?: string;
   chargeId?: string;
-  amountMinor?: number;         // Full refund if not specified
+  amountMinor?: number; // Full refund if not specified
   reason?: 'duplicate' | 'fraudulent' | 'requested_by_customer';
   runId?: string;
   metadata?: Record<string, string>;
@@ -403,7 +403,7 @@ export interface CreateRefundParams {
 }
 
 export interface Refund {
-  refundId: string;             // re_xxx
+  refundId: string; // re_xxx
   paymentIntentId: string | null;
   chargeId: string | null;
   amountMinor: number;
@@ -426,7 +426,7 @@ export interface StripeConfig {
 
   // Platform settings
   platformAccountId?: string;
-  applicationFeePercent: number;  // Default platform take (e.g., 20)
+  applicationFeePercent: number; // Default platform take (e.g., 20)
 
   // Feature flags
   enableConnect: boolean;
@@ -450,7 +450,3 @@ export interface PaymentLedgerEntry {
   idempotencyKey: string;
   metadata: Record<string, unknown>;
 }
-
-
-
-

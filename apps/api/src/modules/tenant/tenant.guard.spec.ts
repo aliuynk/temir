@@ -1,10 +1,12 @@
-import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Test, TestingModule } from '@nestjs/testing';
+import type { TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
 
+import { TENANT_CONTEXT_REQUEST_KEY } from './tenant.decorators';
 import { TenantGuard } from './tenant.guard';
 import { TenantService } from './tenant.service';
-import { TENANT_ACTION_KEY, TENANT_CONTEXT_REQUEST_KEY, TENANT_OPTIONAL_KEY, TENANT_PARAM_KEY } from './tenant.decorators';
 import type { TenantContextPayload } from './tenant.types';
 
 describe('TenantGuard', () => {
@@ -27,13 +29,15 @@ describe('TenantGuard', () => {
     ],
   };
 
-  const createMockExecutionContext = (overrides: {
-    user?: any;
-    params?: Record<string, string>;
-    query?: Record<string, string>;
-    body?: Record<string, unknown>;
-    headers?: Record<string, string>;
-  } = {}): ExecutionContext => {
+  const createMockExecutionContext = (
+    overrides: {
+      user?: any;
+      params?: Record<string, string>;
+      query?: Record<string, string>;
+      body?: Record<string, unknown>;
+      headers?: Record<string, string>;
+    } = {},
+  ): ExecutionContext => {
     const request = {
       user: 'user' in overrides ? overrides.user : { sub: 'user_123' },
       params: overrides.params ?? {},
@@ -79,7 +83,7 @@ describe('TenantGuard', () => {
 
   describe('authentication', () => {
     it('should throw UnauthorizedException when user is not authenticated', async () => {
-      const context = createMockExecutionContext({ 
+      const context = createMockExecutionContext({
         user: undefined,
         params: { tenantId: 'tenant_abc' },
       });
@@ -88,7 +92,7 @@ describe('TenantGuard', () => {
     });
 
     it('should throw UnauthorizedException when user has no sub claim', async () => {
-      const context = createMockExecutionContext({ 
+      const context = createMockExecutionContext({
         user: { name: 'test' },
         params: { tenantId: 'tenant_abc' },
       });
@@ -106,7 +110,8 @@ describe('TenantGuard', () => {
       const context = createMockExecutionContext({
         params: { tenantId: 'tenant_abc' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce(undefined); // TENANT_ACTION_KEY
@@ -120,7 +125,8 @@ describe('TenantGuard', () => {
       const context = createMockExecutionContext({
         query: { tenantId: 'tenant_abc' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce(undefined); // TENANT_ACTION_KEY
@@ -134,7 +140,8 @@ describe('TenantGuard', () => {
       const context = createMockExecutionContext({
         body: { tenantId: 'tenant_abc' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce(undefined); // TENANT_ACTION_KEY
@@ -146,9 +153,10 @@ describe('TenantGuard', () => {
 
     it('should extract tenant ID from header', async () => {
       const context = createMockExecutionContext({
-        headers: { 'x-ac-tenant-id': 'tenant_abc' },
+        headers: { 'x-temir-tenant-id': 'tenant_abc' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce(undefined); // TENANT_ACTION_KEY
@@ -160,7 +168,8 @@ describe('TenantGuard', () => {
 
     it('should throw ForbiddenException when tenant ID is missing', async () => {
       const context = createMockExecutionContext();
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId'); // TENANT_PARAM_KEY
 
@@ -169,7 +178,8 @@ describe('TenantGuard', () => {
 
     it('should allow missing tenant ID when @TenantOptional is used', async () => {
       const context = createMockExecutionContext();
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(true) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId'); // TENANT_PARAM_KEY
 
@@ -185,7 +195,8 @@ describe('TenantGuard', () => {
       const context = createMockExecutionContext({
         params: { tenantId: 'tenant_abc' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce(undefined); // TENANT_ACTION_KEY
@@ -200,13 +211,14 @@ describe('TenantGuard', () => {
       const context = createMockExecutionContext({
         params: { tenantId: 'tenant_other' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce(undefined); // TENANT_ACTION_KEY
-      jest.spyOn(tenantService, 'buildTenantContext').mockRejectedValue(
-        new ForbiddenException('You do not have access to tenant tenant_other'),
-      );
+      jest
+        .spyOn(tenantService, 'buildTenantContext')
+        .mockRejectedValue(new ForbiddenException('You do not have access to tenant tenant_other'));
 
       await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
     });
@@ -216,7 +228,8 @@ describe('TenantGuard', () => {
         params: { tenantId: 'tenant_abc' },
       });
       const request = context.switchToHttp().getRequest();
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce(undefined); // TENANT_ACTION_KEY
@@ -237,7 +250,8 @@ describe('TenantGuard', () => {
       const context = createMockExecutionContext({
         params: { tenantId: 'tenant_abc' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce('manage_members'); // TENANT_ACTION_KEY
@@ -252,7 +266,8 @@ describe('TenantGuard', () => {
       const context = createMockExecutionContext({
         params: { tenantId: 'tenant_abc' },
       });
-      jest.spyOn(reflector, 'getAllAndOverride')
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
         .mockReturnValueOnce(undefined) // TENANT_OPTIONAL_KEY
         .mockReturnValueOnce('tenantId') // TENANT_PARAM_KEY
         .mockReturnValueOnce('manage_members'); // TENANT_ACTION_KEY - requires admin+
@@ -262,4 +277,3 @@ describe('TenantGuard', () => {
     });
   });
 });
-

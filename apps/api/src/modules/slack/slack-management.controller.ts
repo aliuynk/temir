@@ -14,10 +14,9 @@ import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { TenantGuard, TenantId, RequiresTenantAction } from '../tenant';
-
-import { SlackService } from './slack.service';
-import { SlackInstallationsRepository } from './repositories/slack-installations.repository';
 import { SlackHelperInstallsRepository } from './repositories/slack-helper-installs.repository';
+import { SlackInstallationsRepository } from './repositories/slack-installations.repository';
+import { SlackService } from './slack.service';
 
 class ConfigureHelperDto {
   @IsString()
@@ -264,4 +263,3 @@ export class SlackManagementController {
     return { success: true };
   }
 }
-

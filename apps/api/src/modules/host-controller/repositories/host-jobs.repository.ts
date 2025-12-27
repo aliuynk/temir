@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Insertable, Kysely, Selectable, Updateable } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
+import type { AppControlDatabase } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
 
 export type HostJobRow = Selectable<AppControlDatabase['host_jobs']>;
 export type HostJobStatus = HostJobRow['status'];
@@ -29,9 +30,7 @@ export type UpdateHostJob = Updateable<AppControlDatabase['host_jobs']>;
 export class HostJobsRepository {
   private readonly logger = new Logger(HostJobsRepository.name);
 
-  constructor(
-    @Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>,
-  ) {}
+  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
 
   private q() {
     return this.db.withSchema('app_control');
@@ -114,4 +113,3 @@ export class HostJobsRepository {
     return query.execute();
   }
 }
-

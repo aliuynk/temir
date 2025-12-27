@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import {
   Badge,
   Button,
@@ -17,18 +16,7 @@ import {
   RadioGroupItem,
   Separator,
   cn,
-} from '@ac/ui';
-import {
-  useUpdateInstallPricing,
-  useResetTrialUsage,
-  type Install,
-  type InstallPricing,
-} from '../hooks/use-installs';
-import {
-  calculateTrialProgress,
-  formatPricingMode,
-  getPricingModeVariant,
-} from '../utils/pricing';
+} from '@temir/ui';
 import {
   AlertCircle,
   DollarSign,
@@ -39,6 +27,10 @@ import {
   Timer,
   Zap,
 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+
+import { useUpdateInstallPricing, useResetTrialUsage, type Install } from '../hooks/use-installs';
+import { calculateTrialProgress, formatPricingMode, getPricingModeVariant } from '../utils/pricing';
 
 // ============================================================================
 // Types
@@ -109,9 +101,7 @@ function ModeSelector({ value, onChange }: ModeSelectorProps) {
             <mode.icon className={cn('h-5 w-5', mode.color)} />
           </div>
           <span className="font-medium text-sm">{mode.label}</span>
-          <span className="text-xs text-muted-foreground text-center mt-1">
-            {mode.description}
-          </span>
+          <span className="text-xs text-muted-foreground text-center mt-1">{mode.description}</span>
         </label>
       ))}
     </RadioGroup>
@@ -186,8 +176,8 @@ function TrialUsageDisplay({ install, onReset, isResetting }: TrialUsageDisplayP
         {/* Raw counts if no limits set */}
         {!pricing?.trial?.runsLimit && !pricing?.trial?.creditsLimitMinor && (
           <div className="text-sm text-muted-foreground">
-            {trialUsage.runsUsed} runs, $
-            {((trialUsage.creditsUsedMinor ?? 0) / 100).toFixed(2)} spent
+            {trialUsage.runsUsed} runs, ${((trialUsage.creditsUsedMinor ?? 0) / 100).toFixed(2)}{' '}
+            spent
           </div>
         )}
       </div>
@@ -209,9 +199,7 @@ export function PricingConfigDialog({
   const resetTrial = useResetTrialUsage();
 
   // Form state
-  const [mode, setMode] = useState<'free' | 'trial' | 'paid'>(
-    install.pricing?.mode ?? 'paid',
-  );
+  const [mode, setMode] = useState<'free' | 'trial' | 'paid'>(install.pricing?.mode ?? 'paid');
   const [paidPriceMinor, setPaidPriceMinor] = useState<number>(
     install.pricing?.paidPriceMinor ?? 100,
   );
@@ -221,9 +209,7 @@ export function PricingConfigDialog({
   const [trialCreditsLimitMinor, setTrialCreditsLimitMinor] = useState<number | undefined>(
     install.pricing?.trial?.creditsLimitMinor,
   );
-  const [trialUntil, setTrialUntil] = useState<string | undefined>(
-    install.pricing?.trial?.until,
-  );
+  const [trialUntil, setTrialUntil] = useState<string | undefined>(install.pricing?.trial?.until);
 
   // Reset form when install changes
   useEffect(() => {
@@ -283,8 +269,8 @@ export function PricingConfigDialog({
             Pricing Configuration
           </DialogTitle>
           <DialogDescription>
-            Configure how <span className="font-medium">{install.helperName}</span> is
-            priced for your workspace.
+            Configure how <span className="font-medium">{install.helperName}</span> is priced for
+            your workspace.
           </DialogDescription>
         </DialogHeader>
 
@@ -432,10 +418,7 @@ export function PricingConfigDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            onClick={handleSave}
-            disabled={!isValid || updatePricing.isPending}
-          >
+          <Button onClick={handleSave} disabled={!isValid || updatePricing.isPending}>
             {updatePricing.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

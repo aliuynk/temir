@@ -1,7 +1,7 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 
-import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 import { ReceiptSigner } from './receipt.signer';
+import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 
 @Controller('internal/keys/receipts')
 @UseGuards(InternalTokenGuard)

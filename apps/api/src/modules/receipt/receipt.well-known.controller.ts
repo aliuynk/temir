@@ -17,4 +17,3 @@ export class ReceiptWellKnownController {
     return this.signer.getJwks();
   }
 }
-

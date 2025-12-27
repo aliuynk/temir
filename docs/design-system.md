@@ -1,16 +1,16 @@
-# Agent Commons Design System
+# Temir Design System
 
 **Status:** Active  
 **Owner:** Web  
 **Last Updated:** November 2025
 
-This document describes the production-grade design system built for Agent Commons.
+This document describes the production-grade design system built for Temir.
 
 ---
 
 ## Overview
 
-The `@ac/ui` package provides a comprehensive component library built on:
+The `@temir/ui` package provides a comprehensive component library built on:
 
 - **Radix UI** primitives for accessibility and composability
 - **Tailwind CSS** for styling with design tokens
@@ -22,7 +22,7 @@ The `@ac/ui` package provides a comprehensive component library built on:
 The design system is available as a workspace package:
 
 ```bash
-pnpm add @ac/ui
+pnpm add @temir/ui
 ```
 
 ## Architecture
@@ -231,7 +231,7 @@ Low-level, accessible components:
 ### Basic Button
 
 ```tsx
-import { Button } from '@ac/ui';
+import { Button } from '@temir/ui';
 
 <Button variant="default" size="lg">
   Click me
@@ -250,7 +250,7 @@ import {
   FormMessage,
   Input,
   Button,
-} from '@ac/ui';
+} from '@temir/ui';
 import { useForm } from 'react-hook-form';
 
 function MyForm() {
@@ -282,7 +282,7 @@ function MyForm() {
 ### Data Table
 
 ```tsx
-import { DataTable, DataTableColumnHeader, type ColumnDef } from '@ac/ui';
+import { DataTable, DataTableColumnHeader, type ColumnDef } from '@temir/ui';
 
 const columns: ColumnDef<User>[] = [
   {
@@ -307,7 +307,7 @@ const columns: ColumnDef<User>[] = [
 ### Toast Notifications
 
 ```tsx
-import { toast } from '@ac/ui';
+import { toast } from '@temir/ui';
 
 // Success toast
 toast.success('Changes saved successfully');
@@ -327,7 +327,7 @@ toast('New message', {
 ### Run Status Badge
 
 ```tsx
-import { RunStatusBadge } from '@ac/ui';
+import { RunStatusBadge } from '@temir/ui';
 
 <RunStatusBadge status="running" />
 <RunStatusBadge status="succeeded" />
@@ -343,7 +343,7 @@ import { RunStatusBadge } from '@ac/ui';
 The design system supports dark mode via the `ThemeProvider`:
 
 ```tsx
-import { ThemeProvider } from '@ac/ui';
+import { ThemeProvider } from '@temir/ui';
 
 <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
   {children}
@@ -374,7 +374,7 @@ Extend the shared Tailwind config in your app:
 
 ```ts
 // apps/web/tailwind.config.ts
-import sharedConfig from '@ac/ui/tailwind.config';
+import sharedConfig from '@temir/ui/tailwind.config';
 
 const config = {
   ...sharedConfig,
@@ -391,7 +391,7 @@ export default config;
 The design system includes Storybook for component development:
 
 ```bash
-pnpm --filter @ac/ui storybook
+pnpm --filter @temir/ui storybook
 ```
 
 Access at `http://localhost:6006`.
@@ -457,7 +457,7 @@ The design system is integrated into the web application through:
 
 ```css
 /* apps/web/src/app/globals.css */
-@import '@ac/ui/globals.css';
+@import '@temir/ui/globals.css';
 
 /* App-specific overrides if needed */
 ```
@@ -466,7 +466,7 @@ The design system is integrated into the web application through:
 
 ```typescript
 // apps/web/tailwind.config.ts
-import sharedConfig from '@ac/ui/tailwind.config';
+import sharedConfig from '@temir/ui/tailwind.config';
 
 const config = {
   ...sharedConfig,
@@ -480,7 +480,7 @@ export default config;
 
 ```tsx
 // apps/web/src/components/providers.tsx
-import { ThemeProvider, Toaster } from '@ac/ui';
+import { ThemeProvider, Toaster } from '@temir/ui';
 
 export function Providers({ children }) {
   return (
@@ -496,7 +496,7 @@ export function Providers({ children }) {
 
 ```tsx
 // Any page or component
-import { Button, Card, CardHeader, CardTitle, CardContent, DataTable, toast } from '@ac/ui';
+import { Button, Card, CardHeader, CardTitle, CardContent, DataTable, toast } from '@temir/ui';
 
 function MyPage() {
   return (
@@ -528,7 +528,7 @@ import {
   PageShell,
   CommandMenu,
   Toaster,
-} from '@ac/ui';
+} from '@temir/ui';
 ```
 
 ---
@@ -549,7 +549,7 @@ import {
 
 The design system is compatible with shadcn/ui patterns. Key differences:
 
-1. Import from `@ac/ui` instead of `@/components/ui`
+1. Import from `@temir/ui` instead of `@/components/ui`
 2. Use `StatusBadge` for run statuses
 3. Use `DataTable` for data tables with built-in features
 4. Use `Sidebar` for console navigation

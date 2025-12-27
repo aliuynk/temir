@@ -1,14 +1,10 @@
 'use client';
 
+import { useAuth } from '@clerk/nextjs';
+import { getOnboardingStatus, type OnboardingStatusResponse } from '@temir/api-client';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
-import { useAuth } from '@clerk/nextjs';
-import { useRouter, useSearchParams } from 'next/navigation';
-
-import {
-  getOnboardingStatus,
-  type OnboardingStatusResponse,
-} from '@ac/api-client';
 import { OnboardingFlow } from '@/features/onboarding/components/onboarding-flow';
 
 function OnboardingContent() {
@@ -54,10 +50,7 @@ function OnboardingContent() {
         }
 
         // If user already has tenants and no pending invites, redirect to console
-        if (
-          onboardingStatus.hasAnyTenant &&
-          onboardingStatus.pendingInvites.length === 0
-        ) {
+        if (onboardingStatus.hasAnyTenant && onboardingStatus.pendingInvites.length === 0) {
           router.push('/console');
           return;
         }
@@ -88,10 +81,7 @@ function OnboardingContent() {
       <div className="flex min-h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-center">
           <p className="text-destructive">{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="text-primary underline"
-          >
+          <button onClick={() => window.location.reload()} className="text-primary underline">
             Try again
           </button>
         </div>

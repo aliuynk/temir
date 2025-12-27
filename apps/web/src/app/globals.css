@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /* ============================================================================
-   AGENT COMMONS WEB - Global Styles
+   TEMIR WEB - Global Styles
    
-   This file extends the base design system from @ac/ui with app-specific
+   This file extends the base design system from @temir/ui with app-specific
    customizations and overrides.
    ============================================================================ */
 
@@ -13,50 +13,50 @@
   :root {
     /* -------------------------------------------------------------------------
        Color Palette - Light Mode
-       Premium Violet/Slate theme for Agent Commons
+       Premium Violet/Slate theme for Temir
        ------------------------------------------------------------------------- */
-    
+
     /* Background & Surface */
     --background: 0 0% 100%;
     --foreground: 224 71% 4%;
-    
+
     --card: 0 0% 100%;
     --card-foreground: 224 71% 4%;
-    
+
     --popover: 0 0% 100%;
     --popover-foreground: 224 71% 4%;
-    
+
     /* Brand Colors - Deep Violet */
     --primary: 262 83% 58%;
     --primary-foreground: 210 40% 98%;
-    
+
     --secondary: 220 14% 96%;
     --secondary-foreground: 220 9% 46%;
-    
+
     /* Semantic Colors */
     --muted: 220 14% 96%;
     --muted-foreground: 220 9% 46%;
-    
+
     --accent: 262 83% 58%;
     --accent-foreground: 210 40% 98%;
-    
+
     --destructive: 0 84% 60%;
     --destructive-foreground: 210 40% 98%;
-    
+
     --success: 142 76% 36%;
     --success-foreground: 210 40% 98%;
-    
+
     --warning: 38 92% 50%;
     --warning-foreground: 224 71% 4%;
-    
+
     --info: 199 89% 48%;
     --info-foreground: 210 40% 98%;
-    
+
     /* UI Elements */
     --border: 220 13% 91%;
     --input: 220 13% 91%;
     --ring: 262 83% 58%;
-    
+
     /* Sidebar */
     --sidebar: 220 14% 96%;
     --sidebar-foreground: 224 71% 4%;
@@ -64,14 +64,14 @@
     --sidebar-accent: 262 83% 58%;
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-muted: 220 9% 46%;
-    
+
     /* Chart Colors */
     --chart-1: 262 83% 58%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    
+
     /* Radius */
     --radius: 0.5rem;
     --radius-sm: 0.25rem;
@@ -79,18 +79,18 @@
     --radius-xl: 1rem;
     --radius-2xl: 1.5rem;
     --radius-full: 9999px;
-    
+
     /* Shadows */
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
     --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
     --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-    
+
     /* Premium Effects */
     --glass-border: 0 0% 100% / 0.1;
     --glass-bg: 0 0% 100% / 0.7;
-    
+
     /* Z-Index Scale */
     --z-dropdown: 50;
     --z-sticky: 100;
@@ -108,44 +108,44 @@
        Color Palette - Dark Mode
        Deep blue/violet theme
        ------------------------------------------------------------------------- */
-    
+
     --background: 224 71% 4%;
     --foreground: 213 31% 91%;
-    
+
     --card: 224 71% 4%;
     --card-foreground: 213 31% 91%;
-    
+
     --popover: 224 71% 4%;
     --popover-foreground: 213 31% 91%;
-    
+
     --primary: 263 70% 50%;
     --primary-foreground: 210 40% 98%;
-    
+
     --secondary: 215 28% 17%;
     --secondary-foreground: 210 40% 98%;
-    
+
     --muted: 215 28% 17%;
     --muted-foreground: 217 10% 64%;
-    
+
     --accent: 263 70% 50%;
     --accent-foreground: 210 40% 98%;
-    
+
     --destructive: 0 63% 31%;
     --destructive-foreground: 210 40% 98%;
-    
+
     --success: 142 71% 29%;
     --success-foreground: 210 40% 98%;
-    
+
     --warning: 32 95% 44%;
     --warning-foreground: 224 71% 4%;
-    
+
     --info: 199 89% 48%;
     --info-foreground: 210 40% 98%;
-    
+
     --border: 215 28% 17%;
     --input: 215 28% 17%;
     --ring: 263 70% 50%;
-    
+
     /* Sidebar - Dark */
     --sidebar: 215 28% 10%;
     --sidebar-foreground: 213 31% 91%;
@@ -153,14 +153,14 @@
     --sidebar-accent: 263 70% 50%;
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-muted: 217 10% 64%;
-    
+
     /* Chart Colors - Dark */
     --chart-1: 263 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    
+
     /* Premium Dark Effects */
     --glass-border: 216 34% 17% / 0.5;
     --glass-bg: 224 71% 4% / 0.5;
@@ -177,14 +177,25 @@
 
   html {
     @apply antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
   }
 
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+    font-family: var(
+      --font-sans,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      'Helvetica Neue',
+      Arial,
+      sans-serif
+    );
     min-height: 100vh;
     min-height: 100dvh;
   }
@@ -224,7 +235,12 @@
   }
 
   /* Typography */
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply font-semibold tracking-tight;
   }
 
@@ -274,48 +290,86 @@
    ============================================================================ */
 
 @keyframes accordion-down {
-  from { height: 0; }
-  to { height: var(--radix-accordion-content-height); }
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
 }
 
 @keyframes accordion-up {
-  from { height: var(--radix-accordion-content-height); }
-  to { height: 0; }
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
 }
 
 @keyframes collapsible-down {
-  from { height: 0; }
-  to { height: var(--radix-collapsible-content-height); }
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+  }
 }
 
 @keyframes collapsible-up {
-  from { height: var(--radix-collapsible-content-height); }
-  to { height: 0; }
+  from {
+    height: var(--radix-collapsible-content-height);
+  }
+  to {
+    height: 0;
+  }
 }
 
 @keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes scale-in {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes slide-in-from-top {
-  from { transform: translateY(-100%); }
-  to { transform: translateY(0); }
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 @keyframes slide-in-from-bottom {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 @layer utilities {

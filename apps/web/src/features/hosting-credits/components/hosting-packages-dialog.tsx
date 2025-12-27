@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { formatMinorCurrency, type HostingCreditPackage } from '@temir/api-client';
 import {
   Dialog,
   DialogContent,
@@ -11,9 +11,9 @@ import {
   Badge,
   Input,
   Label,
-} from '@ac/ui';
+} from '@temir/ui';
 import { Check, Loader2, Zap } from 'lucide-react';
-import { formatMinorCurrency, type HostingCreditPackage } from '@ac/api-client';
+import { useState } from 'react';
 
 import { useHostingPackages, useCreateHostingCheckout } from '../hooks/use-hosting-credits';
 
@@ -67,9 +67,7 @@ export function HostingPackagesDialog({ open, onOpenChange }: HostingPackagesDia
     });
   };
 
-  const isValid = isCustom
-    ? parseFloat(customAmount) >= 5
-    : selectedPackageId !== null;
+  const isValid = isCustom ? parseFloat(customAmount) >= 5 : selectedPackageId !== null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -120,8 +118,7 @@ export function HostingPackagesDialog({ open, onOpenChange }: HostingPackagesDia
                   )}
 
                   <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
-                    <Zap className="h-3 w-3" />
-                    ~{pkg.estimatedRuns} runs
+                    <Zap className="h-3 w-3" />~{pkg.estimatedRuns} runs
                   </div>
                 </button>
               ))}
@@ -132,9 +129,7 @@ export function HostingPackagesDialog({ open, onOpenChange }: HostingPackagesDia
               <button
                 onClick={handleSelectCustom}
                 className={`w-full p-3 rounded-lg border-2 transition-all ${
-                  isCustom
-                    ? 'border-primary bg-primary/5'
-                    : 'border-muted hover:border-primary/50'
+                  isCustom ? 'border-primary bg-primary/5' : 'border-muted hover:border-primary/50'
                 }`}
               >
                 <span className="font-medium">Custom Amount</span>
@@ -174,7 +169,8 @@ export function HostingPackagesDialog({ open, onOpenChange }: HostingPackagesDia
                     {isCustom
                       ? `$${parseFloat(customAmount).toFixed(2)}`
                       : formatMinorCurrency(
-                          packagesData?.packages.find((p) => p.id === selectedPackageId)?.amountMinor ?? 0,
+                          packagesData?.packages.find((p) => p.id === selectedPackageId)
+                            ?.amountMinor ?? 0,
                           'USD',
                         )}
                   </span>
@@ -231,5 +227,3 @@ export function HostingPackagesDialog({ open, onOpenChange }: HostingPackagesDia
     </Dialog>
   );
 }
-
-

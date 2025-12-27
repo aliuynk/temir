@@ -14,7 +14,7 @@ export interface AutoInstallConfig {
   enabled: boolean;
   /** Surfaces to auto-install for (default: ['console']) */
   surfaces: RunSurface[];
-  /** 
+  /**
    * Helper IDs to auto-install. If empty/undefined, uses manifest flag.
    * Use this to restrict which helpers are auto-installed in production.
    */
@@ -46,11 +46,11 @@ interface ManifestOnboarding {
  * When a tenant is created, we auto-install catalog helpers based on:
  * 1. Environment configuration (AUTO_INSTALL_* variables)
  * 2. Helper manifest `onboarding.auto_install` flag
- * 
+ *
  * In production, ONLY helpers with `onboarding.auto_install: true` in their
  * manifest will be auto-installed. In development, all helpers are auto-installed
  * by default for convenience.
- * 
+ *
  * Configuration is controlled via environment variables:
  * - AUTO_INSTALL_ENABLED: 'true' | 'false' (default: true in dev, false in prod)
  * - AUTO_INSTALL_SURFACES: comma-separated list (default: 'console')
@@ -74,14 +74,12 @@ export class TenantInstallService {
 
   private loadConfig(): AutoInstallConfig {
     const isProd = process.env.NODE_ENV === 'production';
-    
+
     // In production, auto-install is disabled by default
     // In development, it's enabled for convenience
     const enabledEnv = this.configService.get<string>('AUTO_INSTALL_ENABLED');
-    const enabled = enabledEnv !== undefined 
-      ? enabledEnv === 'true'
-      : !isProd;
-    
+    const enabled = enabledEnv !== undefined ? enabledEnv === 'true' : !isProd;
+
     const surfacesStr = this.configService.get<string>('AUTO_INSTALL_SURFACES', 'console');
     const surfaces = surfacesStr
       .split(',')
@@ -90,20 +88,24 @@ export class TenantInstallService {
 
     const helperIdsStr = this.configService.get<string>('AUTO_INSTALL_HELPER_IDS', '');
     const helperIds = helperIdsStr
-      ? helperIdsStr.split(',').map((s) => s.trim()).filter(Boolean)
+      ? helperIdsStr
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : undefined;
 
     const excludeIdsStr = this.configService.get<string>('AUTO_INSTALL_EXCLUDE_IDS', '');
     const excludeHelperIds = excludeIdsStr
-      ? excludeIdsStr.split(',').map((s) => s.trim()).filter(Boolean)
+      ? excludeIdsStr
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : [];
 
     // In production, require manifest flag by default
     // In development, install all helpers for convenience
     const requireFlagEnv = this.configService.get<string>('AUTO_INSTALL_REQUIRE_MANIFEST_FLAG');
-    const requireManifestFlag = requireFlagEnv !== undefined
-      ? requireFlagEnv === 'true'
-      : isProd;
+    const requireManifestFlag = requireFlagEnv !== undefined ? requireFlagEnv === 'true' : isProd;
 
     return {
       enabled,
@@ -169,9 +171,7 @@ export class TenantInstallService {
       }
 
       if (helpers.length === 0) {
-        this.logger.log(
-          `No helpers match auto-install criteria for tenant ${tenantId}`,
-        );
+        this.logger.log(`No helpers match auto-install criteria for tenant ${tenantId}`);
         return [];
       }
 
@@ -240,17 +240,9 @@ export class TenantInstallService {
    * @param surface The surface to install for
    * @returns The created install ID, or existing install ID if already installed
    */
-  async installHelper(
-    tenantId: string,
-    helperId: string,
-    surface: RunSurface,
-  ): Promise<string> {
+  async installHelper(tenantId: string, helperId: string, surface: RunSurface): Promise<string> {
     // Check if already installed
-    const existing = await this.installsRepo.findByTenantHelperSurface(
-      tenantId,
-      helperId,
-      surface,
-    );
+    const existing = await this.installsRepo.findByTenantHelperSurface(tenantId, helperId, surface);
 
     if (existing) {
       return existing.install_id;
@@ -265,9 +257,7 @@ export class TenantInstallService {
       surface,
     });
 
-    this.logger.log(
-      `Installed helper ${helperId} for tenant ${tenantId} on ${surface}`,
-    );
+    this.logger.log(`Installed helper ${helperId} for tenant ${tenantId} on ${surface}`);
 
     return installId;
   }
@@ -298,7 +288,9 @@ export class TenantInstallService {
   async isAutoInstallEligible(helperId: string): Promise<boolean> {
     try {
       const helperVersion = await this.helpersRepo.findLatest(helperId);
-      const manifest = helperVersion.manifest as unknown as { onboarding?: ManifestOnboarding } | undefined;
+      const manifest = helperVersion.manifest as unknown as
+        | { onboarding?: ManifestOnboarding }
+        | undefined;
       return manifest?.onboarding?.auto_install === true;
     } catch {
       return false;

@@ -3,11 +3,12 @@
 Status: Active  
 Owner: Platform
 
-This document describes the multi-tenancy architecture and tenant isolation implementation for Agent Commons.
+This document describes the multi-tenancy architecture and tenant isolation implementation for Temir.
 
 ## Overview
 
-Agent Commons is a multi-tenant platform where:
+Temir is a multi-tenant platform where:
+
 - **Tenants** are organizations (companies, teams) that use the platform
 - **Users** can belong to multiple tenants with different roles
 - **Resources** (helpers, installs, runs, uploads) are scoped to tenants
@@ -47,24 +48,24 @@ Connector grants (OAuth2 authorizations) are also tenant-scoped, but **owned by 
 owner > admin > member > viewer
 ```
 
-| Role | Description | Permissions |
-|------|-------------|-------------|
-| `owner` | Tenant creator/owner | All actions |
-| `admin` | Administrative access | Everything except billing/deletion |
-| `member` | Standard team member | Read and run helpers |
-| `viewer` | Read-only access | View only |
+| Role     | Description           | Permissions                        |
+| -------- | --------------------- | ---------------------------------- |
+| `owner`  | Tenant creator/owner  | All actions                        |
+| `admin`  | Administrative access | Everything except billing/deletion |
+| `member` | Standard team member  | Read and run helpers               |
+| `viewer` | Read-only access      | View only                          |
 
 ### Permission Matrix
 
-| Action | viewer | member | admin | owner |
-|--------|--------|--------|-------|-------|
-| `read` | ✅ | ✅ | ✅ | ✅ |
-| `run` | ❌ | ✅ | ✅ | ✅ |
-| `manage_installs` | ❌ | ❌ | ✅ | ✅ |
-| `manage_members` | ❌ | ❌ | ✅ | ✅ |
-| `manage_integrations` | ❌ | ❌ | ✅ | ✅ |
-| `manage_billing` | ❌ | ❌ | ❌ | ✅ |
-| `delete_tenant` | ❌ | ❌ | ❌ | ✅ |
+| Action                | viewer | member | admin | owner |
+| --------------------- | ------ | ------ | ----- | ----- |
+| `read`                | ✅     | ✅     | ✅    | ✅    |
+| `run`                 | ❌     | ✅     | ✅    | ✅    |
+| `manage_installs`     | ❌     | ❌     | ✅    | ✅    |
+| `manage_members`      | ❌     | ❌     | ✅    | ✅    |
+| `manage_integrations` | ❌     | ❌     | ✅    | ✅    |
+| `manage_billing`      | ❌     | ❌     | ❌    | ✅    |
+| `delete_tenant`       | ❌     | ❌     | ❌    | ✅    |
 
 ## Database Schema
 
@@ -77,7 +78,7 @@ CREATE TABLE app_control.user_tenants (
   role TEXT NOT NULL DEFAULT 'member',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   PRIMARY KEY (user_id, tenant_id),
-  
+
   CHECK (role IN ('owner', 'admin', 'member', 'viewer')),
   FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id)
 );
@@ -211,13 +212,13 @@ async createRun(
   @TenantContext() ctx: TenantContextPayload,
 ) {
   // 1. TenantGuard already verified user has access to tenantId
-  
+
   // 2. Verify install belongs to tenant (defense in depth)
   const install = await this.installsRepo.findById(dto.installId);
   if (install.tenant_id !== ctx.tenantId) {
     throw new ForbiddenException('Install does not belong to tenant');
   }
-  
+
   // 3. Create run with tenant context
   return this.runs.createRun(dto);
 }
@@ -251,16 +252,15 @@ describe('TenantGuard', () => {
     userTenantsRepo.findByUserAndTenant.mockResolvedValue({
       role: 'member',
     });
-    
+
     const result = await guard.canActivate(context);
     expect(result).toBe(true);
   });
-  
+
   it('should deny access when user is not member', async () => {
     userTenantsRepo.findByUserAndTenant.mockResolvedValue(null);
-    
-    await expect(guard.canActivate(context))
-      .rejects.toThrow(ForbiddenException);
+
+    await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });
 });
 ```
@@ -275,7 +275,7 @@ describe('Tenant API', () => {
     const response = await request(app)
       .get('/v1/runs/run_xxx?tenantId=tenant-2')
       .set('Authorization', `Bearer ${userAToken}`);
-    
+
     expect(response.status).toBe(403);
   });
 });
@@ -306,20 +306,18 @@ ON new_resources(tenant_id);
 
 ### Common Issues
 
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| 403 Forbidden | User not in tenant | Add user via member management |
-| Missing tenantId | Request missing param | Add `tenantId` to body/query |
-| Role insufficient | Action requires higher role | Upgrade user role |
+| Issue             | Cause                       | Solution                       |
+| ----------------- | --------------------------- | ------------------------------ |
+| 403 Forbidden     | User not in tenant          | Add user via member management |
+| Missing tenantId  | Request missing param       | Add `tenantId` to body/query   |
+| Role insufficient | Action requires higher role | Upgrade user role              |
 
 ### Debug Logging
 
 Enable debug logs to trace tenant resolution:
 
 ```typescript
-this.logger.debug(
-  `Tenant context resolved: user=${userId}, tenant=${tenantId}, role=${role}`
-);
+this.logger.debug(`Tenant context resolved: user=${userId}, tenant=${tenantId}, role=${role}`);
 ```
 
 ## Future Enhancements

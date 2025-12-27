@@ -1,17 +1,10 @@
 'use client';
 
+import { generateHelperId } from '@temir/api-client';
+import { Card, CardContent, Input, Label, Textarea, Badge, Checkbox } from '@temir/ui';
 import { useEffect } from 'react';
-import {
-  Card,
-  CardContent,
-  Input,
-  Label,
-  Textarea,
-  Badge,
-  Checkbox,
-} from '@ac/ui';
+
 import { useBuilderStore } from '@/stores/builder-store';
-import { generateHelperId } from '@ac/api-client';
 
 /**
  * Step: Basics
@@ -123,9 +116,7 @@ export function StepBasics() {
               onChange={(e) => updateDraft({ version: e.target.value })}
               placeholder="0.1.0"
             />
-            <p className="text-xs text-muted-foreground">
-              Semantic version (e.g., 1.0.0)
-            </p>
+            <p className="text-xs text-muted-foreground">Semantic version (e.g., 1.0.0)</p>
           </div>
         </div>
 
@@ -226,4 +217,3 @@ export function StepBasics() {
     </div>
   );
 }
-

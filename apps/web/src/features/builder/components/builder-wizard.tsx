@@ -1,26 +1,25 @@
 'use client';
 
-import { useEffect } from 'react';
-import { Button, Card, CardContent, Separator } from '@ac/ui';
+import { Button, Card, CardContent } from '@temir/ui';
 import { ChevronLeft, ChevronRight, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 import {
   useBuilderStore,
-  WIZARD_STEPS,
   getNextStep,
   getPreviousStep,
   getStepLabel,
   type WizardStep,
 } from '@/stores/builder-store';
 
-import { WizardNav, WizardStepIndicator } from './wizard/wizard-nav';
 import { StepBasics } from './wizard/step-basics';
 import { StepInputs } from './wizard/step-inputs';
 import { StepOutputs } from './wizard/step-outputs';
 import { StepPricing } from './wizard/step-pricing';
-import { StepRuntime } from './wizard/step-runtime';
 import { StepReview } from './wizard/step-review';
+import { StepRuntime } from './wizard/step-runtime';
+import { WizardNav, WizardStepIndicator } from './wizard/wizard-nav';
 
 /**
  * Builder Wizard
@@ -134,11 +133,7 @@ export function BuilderWizard({ mode, helperId }: BuilderWizardProps) {
 
       {/* Footer Navigation */}
       <div className="flex items-center justify-between mt-6 pt-6 border-t">
-        <Button
-          variant="outline"
-          onClick={handlePrevious}
-          disabled={isFirstStep}
-        >
+        <Button variant="outline" onClick={handlePrevious} disabled={isFirstStep}>
           <ChevronLeft className="h-4 w-4 mr-2" />
           Previous: {prevStep ? getStepLabel(prevStep) : ''}
         </Button>
@@ -221,6 +216,3 @@ function StepPermissions() {
     </div>
   );
 }
-
-
-

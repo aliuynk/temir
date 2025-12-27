@@ -1,8 +1,9 @@
 'use client';
 
-import { Badge, Button } from '@ac/ui';
+import { Badge, Button } from '@temir/ui';
 import { ArrowRight, ShieldCheck, Zap } from 'lucide-react';
 import Link from 'next/link';
+
 import type { MarketplaceHelper } from '../types';
 import { getSurfaceInfo } from './surface-capabilities';
 
@@ -25,9 +26,7 @@ export function HelperHeader({ helper }: HelperHeaderProps) {
             </div>
             <div className="space-y-2">
               <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                  {helper.name}
-                </h1>
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{helper.name}</h1>
                 <Badge variant="outline" className="font-mono text-xs">
                   v{helper.version}
                 </Badge>

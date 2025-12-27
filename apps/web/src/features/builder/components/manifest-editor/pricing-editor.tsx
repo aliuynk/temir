@@ -1,8 +1,7 @@
 'use client';
 
-import { useCallback } from 'react';
+import type { HelperManifestPricing } from '@temir/api-client';
 import {
-  Button,
   Card,
   CardContent,
   CardDescription,
@@ -13,10 +12,9 @@ import {
   RadioGroup,
   RadioGroupItem,
   Separator,
-  Switch,
-} from '@ac/ui';
+} from '@temir/ui';
 import { DollarSign, Percent, CreditCard, Layers } from 'lucide-react';
-import type { HelperManifestPricing } from '@ac/api-client';
+import { useCallback } from 'react';
 
 /**
  * Pricing Editor
@@ -60,7 +58,7 @@ export function PricingEditor({ pricing, onChange }: PricingEditorProps) {
       };
       onChange(defaults[model]);
     },
-    [pricing, onChange]
+    [pricing, onChange],
   );
 
   return (
@@ -103,15 +101,11 @@ export function PricingEditor({ pricing, onChange }: PricingEditorProps) {
       <Separator />
 
       {/* Model-specific configuration */}
-      {pricing.model === 'per_run' && (
-        <PerRunConfig pricing={pricing} onChange={onChange} />
-      )}
+      {pricing.model === 'per_run' && <PerRunConfig pricing={pricing} onChange={onChange} />}
       {pricing.model === 'credit_bucket' && (
         <CreditBucketConfig pricing={pricing} onChange={onChange} />
       )}
-      {pricing.model === 'hybrid' && (
-        <HybridConfig pricing={pricing} onChange={onChange} />
-      )}
+      {pricing.model === 'hybrid' && <HybridConfig pricing={pricing} onChange={onChange} />}
 
       {/* Earnings Preview */}
       <EarningsPreview pricing={pricing} />
@@ -131,13 +125,7 @@ interface PricingModelCardProps {
   selected: boolean;
 }
 
-function PricingModelCard({
-  value,
-  title,
-  description,
-  icon,
-  selected,
-}: PricingModelCardProps) {
+function PricingModelCard({ value, title, description, icon, selected }: PricingModelCardProps) {
   return (
     <Label
       htmlFor={`pricing-${value}`}
@@ -214,9 +202,7 @@ function PerRunConfig({ pricing, onChange }: PerRunConfigProps) {
               className="pl-9"
             />
           </div>
-          <p className="text-xs text-muted-foreground">
-            Platform fee percentage (default 20%)
-          </p>
+          <p className="text-xs text-muted-foreground">Platform fee percentage (default 20%)</p>
         </div>
       </div>
     </div>
@@ -299,9 +285,8 @@ function CreditBucketConfig({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        Users will purchase {credits} credits for ${(packageMinor / 100).toFixed(2)}
-        {' '}
-        (${(packageMinor / credits / 100).toFixed(3)} per credit)
+        Users will purchase {credits} credits for ${(packageMinor / 100).toFixed(2)} ($
+        {(packageMinor / credits / 100).toFixed(3)} per credit)
       </p>
     </div>
   );
@@ -341,9 +326,7 @@ function HybridConfig({
               className="pl-9"
             />
           </div>
-          <p className="text-xs text-muted-foreground">
-            Fixed fee charged per session/month
-          </p>
+          <p className="text-xs text-muted-foreground">Fixed fee charged per session/month</p>
         </div>
 
         <div className="space-y-2">
@@ -363,9 +346,7 @@ function HybridConfig({
               className="pl-9"
             />
           </div>
-          <p className="text-xs text-muted-foreground">
-            Additional fee per execution
-          </p>
+          <p className="text-xs text-muted-foreground">Additional fee per execution</p>
         </div>
       </div>
     </div>
@@ -413,15 +394,11 @@ function EarningsPreview({ pricing }: EarningsPreviewProps) {
             <p className="text-xs text-muted-foreground">Price per run</p>
           </div>
           <div>
-            <p className="text-2xl font-bold text-muted-foreground">
-              -${platformFee.toFixed(2)}
-            </p>
+            <p className="text-2xl font-bold text-muted-foreground">-${platformFee.toFixed(2)}</p>
             <p className="text-xs text-muted-foreground">Platform fee</p>
           </div>
           <div>
-            <p className="text-2xl font-bold text-primary">
-              ${yourEarnings.toFixed(2)}
-            </p>
+            <p className="text-2xl font-bold text-primary">${yourEarnings.toFixed(2)}</p>
             <p className="text-xs text-muted-foreground">Your earnings</p>
           </div>
         </div>

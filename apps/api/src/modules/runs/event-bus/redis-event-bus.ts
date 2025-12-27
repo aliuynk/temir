@@ -1,11 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { EventEmitter } from 'events';
 
-import type {
-    IRunEventBus,
-    RunEventListener,
-    RunStatusEvent,
-} from './run-event-bus.interface';
+import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+
+import type { IRunEventBus, RunEventListener, RunStatusEvent } from './run-event-bus.interface';
 
 /**
  * Redis configuration for the event bus.
@@ -105,10 +103,7 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
       });
 
       // Connect with retry
-      await Promise.all([
-        this.publisher.connect(),
-        this.subscriber.connect(),
-      ]);
+      await Promise.all([this.publisher.connect(), this.subscriber.connect()]);
 
       this.isConnected = true;
       this.logger.log(`Connected to Redis at ${this.config.url} for event bus`);
@@ -138,9 +133,7 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
           this.publisher.publish(tenantChannel, message),
         ]);
 
-        this.logger.debug(
-          `Published to Redis: ${event.runId} (status: ${event.status})`,
-        );
+        this.logger.debug(`Published to Redis: ${event.runId} (status: ${event.status})`);
       } catch (error) {
         this.logger.warn(
           { err: error },
@@ -265,10 +258,7 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
         `Received Redis message on ${channel}: ${event.runId} (status: ${event.status})`,
       );
     } catch (error) {
-      this.logger.error(
-        { err: error, channel, message },
-        'Failed to parse incoming Redis message',
-      );
+      this.logger.error({ err: error, channel, message }, 'Failed to parse incoming Redis message');
     }
   }
 
@@ -278,10 +268,7 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
     }
 
     this.subscriber.subscribe(channel).catch((error: Error) => {
-      this.logger.warn(
-        { err: error, channel },
-        'Failed to subscribe to Redis channel',
-      );
+      this.logger.warn({ err: error, channel }, 'Failed to subscribe to Redis channel');
     });
 
     this.subscribedChannels.add(channel);
@@ -298,10 +285,7 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
     }
 
     this.subscriber.unsubscribe(channel).catch((error: Error) => {
-      this.logger.warn(
-        { err: error, channel },
-        'Failed to unsubscribe from Redis channel',
-      );
+      this.logger.warn({ err: error, channel }, 'Failed to unsubscribe from Redis channel');
     });
 
     this.subscribedChannels.delete(channel);
@@ -310,7 +294,7 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
   private async loadRedisClient(): Promise<any> {
     try {
       // Use require so this remains optional in environments without Redis.
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
+
       const module = require('ioredis');
       return module.default || module;
     } catch {
@@ -318,11 +302,3 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
     }
   }
 }
-
-
-
-
-
-
-
-

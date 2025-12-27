@@ -6,8 +6,6 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
-import { useAuthStore } from '@/stores';
 import {
   cancelSubscription,
   getActiveSubscription,
@@ -19,8 +17,10 @@ import {
   type SubscriptionResponse,
   type TenantBalanceResponse,
   type UsageHistoryResponse,
-  type UsageSummaryResponse
-} from '@ac/api-client';
+  type UsageSummaryResponse,
+} from '@temir/api-client';
+
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Query Keys
@@ -321,4 +321,3 @@ export function useInvalidateBilling() {
     },
   };
 }
-

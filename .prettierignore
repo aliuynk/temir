@@ -1,0 +1,9 @@
+# Dependencies
+node_modules
+
+# Generated / lockfiles
+pnpm-lock.yaml
+
+# Helm templates (Go template syntax breaks Prettier's YAML parser)
+infra/helm/templates
+

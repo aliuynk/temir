@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Agent Commons API
+  title: Temir API
   version: 0.1.0
 paths:
   /v1/runs:
@@ -2028,7 +2028,7 @@ components:
               type: string
     HelperManifest:
       type: object
-      description: Validated helper manifest (ac.manifest.v1)
+      description: Validated helper manifest (temir.manifest.v1)
     CatalogHelper:
       type: object
       properties:

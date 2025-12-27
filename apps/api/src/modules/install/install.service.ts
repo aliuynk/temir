@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 
+import { Injectable, NotFoundException } from '@nestjs/common';
+
+import { HostedAppsRepository } from './repositories/hosted-apps.repository';
 import { RunSurface } from '../runs/dto/create-run.dto';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
 import { InstallsRepository } from '../runs/repositories/installs.repository';
-import { HostedAppsRepository } from './repositories/hosted-apps.repository';
 
 @Injectable()
 export class InstallService {

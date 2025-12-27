@@ -1,4 +1,4 @@
-# Agent Commons Database Architecture
+# Temir Database Architecture
 
 **Status**: Active  
 **Owner**: Platform / Infrastructure
@@ -7,12 +7,12 @@
 
 ## Overview
 
-Agent Commons uses a **two-database architecture** to separate operational data from financial data:
+Temir uses a **two-database architecture** to separate operational data from financial data:
 
-| Database | Purpose | Port (Local) | Connection Pool |
-|----------|---------|--------------|-----------------|
-| **ac_control** | Operational data (tenants, helpers, runs, etc.) | 5432 | 20 max |
-| **ac_ledger** | Append-only financial ledger | 5433 | 10 max |
+| Database          | Purpose                                         | Port (Local) | Connection Pool |
+| ----------------- | ----------------------------------------------- | ------------ | --------------- |
+| **temir_control** | Operational data (tenants, helpers, runs, etc.) | 5432         | 20 max          |
+| **temir_ledger**  | Append-only financial ledger                    | 5433         | 10 max          |
 
 ### Why Two Databases?
 
@@ -55,8 +55,9 @@ make infra-up
 ```
 
 This starts:
-- `ac-postgres-control` on port 5432
-- `ac-postgres-ledger` on port 5433
+
+- `temir-postgres-control` on port 5432
+- `temir-postgres-ledger` on port 5433
 - Temporal on port 7233
 
 ### Run Migrations
@@ -96,19 +97,19 @@ make db-reset
 
 ### Local Development
 
-| Database | URL | User | Password |
-|----------|-----|------|----------|
-| ac_control | `localhost:5432/ac_control` | ac_control_user | ac_control_pass |
-| ac_ledger | `localhost:5433/ac_ledger` | ac_ledger_user | ac_ledger_pass |
+| Database      | URL                            | User               | Password           |
+| ------------- | ------------------------------ | ------------------ | ------------------ |
+| temir_control | `localhost:5432/temir_control` | temir_control_user | temir_control_pass |
+| temir_ledger  | `localhost:5433/temir_ledger`  | temir_ledger_user  | temir_ledger_pass  |
 
 ### Connection Strings
 
 ```bash
 # Control Database
-CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control
+CONTROL_DB_URL=postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control
 
 # Ledger Database
-LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger
+LEDGER_DB_URL=postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger
 ```
 
 ### Docker Compose Services
@@ -116,47 +117,48 @@ LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger
 ```yaml
 postgres-control:
   port: 5432
-  database: ac_control
-  
+  database: temir_control
+
 postgres-ledger:
   port: 5433
-  database: ac_ledger
+  database: temir_ledger
 ```
 
 ---
 
 ## Schema Design
 
-### Control Database (ac_control)
+### Control Database (temir_control)
 
 Operational data for the platform control plane:
 
-| Table | Description |
-|-------|-------------|
-| `tenants` | Multi-tenant organizations |
-| `helpers` | Helper definitions |
-| `helper_versions` | Versioned manifests |
-| `installs` | Helper installations |
-| `runs` | Execution records |
-| `run_events` | Status transitions (SSE) |
-| `receipts` | Signed execution receipts |
-| `user_tenants` | User-tenant membership |
-| `slack_installations` | Slack OAuth tokens |
-| `stripe_customers` | Stripe customer links |
-| `hosts` | Execution host registry |
+| Table                 | Description                |
+| --------------------- | -------------------------- |
+| `tenants`             | Multi-tenant organizations |
+| `helpers`             | Helper definitions         |
+| `helper_versions`     | Versioned manifests        |
+| `installs`            | Helper installations       |
+| `runs`                | Execution records          |
+| `run_events`          | Status transitions (SSE)   |
+| `receipts`            | Signed execution receipts  |
+| `user_tenants`        | User-tenant membership     |
+| `slack_installations` | Slack OAuth tokens         |
+| `stripe_customers`    | Stripe customer links      |
+| `hosts`               | Execution host registry    |
 
-### Ledger Database (ac_ledger)
+### Ledger Database (temir_ledger)
 
 Append-only double-entry financial ledger:
 
-| Table | Description |
-|-------|-------------|
-| `ledger_accounts` | Chart of accounts |
-| `ledger_entries` | Transaction entries (immutable) |
-| `ledger_audit_log` | Audit trail |
-| `balance_checkpoints` | Periodic snapshots |
+| Table                 | Description                     |
+| --------------------- | ------------------------------- |
+| `ledger_accounts`     | Chart of accounts               |
+| `ledger_entries`      | Transaction entries (immutable) |
+| `ledger_audit_log`    | Audit trail                     |
+| `balance_checkpoints` | Periodic snapshots              |
 
 Views:
+
 - `ledger_account_balances` (materialized) - Pre-aggregated balances
 - `vw_tenant_balances` - User credit balances
 - `vw_hosting_balances` - Builder hosting credits
@@ -169,13 +171,13 @@ Views:
 ### Control Database
 
 - Uses **Kysely** for type-safe queries
-- Access via `ControlDbService` 
+- Access via `ControlDbService`
 - Repository pattern per domain (helpers, installs, runs)
 
 ```typescript
 // Inject Kysely client
 constructor(
-  @Inject(CONTROL_DB_KYSELY) 
+  @Inject(CONTROL_DB_KYSELY)
   private readonly db: Kysely<AppControlDatabase>
 ) {}
 
@@ -256,10 +258,10 @@ In production, use separate RDS/Cloud SQL instances:
 
 ```bash
 # Control: Primary application database
-CONTROL_DB_URL=postgres://user:pass@control-db.xxx.us-east-1.rds.amazonaws.com:5432/ac_control
+CONTROL_DB_URL=postgres://user:pass@control-db.xxx.us-east-1.rds.amazonaws.com:5432/temir_control
 
 # Ledger: Separate instance with stricter controls
-LEDGER_DB_URL=postgres://user:pass@ledger-db.xxx.us-east-1.rds.amazonaws.com:5432/ac_ledger
+LEDGER_DB_URL=postgres://user:pass@ledger-db.xxx.us-east-1.rds.amazonaws.com:5432/temir_ledger
 ```
 
 ### Connection Pooling
@@ -282,10 +284,10 @@ LEDGER_DB_SSL_CA=/path/to/rds-ca.pem
 
 ### Backup Strategy
 
-| Database | Backup Frequency | Retention |
-|----------|-----------------|-----------|
-| ac_control | Daily + continuous WAL | 30 days |
-| ac_ledger | Hourly + continuous WAL | 90 days + yearly archives |
+| Database      | Backup Frequency        | Retention                 |
+| ------------- | ----------------------- | ------------------------- |
+| temir_control | Daily + continuous WAL  | 30 days                   |
+| temir_ledger  | Hourly + continuous WAL | 90 days + yearly archives |
 
 ---
 
@@ -295,10 +297,10 @@ LEDGER_DB_SSL_CA=/path/to/rds-ca.pem
 
 ```bash
 # Test control database
-psql -h localhost -p 5432 -U ac_control_user -d ac_control -c "SELECT 1"
+psql -h localhost -p 5432 -U temir_control_user -d temir_control -c "SELECT 1"
 
 # Test ledger database
-psql -h localhost -p 5433 -U ac_ledger_user -d ac_ledger -c "SELECT 1"
+psql -h localhost -p 5433 -U temir_ledger_user -d temir_ledger -c "SELECT 1"
 ```
 
 ### Migration Conflicts
@@ -311,8 +313,8 @@ make migrate-info
 docker run --rm --network host \
   -v $(PWD)/db/migrations/control:/flyway/sql \
   flyway/flyway:11 \
-  -url=jdbc:postgresql://localhost:5432/ac_control \
-  -user=ac_control_user -password=ac_control_pass \
+  -url=jdbc:postgresql://localhost:5432/temir_control \
+  -user=temir_control_user -password=temir_control_pass \
   -baselineOnMigrate=true migrate
 ```
 
@@ -330,9 +332,9 @@ SELECT * FROM vw_tenant_balances WHERE tenant_id = 'demo-tenant';
 
 ## Changelog
 
-| Date | Change |
-|------|--------|
+| Date       | Change                                                             |
+| ---------- | ------------------------------------------------------------------ |
 | 2024-12-06 | Migrated from single DB with two schemas to two separate databases |
-| - | Added SSL configuration support |
-| - | Enhanced connection pooling options |
-| - | Added ledger immutability triggers |
+| -          | Added SSL configuration support                                    |
+| -          | Enhanced connection pooling options                                |
+| -          | Added ledger immutability triggers                                 |

@@ -1,7 +1,8 @@
 'use client';
 
-import { Button, cn } from '@ac/ui';
+import { cn } from '@temir/ui';
 import { Check, ChevronRight } from 'lucide-react';
+
 import {
   useBuilderStore,
   WIZARD_STEPS,
@@ -30,7 +31,7 @@ export function WizardNav({ orientation = 'horizontal' }: WizardNavProps) {
     <nav
       className={cn(
         'flex gap-2',
-        isHorizontal ? 'flex-row items-center justify-center flex-wrap' : 'flex-col'
+        isHorizontal ? 'flex-row items-center justify-center flex-wrap' : 'flex-col',
       )}
       aria-label="Wizard steps"
     >
@@ -40,10 +41,7 @@ export function WizardNav({ orientation = 'horizontal' }: WizardNavProps) {
         const canNavigate = canProceedToStep(step, completedSteps, currentStep);
 
         return (
-          <div
-            key={step}
-            className={cn('flex items-center', isHorizontal && index > 0 && 'ml-2')}
-          >
+          <div key={step} className={cn('flex items-center', isHorizontal && index > 0 && 'ml-2')}>
             {isHorizontal && index > 0 && (
               <ChevronRight className="h-4 w-4 text-muted-foreground mr-2 flex-shrink-0" />
             )}
@@ -97,7 +95,7 @@ function WizardStepButton({
         !isCurrent && isComplete && 'bg-primary/10 text-primary hover:bg-primary/20',
         !isCurrent && !isComplete && canNavigate && 'text-muted-foreground hover:bg-muted',
         !isCurrent && !isComplete && !canNavigate && 'text-muted-foreground/50 cursor-not-allowed',
-        isHorizontal ? '' : 'w-full justify-start'
+        isHorizontal ? '' : 'w-full justify-start',
       )}
       aria-current={isCurrent ? 'step' : undefined}
     >
@@ -106,14 +104,10 @@ function WizardStepButton({
           'flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold',
           isCurrent && 'bg-primary-foreground/20',
           !isCurrent && isComplete && 'bg-primary text-primary-foreground',
-          !isCurrent && !isComplete && 'border-2 border-current'
+          !isCurrent && !isComplete && 'border-2 border-current',
         )}
       >
-        {isComplete && !isCurrent ? (
-          <Check className="h-3 w-3" />
-        ) : (
-          index + 1
-        )}
+        {isComplete && !isCurrent ? <Check className="h-3 w-3" /> : index + 1}
       </span>
       <span className={cn(isHorizontal && 'hidden sm:inline')}>{label}</span>
     </button>
@@ -144,7 +138,7 @@ export function WizardStepIndicator() {
               'h-1.5 w-6 rounded-full transition-colors',
               i === currentIndex && 'bg-primary',
               i < currentIndex && completedSteps.includes(step) && 'bg-primary/60',
-              i > currentIndex && 'bg-muted'
+              i > currentIndex && 'bg-muted',
             )}
           />
         ))}
@@ -152,5 +146,3 @@ export function WizardStepIndicator() {
     </div>
   );
 }
-
-

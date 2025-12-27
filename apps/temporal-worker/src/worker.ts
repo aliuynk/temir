@@ -1,4 +1,4 @@
-import { RUNS_TASK_QUEUE } from '@ac/temporal-contracts';
+import { RUNS_TASK_QUEUE } from '@temir/temporal-contracts';
 import { NativeConnection, Runtime, Worker } from '@temporalio/worker';
 
 import * as activities from './activities';

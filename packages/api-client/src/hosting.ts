@@ -195,7 +195,7 @@ export function calculateEstimatedRuns(
  */
 export function getProfileDisplayName(profile: string | null): string {
   if (!profile) return 'Unknown';
-  
+
   const names: Record<string, string> = {
     container_small: 'Small',
     container_medium: 'Medium',
@@ -204,7 +204,7 @@ export function getProfileDisplayName(profile: string | null): string {
     job_large: 'Job (Large)',
     gpu_small: 'GPU',
   };
-  
+
   return names[profile] ?? profile;
 }
 
@@ -213,12 +213,11 @@ export function getProfileDisplayName(profile: string | null): string {
  */
 export function formatDuration(durationMs: number | null): string {
   if (durationMs === null) return '-';
-  
+
   const seconds = Math.floor(durationMs / 1000);
   if (seconds < 60) return `${seconds}s`;
-  
+
   const minutes = Math.floor(seconds / 60);
   const remainingSeconds = seconds % 60;
   return `${minutes}m ${remainingSeconds}s`;
 }
-

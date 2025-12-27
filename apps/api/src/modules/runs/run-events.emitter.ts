@@ -1,12 +1,13 @@
-import { Inject, Injectable, Logger, OnModuleDestroy, Optional } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { InMemoryRunEventBus } from './event-bus/in-memory-event-bus';
-import {
-    IRunEventBus,
-    RUN_EVENT_BUS,
-    RunEventListener,
-    RunStatusEvent,
+import type {
+  IRunEventBus,
+  RunEventListener,
+  RunStatusEvent,
 } from './event-bus/run-event-bus.interface';
+import { RUN_EVENT_BUS } from './event-bus/run-event-bus.interface';
 
 // Re-export types for backward compatibility
 export type { RunEventListener, RunStatusEvent };
@@ -80,10 +81,7 @@ export class RunEventsEmitter implements OnModuleDestroy {
   emit(event: RunStatusEvent): void {
     // Fire and forget - don't block on publish
     this.eventBus.publish(event).catch((error) => {
-      this.logger.error(
-        { err: error, runId: event.runId },
-        'Failed to publish run event',
-      );
+      this.logger.error({ err: error, runId: event.runId }, 'Failed to publish run event');
     });
   }
 
@@ -121,4 +119,3 @@ export class RunEventsEmitter implements OnModuleDestroy {
     return this.eventBus.getTenantSubscriberCount(tenantId);
   }
 }
-

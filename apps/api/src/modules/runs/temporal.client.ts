@@ -1,14 +1,14 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import type { OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Connection, WorkflowClient, WorkflowIdReusePolicy } from '@temporalio/client';
-
+import type { RunWorkflowInput } from '@temir/temporal-contracts';
 import {
   CANCEL_RUN_SIGNAL,
   RUNS_TASK_QUEUE,
   RUN_WORKFLOW_TYPE,
-  RunWorkflowInput,
   runWorkflowInputSchema,
-} from '@ac/temporal-contracts';
+} from '@temir/temporal-contracts';
+import { Connection, WorkflowClient, WorkflowIdReusePolicy } from '@temporalio/client';
 
 @Injectable()
 export class TemporalClient implements OnModuleDestroy {

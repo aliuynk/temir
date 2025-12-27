@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Register custom search attributes for Agent Commons workflows.
+# Register custom search attributes for Temir workflows.
 #
 # These attributes enable filtering and querying workflows by:
 # - Run ID
@@ -49,20 +49,20 @@ register_attribute() {
   fi
 }
 
-# Register Agent Commons search attributes
+# Register Temir search attributes
 # All use Keyword type for exact match queries
-register_attribute "AcRunId" "Keyword"
-register_attribute "AcTenantId" "Keyword"
-register_attribute "AcHelperId" "Keyword"
-register_attribute "AcSurface" "Keyword"
-register_attribute "AcInstallId" "Keyword"
+register_attribute "TemirRunId" "Keyword"
+register_attribute "TemirTenantId" "Keyword"
+register_attribute "TemirHelperId" "Keyword"
+register_attribute "TemirSurface" "Keyword"
+register_attribute "TemirInstallId" "Keyword"
 
 echo ""
 echo "Search attribute registration complete."
 echo ""
 echo "Example queries:"
-echo "  temporal workflow list --query 'AcTenantId = \"acme-corp\"'"
-echo "  temporal workflow list --query 'AcHelperId = \"invoice-helper\" AND AcSurface = \"slack\"'"
+echo "  temporal workflow list --query 'TemirTenantId = \"acme-corp\"'"
+echo "  temporal workflow list --query 'TemirHelperId = \"invoice-helper\" AND TemirSurface = \"slack\"'"
 
 
 

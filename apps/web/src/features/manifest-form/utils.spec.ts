@@ -1,5 +1,6 @@
-import type { HelperManifest } from '@ac/types';
+import type { HelperManifest } from '@temir/types';
 import { describe, expect, it } from 'vitest';
+
 import { buildInitialValuesFromManifest, serializeManifestInputs } from './utils';
 
 const sampleInputs: HelperManifest['inputs'] = [
@@ -7,10 +8,7 @@ const sampleInputs: HelperManifest['inputs'] = [
   {
     name: 'verbosity',
     type: 'enum',
-    options: [
-      { value: 'low' },
-      { value: 'high' },
-    ],
+    options: [{ value: 'low' }, { value: 'high' }],
     default: 'high',
     required: true,
   },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import type { HelperManifestOutput } from '@temir/api-client';
 import {
   Button,
   Card,
@@ -12,12 +12,17 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  Badge,
-} from '@ac/ui';
+} from '@temir/ui';
 import { Plus, GripVertical, ChevronDown, Trash2 } from 'lucide-react';
-import type { HelperManifestOutput } from '@ac/api-client';
+import { useCallback, useEffect, useState } from 'react';
+
 import { useBuilderStore } from '@/stores/builder-store';
-import { FieldTypeSelector, getFieldTypeIcon, type FieldType } from '../manifest-editor/field-type-selector';
+
+import {
+  FieldTypeSelector,
+  getFieldTypeIcon,
+  type FieldType,
+} from '../manifest-editor/field-type-selector';
 
 /**
  * Step: Outputs
@@ -49,14 +54,14 @@ export function StepOutputs() {
       newOutputs[index] = field;
       updateDraft({ outputs: newOutputs });
     },
-    [outputs, updateDraft]
+    [outputs, updateDraft],
   );
 
   const removeOutput = useCallback(
     (index: number) => {
       updateDraft({ outputs: outputs.filter((_, i) => i !== index) });
     },
-    [outputs, updateDraft]
+    [outputs, updateDraft],
   );
 
   return (
@@ -116,19 +121,14 @@ interface OutputFieldEditorProps {
   onRemove: (index: number) => void;
 }
 
-function OutputFieldEditor({
-  field,
-  index,
-  onUpdate,
-  onRemove,
-}: OutputFieldEditorProps) {
+function OutputFieldEditor({ field, index, onUpdate, onRemove }: OutputFieldEditorProps) {
   const [isOpen, setIsOpen] = useState(true);
 
   const updateField = useCallback(
     (updates: Partial<HelperManifestOutput>) => {
       onUpdate(index, { ...field, ...updates } as HelperManifestOutput);
     },
-    [field, index, onUpdate]
+    [field, index, onUpdate],
   );
 
   const handleTypeChange = useCallback(
@@ -141,7 +141,7 @@ function OutputFieldEditor({
         type: outputType as HelperManifestOutput['type'],
       } as HelperManifestOutput);
     },
-    [field, index, onUpdate]
+    [field, index, onUpdate],
   );
 
   const Icon = getFieldTypeIcon(field.type as FieldType);
@@ -217,10 +217,7 @@ function OutputFieldEditor({
 
             <div className="space-y-2">
               <Label>Output Type</Label>
-              <FieldTypeSelector
-                value={field.type as FieldType}
-                onChange={handleTypeChange}
-              />
+              <FieldTypeSelector value={field.type as FieldType} onChange={handleTypeChange} />
             </div>
 
             {field.type === 'file' && (
@@ -239,4 +236,3 @@ function OutputFieldEditor({
     </Card>
   );
 }
-

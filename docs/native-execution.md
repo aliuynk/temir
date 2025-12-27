@@ -25,7 +25,7 @@ This document describes the architecture for native/containerized helper executi
 
 ## 1. Executive Summary
 
-Agent Commons supports multiple execution modes for helpers:
+Temir supports multiple execution modes for helpers:
 
 | Level  | Name              | Description                                           | Host          |
 | ------ | ----------------- | ----------------------------------------------------- | ------------- |
@@ -334,13 +334,13 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: 'run-${runId}'
-  namespace: ac-runners
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: ac-runner
+    app.kubernetes.io/name: temir-runner
     app.kubernetes.io/component: helper-job
-    ac.run-id: '${runId}'
-    ac.helper-id: '${helperId}'
-    ac.tenant-id: '${tenantId}'
+    temir.run-id: '${runId}'
+    temir.helper-id: '${helperId}'
+    temir.tenant-id: '${tenantId}'
 spec:
   ttlSecondsAfterFinished: 300 # Clean up after 5 minutes
   activeDeadlineSeconds: ${timeout}
@@ -348,10 +348,10 @@ spec:
   template:
     metadata:
       labels:
-        ac.run-id: '${runId}'
+        temir.run-id: '${runId}'
     spec:
       restartPolicy: Never
-      serviceAccountName: ac-runner
+      serviceAccountName: temir-runner
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -367,23 +367,23 @@ spec:
               cpu: '${profile.cpu}'
               memory: '${profile.memory}'
           env:
-            - name: AC_RUN_ID
+            - name: TEMIR_RUN_ID
               value: '${runId}'
-            - name: AC_RUN_TOKEN
+            - name: TEMIR_RUN_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: 'run-${runId}-token'
                   key: token
-            - name: AC_TOOL_PROXY_URL
-              value: 'http://http-proxy.ac-system.svc.cluster.local:4102/invoke'
+            - name: TEMIR_TOOL_PROXY_URL
+              value: 'http://http-proxy.temir-system.svc.cluster.local:4102/invoke'
           volumeMounts:
             - name: inputs
-              mountPath: /ac/inputs
+              mountPath: /temir/inputs
               readOnly: true
             - name: outputs
-              mountPath: /ac/outputs
+              mountPath: /temir/outputs
             - name: secrets
-              mountPath: /ac/secrets
+              mountPath: /temir/secrets
               readOnly: true
       volumes:
         - name: inputs
@@ -403,11 +403,11 @@ For L2 native container execution, the platform must reliably extract **structur
 **Current contract (enforced by Host Controller):**
 
 - The container **must emit a final outputs object** as JSON using one of these formats:
-  1) **Base64 single-line:** `AC_OUTPUTS_JSON=<base64(json)>`
-  2) **Marker block:**
-     - `AC_OUTPUTS_BEGIN`
+  1. **Base64 single-line:** `TEMIR_OUTPUTS_JSON=<base64(json)>`
+  2. **Marker block:**
+     - `TEMIR_OUTPUTS_BEGIN`
      - `{ ... JSON object ... }`
-     - `AC_OUTPUTS_END`
+     - `TEMIR_OUTPUTS_END`
 - The JSON must be an **object** (`{}`), not an array. It must represent the run outputs (matching the manifest outputs shape).
 - Best practice: write the outputs marker as the **last log lines** so `tail`-based retrieval remains reliable.
 
@@ -415,9 +415,9 @@ Example:
 
 ```text
 ... normal logs ...
-AC_OUTPUTS_BEGIN
+TEMIR_OUTPUTS_BEGIN
 {"draft_bill_id":"D-8821","confidence":0.93}
-AC_OUTPUTS_END
+TEMIR_OUTPUTS_END
 ```
 
 If the outputs marker is missing, the run is treated as a **failure** (`RUNNER_OUTPUTS_MISSING`), even if the Kubernetes Job exits successfully.
@@ -431,7 +431,7 @@ To harden execution at scale, the Host Controller persists job state and outputs
   - extracts the structured outputs once (from logs, per contract above),
   - writes `outputs.json` to object storage (S3 / MinIO) under a deterministic key:
     - `outputs/{tenantId}/{runId}/__structured__/outputs.json`
-  - computes `sha256` and signs an artifact manifest (`schema: ac.output_artifact.v1`) using the platform signing key.
+  - computes `sha256` and signs an artifact manifest (`schema: temir.output_artifact.v1`) using the platform signing key.
 - **Idempotent completion**: subsequent status polls return the persisted completion result without re-scraping logs.
 - **Cleanup guarantees**: a cleanup sweeper retries deletion of per-run K8s resources (token secret, inputs configmap, secrets bundle) for terminal jobs until cleanup is confirmed.
 
@@ -447,12 +447,12 @@ Operational knobs:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ac-runner-egress
-  namespace: ac-runners
+  name: temir-runner-egress
+  namespace: temir-runners
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: ac-runner
+      app.kubernetes.io/name: temir-runner
   policyTypes:
     - Egress
   egress:
@@ -468,7 +468,7 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ac-system
+              kubernetes.io/metadata.name: temir-system
           podSelector:
             matchLabels:
               app.kubernetes.io/name: tool-proxy
@@ -545,7 +545,7 @@ async function route(input: RunWorkflowInput): Promise<DispatchTarget> {
 ```typescript
 interface RunTokenClaims {
   // Existing claims
-  iss: string; // 'ac.control-plane'
+  iss: string; // 'temir.control-plane'
   sub: string; // run_id
   aud: string; // 'hosts'
   helper_id: string;

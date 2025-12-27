@@ -1,16 +1,8 @@
 'use client';
 
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@ac/ui';
-import { ArrowRight, ExternalLink } from 'lucide-react';
-import Link from 'next/link';
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '@temir/ui';
 import ReactMarkdown from 'react-markdown';
+
 import type { MarketplaceHelper } from '../types';
 import { DeploymentOptions } from './deployment-options';
 
@@ -28,9 +20,7 @@ export function HelperOverview({ helper }: HelperOverviewProps) {
             <CardTitle>About</CardTitle>
           </CardHeader>
           <CardContent className="prose prose-sm dark:prose-invert max-w-none">
-            <ReactMarkdown>
-              {helper.manifest.long_description || helper.description}
-            </ReactMarkdown>
+            <ReactMarkdown>{helper.manifest.long_description || helper.description}</ReactMarkdown>
           </CardContent>
         </Card>
 
@@ -45,9 +35,7 @@ export function HelperOverview({ helper }: HelperOverviewProps) {
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-semibold">{renderPricing(helper)}</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {getPricingNote(helper)}
-            </p>
+            <p className="text-sm text-muted-foreground mt-1">{getPricingNote(helper)}</p>
           </CardContent>
         </Card>
 
@@ -75,10 +63,14 @@ export function HelperOverview({ helper }: HelperOverviewProps) {
                   <li>• Slack: {helper.manifest.permissions.slack.scopes.length} scopes</li>
                 )}
                 {helper.manifest.permissions.notion && (
-                  <li>• Notion: {helper.manifest.permissions.notion.capabilities.length} capabilities</li>
+                  <li>
+                    • Notion: {helper.manifest.permissions.notion.capabilities.length} capabilities
+                  </li>
                 )}
                 {helper.manifest.permissions.network && (
-                  <li>• Network: {helper.manifest.permissions.network.allow_domains.length} domains</li>
+                  <li>
+                    • Network: {helper.manifest.permissions.network.allow_domains.length} domains
+                  </li>
                 )}
               </ul>
             </CardContent>

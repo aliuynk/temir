@@ -1,5 +1,5 @@
 /**
- * OpenTelemetry Instrumentation for Agent Commons API
+ * OpenTelemetry Instrumentation for Temir API
  *
  * This module initializes OpenTelemetry SDK with:
  * - Automatic HTTP instrumentation
@@ -11,24 +11,35 @@
  *
  * Configuration:
  *   OTEL_ENABLED=true                    - Enable/disable telemetry
- *   OTEL_SERVICE_NAME=ac-api             - Service name for traces
+ *   OTEL_SERVICE_NAME=temir-api             - Service name for traces
  *   OTEL_EXPORTER_OTLP_ENDPOINT          - OTLP collector endpoint
  *   OTEL_EXPORTER_OTLP_PROTOCOL          - Protocol (http/json or grpc)
  *   OTEL_LOG_LEVEL=info                  - SDK log level
  */
 
-import { diag, DiagConsoleLogger, DiagLogLevel, trace, context, propagation } from '@opentelemetry/api';
-import { NodeSDK } from '@opentelemetry/sdk-node';
+import {
+  diag,
+  DiagConsoleLogger,
+  DiagLogLevel,
+  trace,
+  context,
+  propagation,
+} from '@opentelemetry/api';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { BatchSpanProcessor, SimpleSpanProcessor, ConsoleSpanExporter } from '@opentelemetry/sdk-trace-node';
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import {
+  BatchSpanProcessor,
+  SimpleSpanProcessor,
+  ConsoleSpanExporter,
+} from '@opentelemetry/sdk-trace-node';
 
 // Set diagnostic logger based on env
 const logLevel = process.env.OTEL_LOG_LEVEL === 'debug' ? DiagLogLevel.DEBUG : DiagLogLevel.INFO;
 diag.setLogger(new DiagConsoleLogger(), logLevel);
 
 // Service identification
-const serviceName = process.env.OTEL_SERVICE_NAME || 'ac-api';
+const serviceName = process.env.OTEL_SERVICE_NAME || 'temir-api';
 const serviceVersion = process.env.npm_package_version || '0.1.0';
 const environment = process.env.NODE_ENV || 'development';
 
@@ -131,26 +142,26 @@ export const shutdownOtel = shutdownObservability;
 /**
  * Get the active tracer for custom spans.
  */
-export function getTracer(name: string = 'ac-api') {
+export function getTracer(name: string = 'temir-api') {
   return trace.getTracer(name, serviceVersion);
 }
 
 /**
- * Custom span attributes for Agent Commons.
+ * Custom span attributes for Temir.
  */
-export const AC_ATTRIBUTES = {
-  RUN_ID: 'ac.run_id',
-  TENANT_ID: 'ac.tenant_id',
-  HELPER_ID: 'ac.helper_id',
-  INSTALL_ID: 'ac.install_id',
-  SURFACE: 'ac.surface',
-  HOST_ID: 'ac.host_id',
-  PRICE_MINOR: 'ac.price_minor',
-  CURRENCY: 'ac.currency',
+export const TEMIR_ATTRIBUTES = {
+  RUN_ID: 'temir.run_id',
+  TENANT_ID: 'temir.tenant_id',
+  HELPER_ID: 'temir.helper_id',
+  INSTALL_ID: 'temir.install_id',
+  SURFACE: 'temir.surface',
+  HOST_ID: 'temir.host_id',
+  PRICE_MINOR: 'temir.price_minor',
+  CURRENCY: 'temir.currency',
 } as const;
 
 /**
- * Add Agent Commons context to the current span.
+ * Add Temir context to the current span.
  */
 export function setRunContext(attrs: {
   runId?: string;
@@ -165,14 +176,15 @@ export function setRunContext(attrs: {
   const span = trace.getActiveSpan();
   if (!span) return;
 
-  if (attrs.runId) span.setAttribute(AC_ATTRIBUTES.RUN_ID, attrs.runId);
-  if (attrs.tenantId) span.setAttribute(AC_ATTRIBUTES.TENANT_ID, attrs.tenantId);
-  if (attrs.helperId) span.setAttribute(AC_ATTRIBUTES.HELPER_ID, attrs.helperId);
-  if (attrs.installId) span.setAttribute(AC_ATTRIBUTES.INSTALL_ID, attrs.installId);
-  if (attrs.surface) span.setAttribute(AC_ATTRIBUTES.SURFACE, attrs.surface);
-  if (attrs.hostId) span.setAttribute(AC_ATTRIBUTES.HOST_ID, attrs.hostId);
-  if (attrs.priceMinor !== undefined) span.setAttribute(AC_ATTRIBUTES.PRICE_MINOR, attrs.priceMinor);
-  if (attrs.currency) span.setAttribute(AC_ATTRIBUTES.CURRENCY, attrs.currency);
+  if (attrs.runId) span.setAttribute(TEMIR_ATTRIBUTES.RUN_ID, attrs.runId);
+  if (attrs.tenantId) span.setAttribute(TEMIR_ATTRIBUTES.TENANT_ID, attrs.tenantId);
+  if (attrs.helperId) span.setAttribute(TEMIR_ATTRIBUTES.HELPER_ID, attrs.helperId);
+  if (attrs.installId) span.setAttribute(TEMIR_ATTRIBUTES.INSTALL_ID, attrs.installId);
+  if (attrs.surface) span.setAttribute(TEMIR_ATTRIBUTES.SURFACE, attrs.surface);
+  if (attrs.hostId) span.setAttribute(TEMIR_ATTRIBUTES.HOST_ID, attrs.hostId);
+  if (attrs.priceMinor !== undefined)
+    span.setAttribute(TEMIR_ATTRIBUTES.PRICE_MINOR, attrs.priceMinor);
+  if (attrs.currency) span.setAttribute(TEMIR_ATTRIBUTES.CURRENCY, attrs.currency);
 }
 
 /**

@@ -121,28 +121,28 @@ Pickers should be represented as versioned definitions:
 type PickerId = string; // e.g. "ga4.properties"
 
 type PickerDefinitionV1 = {
-  schema: 'ac.picker.v1';
+  schema: 'temir.picker.v1';
   id: PickerId;
-  version: string;                  // semver
-  connector: string;                // "ga4"
+  version: string; // semver
+  connector: string; // "ga4"
   title: string;
   description?: string;
 
   // Dependencies: values required to execute this picker (e.g., property_id)
-  dependsOn: string[];              // manifest input names
+  dependsOn: string[]; // manifest input names
 
   // Permissions required (scopes are connector-specific)
-  requiredScopes: string[];         // e.g. ["https://www.googleapis.com/auth/analytics.readonly"]
+  requiredScopes: string[]; // e.g. ["https://www.googleapis.com/auth/analytics.readonly"]
 
   // Output shape contract
   output: {
-    maxItems: number;               // hard cap (e.g., 1000)
+    maxItems: number; // hard cap (e.g., 1000)
     supportsSearch: boolean;
   };
 
   // Performance expectations
   sloClass: 'S1' | 'S2' | 'S3';
-  cacheTtlSeconds: number;          // default TTL
+  cacheTtlSeconds: number; // default TTL
 };
 ```
 
@@ -152,17 +152,17 @@ Surfaces should consume a canonical option format and adapt it as needed:
 
 ```ts
 type PickerOption = {
-  value: string;                    // stable ID
-  label: string;                    // human display
+  value: string; // stable ID
+  label: string; // human display
   description?: string;
   group?: string;
   metadata?: Record<string, unknown>;
 };
 
 type PickerResponseV1 = {
-  schema: 'ac.picker_response.v1';
+  schema: 'temir.picker_response.v1';
   options: PickerOption[];
-  nextPageToken?: string;           // if paging is required
+  nextPageToken?: string; // if paging is required
 };
 ```
 
@@ -236,16 +236,16 @@ Store private picker definitions tenant-scoped (control plane) and reference the
 
 To keep the platform open and high-quality:
 
-1) Contribution is submitted as a new picker definition + implementation + tests.
-2) Automated checks enforce:
+1. Contribution is submitted as a new picker definition + implementation + tests.
+2. Automated checks enforce:
    - schema compliance
    - connector scope correctness
    - latency and correctness tests
    - caching and rate-limit hints
-3) Human review enforces:
+3. Human review enforces:
    - security posture (no PII leakage, correct redaction)
    - product semantics (stable IDs, good labels)
-4) Canary rollout with metrics + automatic rollback thresholds.
+4. Canary rollout with metrics + automatic rollback thresholds.
 
 This is how we get “thousands of pickers” without turning pre-run UX into a fragile plugin marketplace.
 
@@ -270,7 +270,6 @@ Console/Hosted render a stepper; Slack renders a modal using `external_select` a
 
 Phase order (recommended):
 
-1) Tier 1 pickers for 1–2 flagship connectors (GA4 first).
-2) Tier 2 private picker composition (filters/mapping) for tenant builders.
-3) Tier 3 governance pipeline (reviewed inclusion) once internal pickers are mature.
-
+1. Tier 1 pickers for 1–2 flagship connectors (GA4 first).
+2. Tier 2 private picker composition (filters/mapping) for tenant builders.
+3. Tier 3 governance pipeline (reviewed inclusion) once internal pickers are mature.

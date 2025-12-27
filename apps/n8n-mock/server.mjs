@@ -76,7 +76,8 @@ const server = http.createServer((req, res) => {
           return sendJson(res, 400, { status: 'error', error: { message: error.message } });
         }
 
-        const threadUrl = getInput(payload, 'thread-url', 'thread_url', 'threadUrl') ?? 'https://slack.com/...';
+        const threadUrl =
+          getInput(payload, 'thread-url', 'thread_url', 'threadUrl') ?? 'https://slack.com/...';
         const mode = getInput(payload, 'mode') ?? 'brief';
 
         const outputs = {

@@ -1,5 +1,5 @@
 import { ManifestForm as SharedManifestForm } from '@/features/manifest-form';
-import { Badge } from '@ac/ui';
+
 import type { ConsoleHelper } from '../../data/helpers';
 
 interface ManifestFormProps {

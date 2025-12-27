@@ -3,7 +3,7 @@ Owner: Product / Platform
 
 # Product Principles & Scope Guardrails
 
-This document records a few explicit decisions about what Agent Commons is **and is not**, so we don't drift as we add features.
+This document records a few explicit decisions about what Temir is **and is not**, so we don't drift as we add features.
 
 ## What we are optimising for
 
@@ -48,13 +48,13 @@ This document records a few explicit decisions about what Agent Commons is **and
 
 - **Safe adoption of third-party AI logic**
   - Organizations are wary of running unknown code and workflows directly in their own infrastructure.
-  - Agent Commons acts as a curated, sandboxed environment where external workflows and models run under strict policies, Tool Proxies, and signed receipts.
+  - Temir acts as a curated, sandboxed environment where external workflows and models run under strict policies, Tool Proxies, and signed receipts.
 
 ## What we deliberately do **not** build (for now)
 
 - **We are not a general workflow editor**
   - Full-featured composition belongs in systems like n8n and OpenAI Agents.
-  - Builders should compose complex flows there, then expose them as helpers on Agent Commons.
+  - Builders should compose complex flows there, then expose them as helpers on Temir.
   - Our value is wrapping those flows with manifests, trust (receipts), multi-surface distribution, and monetization—not re-implementing their editors.
 
 - **Composition UI is strictly scoped**

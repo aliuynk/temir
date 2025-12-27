@@ -1,15 +1,7 @@
-import {
-  Body,
-  Controller,
-  HttpCode,
-  HttpStatus,
-  Logger,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Logger, Post, UseGuards } from '@nestjs/common';
 
-import { SlackService } from './slack.service';
 import { SlackSignatureGuard } from './slack-signature.guard';
+import { SlackService } from './slack.service';
 import type {
   SlackSlashCommand,
   SlackEventWrapper,
@@ -76,9 +68,7 @@ export class SlackEventsController {
     const eventBody = body as SlackEventWrapper;
     const event = eventBody.event;
 
-    this.logger.log(
-      `Received event: ${event.type} from team ${eventBody.team_id}`,
-    );
+    this.logger.log(`Received event: ${event.type} from team ${eventBody.team_id}`);
 
     // Process event asynchronously - just acknowledge for now
     // Real processing happens in background
@@ -158,9 +148,7 @@ export class SlackEventsController {
         break;
 
       default:
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         this.logger.debug(`Unhandled event type: ${(event as any).type}`);
     }
   }
 }
-

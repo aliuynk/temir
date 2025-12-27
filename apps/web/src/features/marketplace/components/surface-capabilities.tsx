@@ -1,12 +1,4 @@
-import {
-  Code,
-  Globe,
-  Layers,
-  MessageSquare,
-  MonitorPlay,
-  Puzzle,
-  Terminal,
-} from 'lucide-react';
+import { Code, Globe, Layers, MessageSquare, MonitorPlay, Puzzle, Terminal } from 'lucide-react';
 
 /**
  * Surface metadata for display purposes.
@@ -27,7 +19,7 @@ const SURFACE_INFO: Record<string, SurfaceInfo> = {
     id: 'console',
     label: 'Console Runner',
     shortLabel: 'Console',
-    description: 'Run and debug inside Agent Commons',
+    description: 'Run and debug inside Temir',
     icon: Terminal,
   },
   slack: {

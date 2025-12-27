@@ -1,6 +1,11 @@
 'use client';
 
-import Link from 'next/link';
+import {
+  formatEarnings,
+  getBuilderOnboardingStatus,
+  type HelperEarningsStats,
+  type TransferSummary,
+} from '@temir/api-client';
 import {
   Badge,
   Button,
@@ -10,19 +15,8 @@ import {
   CardHeader,
   CardTitle,
   Progress,
-  Separator,
   cn,
-} from '@ac/ui';
-import {
-  useBuilderDashboard,
-  useDashboardLink,
-} from '@/features/console/hooks/use-builder';
-import {
-  formatEarnings,
-  getBuilderOnboardingStatus,
-  type HelperEarningsStats,
-  type TransferSummary,
-} from '@ac/api-client';
+} from '@temir/ui';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -35,6 +29,9 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
+import Link from 'next/link';
+
+import { useBuilderDashboard, useDashboardLink } from '@/features/console/hooks/use-builder';
 
 // ============================================================================
 // Stat Card Component
@@ -58,9 +55,7 @@ function StatCard({ title, value, description, icon, trend, className }: StatCar
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold font-mono">{value}</div>
-        {description && (
-          <p className="text-xs text-muted-foreground mt-1">{description}</p>
-        )}
+        {description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}
         {trend !== undefined && (
           <div
             className={cn(
@@ -68,11 +63,7 @@ function StatCard({ title, value, description, icon, trend, className }: StatCar
               trend >= 0 ? 'text-success' : 'text-destructive',
             )}
           >
-            {trend >= 0 ? (
-              <TrendingUp className="h-4 w-4" />
-            ) : (
-              <TrendingDown className="h-4 w-4" />
-            )}
+            {trend >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
             <span>{Math.abs(trend)}% vs last period</span>
           </div>
         )}
@@ -116,23 +107,15 @@ function RecentTransfers({ transfers }: RecentTransfersProps) {
               <DollarSign className="h-4 w-4 text-success" />
             </div>
             <div>
-              <p className="text-sm font-medium">
-                {transfer.description || 'Payout'}
-              </p>
+              <p className="text-sm font-medium">{transfer.description || 'Payout'}</p>
               <p className="text-xs text-muted-foreground">
-                {transfer.createdAt
-                  ? new Date(transfer.createdAt).toLocaleDateString()
-                  : '--'}
+                {transfer.createdAt ? new Date(transfer.createdAt).toLocaleDateString() : '--'}
               </p>
             </div>
           </div>
           <div className="text-right">
             <p className="font-mono text-sm font-medium text-success">
-              +
-              {formatEarnings(
-                transfer.amountMinor ?? 0,
-                transfer.currency ?? 'USD',
-              )}
+              +{formatEarnings(transfer.amountMinor ?? 0, transfer.currency ?? 'USD')}
             </p>
             <Badge variant="secondary" className="text-xs">
               {transfer.status ?? 'pending'}
@@ -160,9 +143,7 @@ function HelperStats({ stats }: HelperStatsProps) {
       <div className="flex flex-col items-center justify-center py-8 text-center">
         <Package className="h-12 w-12 text-muted-foreground/50 mb-4" />
         <p className="text-muted-foreground">No helper earnings yet</p>
-        <p className="text-sm text-muted-foreground mt-1">
-          Publish helpers to start earning.
-        </p>
+        <p className="text-sm text-muted-foreground mt-1">Publish helpers to start earning.</p>
         <Button asChild variant="outline" className="mt-4">
           <Link href="/console/builder/new">Create Helper</Link>
         </Button>
@@ -170,10 +151,7 @@ function HelperStats({ stats }: HelperStatsProps) {
     );
   }
 
-  const maxEarnings = Math.max(
-    ...items.map((s) => s.totalEarningsMinor ?? 0),
-    1,
-  );
+  const maxEarnings = Math.max(...items.map((s) => s.totalEarningsMinor ?? 0), 1);
 
   return (
     <div className="space-y-4">
@@ -181,17 +159,12 @@ function HelperStats({ stats }: HelperStatsProps) {
         const total = stat.totalEarningsMinor ?? 0;
         const percentage = (total / maxEarnings) * 100;
         return (
-          <div
-            key={stat.helperId ?? `helper-${index}`}
-            className="space-y-2"
-          >
+          <div key={stat.helperId ?? `helper-${index}`} className="space-y-2">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium truncate max-w-[200px]">
                 {stat.helperName ?? stat.helperId ?? 'Unnamed helper'}
               </span>
-              <span className="font-mono">
-                {formatEarnings(total, stat.currency ?? 'USD')}
-              </span>
+              <span className="font-mono">{formatEarnings(total, stat.currency ?? 'USD')}</span>
             </div>
             <div className="flex items-center gap-3">
               <Progress value={percentage} className="h-2 flex-1" />
@@ -266,11 +239,7 @@ export function EarningsDashboard() {
       {/* Header Actions */}
       {canReceivePayouts && (
         <div className="flex justify-end">
-          <Button
-            variant="outline"
-            onClick={handleOpenDashboard}
-            disabled={getDashboard.isPending}
-          >
+          <Button variant="outline" onClick={handleOpenDashboard} disabled={getDashboard.isPending}>
             {getDashboard.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -285,20 +254,14 @@ export function EarningsDashboard() {
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard
           title="Available Balance"
-          value={formatEarnings(
-            earnings.availableBalanceMinor ?? 0,
-            earnings.currency ?? 'USD',
-          )}
+          value={formatEarnings(earnings.availableBalanceMinor ?? 0, earnings.currency ?? 'USD')}
           description="Ready for payout"
           icon={<Wallet className="h-4 w-4 text-muted-foreground" />}
         />
 
         <StatCard
           title="Pending"
-          value={formatEarnings(
-            earnings.pendingBalanceMinor ?? 0,
-            earnings.currency ?? 'USD',
-          )}
+          value={formatEarnings(earnings.pendingBalanceMinor ?? 0, earnings.currency ?? 'USD')}
           description="Processing"
           icon={<Clock className="h-4 w-4 text-muted-foreground" />}
         />
@@ -316,10 +279,7 @@ export function EarningsDashboard() {
 
         <StatCard
           title="Lifetime Earnings"
-          value={formatEarnings(
-            earnings.lifetimeEarningsMinor ?? 0,
-            earnings.currency ?? 'USD',
-          )}
+          value={formatEarnings(earnings.lifetimeEarningsMinor ?? 0, earnings.currency ?? 'USD')}
           description={`${formatEarnings(
             earnings.lifetimePayoutsMinor ?? 0,
             earnings.currency ?? 'USD',
@@ -346,8 +306,8 @@ export function EarningsDashboard() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Recent Payouts</CardTitle>
-            <CardDescription>Last 5 transfers</CardDescription>
-          </div>
+              <CardDescription>Last 5 transfers</CardDescription>
+            </div>
             {recentTransfers.length > 0 && (
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/console/settings/earnings/history">

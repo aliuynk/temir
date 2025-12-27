@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/agent-commons/host-agent/pkg/api"
+	"github.com/Kayrakan/temir/apps/host-agent/pkg/api"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -35,28 +35,28 @@ var (
 
 	runsStarted = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "ac_host_runs_started_total",
+			Name: "temir_host_runs_started_total",
 			Help: "Runs received by the host agent",
 		},
 		[]string{"helper_id", "source", "surface", "host_id"},
 	)
 	runsSucceeded = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "ac_host_runs_succeeded_total",
+			Name: "temir_host_runs_succeeded_total",
 			Help: "Runs that completed successfully at the host agent",
 		},
 		[]string{"helper_id", "source", "surface", "host_id"},
 	)
 	runsFailed = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "ac_host_runs_failed_total",
+			Name: "temir_host_runs_failed_total",
 			Help: "Runs that failed at the host agent",
 		},
 		[]string{"helper_id", "source", "surface", "host_id", "reason"},
 	)
 	n8nLatencyMs = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "ac_host_integration_latency_ms",
+			Name:    "temir_host_integration_latency_ms",
 			Help:    "Latency to invoke upstream integrations from the host agent",
 			Buckets: prometheus.ExponentialBuckets(10, 2, 10),
 		},
@@ -261,12 +261,12 @@ func main() {
 			return
 		}
 
-		if claims.MaxBudgetMinor > 0 && req.PriceMinor > claims.MaxBudgetMinor {
-			writeError(
-				c,
-				http.StatusForbidden,
-				"budget_exceeded",
-				fmt.Sprintf("Requested price %d exceeds max budget %d", req.PriceMinor, claims.MaxBudgetMinor),
+			if claims.MaxBudgetMinor > 0 && int64(req.PriceMinor) > claims.MaxBudgetMinor {
+				writeError(
+					c,
+					http.StatusForbidden,
+					"budget_exceeded",
+					fmt.Sprintf("Requested price %d exceeds max budget %d", req.PriceMinor, claims.MaxBudgetMinor),
 				false,
 				nil,
 			)
@@ -275,13 +275,13 @@ func main() {
 
 		runLogger := logger.With(
 			"run_id", ptrOrEmpty(req.RunId),
-			"install_id", req.InstallId,
-			"helper_id", req.HelperId,
-			"helper_version", req.HelperVersion,
-			"source", req.Source,
-			"surface", ptrOrEmpty(req.Surface),
-			"host_id", hostID,
-		)
+				"install_id", req.InstallId,
+				"helper_id", req.HelperId,
+				"helper_version", req.HelperVersion,
+				"source", req.Source,
+				"surface", stringPtr(req.Surface),
+				"host_id", hostID,
+			)
 
 		runLogger.Info("Received run request")
 		runsStarted.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID).Inc()
@@ -350,7 +350,7 @@ func main() {
 }
 
 func verifyRunToken(ctx context.Context, cache *jwksCache, tokenString string, runID string, hostID string) (*RunTokenClaims, error) {
-	expectedIssuer := envOrDefault("RUN_TOKEN_ISSUER", "ac.control-plane")
+	expectedIssuer := envOrDefault("RUN_TOKEN_ISSUER", "temir.control-plane")
 
 	claims := &RunTokenClaims{}
 	parsed, err := jwt.ParseWithClaims(
@@ -437,18 +437,18 @@ func invokeN8n(req api.RunRequest, claims *RunTokenClaims, hostID string) (map[s
 		return nil, err
 	}
 	httpReq.Header.Set("content-type", "application/json")
-	httpReq.Header.Set("x-ac-run-id", ptrOrEmpty(req.RunId))
-	httpReq.Header.Set("x-ac-install-id", req.InstallId)
-	httpReq.Header.Set("x-ac-run-token", req.RunToken)
+	httpReq.Header.Set("x-temir-run-id", ptrOrEmpty(req.RunId))
+	httpReq.Header.Set("x-temir-install-id", req.InstallId)
+	httpReq.Header.Set("x-temir-run-token", req.RunToken)
 	httpReq.Header.Set("idempotency-key", uuid.NewString())
 	deadline := time.Now().Add(maxDuration).UTC().Format(time.RFC3339)
-	httpReq.Header.Set("x-ac-deadline", deadline)
+	httpReq.Header.Set("x-temir-deadline", deadline)
 
 	if signatureSecret != "" {
 		mac := hmac.New(sha256.New, []byte(signatureSecret))
 		mac.Write(body)
 		signature := hex.EncodeToString(mac.Sum(nil))
-		httpReq.Header.Set("x-ac-signature", fmt.Sprintf("sha256=%s", signature))
+		httpReq.Header.Set("x-temir-signature", fmt.Sprintf("sha256=%s", signature))
 	}
 
 	client := &http.Client{Timeout: maxDuration}
@@ -478,7 +478,7 @@ func registerReceipt(apiBase string, payload api.ReceiptRegistrationRequest) (st
 
 	token := envOrDefault("INTERNAL_API_TOKEN", "dev-internal-token")
 	authEditor := func(ctx context.Context, req *http.Request) error {
-		req.Header.Set("x-ac-internal-token", token)
+		req.Header.Set("x-temir-internal-token", token)
 		return nil
 	}
 
@@ -510,7 +510,7 @@ func buildReceiptPayload(
 	}
 
 	receipt := map[string]interface{}{
-		"schema": "ac.receipt.v1",
+		"schema": "temir.receipt.v1",
 		"run_id": *req.RunId,
 		"helper": map[string]string{
 			"id":      req.HelperId,
@@ -612,7 +612,7 @@ func (c *jwksCache) refresh(ctx context.Context) error {
 	}
 
 	if c.token != "" {
-		req.Header.Set("x-ac-internal-token", c.token)
+		req.Header.Set("x-temir-internal-token", c.token)
 	}
 
 	resp, err := c.client.Do(req)

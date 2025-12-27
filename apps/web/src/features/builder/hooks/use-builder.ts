@@ -1,6 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/nextjs';
-import { useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   listHelpers,
   getHelper,
@@ -18,7 +17,8 @@ import {
   type UpdateHelperRequest,
   type CreateVersionRequest,
   type ManifestValidationResult,
-} from '@ac/api-client';
+} from '@temir/api-client';
+import { useCallback } from 'react';
 
 import { useAuthStore } from '@/stores';
 
@@ -124,7 +124,7 @@ export function useCreateHelper() {
       if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      
+
       return createHelper({ ...request, tenantId }, token);
     },
     onSuccess: () => {
@@ -153,7 +153,7 @@ export function useUpdateHelper() {
       if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      
+
       return updateHelper(helperId, tenantId, request, token);
     },
     onSuccess: (_, { helperId }) => {
@@ -177,7 +177,7 @@ export function useDeleteHelper() {
       if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      
+
       return deleteHelper(helperId, tenantId, token);
     },
     onSuccess: () => {
@@ -206,7 +206,7 @@ export function useCreateVersion() {
       if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      
+
       return createVersion(helperId, tenantId, request, token);
     },
     onSuccess: (_, { helperId }) => {
@@ -226,18 +226,12 @@ export function usePublishVersion() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      helperId,
-      version,
-    }: {
-      helperId: string;
-      version: string;
-    }) => {
+    mutationFn: async ({ helperId, version }: { helperId: string; version: string }) => {
       const tenantId = currentTenant?.id;
       if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      
+
       return publishVersion(helperId, version, tenantId, token);
     },
     onSuccess: (_, { helperId }) => {
@@ -291,7 +285,7 @@ export function useInvalidateBuilderQueries() {
           });
         }
       },
-      [queryClient, currentTenant]
+      [queryClient, currentTenant],
     ),
 
     invalidateAll: useCallback(() => {

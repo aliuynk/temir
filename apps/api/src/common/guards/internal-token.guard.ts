@@ -1,14 +1,9 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 
-const HEADER_NAME = 'x-ac-internal-token';
+const HEADER_NAME = 'x-temir-internal-token';
 
 @Injectable()
 export class InternalTokenGuard implements CanActivate {

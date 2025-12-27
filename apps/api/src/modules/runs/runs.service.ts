@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   BadRequestException,
   ForbiddenException,
@@ -6,38 +8,34 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-
+import { InstallPricingSchema, type InstallPricing } from '@temir/schemas';
 import type { Kysely, Transaction } from 'kysely';
 
-import { InstallPricingSchema, type InstallPricing } from '@ac/schemas';
-
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import type { AppControlDatabase } from '../../database';
+import { CONTROL_DB_KYSELY } from '../../database';
 import { injectTraceContext } from '../../observability/otel';
 import { DispatchRouterService } from '../host-controller/dispatch-router.service';
-import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { LedgerService } from '../ledger/ledger.service';
-import { PolicyService, PolicySurface } from '../policy/policy.service';
+import { TenantBalanceService } from '../ledger/tenant-balance.service';
+import { PolicyService, type PolicySurface } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
 import type { TenantContextPayload } from '../tenant';
 import { RunStatus } from './domain/run-status';
-import { Run } from './domain/run.entity';
+import type { Run } from './domain/run.entity';
+import type { CreateRunDto } from './dto/create-run.dto';
+import { RunSurface } from './dto/create-run.dto';
+import { HelpersRepository } from './repositories/helpers.repository';
+import { InstallsRepository } from './repositories/installs.repository';
+import type { CreateRunRecord, UpdateRunStatusInput } from './repositories/runs.repository';
+import { RunsRepository } from './repositories/runs.repository';
+import { RunEventsEmitter } from './run-events.emitter';
 import {
   buildSuccessfulRunLedgerEntries,
   isPlatformHostedHelper,
   type LedgerEntryInput,
 } from './run-ledger.builder';
-import { CreateRunDto, RunSurface } from './dto/create-run.dto';
-import { HelpersRepository } from './repositories/helpers.repository';
-import { InstallsRepository } from './repositories/installs.repository';
-import {
-  CreateRunRecord,
-  RunsRepository,
-  UpdateRunStatusInput,
-} from './repositories/runs.repository';
 import { RunTokenService } from './run-token.service';
 import { TemporalClient } from './temporal.client';
-import { RunEventsEmitter } from './run-events.emitter';
 
 @Injectable()
 export class RunsService {
@@ -88,7 +86,6 @@ export class RunsService {
     const installPricing = this.parseInstallPricing(install.install_pricing);
     const hostProfile =
       (helperVersion.manifest.host_requirements &&
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (helperVersion.manifest.host_requirements as any).profile) ||
       null;
     const pricingDecision = this.policy.computeRunPricing({
@@ -125,10 +122,7 @@ export class RunsService {
     const installCurrency = installPricing.currency ?? manifestCurrency;
     const currency = (dto.currency ?? installCurrency).toUpperCase();
 
-    if (
-      manifestCurrency.toUpperCase() !== currency ||
-      installCurrency.toUpperCase() !== currency
-    ) {
+    if (manifestCurrency.toUpperCase() !== currency || installCurrency.toUpperCase() !== currency) {
       throw new BadRequestException(
         `Currency mismatch: manifest=${manifestCurrency}, install=${installCurrency}, run=${currency}`,
       );
@@ -315,11 +309,7 @@ export class RunsService {
     };
   }
 
-  async requestCancelRun(
-    runId: string,
-    reason: string | undefined,
-    ctx: TenantContextPayload,
-  ) {
+  async requestCancelRun(runId: string, reason: string | undefined, ctx: TenantContextPayload) {
     const run = await this.runsRepository.findById(runId);
     if (!run) {
       throw new NotFoundException(`Run ${runId} not found`);
@@ -333,9 +323,7 @@ export class RunsService {
     }
 
     if (run.status !== RunStatus.Pending && run.status !== RunStatus.Running) {
-      throw new BadRequestException(
-        `Run ${runId} cannot be cancelled (status=${run.status})`,
-      );
+      throw new BadRequestException(`Run ${runId} cannot be cancelled (status=${run.status})`);
     }
 
     await this.temporal.signalCancelRun(runId);

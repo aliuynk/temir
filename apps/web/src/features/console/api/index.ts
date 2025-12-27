@@ -10,7 +10,7 @@ import {
   type GetRunResponse as GetRunResponseModel,
   type GetRunParams,
   type GetRunReceiptParams,
-} from '@ac/api-client';
+} from '@temir/api-client';
 
 // Re-export enums / types that callers expect
 export { RunRequestSource };

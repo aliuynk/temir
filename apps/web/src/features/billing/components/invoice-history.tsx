@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import {
   Badge,
   Button,
@@ -17,7 +16,7 @@ import {
   TableHeader,
   TableRow,
   cn,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   CheckCircle2,
@@ -48,7 +47,11 @@ interface InvoiceHistoryProps {
 function InvoiceStatusBadge({ status }: { status: Invoice['status'] }) {
   const variants: Record<
     Invoice['status'],
-    { variant: 'default' | 'secondary' | 'destructive' | 'outline'; icon: typeof CheckCircle2; label: string }
+    {
+      variant: 'default' | 'secondary' | 'destructive' | 'outline';
+      icon: typeof CheckCircle2;
+      label: string;
+    }
   > = {
     paid: { variant: 'default', icon: CheckCircle2, label: 'Paid' },
     open: { variant: 'secondary', icon: Clock, label: 'Open' },
@@ -212,9 +215,7 @@ export function InvoiceHistory({ className, limit = 25 }: InvoiceHistoryProps) {
           <Receipt className="h-5 w-5" />
           Invoice History
         </CardTitle>
-        <CardDescription>
-          View and download your past invoices.
-        </CardDescription>
+        <CardDescription>View and download your past invoices.</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading && <InvoiceHistorySkeleton />}
@@ -257,4 +258,3 @@ export function InvoiceHistory({ className, limit = 25 }: InvoiceHistoryProps) {
 }
 
 export default InvoiceHistory;
-

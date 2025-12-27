@@ -1,4 +1,4 @@
-import type { CreditPackage } from '@ac/api-client';
+import type { CreditPackage } from '@temir/api-client';
 
 export function formatCredits(amountMinor?: number, currency: string = 'USD'): string {
   const safeAmountMinor = amountMinor ?? 0;
@@ -25,4 +25,3 @@ export function calculateTotalCredits(pkg: CreditPackage): number {
   const amountMinor = pkg.amountMinor ?? 0;
   return amountMinor + calculateBonus(pkg);
 }
-

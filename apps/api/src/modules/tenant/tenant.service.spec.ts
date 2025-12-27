@@ -1,9 +1,10 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
+import type { TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
 
 import { TenantService } from './tenant.service';
-import { UserTenantsRepository } from './user-tenants.repository';
 import type { UserTenantMembership } from './tenant.types';
+import { UserTenantsRepository } from './user-tenants.repository';
 
 describe('TenantService', () => {
   let service: TenantService;
@@ -68,17 +69,17 @@ describe('TenantService', () => {
     it('should throw ForbiddenException when user has no memberships', async () => {
       jest.spyOn(repository, 'findByUserId').mockResolvedValue([]);
 
-      await expect(
-        service.buildTenantContext('user_123', 'tenant_abc'),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.buildTenantContext('user_123', 'tenant_abc')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('should throw ForbiddenException when user lacks membership in requested tenant', async () => {
       jest.spyOn(repository, 'findByUserId').mockResolvedValue([mockMembership]);
 
-      await expect(
-        service.buildTenantContext('user_123', 'tenant_other'),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.buildTenantContext('user_123', 'tenant_other')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
@@ -129,17 +130,13 @@ describe('TenantService', () => {
   describe('addMember', () => {
     it('should add member when requester has permission', async () => {
       // assertCanPerform calls findMembership, then addMember calls getUserRole
-      jest.spyOn(repository, 'findMembership')
+      jest
+        .spyOn(repository, 'findMembership')
         .mockResolvedValueOnce(mockOwnerMembership) // assertCanPerform check
         .mockResolvedValueOnce(mockOwnerMembership); // getUserRole after assertCanPerform
       jest.spyOn(repository, 'create').mockResolvedValue(mockMembership);
 
-      const result = await service.addMember(
-        'user_123',
-        'tenant_abc',
-        'user_456',
-        'member',
-      );
+      const result = await service.addMember('user_123', 'tenant_abc', 'user_456', 'member');
 
       expect(result).toEqual(mockMembership);
       expect(repository.create).toHaveBeenCalledWith({
@@ -150,8 +147,7 @@ describe('TenantService', () => {
     });
 
     it('should throw ForbiddenException when requester lacks permission', async () => {
-      jest.spyOn(repository, 'findMembership')
-        .mockResolvedValueOnce(mockMembership); // requester is only member, fails assertCanPerform
+      jest.spyOn(repository, 'findMembership').mockResolvedValueOnce(mockMembership); // requester is only member, fails assertCanPerform
 
       await expect(
         service.addMember('user_123', 'tenant_abc', 'user_456', 'member'),
@@ -159,7 +155,8 @@ describe('TenantService', () => {
     });
 
     it('should throw ForbiddenException when trying to assign higher role than own', async () => {
-      jest.spyOn(repository, 'findMembership')
+      jest
+        .spyOn(repository, 'findMembership')
         .mockResolvedValueOnce(mockAdminMembership) // assertCanPerform check
         .mockResolvedValueOnce(mockAdminMembership); // getUserRole after assertCanPerform
 
@@ -175,7 +172,8 @@ describe('TenantService', () => {
         ...mockMembership,
         userId: 'user_456',
       };
-      jest.spyOn(repository, 'findMembership')
+      jest
+        .spyOn(repository, 'findMembership')
         .mockResolvedValueOnce(mockOwnerMembership) // assertCanPerform check
         .mockResolvedValueOnce(mockOwnerMembership) // getUserRole after assertCanPerform
         .mockResolvedValueOnce(targetMembership); // target user lookup
@@ -184,18 +182,14 @@ describe('TenantService', () => {
         role: 'admin',
       });
 
-      const result = await service.updateMemberRole(
-        'user_123',
-        'tenant_abc',
-        'user_456',
-        'admin',
-      );
+      const result = await service.updateMemberRole('user_123', 'tenant_abc', 'user_456', 'admin');
 
       expect(result.role).toBe('admin');
     });
 
     it('should throw NotFoundException when target user is not a member', async () => {
-      jest.spyOn(repository, 'findMembership')
+      jest
+        .spyOn(repository, 'findMembership')
         .mockResolvedValueOnce(mockOwnerMembership) // assertCanPerform check
         .mockResolvedValueOnce(mockOwnerMembership) // getUserRole after assertCanPerform
         .mockResolvedValueOnce(null); // target user not found
@@ -212,7 +206,8 @@ describe('TenantService', () => {
         ...mockMembership,
         userId: 'user_456',
       };
-      jest.spyOn(repository, 'findMembership')
+      jest
+        .spyOn(repository, 'findMembership')
         .mockResolvedValueOnce(mockOwnerMembership) // assertCanPerform check
         .mockResolvedValueOnce(mockOwnerMembership) // getUserRole after assertCanPerform
         .mockResolvedValueOnce(targetMembership); // target user lookup
@@ -225,12 +220,11 @@ describe('TenantService', () => {
 
     it('should prevent self-removal when only owner', async () => {
       jest.spyOn(repository, 'findByTenantId').mockResolvedValue([mockOwnerMembership]);
-      jest.spyOn(repository, 'findMembership')
-        .mockResolvedValueOnce(mockOwnerMembership); // assertCanPerform check
+      jest.spyOn(repository, 'findMembership').mockResolvedValueOnce(mockOwnerMembership); // assertCanPerform check
 
-      await expect(
-        service.removeMember('user_123', 'tenant_abc', 'user_123'),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.removeMember('user_123', 'tenant_abc', 'user_123')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('should allow self-removal when not the only owner', async () => {
@@ -238,11 +232,9 @@ describe('TenantService', () => {
         ...mockOwnerMembership,
         userId: 'user_456',
       };
-      jest.spyOn(repository, 'findByTenantId').mockResolvedValue([
-        mockOwnerMembership,
-        otherOwner,
-      ]);
-      jest.spyOn(repository, 'findMembership')
+      jest.spyOn(repository, 'findByTenantId').mockResolvedValue([mockOwnerMembership, otherOwner]);
+      jest
+        .spyOn(repository, 'findMembership')
         .mockResolvedValueOnce(mockOwnerMembership) // assertCanPerform check
         .mockResolvedValueOnce(mockOwnerMembership) // getUserRole after assertCanPerform
         .mockResolvedValueOnce(mockOwnerMembership); // target user lookup (self)
@@ -254,4 +246,3 @@ describe('TenantService', () => {
     });
   });
 });
-

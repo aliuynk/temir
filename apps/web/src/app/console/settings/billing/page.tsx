@@ -1,9 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import {
   Badge,
   Button,
@@ -19,17 +16,26 @@ import {
   TabsList,
   TabsTrigger,
   Progress,
-  Separator,
-} from '@ac/ui';
-import { useAuthStore } from '@/stores';
+} from '@temir/ui';
 import {
-  useUsageHistory,
-  useUsageSummary,
-  useSubscription,
-  useCreateCheckout,
-  useCancelSubscription,
-} from '@/features/console/hooks/use-billing';
-import { useInvalidateCredits } from '@/features/console/hooks/use-credits';
+  CreditCard,
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
+  Activity,
+  Loader2,
+  AlertCircle,
+  Clock,
+  ExternalLink,
+  Check,
+  Receipt,
+  Shield,
+  BarChart3,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
+
 import {
   BalanceWidget,
   CreditsTopUpDialog,
@@ -39,24 +45,14 @@ import {
   UsageBreakdownCard,
 } from '@/features/billing';
 import {
-  ArrowUpRight,
-  CreditCard,
-  DollarSign,
-  TrendingUp,
-  TrendingDown,
-  Activity,
-  Calendar,
-  Loader2,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  RefreshCw,
-  ExternalLink,
-  Check,
-  Receipt,
-  Shield,
-  BarChart3,
-} from 'lucide-react';
+  useUsageHistory,
+  useUsageSummary,
+  useSubscription,
+  useCreateCheckout,
+  useCancelSubscription,
+} from '@/features/console/hooks/use-billing';
+import { useInvalidateCredits } from '@/features/console/hooks/use-credits';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Success Banner Component
@@ -144,11 +140,7 @@ function SubscriptionCard() {
           </div>
         </CardContent>
         <CardFooter>
-          <Button
-            className="w-full"
-            onClick={handleUpgrade}
-            disabled={createCheckout.isPending}
-          >
+          <Button className="w-full" onClick={handleUpgrade} disabled={createCheckout.isPending}>
             {createCheckout.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -166,9 +158,7 @@ function SubscriptionCard() {
     );
   }
 
-  const periodEnd = subscription.currentPeriodEnd
-    ? new Date(subscription.currentPeriodEnd)
-    : null;
+  const periodEnd = subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd) : null;
   const daysUntilRenewal = periodEnd
     ? Math.ceil((periodEnd.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
     : 0;
@@ -294,9 +284,7 @@ function QuickStatsCards() {
             <span className="text-sm text-muted-foreground">Total Runs</span>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </div>
-          <p className="text-2xl font-bold">
-            {(summary?.runCount ?? 0).toLocaleString()}
-          </p>
+          <p className="text-2xl font-bold">{(summary?.runCount ?? 0).toLocaleString()}</p>
         </CardContent>
       </Card>
     </div>
@@ -381,9 +369,7 @@ function TransactionHistory() {
                       {entry.description || (entry.direction === 'credit' ? 'Credit' : 'Usage')}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {entry.createdAt
-                        ? new Date(entry.createdAt).toLocaleString()
-                        : '--'}
+                      {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : '--'}
                     </p>
                   </div>
                 </div>
@@ -393,8 +379,7 @@ function TransactionHistory() {
                   }`}
                 >
                   {entry.direction === 'credit' ? '+' : '-'}
-                  {entry.currency ?? 'USD'}{' '}
-                  {((entry.amountMinor ?? 0) / 100).toFixed(2)}
+                  {entry.currency ?? 'USD'} {((entry.amountMinor ?? 0) / 100).toFixed(2)}
                 </div>
               </div>
             ))}
@@ -459,7 +444,7 @@ export default function BillingPage() {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <CreditCard className="h-16 w-16 text-muted-foreground/50 mb-4" />
-        <h2 className="text-2xl font-bold tracking-tight">Welcome to Agent Commons</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Welcome to Temir</h2>
         <p className="text-muted-foreground mt-2">
           Please sign in and select a workspace to manage billing.
         </p>

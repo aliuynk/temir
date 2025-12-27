@@ -1,4 +1,4 @@
-import type { HelperManifest } from '@ac/types';
+import type { HelperManifest } from '@temir/types';
 
 type ManifestInput = HelperManifest['inputs'][number];
 

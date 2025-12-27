@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Staging Environment Values
+# Temir - Staging Environment Values
 # ═══════════════════════════════════════════════════════════════════════════════
 
 global:
@@ -72,16 +72,16 @@ ingress:
     cert-manager.io/cluster-issuer: letsencrypt-staging
   tls:
     enabled: true
-    secretName: ac-staging-tls
+    secretName: temir-staging-tls
   hosts:
     api:
-      host: api.staging.yourdomain.com
+      host: api.staging.temir.ai
       paths:
         - path: /
           pathType: Prefix
           service: api
     web:
-      host: app.staging.yourdomain.com
+      host: console.staging.temir.ai
       paths:
         - path: /
           pathType: Prefix
@@ -92,8 +92,7 @@ configMap:
     TEMPORAL_NAMESPACE: staging
     TEMPORAL_TASK_QUEUE: runs.staging
     LOG_LEVEL: debug
-    OTEL_ENABLED: "true"
+    OTEL_ENABLED: 'true'
 
 podDisruptionBudget:
   enabled: false
-

@@ -1,4 +1,4 @@
-# Agent Commons Infrastructure
+# Temir Infrastructure
 
 **Status**: Active  
 **Owner**: Platform / DevOps
@@ -7,9 +7,10 @@
 
 ## Deployment Strategy
 
-Agent Commons is deployed on **Kubernetes (K3s)** running on **Hetzner Cloud** or **Hetzner Dedicated Servers**.
+Temir is deployed on **Kubernetes (K3s)** running on **Hetzner Cloud** or **Hetzner Dedicated Servers**.
 
 **Key Principles:**
+
 - **K8s-native**: All services deployed via Helm
 - **GitOps-ready**: Single source of truth in `infra/helm/`
 - **Cloud-agnostic**: No vendor lock-in, runs on any K8s cluster
@@ -79,11 +80,11 @@ infra/
 
 ```bash
 # Ensure you're in the project root
-cd /path/to/agent-commons
+cd /path/to/temir
 
 # Deploy with Helm
-helm upgrade --install ac-platform ./infra/helm \
-  --namespace ac-staging \
+helm upgrade --install temir-platform ./infra/helm \
+  --namespace temir-staging \
   --create-namespace \
   --values ./infra/helm/values-staging.yaml \
   --set global.imageTag=$(git rev-parse HEAD)
@@ -92,8 +93,8 @@ helm upgrade --install ac-platform ./infra/helm \
 ### Deploy to Production
 
 ```bash
-helm upgrade --install ac-platform ./infra/helm \
-  --namespace ac-production \
+helm upgrade --install temir-platform ./infra/helm \
+  --namespace temir-production \
   --create-namespace \
   --values ./infra/helm/values-production.yaml \
   --set global.imageTag=$(git rev-parse HEAD) \
@@ -186,7 +187,7 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: admin@yourdomain.com
+    email: admin@temir.ai
     privateKeySecretRef:
       name: letsencrypt-prod
     solvers:
@@ -207,21 +208,21 @@ Secrets are managed externally and referenced by the Helm chart.
 Create these secrets in the target namespace before deploying:
 
 ```bash
-NAMESPACE=ac-staging  # or ac-production
+NAMESPACE=temir-staging  # or temir-production
 
 # API Secrets
-kubectl create secret generic ac-api-secrets -n $NAMESPACE \
+kubectl create secret generic temir-api-secrets -n $NAMESPACE \
   --from-literal=RUN_TOKEN_PRIVATE_KEY="$(cat run-token.pem)" \
   --from-literal=INTERNAL_API_TOKEN="your-internal-token" \
   --from-literal=CLERK_SECRET_KEY="sk_live_xxx"
 
 # Database Secrets
-kubectl create secret generic ac-database-secrets -n $NAMESPACE \
-  --from-literal=CONTROL_DB_URL="postgres://user:pass@host:5432/ac_control" \
-  --from-literal=LEDGER_DB_URL="postgres://user:pass@host:5433/ac_ledger"
+kubectl create secret generic temir-database-secrets -n $NAMESPACE \
+  --from-literal=CONTROL_DB_URL="postgres://user:pass@host:5432/temir_control" \
+  --from-literal=LEDGER_DB_URL="postgres://user:pass@host:5433/temir_ledger"
 
 # External Service Secrets
-kubectl create secret generic ac-external-secrets -n $NAMESPACE \
+kubectl create secret generic temir-external-secrets -n $NAMESPACE \
   --from-literal=STRIPE_SECRET_KEY="sk_live_xxx" \
   --from-literal=STRIPE_WEBHOOK_SECRET="whsec_xxx" \
   --from-literal=SLACK_CLIENT_SECRET="xxx" \
@@ -230,19 +231,19 @@ kubectl create secret generic ac-external-secrets -n $NAMESPACE \
   --from-literal=S3_SECRET_ACCESS_KEY="xxx"
 
 # Web Secrets
-kubectl create secret generic ac-web-secrets -n $NAMESPACE \
+kubectl create secret generic temir-web-secrets -n $NAMESPACE \
   --from-literal=NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_live_xxx"
 
 # Temporal Worker Secrets
-kubectl create secret generic ac-temporal-worker-secrets -n $NAMESPACE \
+kubectl create secret generic temir-temporal-worker-secrets -n $NAMESPACE \
   --from-literal=TEMPORAL_ADDRESS="temporal:7233"
 
 # Host Agent Secrets
-kubectl create secret generic ac-host-agent-secrets -n $NAMESPACE \
+kubectl create secret generic temir-host-agent-secrets -n $NAMESPACE \
   --from-literal=INTERNAL_API_TOKEN="your-internal-token"
 
 # Proxy Secrets
-kubectl create secret generic ac-proxy-secrets -n $NAMESPACE \
+kubectl create secret generic temir-proxy-secrets -n $NAMESPACE \
   --from-literal=INTERNAL_API_TOKEN="your-internal-token"
 ```
 
@@ -282,6 +283,7 @@ helm install loki grafana/loki-stack \
 ### Enable ServiceMonitors
 
 Set in values:
+
 ```yaml
 monitoring:
   serviceMonitor:
@@ -293,17 +295,20 @@ monitoring:
 ## Scaling Guidelines
 
 ### API Service
+
 - **Baseline**: 3 replicas
 - **Scale trigger**: CPU > 70%
 - **Max replicas**: 20
 
 ### Temporal Worker
+
 - **Baseline**: 5 replicas
 - **Scale trigger**: CPU > 60%
 - **Max replicas**: 50
 - **Note**: Slow scale-down to avoid killing active workflows
 
 ### Web
+
 - **Baseline**: 3 replicas
 - **Scale trigger**: CPU > 70%
 - **Max replicas**: 15
@@ -313,24 +318,26 @@ monitoring:
 ## Cost Estimate (Hetzner Cloud)
 
 ### Staging (~€50/month)
-| Resource | Spec | Qty | Cost |
-|----------|------|-----|------|
-| Control Plane | CX21 | 1 | €4.35 |
-| Workers | CX31 | 2 | €15.30 |
-| Database | CX41 | 1 | €14.76 |
-| Load Balancer | LB11 | 1 | €5.47 |
-| Storage Box | BX10 | 1 | €3.81 |
+
+| Resource      | Spec | Qty | Cost   |
+| ------------- | ---- | --- | ------ |
+| Control Plane | CX21 | 1   | €4.35  |
+| Workers       | CX31 | 2   | €15.30 |
+| Database      | CX41 | 1   | €14.76 |
+| Load Balancer | LB11 | 1   | €5.47  |
+| Storage Box   | BX10 | 1   | €3.81  |
 
 ### Production (~€200/month)
-| Resource | Spec | Qty | Cost |
-|----------|------|-----|------|
-| Control Plane | CX21 | 3 | €13.05 |
-| Workers | CX41 | 4 | €59.04 |
-| Database (Control) | CX51 | 1 | €35.70 |
-| Database (Ledger) | CX51 | 1 | €35.70 |
-| Load Balancer | LB21 | 1 | €10.93 |
-| Storage Box | BX20 | 1 | €7.01 |
-| Floating IPs | IPv4 | 2 | €7.14 |
+
+| Resource           | Spec | Qty | Cost   |
+| ------------------ | ---- | --- | ------ |
+| Control Plane      | CX21 | 3   | €13.05 |
+| Workers            | CX41 | 4   | €59.04 |
+| Database (Control) | CX51 | 1   | €35.70 |
+| Database (Ledger)  | CX51 | 1   | €35.70 |
+| Load Balancer      | LB21 | 1   | €10.93 |
+| Storage Box        | BX20 | 1   | €7.01  |
+| Floating IPs       | IPv4 | 2   | €7.14  |
 
 ---
 
@@ -339,12 +346,14 @@ monitoring:
 ### Common Issues
 
 **Pods not starting**
+
 ```bash
-kubectl describe pod <pod-name> -n ac-staging
-kubectl logs <pod-name> -n ac-staging
+kubectl describe pod <pod-name> -n temir-staging
+kubectl logs <pod-name> -n temir-staging
 ```
 
 **Database connection issues**
+
 ```bash
 # Test from a debug pod
 kubectl run -it --rm debug --image=postgres:16 --restart=Never -- \
@@ -352,16 +361,18 @@ kubectl run -it --rm debug --image=postgres:16 --restart=Never -- \
 ```
 
 **Ingress not working**
+
 ```bash
-kubectl get ingress -n ac-staging
-kubectl describe ingress ac-platform -n ac-staging
+kubectl get ingress -n temir-staging
+kubectl describe ingress temir-platform -n temir-staging
 kubectl logs -n ingress-nginx -l app.kubernetes.io/name=ingress-nginx
 ```
 
 **Certificate issues**
+
 ```bash
-kubectl get certificate -n ac-staging
-kubectl describe certificate ac-staging-tls -n ac-staging
+kubectl get certificate -n temir-staging
+kubectl describe certificate temir-staging-tls -n temir-staging
 kubectl logs -n cert-manager -l app=cert-manager
 ```
 
@@ -369,9 +380,9 @@ kubectl logs -n cert-manager -l app=cert-manager
 
 ## Changelog
 
-| Date | Change |
-|------|--------|
+| Date       | Change                                             |
+| ---------- | -------------------------------------------------- |
 | 2024-12-06 | Removed Terraform, Docker Compose production files |
-| 2024-12-06 | Implemented complete Helm chart with all services |
-| 2024-12-06 | Updated CI/CD for K3s/ghcr.io deployment |
-| 2024-12-06 | Added environment-specific values files |
+| 2024-12-06 | Implemented complete Helm chart with all services  |
+| 2024-12-06 | Updated CI/CD for K3s/ghcr.io deployment           |
+| 2024-12-06 | Added environment-specific values files            |

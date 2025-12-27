@@ -1,7 +1,8 @@
-import { HostedRunner } from '@/features/hosted/components/hosted-runner';
-import { getHostedApp } from '@ac/api-client';
-import type { HelperManifest } from '@ac/types';
+import { getHostedApp } from '@temir/api-client';
+import type { HelperManifest } from '@temir/types';
 import { notFound } from 'next/navigation';
+
+import { HostedRunner } from '@/features/hosted/components/hosted-runner';
 
 export default async function HostedAppPage({
   params,
@@ -26,7 +27,9 @@ export default async function HostedAppPage({
           {(app.manifest as unknown as HelperManifest)?.name ?? 'App'}
           <span className="ml-2 text-sm font-normal text-muted-foreground">({app.subdomain})</span>
         </h1>
-        <p className="text-sm text-muted-foreground">{(app.manifest as unknown as HelperManifest)?.description ?? ''}</p>
+        <p className="text-sm text-muted-foreground">
+          {(app.manifest as unknown as HelperManifest)?.description ?? ''}
+        </p>
       </div>
 
       <HostedRunner

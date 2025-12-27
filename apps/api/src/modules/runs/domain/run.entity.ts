@@ -1,4 +1,4 @@
-import { RunStatus } from './run-status';
+import type { RunStatus } from './run-status';
 
 export interface Run {
   runId: string;

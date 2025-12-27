@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import type { HelperVersionSummary } from '@temir/api-client';
+import { incrementVersion } from '@temir/api-client';
 import {
   Badge,
   Button,
@@ -20,7 +21,7 @@ import {
   Label,
   Skeleton,
   Separator,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   Check,
@@ -32,15 +33,11 @@ import {
   Rocket,
   Tag,
 } from 'lucide-react';
-import type { HelperVersionSummary } from '@ac/api-client';
-import { incrementVersion } from '@ac/api-client';
+import { useState } from 'react';
 
-import {
-  useHelperVersions,
-  useCreateVersion,
-  usePublishVersion,
-} from '../hooks/use-builder';
 import { useBuilderStore } from '@/stores/builder-store';
+
+import { useHelperVersions, useCreateVersion, usePublishVersion } from '../hooks/use-builder';
 
 /**
  * Version Manager
@@ -81,9 +78,7 @@ export function VersionManager({ helperId }: VersionManagerProps) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold">Versions</h2>
-          <p className="text-muted-foreground">
-            Manage version history for this helper.
-          </p>
+          <p className="text-muted-foreground">Manage version history for this helper.</p>
         </div>
         <CreateVersionDialog helperId={helperId} currentVersion={versions?.[0]?.version} />
       </div>
@@ -182,11 +177,7 @@ function VersionCard({ version, helperId, isLatest }: VersionCardProps) {
                 )}
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsExpanded(!isExpanded)}
-            >
+            <Button variant="ghost" size="sm" onClick={() => setIsExpanded(!isExpanded)}>
               <ChevronDown
                 className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
               />
@@ -230,9 +221,7 @@ function CreateVersionDialog({ helperId, currentVersion }: CreateVersionDialogPr
   const createMutation = useCreateVersion();
   const { draft } = useBuilderStore();
 
-  const suggestedVersion = currentVersion
-    ? incrementVersion(currentVersion, versionType)
-    : '1.0.0';
+  const suggestedVersion = currentVersion ? incrementVersion(currentVersion, versionType) : '1.0.0';
 
   const newVersion = useCustom ? customVersion : suggestedVersion;
 
@@ -327,10 +316,7 @@ function CreateVersionDialog({ helperId, currentVersion }: CreateVersionDialogPr
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button
-            onClick={handleCreate}
-            disabled={createMutation.isPending || !newVersion}
-          >
+          <Button onClick={handleCreate} disabled={createMutation.isPending || !newVersion}>
             {createMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -379,5 +365,3 @@ function VersionManagerSkeleton() {
     </div>
   );
 }
-
-

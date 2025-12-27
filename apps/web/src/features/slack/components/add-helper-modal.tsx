@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { isValidSlashCommand, normalizeSlashCommand } from '@temir/api-client';
 import {
   Button,
   Dialog,
@@ -18,12 +18,14 @@ import {
   SelectValue,
   Switch,
   toast,
-} from '@ac/ui';
+} from '@temir/ui';
 import { Hash, Loader2 } from 'lucide-react';
-import { isValidSlashCommand, normalizeSlashCommand } from '@ac/api-client';
-import { useSlackStore } from '@/stores';
-import { useConfigureSlackHelper, useSlackInstallation } from '../hooks/use-slack';
+import { useState, useEffect } from 'react';
+
 import { useHelpers } from '@/features/catalog/hooks';
+import { useSlackStore } from '@/stores';
+
+import { useConfigureSlackHelper, useSlackInstallation } from '../hooks/use-slack';
 
 /**
  * Add Helper Modal
@@ -33,11 +35,7 @@ import { useHelpers } from '@/features/catalog/hooks';
  */
 
 export function AddHelperModal() {
-  const {
-    isAddHelperModalOpen,
-    closeAddHelperModal,
-    selectedInstallationId,
-  } = useSlackStore();
+  const { isAddHelperModalOpen, closeAddHelperModal, selectedInstallationId } = useSlackStore();
 
   const [selectedHelperId, setSelectedHelperId] = useState<string>('');
   const [slashCommand, setSlashCommand] = useState('');
@@ -49,19 +47,14 @@ export function AddHelperModal() {
   const configureHelper = useConfigureSlackHelper();
 
   // Filter helpers that support Slack surface
-  const availableHelpers = helpersData?.helpers?.filter((h) =>
-    h.manifest?.surfaces?.includes('slack'),
-  ) ?? [];
+  const availableHelpers =
+    helpersData?.helpers?.filter((h) => h.manifest?.surfaces?.includes('slack')) ?? [];
 
   // Get already configured helper IDs
-  const configuredHelperIds = new Set(
-    installation?.helpers?.map((h) => h.helperId) ?? [],
-  );
+  const configuredHelperIds = new Set(installation?.helpers?.map((h) => h.helperId) ?? []);
 
   // Helpers that can still be added
-  const unconfiguredHelpers = availableHelpers.filter(
-    (h) => !configuredHelperIds.has(h.helperId),
-  );
+  const unconfiguredHelpers = availableHelpers.filter((h) => !configuredHelperIds.has(h.helperId));
 
   // Reset form when modal opens
   useEffect(() => {
@@ -76,7 +69,9 @@ export function AddHelperModal() {
   // Validate slash command
   useEffect(() => {
     if (slashCommand && !isValidSlashCommand(slashCommand)) {
-      setCommandError('Must be 1-32 characters, lowercase letters, numbers, underscores, or hyphens');
+      setCommandError(
+        'Must be 1-32 characters, lowercase letters, numbers, underscores, or hyphens',
+      );
     } else {
       setCommandError(null);
     }
@@ -164,9 +159,7 @@ export function AddHelperModal() {
             ) : (
               <p className="text-xs text-muted-foreground">
                 Users will invoke with{' '}
-                <code className="px-1 py-0.5 rounded bg-muted">
-                  /{slashCommand || 'command'}
-                </code>
+                <code className="px-1 py-0.5 rounded bg-muted">/{slashCommand || 'command'}</code>
               </p>
             )}
           </div>
@@ -181,11 +174,7 @@ export function AddHelperModal() {
                 Use this helper for @mentions and unrecognized commands.
               </p>
             </div>
-            <Switch
-              id="default"
-              checked={isDefault}
-              onCheckedChange={setIsDefault}
-            />
+            <Switch id="default" checked={isDefault} onCheckedChange={setIsDefault} />
           </div>
         </div>
 
@@ -195,11 +184,7 @@ export function AddHelperModal() {
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={
-              !selectedHelperId ||
-              !!commandError ||
-              configureHelper.isPending
-            }
+            disabled={!selectedHelperId || !!commandError || configureHelper.isPending}
           >
             {configureHelper.isPending ? (
               <>
@@ -215,5 +200,3 @@ export function AddHelperModal() {
     </Dialog>
   );
 }
-
-

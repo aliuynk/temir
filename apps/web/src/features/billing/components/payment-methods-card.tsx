@@ -10,15 +10,8 @@ import {
   CardTitle,
   Skeleton,
   cn,
-} from '@ac/ui';
-import {
-  AlertCircle,
-  CreditCard,
-  ExternalLink,
-  Loader2,
-  Plus,
-  Settings,
-} from 'lucide-react';
+} from '@temir/ui';
+import { AlertCircle, CreditCard, ExternalLink, Loader2, Plus, Settings } from 'lucide-react';
 
 import {
   usePaymentMethods,
@@ -219,9 +212,7 @@ export function PaymentMethodsCard({ className }: PaymentMethodsCardProps) {
               <CreditCard className="h-5 w-5" />
               Payment Methods
             </CardTitle>
-            <CardDescription>
-              Manage your payment methods and billing info.
-            </CardDescription>
+            <CardDescription>Manage your payment methods and billing info.</CardDescription>
           </div>
           {data && data.paymentMethods.length > 0 && (
             <Button
@@ -245,11 +236,9 @@ export function PaymentMethodsCard({ className }: PaymentMethodsCardProps) {
 
         {error && <ErrorState onRetry={() => refetch()} />}
 
-        {!isLoading &&
-          !error &&
-          data?.paymentMethods.length === 0 && (
-            <EmptyState onAdd={handleAddPayment} />
-          )}
+        {!isLoading && !error && data?.paymentMethods.length === 0 && (
+          <EmptyState onAdd={handleAddPayment} />
+        )}
 
         {!isLoading && !error && data && data.paymentMethods.length > 0 && (
           <div className="space-y-3">
@@ -287,4 +276,3 @@ export function PaymentMethodsCard({ className }: PaymentMethodsCardProps) {
 }
 
 export default PaymentMethodsCard;
-

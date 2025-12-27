@@ -1,5 +1,6 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
+
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Kysely, Transaction } from 'kysely';
 import { nanoid } from 'nanoid';
 
@@ -100,7 +101,9 @@ export class InvitationsRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    this.logger.log(`Created invitation ${inviteId} for ${params.email} to tenant ${params.tenantId}`);
+    this.logger.log(
+      `Created invitation ${inviteId} for ${params.email} to tenant ${params.tenantId}`,
+    );
 
     return {
       invite: this.mapRow(row),

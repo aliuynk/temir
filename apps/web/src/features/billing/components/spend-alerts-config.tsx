@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import {
   Badge,
   Button,
@@ -11,11 +10,10 @@ import {
   CardTitle,
   Input,
   Label,
-  Progress,
   Skeleton,
   Switch,
   cn,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   AlertTriangle,
@@ -26,6 +24,7 @@ import {
   Shield,
   TrendingUp,
 } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -100,10 +99,7 @@ function SpendProgress({
         <span className="font-mono font-medium">
           {formatCredits(currentSpend, currency)}
           {limit && (
-            <span className="text-muted-foreground">
-              {' '}
-              / {formatCredits(limit, currency)}
-            </span>
+            <span className="text-muted-foreground"> / {formatCredits(limit, currency)}</span>
           )}
         </span>
       </div>
@@ -148,7 +144,8 @@ function ConfigForm({
   const hasChanges =
     enabled !== config.enabled ||
     (enabled &&
-      (limitAmount !== (config.monthlyLimitMinor ? (config.monthlyLimitMinor / 100).toString() : '') ||
+      (limitAmount !==
+        (config.monthlyLimitMinor ? (config.monthlyLimitMinor / 100).toString() : '') ||
         threshold !== config.warningThresholdPercent.toString() ||
         hardLimit !== config.hardLimit ||
         emailAlerts !== config.emailAlerts));
@@ -200,9 +197,7 @@ function ConfigForm({
                 step={1}
               />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Leave empty for no limit
-            </p>
+            <p className="text-xs text-muted-foreground">Leave empty for no limit</p>
           </div>
 
           {/* Warning Threshold */}
@@ -234,37 +229,21 @@ function ConfigForm({
                 <Shield className="h-4 w-4" />
                 Hard limit
               </Label>
-              <p className="text-sm text-muted-foreground">
-                Block runs when limit is exceeded
-              </p>
+              <p className="text-sm text-muted-foreground">Block runs when limit is exceeded</p>
             </div>
-            <Switch
-              id="hardLimit"
-              checked={hardLimit}
-              onCheckedChange={setHardLimit}
-            />
+            <Switch id="hardLimit" checked={hardLimit} onCheckedChange={setHardLimit} />
           </div>
 
           {/* Email Alerts */}
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <Label htmlFor="emailAlerts" className="flex items-center gap-2">
-                {emailAlerts ? (
-                  <Bell className="h-4 w-4" />
-                ) : (
-                  <BellOff className="h-4 w-4" />
-                )}
+                {emailAlerts ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
                 Email notifications
               </Label>
-              <p className="text-sm text-muted-foreground">
-                Send email when alerts are triggered
-              </p>
+              <p className="text-sm text-muted-foreground">Send email when alerts are triggered</p>
             </div>
-            <Switch
-              id="emailAlerts"
-              checked={emailAlerts}
-              onCheckedChange={setEmailAlerts}
-            />
+            <Switch id="emailAlerts" checked={emailAlerts} onCheckedChange={setEmailAlerts} />
           </div>
         </>
       )}
@@ -363,13 +342,9 @@ export function SpendAlertsConfig({ className }: SpendAlertsConfigProps) {
               <TrendingUp className="h-5 w-5" />
               Spend Alerts
             </CardTitle>
-            <CardDescription>
-              Set budgets and receive alerts for your spending.
-            </CardDescription>
+            <CardDescription>Set budgets and receive alerts for your spending.</CardDescription>
           </div>
-          {config && config.enabled && (
-            <AlertStatusBadge status={config.alertStatus} />
-          )}
+          {config && config.enabled && <AlertStatusBadge status={config.alertStatus} />}
         </div>
       </CardHeader>
       <CardContent>
@@ -404,4 +379,3 @@ export function SpendAlertsConfig({ className }: SpendAlertsConfigProps) {
 }
 
 export default SpendAlertsConfig;
-

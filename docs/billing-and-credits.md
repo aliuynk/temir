@@ -10,7 +10,7 @@ This document covers the complete billing and credits system, including tenant c
 
 ## Overview
 
-Agent Commons uses a **prepaid credits model** with a **double-entry ledger** for full financial auditability:
+Temir uses a **prepaid credits model** with a **double-entry ledger** for full financial auditability:
 
 | Account Type            | Account ID Pattern              | Description                 |
 | ----------------------- | ------------------------------- | --------------------------- |
@@ -35,7 +35,7 @@ Agent Commons uses a **prepaid credits model** with a **double-entry ledger** fo
          │                   │                          │
          ▼                   ▼                          ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│                      @ac/api-client                                  │
+│                      @temir/api-client                                  │
 │  • getCreditsBalance()  • createCreditsCheckout()                   │
 │  • updateInstallPricing() • getBuilderDashboardStats()              │
 └────────────────────────────────────┬────────────────────────────────┘
@@ -95,8 +95,8 @@ POST /v1/credits/checkout
   "tenantId": "tenant_xxx",
   "amountMinor": 5000,
   "packageId": "pro",
-  "successUrl": "https://app.example.com/billing?credits=success",
-  "cancelUrl": "https://app.example.com/billing?credits=cancelled"
+  "successUrl": "https://console.temir.ai/billing?credits=success",
+  "cancelUrl": "https://console.temir.ai/billing?credits=cancelled"
 }
 
 # Response
@@ -172,8 +172,8 @@ POST /v1/builder/account/create
 # Get onboarding link
 POST /v1/builder/account/onboarding-link
 {
-  "refreshUrl": "https://app.example.com/earnings",
-  "returnUrl": "https://app.example.com/earnings?onboarding=complete"
+  "refreshUrl": "https://console.temir.ai/earnings",
+  "returnUrl": "https://console.temir.ai/earnings?onboarding=complete"
 }
 
 # Get Stripe Express Dashboard link

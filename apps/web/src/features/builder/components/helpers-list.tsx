@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import type { HelperSummary } from '@temir/api-client';
 import {
   Badge,
   Button,
@@ -17,18 +16,12 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   Skeleton,
-} from '@ac/ui';
-import {
-  Edit,
-  ExternalLink,
-  MoreHorizontal,
-  Package,
-  Play,
-  Trash2,
-} from 'lucide-react';
+} from '@temir/ui';
+import { Edit, ExternalLink, MoreHorizontal, Package, Play, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 import { useHelpers, useDeleteHelper } from '../hooks/use-builder';
-import type { HelperSummary } from '@ac/api-client';
 
 /**
  * Helpers List
@@ -50,9 +43,7 @@ export function HelpersList() {
     return (
       <Card>
         <CardContent className="py-8">
-          <p className="text-center text-destructive">
-            Error loading helpers: {error.message}
-          </p>
+          <p className="text-center text-destructive">Error loading helpers: {error.message}</p>
         </CardContent>
       </Card>
     );

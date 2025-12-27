@@ -1,8 +1,8 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Helm Values (Default)
+# Temir - Helm Values (Default)
 # ═══════════════════════════════════════════════════════════════════════════════
 #
-# Default values for Agent Commons Helm chart.
+# Default values for Temir Helm chart.
 # Override in values-staging.yaml or values-production.yaml
 #
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -15,7 +15,7 @@ global:
   environment: staging
 
   # Container registry
-  imageRegistry: ghcr.io/agent-commons
+  imageRegistry: ghcr.io/temir
   imagePullPolicy: IfNotPresent
   imageTag: latest
 
@@ -25,9 +25,9 @@ global:
 
   # Namespace labels
   labels:
-    app.kubernetes.io/name: agent-commons
-    app.kubernetes.io/instance: ac
-    app.kubernetes.io/part-of: agent-commons
+    app.kubernetes.io/name: temir
+    app.kubernetes.io/instance: temir
+    app.kubernetes.io/part-of: temir
 
   # Pod security context (applied to all pods)
   podSecurityContext:
@@ -53,9 +53,9 @@ api:
   replicaCount: 2
 
   image:
-    repository: "" # Uses global.imageRegistry/ac-api
-    tag: "" # Uses global.imageTag
-    pullPolicy: "" # Uses global.imagePullPolicy
+    repository: '' # Uses global.imageRegistry/temir-api
+    tag: '' # Uses global.imageTag
+    pullPolicy: '' # Uses global.imagePullPolicy
 
   # Service configuration
   service:
@@ -102,14 +102,14 @@ api:
   # Environment variables (non-sensitive)
   env:
     NODE_ENV: production
-    PORT: "4000"
+    PORT: '4000'
     LOG_LEVEL: info
 
   # Environment variables from secrets
   envFromSecrets:
-    - ac-api-secrets
-    - ac-database-secrets
-    - ac-external-secrets
+    - temir-api-secrets
+    - temir-database-secrets
+    - temir-external-secrets
 
   # Node selector
   nodeSelector: {}
@@ -138,9 +138,9 @@ web:
   replicaCount: 2
 
   image:
-    repository: ""
-    tag: ""
-    pullPolicy: ""
+    repository: ''
+    tag: ''
+    pullPolicy: ''
 
   service:
     type: ClusterIP
@@ -177,10 +177,10 @@ web:
 
   env:
     NODE_ENV: production
-    PORT: "3000"
+    PORT: '3000'
 
   envFromSecrets:
-    - ac-web-secrets
+    - temir-web-secrets
 
   nodeSelector: {}
   tolerations: []
@@ -204,9 +204,9 @@ temporalWorker:
   replicaCount: 2
 
   image:
-    repository: ""
-    tag: ""
-    pullPolicy: ""
+    repository: ''
+    tag: ''
+    pullPolicy: ''
 
   resources:
     requests:
@@ -226,8 +226,8 @@ temporalWorker:
     NODE_ENV: production
 
   envFromSecrets:
-    - ac-temporal-worker-secrets
-    - ac-database-secrets
+    - temir-temporal-worker-secrets
+    - temir-database-secrets
 
   # Graceful shutdown for long-running workflows
   terminationGracePeriodSeconds: 300
@@ -254,9 +254,9 @@ hostAgent:
   replicaCount: 1
 
   image:
-    repository: ""
-    tag: ""
-    pullPolicy: ""
+    repository: ''
+    tag: ''
+    pullPolicy: ''
 
   service:
     type: ClusterIP
@@ -275,7 +275,7 @@ hostAgent:
     HOST_AGENT_ID: host-k8s
 
   envFromSecrets:
-    - ac-host-agent-secrets
+    - temir-host-agent-secrets
 
   nodeSelector: {}
   tolerations: []
@@ -291,9 +291,9 @@ slackProxy:
   replicaCount: 2
 
   image:
-    repository: ""
-    tag: ""
-    pullPolicy: ""
+    repository: ''
+    tag: ''
+    pullPolicy: ''
 
   service:
     type: ClusterIP
@@ -309,10 +309,10 @@ slackProxy:
       memory: 256Mi
 
   env:
-    PORT: "4101"
+    PORT: '4101'
 
   envFromSecrets:
-    - ac-proxy-secrets
+    - temir-proxy-secrets
 
   nodeSelector: {}
   tolerations: []
@@ -328,9 +328,9 @@ httpProxy:
   replicaCount: 2
 
   image:
-    repository: ""
-    tag: ""
-    pullPolicy: ""
+    repository: ''
+    tag: ''
+    pullPolicy: ''
 
   service:
     type: ClusterIP
@@ -346,10 +346,10 @@ httpProxy:
       memory: 256Mi
 
   env:
-    PORT: "4102"
+    PORT: '4102'
 
   envFromSecrets:
-    - ac-proxy-secrets
+    - temir-proxy-secrets
 
   nodeSelector: {}
   tolerations: []
@@ -366,35 +366,35 @@ ingress:
 
   # Annotations for ingress controller
   annotations:
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/proxy-body-size: '50m'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '300'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '300'
     # For cert-manager
     cert-manager.io/cluster-issuer: letsencrypt-prod
 
   # TLS configuration
   tls:
     enabled: true
-    secretName: ac-tls-secret
+    secretName: temir-tls-secret
 
   # Host configurations
   hosts:
     api:
-      host: api.example.com
+      host: api.temir.ai
       paths:
         - path: /
           pathType: Prefix
           service: api
     web:
-      host: app.example.com
+      host: console.temir.ai
       paths:
         - path: /
           pathType: Prefix
           service: web
     # Wildcard for hosted apps (requires DNS wildcard)
     # hosted:
-    #   host: "*.example.com"
+    #   host: "*.temir.ai"
     #   paths:
     #     - path: /
     #       pathType: Prefix
@@ -409,7 +409,7 @@ ingress:
 secrets:
   # API secrets
   api:
-    name: ac-api-secrets
+    name: temir-api-secrets
     # Keys expected:
     # - RUN_TOKEN_PRIVATE_KEY
     # - INTERNAL_API_TOKEN
@@ -417,14 +417,14 @@ secrets:
 
   # Database secrets
   database:
-    name: ac-database-secrets
+    name: temir-database-secrets
     # Keys expected:
     # - CONTROL_DB_URL
     # - LEDGER_DB_URL
 
   # External service secrets
   external:
-    name: ac-external-secrets
+    name: temir-external-secrets
     # Keys expected:
     # - STRIPE_SECRET_KEY
     # - STRIPE_WEBHOOK_SECRET
@@ -435,20 +435,20 @@ secrets:
 
   # Web app secrets
   web:
-    name: ac-web-secrets
+    name: temir-web-secrets
     # Keys expected:
     # - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
   # Temporal worker secrets
   temporalWorker:
-    name: ac-temporal-worker-secrets
+    name: temir-temporal-worker-secrets
     # Keys expected:
     # - TEMPORAL_ADDRESS
     # - RUNS_API_BASE_URL
 
   # Host agent secrets
   hostAgent:
-    name: ac-host-agent-secrets
+    name: temir-host-agent-secrets
     # Keys expected:
     # - API_BASE_URL
     # - INTERNAL_API_TOKEN
@@ -456,7 +456,7 @@ secrets:
 
   # Proxy secrets
   proxy:
-    name: ac-proxy-secrets
+    name: temir-proxy-secrets
     # Keys expected:
     # - RUN_TOKEN_JWKS_URL
     # - INTERNAL_API_TOKEN
@@ -469,10 +469,10 @@ configMap:
   data:
     TEMPORAL_NAMESPACE: default
     TEMPORAL_TASK_QUEUE: runs.default
-    RUN_TOKEN_ISSUER: ac.control-plane
-    RUN_TOKEN_TTL_SECONDS: "300"
-    OTEL_ENABLED: "false"
-    OTEL_SERVICE_NAMESPACE: agent-commons
+    RUN_TOKEN_ISSUER: temir.control-plane
+    RUN_TOKEN_TTL_SECONDS: '300'
+    OTEL_ENABLED: 'false'
+    OTEL_SERVICE_NAMESPACE: temir
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Network Policies
@@ -536,7 +536,7 @@ podDisruptionBudget:
 # ─────────────────────────────────────────────────────────────────────────────
 serviceAccount:
   create: true
-  name: ac-platform
+  name: temir-platform
   annotations: {}
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -558,5 +558,5 @@ monitoring:
 # ─────────────────────────────────────────────────────────────────────────────
 runners:
   enabled: true
-  namespace: ac-runners
-  serviceAccountName: ac-runner
+  namespace: temir-runners
+  serviceAccountName: temir-runner

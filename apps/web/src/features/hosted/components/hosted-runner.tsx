@@ -1,12 +1,13 @@
 'use client';
 
+import type { HelperManifest } from '@temir/types';
+
 import { createRun, getRun, RunRequestSource, type CreateRunPayload } from '@/features/console/api';
 import { EventsTimeline } from '@/features/console/components/runner/events-timeline';
 import { ResultsViewer } from '@/features/console/components/runner/results-viewer';
 import { RunStatus } from '@/features/console/components/runner/run-status';
 import { ManifestForm } from '@/features/manifest-form';
 import { formatPriceLabel, useRunEngine } from '@/features/run-engine';
-import type { HelperManifest } from '@ac/types';
 
 type Surface = 'hosted' | 'embed';
 
@@ -22,7 +23,12 @@ interface HostedRunnerProps {
   surface: Surface;
 }
 
-export function HostedRunner({ helper, installId, surface, tenantId }: HostedRunnerProps & { tenantId?: string }) {
+export function HostedRunner({
+  helper,
+  installId,
+  surface,
+  tenantId,
+}: HostedRunnerProps & { tenantId?: string }) {
   const buildPayload = (values: Record<string, unknown>): CreateRunPayload =>
     buildCreateRunPayload(helper, installId, surface, tenantId, values);
 
@@ -54,13 +60,7 @@ export function HostedRunner({ helper, installId, surface, tenantId }: HostedRun
       </div>
 
       <div className="space-y-6">
-        {result && (
-          <RunStatus
-            run={result.run}
-            receipt={result.receipt}
-            error={error}
-          />
-        )}
+        {result && <RunStatus run={result.run} receipt={result.receipt} error={error} />}
 
         <div className="rounded-lg border bg-card shadow-sm">
           <div className="p-6 space-y-8">

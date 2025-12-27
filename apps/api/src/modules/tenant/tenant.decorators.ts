@@ -1,8 +1,5 @@
-import {
-  createParamDecorator,
-  ExecutionContext,
-  SetMetadata,
-} from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+import { createParamDecorator, SetMetadata } from '@nestjs/common';
 
 import type { TenantAction } from './tenant.types';
 
@@ -35,7 +32,7 @@ export const TENANT_CONTEXT_REQUEST_KEY = 'tenantContext';
  * 1. Route params (e.g., /tenants/:tenantId/runs)
  * 2. Query params (e.g., ?tenantId=xxx)
  * 3. Request body (e.g., { tenantId: 'xxx', ... })
- * 4. Header (e.g., X-AC-Tenant-ID)
+ * 4. Header (e.g., X-Temir-Tenant-ID)
  *
  * @example
  * ```ts
@@ -48,8 +45,7 @@ export const TENANT_CONTEXT_REQUEST_KEY = 'tenantContext';
  * createRun(@Body() dto: CreateRunDto) { ... }
  * ```
  */
-export const TenantParam = (key: string = 'tenantId') =>
-  SetMetadata(TENANT_PARAM_KEY, key);
+export const TenantParam = (key: string = 'tenantId') => SetMetadata(TENANT_PARAM_KEY, key);
 
 /**
  * Require a specific action permission in addition to tenant access.
@@ -92,12 +88,10 @@ export const TenantOptional = () => SetMetadata(TENANT_OPTIONAL_KEY, true);
  * }
  * ```
  */
-export const TenantContext = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest();
-    return request[TENANT_CONTEXT_REQUEST_KEY];
-  },
-);
+export const TenantContext = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
+  const request = ctx.switchToHttp().getRequest();
+  return request[TENANT_CONTEXT_REQUEST_KEY];
+});
 
 /**
  * Extract just the tenant ID from the request.
@@ -112,12 +106,10 @@ export const TenantContext = createParamDecorator(
  * }
  * ```
  */
-export const TenantId = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest();
-    return request[TENANT_CONTEXT_REQUEST_KEY]?.tenantId;
-  },
-);
+export const TenantId = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
+  const request = ctx.switchToHttp().getRequest();
+  return request[TENANT_CONTEXT_REQUEST_KEY]?.tenantId;
+});
 
 /**
  * Extract the user's role in the current tenant.
@@ -131,12 +123,10 @@ export const TenantId = createParamDecorator(
  * }
  * ```
  */
-export const TenantRole = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest();
-    return request[TENANT_CONTEXT_REQUEST_KEY]?.role;
-  },
-);
+export const TenantRole = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
+  const request = ctx.switchToHttp().getRequest();
+  return request[TENANT_CONTEXT_REQUEST_KEY]?.role;
+});
 
 /**
  * Extract the authenticated user's ID from the request.
@@ -151,10 +141,7 @@ export const TenantRole = createParamDecorator(
  * }
  * ```
  */
-export const UserId = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext) => {
-    const request = ctx.switchToHttp().getRequest();
-    return request.user?.sub;
-  },
-);
-
+export const UserId = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
+  const request = ctx.switchToHttp().getRequest();
+  return request.user?.sub;
+});

@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Web Application (Next.js)
+# Temir - Web Application (Next.js)
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Multi-stage build for production Next.js application with:
@@ -8,8 +8,8 @@
 #   - Non-root user for security
 #   - Health check endpoint
 #
-# Build: docker build -f Dockerfile.web -t ac-web .
-# Run:   docker run -p 3000:3000 ac-web
+# Build: docker build -f Dockerfile.web -t temir-web .
+# Run:   docker run -p 3000:3000 temir-web
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -52,16 +52,16 @@ COPY --from=deps /repo/node_modules ./node_modules
 COPY . .
 
 # Build shared packages first
-RUN pnpm --filter @ac/schemas build || true
-RUN pnpm --filter @ac/types build || true
-RUN pnpm --filter @ac/ui build || true
-RUN pnpm --filter @ac/api-client build || true
+RUN pnpm --filter @temir/schemas build || true
+RUN pnpm --filter @temir/types build || true
+RUN pnpm --filter @temir/ui build || true
+RUN pnpm --filter @temir/api-client build || true
 
 # Set Next.js to produce standalone output
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Build the web application
-RUN pnpm --filter @ac/web build
+RUN pnpm --filter @temir/web build
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 3: Production Runner

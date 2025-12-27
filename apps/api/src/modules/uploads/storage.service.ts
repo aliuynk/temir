@@ -1,18 +1,18 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
+import type { Readable } from 'stream';
+
 import {
   S3Client,
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   DeleteObjectCommand,
-  type PutObjectCommandInput,
   type GetObjectCommandInput,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { createHash } from 'crypto';
-import type { Readable } from 'stream';
-
+import type { OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 /**
  * Presigned URL result.
  */
@@ -90,7 +90,7 @@ export class StorageService implements OnModuleInit {
 
   onModuleInit() {
     this.config = {
-      bucket: this.configService.get<string>('S3_BUCKET') || 'ac-uploads',
+      bucket: this.configService.get<string>('S3_BUCKET') || 'temir-uploads',
       region: this.configService.get<string>('S3_REGION') || 'us-east-1',
       endpoint: this.configService.get<string>('S3_ENDPOINT'),
       forcePathStyle: this.configService.get<boolean>('S3_FORCE_PATH_STYLE') ?? false,
@@ -164,7 +164,9 @@ export class StorageService implements OnModuleInit {
 
     const expiresAt = new Date(Date.now() + expirySeconds * 1000);
 
-    this.logger.debug(`Created presigned upload URL: key=${key}, expires=${expiresAt.toISOString()}`);
+    this.logger.debug(
+      `Created presigned upload URL: key=${key}, expires=${expiresAt.toISOString()}`,
+    );
 
     return {
       url,
@@ -203,7 +205,9 @@ export class StorageService implements OnModuleInit {
 
     const expiresAt = new Date(Date.now() + expirySeconds * 1000);
 
-    this.logger.debug(`Created presigned download URL: key=${key}, expires=${expiresAt.toISOString()}`);
+    this.logger.debug(
+      `Created presigned download URL: key=${key}, expires=${expiresAt.toISOString()}`,
+    );
 
     return {
       url,
@@ -335,4 +339,3 @@ export class StorageService implements OnModuleInit {
     return `outputs/${tenantId}/${runId}/${sanitizedOutput}/${sanitizedFilename}`;
   }
 }
-

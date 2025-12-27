@@ -22,13 +22,13 @@ This document describes how builders configure the runtime execution for their h
 
 ## Overview
 
-Every helper needs a runtime configuration that specifies **how and where** the helper executes. Agent Commons supports three execution levels:
+Every helper needs a runtime configuration that specifies **how and where** the helper executes. Temir supports three execution levels:
 
-| Level | Name | Description | Status |
-|-------|------|-------------|--------|
-| **L1** | External Webhook | Delegate execution to an external service (n8n, Make, Zapier, OpenAI, etc.) | ✅ Available |
-| **L2** | Native Container | Run a Docker container on platform-managed Kubernetes | ✅ Available (platform-hosted) |
-| **L3** | Trusted Container | Hardware-attested container execution with TPM/SGX verification | 🔜 Coming Soon |
+| Level  | Name              | Description                                                                 | Status                         |
+| ------ | ----------------- | --------------------------------------------------------------------------- | ------------------------------ |
+| **L1** | External Webhook  | Delegate execution to an external service (n8n, Make, Zapier, OpenAI, etc.) | ✅ Available                   |
+| **L2** | Native Container  | Run a Docker container on platform-managed Kubernetes                       | ✅ Available (platform-hosted) |
+| **L3** | Trusted Container | Hardware-attested container execution with TPM/SGX verification             | 🔜 Coming Soon                 |
 
 ---
 
@@ -37,13 +37,15 @@ Every helper needs a runtime configuration that specifies **how and where** the 
 ### L1 – External Webhook
 
 **Use when:**
+
 - You have an existing n8n, Make, or Zapier workflow
 - You want to integrate with OpenAI, Anthropic, or other AI APIs
 - You have a custom webhook endpoint
 
 **How it works:**
+
 ```
-User triggers run → Agent Commons API → Temporal Worker → Your Webhook → Response
+User triggers run → Temir API → Temporal Worker → Your Webhook → Response
 ```
 
 The Temporal worker makes a direct HTTP POST to your configured webhook URL. No intermediate Host Agent is involved for L1 execution.
@@ -51,25 +53,29 @@ The Temporal worker makes a direct HTTP POST to your configured webhook URL. No 
 ### L2 – Native Container
 
 **Use when:**
+
 - You need a custom execution environment (Playwright, headless browsers, etc.)
 - You want more control over the runtime
 - You have specific dependency requirements
 
 **How it works:**
+
 ```
-User triggers run → Agent Commons API → Temporal Worker → Host Controller → K8s Job → Your Container
+User triggers run → Temir API → Temporal Worker → Host Controller → K8s Job → Your Container
 ```
 
 **Container contract (L2):**
+
 - The platform injects:
-  - `AC_RUN_TOKEN` (JWT; use for Tool Proxy calls)
-  - `AC_TOOL_PROXY_URL` (HTTP proxy `/invoke` endpoint)
-  - `AC_INPUTS` (JSON string; same content is also mounted at `/ac/inputs`)
+  - `TEMIR_RUN_TOKEN` (JWT; use for Tool Proxy calls)
+  - `TEMIR_TOOL_PROXY_URL` (HTTP proxy `/invoke` endpoint)
+  - `TEMIR_INPUTS` (JSON string; same content is also mounted at `/temir/inputs`)
 - To complete successfully, the container must emit **structured outputs** using the Runner Output Contract documented in `docs/native-execution.md`.
 
 ### L3 – Trusted Container (Coming Soon)
 
 **Use when:**
+
 - You process sensitive data requiring compliance
 - You need cryptographic proof of execution
 - Audit trails are required
@@ -84,33 +90,33 @@ In your helper manifest, configure `host_requirements`:
 
 ```yaml
 host_requirements:
-  level: "L1"
+  level: 'L1'
   webhook:
-    url: "https://your-n8n.example.com/webhook/workflow-id"
+    url: 'https://your-n8n.example.com/webhook/workflow-id'
     timeout_ms: 30000
-    hmac_secret_ref: "my-hmac-secret"  # Optional: reference to secret store
-    headers:                            # Optional: custom headers
-      X-Custom-Header: "value"
+    hmac_secret_ref: 'my-hmac-secret' # Optional: reference to secret store
+    headers: # Optional: custom headers
+      X-Custom-Header: 'value'
 ```
 
 ### Configuration Options
 
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `url` | string | ✅ Yes | - | HTTPS webhook endpoint URL |
-| `timeout_ms` | number | No | 30000 | Request timeout in milliseconds (1s–5min) |
-| `hmac_secret_ref` | string | No | - | Reference to HMAC secret in secrets store |
-| `headers` | object | No | - | Custom headers to include in requests |
+| Field             | Type   | Required | Default | Description                               |
+| ----------------- | ------ | -------- | ------- | ----------------------------------------- |
+| `url`             | string | ✅ Yes   | -       | HTTPS webhook endpoint URL                |
+| `timeout_ms`      | number | No       | 30000   | Request timeout in milliseconds (1s–5min) |
+| `hmac_secret_ref` | string | No       | -       | Reference to HMAC secret in secrets store |
+| `headers`         | object | No       | -       | Custom headers to include in requests     |
 
 ### Supported Webhook Services
 
-| Service | Example URL Pattern |
-|---------|---------------------|
-| **n8n** | `https://your-n8n.example.com/webhook/workflow-id` |
-| **Make (Integromat)** | `https://hook.make.com/xxx` |
-| **Zapier** | `https://hooks.zapier.com/hooks/catch/xxx/xxx/` |
-| **OpenAI** | `https://api.openai.com/v1/assistants/xxx/runs` |
-| **Custom** | Any HTTPS endpoint |
+| Service               | Example URL Pattern                                |
+| --------------------- | -------------------------------------------------- |
+| **n8n**               | `https://your-n8n.example.com/webhook/workflow-id` |
+| **Make (Integromat)** | `https://hook.make.com/xxx`                        |
+| **Zapier**            | `https://hooks.zapier.com/hooks/catch/xxx/xxx/`    |
+| **OpenAI**            | `https://api.openai.com/v1/assistants/xxx/runs`    |
+| **Custom**            | Any HTTPS endpoint                                 |
 
 ---
 
@@ -121,6 +127,7 @@ The Builder Wizard includes a **Runtime** step where you configure execution:
 ### Step 1: Select Execution Level
 
 Choose from:
+
 - **L1 External Webhook** (Available)
 - **L2 Native Container** (Available)
 - **L3 Trusted Container** (Coming Soon)
@@ -154,7 +161,7 @@ Choose from:
 
 ### Request Payload
 
-When a run is triggered, Agent Commons POSTs to your webhook:
+When a run is triggered, Temir POSTs to your webhook:
 
 ```json
 {
@@ -179,16 +186,16 @@ When a run is triggered, Agent Commons POSTs to your webhook:
 
 ### Request Headers
 
-| Header | Description |
-|--------|-------------|
-| `Content-Type` | `application/json` |
-| `X-AC-Run-Id` | Unique run identifier |
-| `X-AC-Install-Id` | Installation identifier |
-| `X-AC-Helper-Id` | Helper identifier |
-| `X-AC-Run-Token` | JWT token for authorization |
-| `X-AC-Deadline` | ISO timestamp when request times out |
-| `X-AC-Signature` | HMAC-SHA256 signature (if enabled) |
-| `Idempotency-Key` | Unique key for idempotent processing |
+| Header               | Description                          |
+| -------------------- | ------------------------------------ |
+| `Content-Type`       | `application/json`                   |
+| `X-Temir-Run-Id`     | Unique run identifier                |
+| `X-Temir-Install-Id` | Installation identifier              |
+| `X-Temir-Helper-Id`  | Helper identifier                    |
+| `X-Temir-Run-Token`  | JWT token for authorization          |
+| `X-Temir-Deadline`   | ISO timestamp when request times out |
+| `X-Temir-Signature`  | HMAC-SHA256 signature (if enabled)   |
+| `Idempotency-Key`    | Unique key for idempotent processing |
 
 ### Expected Response
 
@@ -218,14 +225,14 @@ Or for errors:
 
 ### Response Fields
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `status` | `"ok"` \| `"error"` | ✅ Yes | Execution result |
-| `outputs` | object | If status=ok | Output values matching manifest outputs |
-| `error.code` | string | If status=error | Error code for categorization |
-| `error.message` | string | If status=error | Human-readable error message |
-| `executionId` | string | No | External execution ID (e.g., n8n execution ID) |
-| `summary` | string | No | Brief summary of what was done |
+| Field           | Type                | Required        | Description                                    |
+| --------------- | ------------------- | --------------- | ---------------------------------------------- |
+| `status`        | `"ok"` \| `"error"` | ✅ Yes          | Execution result                               |
+| `outputs`       | object              | If status=ok    | Output values matching manifest outputs        |
+| `error.code`    | string              | If status=error | Error code for categorization                  |
+| `error.message` | string              | If status=error | Human-readable error message                   |
+| `executionId`   | string              | No              | External execution ID (e.g., n8n execution ID) |
+| `summary`       | string              | No              | Brief summary of what was done                 |
 
 ---
 
@@ -236,7 +243,7 @@ Or for errors:
 When HMAC is enabled, requests include a signature header:
 
 ```
-X-AC-Signature: sha256=abc123def...
+X-Temir-Signature: sha256=abc123def...
 ```
 
 **Verification in your webhook:**
@@ -245,23 +252,17 @@ X-AC-Signature: sha256=abc123def...
 const crypto = require('crypto');
 
 function verifySignature(body, signature, secret) {
-  const expected = `sha256=${crypto
-    .createHmac('sha256', secret)
-    .update(body)
-    .digest('hex')}`;
-  
-  return crypto.timingSafeEqual(
-    Buffer.from(signature),
-    Buffer.from(expected)
-  );
+  const expected = `sha256=${crypto.createHmac('sha256', secret).update(body).digest('hex')}`;
+
+  return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
 }
 ```
 
 ### Run Token Validation
 
-The `X-AC-Run-Token` header contains a signed JWT that your webhook can optionally verify:
+The `X-Temir-Run-Token` header contains a signed JWT that your webhook can optionally verify:
 
-1. Fetch JWKS from Agent Commons API: `GET /v1/internal/keys/jwks`
+1. Fetch JWKS from Temir API: `GET /v1/internal/keys/jwks`
 2. Verify the JWT signature
 3. Check claims: `iss`, `exp`, `helper_id`, `tenant_id`
 
@@ -289,8 +290,8 @@ The `X-AC-Run-Token` header contains a signed JWT that your webhook can optional
 return {
   status: 'ok',
   outputs: {
-    result: $input.first().json.processed_data
-  }
+    result: $input.first().json.processed_data,
+  },
 };
 ```
 
@@ -298,7 +299,7 @@ return {
 
 - Return `status: "error"` for expected failures
 - Use descriptive error codes (`RATE_LIMIT`, `INVALID_INPUT`, `PROCESSING_FAILED`)
-- Agent Commons will record the error in the receipt
+- Temir will record the error in the receipt
 
 ### Performance
 
@@ -312,12 +313,12 @@ return {
 
 ### Common Issues
 
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| "Webhook timeout" | Processing takes too long | Increase `timeout_ms` or optimize workflow |
-| "HMAC signature mismatch" | Wrong secret or body mutation | Verify secret and ensure body isn't modified |
-| "Invalid URL format" | Non-HTTPS URL | Use HTTPS or add localhost exception |
-| "Webhook returned error status" | HTTP 4xx/5xx | Check webhook logs for details |
+| Issue                           | Cause                         | Solution                                     |
+| ------------------------------- | ----------------------------- | -------------------------------------------- |
+| "Webhook timeout"               | Processing takes too long     | Increase `timeout_ms` or optimize workflow   |
+| "HMAC signature mismatch"       | Wrong secret or body mutation | Verify secret and ensure body isn't modified |
+| "Invalid URL format"            | Non-HTTPS URL                 | Use HTTPS or add localhost exception         |
+| "Webhook returned error status" | HTTP 4xx/5xx                  | Check webhook logs for details               |
 
 ### Debugging
 
@@ -330,9 +331,9 @@ return {
 
 ## Changelog
 
-| Date | Change |
-|------|--------|
+| Date       | Change                                     |
+| ---------- | ------------------------------------------ |
 | 2024-12-06 | Initial L1 External Webhook implementation |
-| - | Builder Wizard "Runtime" step added |
-| - | HMAC signing support |
-| - | Custom headers support |
+| -          | Builder Wizard "Runtime" step added        |
+| -          | HMAC signing support                       |
+| -          | Custom headers support                     |

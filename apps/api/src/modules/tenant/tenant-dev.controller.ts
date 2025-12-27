@@ -1,17 +1,10 @@
-import {
-  Controller,
-  ForbiddenException,
-  Get,
-  Param,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { UserId } from './tenant.decorators';
-import { UserTenantsRepository } from './user-tenants.repository';
 import type { UserTenantMembership } from './tenant.types';
+import { UserTenantsRepository } from './user-tenants.repository';
+import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 
 /**
  * TenantDevController provides development-only utilities for tenant setup.
@@ -39,9 +32,7 @@ export class TenantDevController {
   private assertDevelopmentMode(): void {
     const nodeEnv = this.config.get<string>('NODE_ENV');
     if (nodeEnv === 'production') {
-      throw new ForbiddenException(
-        'Development endpoints are not available in production',
-      );
+      throw new ForbiddenException('Development endpoints are not available in production');
     }
   }
 
@@ -114,4 +105,3 @@ export class TenantDevController {
     };
   }
 }
-

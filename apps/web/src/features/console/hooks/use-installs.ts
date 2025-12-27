@@ -6,8 +6,6 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
-import { useAuthStore } from '@/stores';
 import {
   createInstall,
   deleteInstall,
@@ -21,7 +19,9 @@ import {
   type InstallPricingResponse,
   type ListInstallsParams,
   type UpdateInstallPricingDto,
-} from '@ac/api-client';
+} from '@temir/api-client';
+
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Query Keys
@@ -51,7 +51,7 @@ export interface UseInstallsParams {
 }
 
 // Backwards-compatible aliases for UI code that previously depended on the
-// now-removed manual `Install` / `InstallPricing` types from @ac/api-client.
+// now-removed manual `Install` / `InstallPricing` types from @temir/api-client.
 // These map directly onto the generated API models.
 export type Install = InstallResponse;
 export type InstallPricing = InstallPricingResponse;

@@ -11,7 +11,7 @@ function Skeleton({ className, shimmer = false, ...props }: SkeletonProps) {
       className={cn(
         'rounded-md bg-muted',
         shimmer ? 'animate-shimmer' : 'animate-pulse',
-        className
+        className,
       )}
       {...props}
     />
@@ -48,7 +48,11 @@ function SkeletonCard({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   );
 }
 
-function SkeletonTable({ rows = 5, className, ...props }: React.HTMLAttributes<HTMLDivElement> & { rows?: number }) {
+function SkeletonTable({
+  rows = 5,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { rows?: number }) {
   return (
     <div className={cn('space-y-2', className)} {...props}>
       {/* Header */}
@@ -71,7 +75,11 @@ function SkeletonTable({ rows = 5, className, ...props }: React.HTMLAttributes<H
   );
 }
 
-function SkeletonList({ items = 3, className, ...props }: React.HTMLAttributes<HTMLDivElement> & { items?: number }) {
+function SkeletonList({
+  items = 3,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { items?: number }) {
   return (
     <div className={cn('space-y-4', className)} {...props}>
       {Array.from({ length: items }).map((_, i) => (
@@ -97,4 +105,3 @@ export {
   SkeletonText,
   SkeletonTitle,
 };
-

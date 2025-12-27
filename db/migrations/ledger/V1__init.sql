@@ -2,7 +2,7 @@
 -- V1: Ledger Database Initialization
 -- ═══════════════════════════════════════════════════════════════════════════════
 --
--- Database: ac_ledger
+-- Database: temir_ledger
 -- Purpose: Append-only double-entry ledger for financial data
 --
 -- Design Principles:

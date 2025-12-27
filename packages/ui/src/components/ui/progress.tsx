@@ -6,38 +6,32 @@ import * as React from 'react';
 
 import { cn } from '../../utils';
 
-const progressVariants = cva(
-  'relative w-full overflow-hidden rounded-full bg-secondary',
-  {
-    variants: {
-      size: {
-        sm: 'h-1',
-        default: 'h-2',
-        lg: 'h-3',
-      },
+const progressVariants = cva('relative w-full overflow-hidden rounded-full bg-secondary', {
+  variants: {
+    size: {
+      sm: 'h-1',
+      default: 'h-2',
+      lg: 'h-3',
     },
-    defaultVariants: {
-      size: 'default',
-    },
-  }
-);
+  },
+  defaultVariants: {
+    size: 'default',
+  },
+});
 
-const indicatorVariants = cva(
-  'h-full w-full flex-1 transition-all',
-  {
-    variants: {
-      variant: {
-        default: 'bg-primary',
-        success: 'bg-success',
-        warning: 'bg-warning',
-        destructive: 'bg-destructive',
-      },
+const indicatorVariants = cva('h-full w-full flex-1 transition-all', {
+  variants: {
+    variant: {
+      default: 'bg-primary',
+      success: 'bg-success',
+      warning: 'bg-warning',
+      destructive: 'bg-destructive',
     },
-    defaultVariants: {
-      variant: 'default',
-    },
-  }
-);
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+});
 
 interface ProgressProps
   extends React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root>,
@@ -49,10 +43,7 @@ interface ProgressProps
   formatLabel?: (value: number) => string;
 }
 
-const Progress = React.forwardRef<
-  React.ElementRef<typeof ProgressPrimitive.Root>,
-  ProgressProps
->(
+const Progress = React.forwardRef<React.ElementRef<typeof ProgressPrimitive.Root>, ProgressProps>(
   (
     {
       className,
@@ -63,7 +54,7 @@ const Progress = React.forwardRef<
       formatLabel = (v) => `${Math.round(v)}%`,
       ...props
     },
-    ref
+    ref,
   ) => {
     const percentage = value ?? 0;
 
@@ -72,9 +63,7 @@ const Progress = React.forwardRef<
         {showLabel && (
           <div className="flex justify-between mb-1">
             <span className="text-sm font-medium text-foreground">Progress</span>
-            <span className="text-sm text-muted-foreground">
-              {formatLabel(percentage)}
-            </span>
+            <span className="text-sm text-muted-foreground">{formatLabel(percentage)}</span>
           </div>
         )}
         <ProgressPrimitive.Root
@@ -89,7 +78,7 @@ const Progress = React.forwardRef<
         </ProgressPrimitive.Root>
       </div>
     );
-  }
+  },
 );
 Progress.displayName = ProgressPrimitive.Root.displayName;
 
@@ -113,7 +102,7 @@ const CircularProgress = React.forwardRef<SVGSVGElement, CircularProgressProps>(
       className,
       ...props
     },
-    ref
+    ref,
   ) => {
     const radius = (size - strokeWidth) / 2;
     const circumference = radius * 2 * Math.PI;
@@ -159,16 +148,11 @@ const CircularProgress = React.forwardRef<SVGSVGElement, CircularProgressProps>(
             cy={size / 2}
           />
         </svg>
-        {showLabel && (
-          <span className="absolute text-xs font-medium">
-            {Math.round(value)}%
-          </span>
-        )}
+        {showLabel && <span className="absolute text-xs font-medium">{Math.round(value)}%</span>}
       </div>
     );
-  }
+  },
 );
 CircularProgress.displayName = 'CircularProgress';
 
 export { CircularProgress, Progress };
-

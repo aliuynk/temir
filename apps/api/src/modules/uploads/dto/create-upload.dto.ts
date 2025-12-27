@@ -60,4 +60,3 @@ export class CreateUploadResponseDto {
   storageKey!: string;
   maxSizeBytes!: number;
 }
-

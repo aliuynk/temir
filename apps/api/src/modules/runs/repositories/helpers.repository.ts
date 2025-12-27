@@ -1,8 +1,15 @@
-import { HelperManifest, HelperManifestSchema } from '@ac/schemas';
-import { Inject, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import type { HelperManifest } from '@temir/schemas';
+import { HelperManifestSchema } from '@temir/schemas';
 import type { Kysely, Selectable, Transaction } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
+import type { AppControlDatabase } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
 
 export interface HelperVersionRecord {
   helperId: string;
@@ -120,13 +127,12 @@ export class HelpersRepository {
    * Get all unique helpers (just the helper_id, not versions).
    * Used for auto-install on tenant creation.
    */
-  async findAll(executor?: DbOrTx): Promise<{ helper_id: string; owner_tenant_id: string | null }[]> {
+  async findAll(
+    executor?: DbOrTx,
+  ): Promise<{ helper_id: string; owner_tenant_id: string | null }[]> {
     const q = (executor ?? this.db).withSchema('app_control');
 
-    const rows = await q
-      .selectFrom('helpers')
-      .select(['helper_id', 'owner_tenant_id'])
-      .execute();
+    const rows = await q.selectFrom('helpers').select(['helper_id', 'owner_tenant_id']).execute();
 
     return rows;
   }

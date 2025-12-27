@@ -1,8 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Kysely, Selectable } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY, UploadStatus } from '../../../database';
+import type { AppControlDatabase, UploadStatus } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
 
 export type UploadRow = Selectable<AppControlDatabase['uploads']>;
 
@@ -28,9 +30,7 @@ type UpdateUpload = Partial<
 export class UploadsRepository {
   private readonly logger = new Logger(UploadsRepository.name);
 
-  constructor(
-    @Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>,
-  ) {}
+  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
 
   private q() {
     return this.db.withSchema('app_control');
@@ -69,10 +69,7 @@ export class UploadsRepository {
   /**
    * Find upload by ID with tenant verification.
    */
-  async findByIdAndTenant(
-    uploadId: string,
-    tenantId: string,
-  ): Promise<UploadRow | undefined> {
+  async findByIdAndTenant(uploadId: string, tenantId: string): Promise<UploadRow | undefined> {
     return this.q()
       .selectFrom('uploads')
       .selectAll()
@@ -198,4 +195,3 @@ export class UploadsRepository {
       .executeTakeFirst();
   }
 }
-

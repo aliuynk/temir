@@ -2,9 +2,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-web
+  name: {{ include "temir.fullname" . }}-web
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: web
 spec:
   {{- if not .Values.web.autoscaling.enabled }}
@@ -12,26 +12,26 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: web
   template:
     metadata:
       labels:
-        {{- include "agent-commons.labels" . | nindent 8 }}
+        {{- include "temir.labels" . | nindent 8 }}
         app.kubernetes.io/component: web
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "agent-commons.serviceAccountName" . }}
+      serviceAccountName: {{ include "temir.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
       containers:
         - name: web
           securityContext:
             {{- toYaml .Values.global.containerSecurityContext | nindent 12 }}
-          image: {{ .Values.web.image.repository | default (printf "%s/ac-web" .Values.global.imageRegistry) }}:{{ .Values.web.image.tag | default .Values.global.imageTag }}
+          image: {{ .Values.web.image.repository | default (printf "%s/temir-web" .Values.global.imageRegistry) }}:{{ .Values.web.image.tag | default .Values.global.imageTag }}
           imagePullPolicy: {{ .Values.web.image.pullPolicy | default .Values.global.imagePullPolicy }}
           ports:
             - name: http
@@ -50,7 +50,7 @@ spec:
             {{- end }}
             # API URL for server-side rendering
             - name: NEXT_PUBLIC_API_BASE_URL
-              value: "http://{{ include "agent-commons.fullname" . }}-api:{{ .Values.api.service.port }}"
+              value: "http://{{ include "temir.fullname" . }}-api:{{ .Values.api.service.port }}"
           envFrom:
             {{- range .Values.web.envFromSecrets }}
             - secretRef:

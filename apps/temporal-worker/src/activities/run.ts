@@ -1,5 +1,9 @@
-import type { RunWorkflowDispatchResult, RunWorkflowError, RunWorkflowInput } from '@ac/temporal-contracts';
-import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
+import type {
+  RunWorkflowDispatchResult,
+  RunWorkflowError,
+  RunWorkflowInput,
+} from '@temir/temporal-contracts';
+import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
 import { withRun } from '../observability/logger';
@@ -48,8 +52,8 @@ async function postTransition(
   try {
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'x-ac-internal-token': INTERNAL_TOKEN,
-      'x-ac-run-id': runId,
+      'x-temir-internal-token': INTERNAL_TOKEN,
+      'x-temir-run-id': runId,
     };
 
     const response = await withTraceContext(traceContext, async () => {
@@ -110,14 +114,18 @@ export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
     'Finalizing run',
   );
 
-  await postTransition(args.runId, {
-    status: args.status,
-    error: args.error ?? null,
-    outputs: args.outputs,
-    receiptId: args.receiptId,
-    hostId: args.hostId,
-    platformCostMinor: args.platformCostMinor ?? null,
-  }, args.traceContext);
+  await postTransition(
+    args.runId,
+    {
+      status: args.status,
+      error: args.error ?? null,
+      outputs: args.outputs,
+      receiptId: args.receiptId,
+      hostId: args.hostId,
+      platformCostMinor: args.platformCostMinor ?? null,
+    },
+    args.traceContext,
+  );
 }
 
 interface HostDispatchResponse {
@@ -229,10 +237,10 @@ export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowD
     // The traceparent header enables correlation across API → Temporal → Host Agent.
     const headers: Record<string, string> = {
       'content-type': 'application/json',
-      'x-ac-run-id': input.runId,
-      'x-ac-install-id': input.installId,
-      'x-ac-helper-id': input.helperId,
-      'x-ac-run-token': input.runToken,
+      'x-temir-run-id': input.runId,
+      'x-temir-install-id': input.installId,
+      'x-temir-helper-id': input.helperId,
+      'x-temir-run-token': input.runToken,
     };
 
     const response = await withTraceContext(input.traceContext, async () => {

@@ -1,11 +1,11 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
--- Agent Commons Database Initialization
+-- Temir Database Initialization
 -- ═══════════════════════════════════════════════════════════════════════════════
 --
--- This script initializes the TWO SEPARATE databases for Agent Commons:
+-- This script initializes the TWO SEPARATE databases for Temir:
 --
---   1. ac_control - Operational control plane data (tenants, helpers, runs, etc.)
---   2. ac_ledger  - Append-only financial ledger (ledger entries, accounts)
+--   1. temir_control - Operational control plane data (tenants, helpers, runs, etc.)
+--   2. temir_ledger  - Append-only financial ledger (ledger entries, accounts)
 --
 -- Architecture Rationale:
 --   - Separate databases allow independent scaling, backup, and replication
@@ -16,7 +16,7 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
 
 -- Create the control database for operational data
-CREATE DATABASE ac_control
+CREATE DATABASE temir_control
     WITH 
     ENCODING = 'UTF8'
     LC_COLLATE = 'en_US.utf8'
@@ -24,7 +24,7 @@ CREATE DATABASE ac_control
     TEMPLATE = template0;
 
 -- Create the ledger database for financial data (append-only)
-CREATE DATABASE ac_ledger
+CREATE DATABASE temir_ledger
     WITH 
     ENCODING = 'UTF8'
     LC_COLLATE = 'en_US.utf8'
@@ -32,17 +32,17 @@ CREATE DATABASE ac_ledger
     TEMPLATE = template0;
 
 -- Grant privileges (adjust for production with dedicated users)
-GRANT ALL PRIVILEGES ON DATABASE ac_control TO postgres;
-GRANT ALL PRIVILEGES ON DATABASE ac_ledger TO postgres;
+GRANT ALL PRIVILEGES ON DATABASE temir_control TO postgres;
+GRANT ALL PRIVILEGES ON DATABASE temir_ledger TO postgres;
 
--- Connect to ac_control and enable extensions
-\connect ac_control
+-- Connect to temir_control and enable extensions
+\connect temir_control
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
-COMMENT ON DATABASE ac_control IS 'Agent Commons control plane - operational data';
+COMMENT ON DATABASE temir_control IS 'Temir control plane - operational data';
 
--- Connect to ac_ledger and enable extensions  
-\connect ac_ledger
+-- Connect to temir_ledger and enable extensions  
+\connect temir_ledger
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
-COMMENT ON DATABASE ac_ledger IS 'Agent Commons ledger - append-only financial data';
+COMMENT ON DATABASE temir_ledger IS 'Temir ledger - append-only financial data';

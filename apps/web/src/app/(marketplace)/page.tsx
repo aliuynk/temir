@@ -1,6 +1,7 @@
-import { Button } from '@ac/ui';
+import { Button } from '@temir/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+
 import MarketplaceBrowser from '../../features/marketplace/components/marketplace-browser';
 import { buildCategories, fetchMarketplaceHelpers } from '../../features/marketplace/data/catalog';
 

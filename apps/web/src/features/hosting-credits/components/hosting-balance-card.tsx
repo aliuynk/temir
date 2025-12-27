@@ -1,8 +1,16 @@
 'use client';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Button, Badge } from '@ac/ui';
+import { formatMinorCurrency } from '@temir/api-client';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Button,
+  Badge,
+} from '@temir/ui';
 import { Server, AlertTriangle, TrendingUp, Zap } from 'lucide-react';
-import { formatMinorCurrency } from '@ac/api-client';
 
 import { useHostingBalance } from '../hooks/use-hosting-credits';
 
@@ -77,9 +85,7 @@ export function HostingBalanceCard({ onAddCredits }: HostingBalanceCardProps) {
           <div className="text-3xl font-bold">
             {formatMinorCurrency(balance?.availableMinor ?? 0, balance?.currency ?? 'USD')}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Available credits
-          </p>
+          <p className="text-xs text-muted-foreground">Available credits</p>
         </div>
 
         {/* Reserved Credits */}
@@ -87,7 +93,8 @@ export function HostingBalanceCard({ onAddCredits }: HostingBalanceCardProps) {
           <div className="flex items-center gap-2 text-sm">
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
             <span className="text-muted-foreground">
-              {formatMinorCurrency(balance?.reservedMinor ?? 0, balance?.currency)} reserved for active runs
+              {formatMinorCurrency(balance?.reservedMinor ?? 0, balance?.currency)} reserved for
+              active runs
             </span>
           </div>
         )}
@@ -108,7 +115,8 @@ export function HostingBalanceCard({ onAddCredits }: HostingBalanceCardProps) {
               <div>
                 <p className="font-medium text-warning">Low Balance Warning</p>
                 <p className="text-muted-foreground">
-                  Minimum {formatMinorCurrency(balance?.minimumRequired ?? 100, balance?.currency)} required to run L2/L3 helpers.
+                  Minimum {formatMinorCurrency(balance?.minimumRequired ?? 100, balance?.currency)}{' '}
+                  required to run L2/L3 helpers.
                 </p>
               </div>
             </div>
@@ -116,16 +124,10 @@ export function HostingBalanceCard({ onAddCredits }: HostingBalanceCardProps) {
         )}
 
         {/* Add Credits Button */}
-        <Button
-          onClick={onAddCredits}
-          variant={isLow ? 'default' : 'outline'}
-          className="w-full"
-        >
+        <Button onClick={onAddCredits} variant={isLow ? 'default' : 'outline'} className="w-full">
           Add Hosting Credits
         </Button>
       </CardContent>
     </Card>
   );
 }
-
-

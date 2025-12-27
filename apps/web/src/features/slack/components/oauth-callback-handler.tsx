@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { toast } from '@temir/ui';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { toast } from '@ac/ui';
+import { useEffect, useRef } from 'react';
+
 import { useSlackStore, parseOAuthResult, shouldProcessOAuthResult } from '@/stores';
+
 import { useInvalidateSlackQueries } from '../hooks/use-slack';
 
 /**
@@ -62,5 +64,3 @@ export function OAuthCallbackHandler() {
 
   return null;
 }
-
-

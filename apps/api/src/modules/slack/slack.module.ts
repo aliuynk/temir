@@ -1,20 +1,20 @@
-import { Module, NestModule, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
+import type { NestModule, MiddlewareConsumer } from '@nestjs/common';
+import { Module, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import type { Request, Response, NextFunction } from 'express';
 
+import { SlackService } from './slack.service';
 import { DatabaseModule } from '../../database';
 import { AuthModule } from '../auth/auth.module';
-import { TenantModule } from '../tenant';
 import { RunsModule } from '../runs/runs.module';
-
-import { SlackService } from './slack.service';
-import { SlackInstallationsRepository } from './repositories/slack-installations.repository';
-import { SlackHelperInstallsRepository } from './repositories/slack-helper-installs.repository';
+import { TenantModule } from '../tenant';
 import { SlackEventsRepository } from './repositories/slack-events.repository';
-import { SlackSignatureGuard } from './slack-signature.guard';
-import { SlackOAuthController } from './slack-oauth.controller';
+import { SlackHelperInstallsRepository } from './repositories/slack-helper-installs.repository';
+import { SlackInstallationsRepository } from './repositories/slack-installations.repository';
 import { SlackEventsController } from './slack-events.controller';
 import { SlackManagementController } from './slack-management.controller';
+import { SlackOAuthController } from './slack-oauth.controller';
+import { SlackSignatureGuard } from './slack-signature.guard';
 
 /**
  * Middleware to preserve raw body for Slack signature verification.
@@ -42,7 +42,7 @@ function rawBodyMiddleware(req: Request, _res: Response, next: NextFunction) {
 }
 
 /**
- * SlackModule provides Slack integration for Agent Commons.
+ * SlackModule provides Slack integration for Temir.
  *
  * Features:
  * - OAuth flow for Slack app installation
@@ -59,18 +59,8 @@ function rawBodyMiddleware(req: Request, _res: Response, next: NextFunction) {
  * - Repositories: Data access layer
  */
 @Module({
-  imports: [
-    ConfigModule,
-    DatabaseModule,
-    AuthModule,
-    TenantModule,
-    RunsModule,
-  ],
-  controllers: [
-    SlackOAuthController,
-    SlackEventsController,
-    SlackManagementController,
-  ],
+  imports: [ConfigModule, DatabaseModule, AuthModule, TenantModule, RunsModule],
+  controllers: [SlackOAuthController, SlackEventsController, SlackManagementController],
   providers: [
     SlackService,
     SlackInstallationsRepository,
@@ -93,4 +83,3 @@ export class SlackModule implements NestModule {
       );
   }
 }
-

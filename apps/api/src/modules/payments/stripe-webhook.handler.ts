@@ -3,10 +3,10 @@ import type Stripe from 'stripe';
 
 import { HostingCreditsService } from '../ledger/hosting-credits.service';
 import { LedgerService } from '../ledger/ledger.service';
-import { RunsRepository } from '../runs/repositories/runs.repository';
 import { StripeProvider } from './providers/stripe.provider';
 import { PaymentsRepository } from './repositories/payments.repository';
 import type { StripeWebhookEvent } from './types/payment.types';
+import { RunsRepository } from '../runs/repositories/runs.repository';
 
 /**
  * Stripe Webhook Handler
@@ -53,10 +53,7 @@ export class StripeWebhookHandler {
     try {
       event = this.stripe.constructWebhookEvent(payload, signature, isConnect);
     } catch (error) {
-      this.logger.error(
-        { err: error },
-        'Webhook signature verification failed',
-      );
+      this.logger.error({ err: error }, 'Webhook signature verification failed');
       throw error;
     }
 
@@ -195,7 +192,8 @@ export class StripeWebhookHandler {
     // Update payment intent status in DB
     await this.repository.upsertPaymentIntent({
       paymentIntentId: intent.id,
-      customerId: typeof intent.customer === 'string' ? intent.customer : intent.customer?.id ?? null,
+      customerId:
+        typeof intent.customer === 'string' ? intent.customer : (intent.customer?.id ?? null),
       tenantId,
       amountMinor: intent.amount,
       currency: intent.currency.toUpperCase(),
@@ -210,7 +208,7 @@ export class StripeWebhookHandler {
             destination:
               typeof intent.transfer_data.destination === 'string'
                 ? intent.transfer_data.destination
-                : intent.transfer_data.destination?.id ?? '',
+                : (intent.transfer_data.destination?.id ?? ''),
             amount: intent.transfer_data.amount ?? undefined,
           }
         : null,
@@ -232,7 +230,10 @@ export class StripeWebhookHandler {
     // total credits (base amount + bonus). The bonus is stored in metadata.
     if (paymentType === 'credits_topup') {
       // Metadata keys are snake_case as set by CreditsController
-      const totalCreditsMinor = parseInt(intent.metadata?.total_credits_minor ?? String(intent.amount), 10);
+      const totalCreditsMinor = parseInt(
+        intent.metadata?.total_credits_minor ?? String(intent.amount),
+        10,
+      );
       const bonusMinor = parseInt(intent.metadata?.bonus_minor ?? '0', 10);
       const packageId = intent.metadata?.package_id ?? 'custom';
 
@@ -260,9 +261,10 @@ export class StripeWebhookHandler {
           direction: 'credit',
           minor: totalCreditsMinor,
           currency: intent.currency.toUpperCase(),
-          description: bonusMinor > 0
-            ? `Credits top-up: $${(intent.amount / 100).toFixed(2)} + $${(bonusMinor / 100).toFixed(2)} bonus`
-            : `Credits top-up: $${(intent.amount / 100).toFixed(2)}`,
+          description:
+            bonusMinor > 0
+              ? `Credits top-up: $${(intent.amount / 100).toFixed(2)} + $${(bonusMinor / 100).toFixed(2)} bonus`
+              : `Credits top-up: $${(intent.amount / 100).toFixed(2)}`,
           idempotency_key: `ledger_${intent.id}_balance_credit`,
           metadata: {
             paymentIntentId: intent.id,
@@ -314,7 +316,7 @@ export class StripeWebhookHandler {
 
       this.logger.log(
         `Credits top-up ${intent.id} succeeded: $${(intent.amount / 100).toFixed(2)} paid, ` +
-        `$${(totalCreditsMinor / 100).toFixed(2)} credited to tenant ${tenantId}`,
+          `$${(totalCreditsMinor / 100).toFixed(2)} credited to tenant ${tenantId}`,
       );
       return;
     }
@@ -326,7 +328,10 @@ export class StripeWebhookHandler {
     // This is separate from the tenant balance and is used for L2/L3 execution costs.
     if (paymentType === 'hosting_credits_topup') {
       const builderTenantId = intent.metadata?.builder_tenant_id ?? tenantId;
-      const totalCreditsMinor = parseInt(intent.metadata?.total_credits_minor ?? String(intent.amount), 10);
+      const totalCreditsMinor = parseInt(
+        intent.metadata?.total_credits_minor ?? String(intent.amount),
+        10,
+      );
       const bonusMinor = parseInt(intent.metadata?.bonus_minor ?? '0', 10);
       const packageId = intent.metadata?.package_id ?? 'custom';
 
@@ -382,7 +387,7 @@ export class StripeWebhookHandler {
 
       this.logger.log(
         `Hosting credits top-up ${intent.id} succeeded: $${(intent.amount / 100).toFixed(2)} paid, ` +
-        `$${(totalCreditsMinor / 100).toFixed(2)} credited to builder ${builderTenantId}`,
+          `$${(totalCreditsMinor / 100).toFixed(2)} credited to builder ${builderTenantId}`,
       );
       return;
     }
@@ -409,9 +414,7 @@ export class StripeWebhookHandler {
         direction: 'credit',
         minor: intent.amount,
         currency: intent.currency.toUpperCase(),
-        description: runId
-          ? `Payment received for run ${runId}`
-          : `Payment received ${intent.id}`,
+        description: runId ? `Payment received for run ${runId}` : `Payment received ${intent.id}`,
         idempotency_key: `ledger_${intent.id}_credit`,
         metadata: { paymentIntentId: intent.id, tenantId },
       },
@@ -480,20 +483,19 @@ export class StripeWebhookHandler {
   private async handleSubscriptionUpdated(subscription: Stripe.Subscription): Promise<void> {
     const tenantId = subscription.metadata?.tenant_id ?? '';
     const customerId =
-      typeof subscription.customer === 'string'
-        ? subscription.customer
-        : subscription.customer.id;
+      typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id;
 
     const priceId = subscription.items.data[0]?.price.id ?? '';
     const productId =
       typeof subscription.items.data[0]?.price.product === 'string'
         ? subscription.items.data[0].price.product
-        : subscription.items.data[0]?.price.product?.id ?? null;
+        : (subscription.items.data[0]?.price.product?.id ?? null);
 
     // Access billing period from the subscription object (API version compatibility)
     const sub = subscription as any;
-    const currentPeriodStart = sub.current_period_start ?? sub.billing_cycle_anchor ?? Date.now() / 1000;
-    const currentPeriodEnd = sub.current_period_end ?? (currentPeriodStart + 30 * 24 * 60 * 60);
+    const currentPeriodStart =
+      sub.current_period_start ?? sub.billing_cycle_anchor ?? Date.now() / 1000;
+    const currentPeriodEnd = sub.current_period_end ?? currentPeriodStart + 30 * 24 * 60 * 60;
 
     await this.repository.upsertSubscription({
       subscriptionId: subscription.id,
@@ -531,9 +533,7 @@ export class StripeWebhookHandler {
   private async handleInvoicePaid(invoice: Stripe.Invoice): Promise<void> {
     const inv = invoice as any;
     const subscriptionId =
-      typeof inv.subscription === 'string'
-        ? inv.subscription
-        : inv.subscription?.id;
+      typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id;
 
     if (!subscriptionId) {
       return;
@@ -557,9 +557,7 @@ export class StripeWebhookHandler {
 
   private async handleInvoicePaymentFailed(invoice: Stripe.Invoice): Promise<void> {
     const inv = invoice as any;
-    this.logger.warn(
-      `Invoice ${invoice.id} payment failed for subscription ${inv.subscription}`,
-    );
+    this.logger.warn(`Invoice ${invoice.id} payment failed for subscription ${inv.subscription}`);
     // Subscription status will be updated by subscription.updated webhook
   }
 
@@ -614,7 +612,7 @@ export class StripeWebhookHandler {
     const destinationId =
       typeof transfer.destination === 'string'
         ? transfer.destination
-        : transfer.destination?.id ?? '';
+        : (transfer.destination?.id ?? '');
 
     await this.repository.insertTransfer({
       transferId: transfer.id,
@@ -628,7 +626,7 @@ export class StripeWebhookHandler {
       sourceTransaction:
         typeof transfer.source_transaction === 'string'
           ? transfer.source_transaction
-          : transfer.source_transaction?.id ?? null,
+          : (transfer.source_transaction?.id ?? null),
       description: transfer.description,
       idempotencyKey: null,
       metadata: transfer.metadata as Record<string, unknown>,
@@ -646,9 +644,7 @@ export class StripeWebhookHandler {
   private async handleChargeRefunded(charge: Stripe.Charge): Promise<void> {
     const amountRefunded = charge.amount_refunded;
     const paymentIntentId =
-      typeof charge.payment_intent === 'string'
-        ? charge.payment_intent
-        : charge.payment_intent?.id;
+      typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
 
     if (!paymentIntentId) {
       return;

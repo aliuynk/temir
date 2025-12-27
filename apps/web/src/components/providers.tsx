@@ -1,9 +1,9 @@
 'use client';
 
-import { ThemeProvider, TooltipProvider, Toaster } from '@ac/ui';
 import { ClerkProvider } from '@clerk/nextjs';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { ThemeProvider, TooltipProvider, Toaster } from '@temir/ui';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { getQueryClient } from '@/lib/query-client';
@@ -15,10 +15,10 @@ interface ProvidersProps {
 
 /**
  * Application Providers
- * 
+ *
  * Wraps the application with all necessary context providers.
  * Order matters - providers at the bottom have access to providers above.
- * 
+ *
  * Provider hierarchy:
  * 1. ClerkProvider - Authentication
  * 2. QueryClientProvider - Server state management
@@ -54,12 +54,12 @@ export function Providers({ children }: ProvidersProps) {
 
 /**
  * Keyboard Shortcut Listener
- * 
+ *
  * Listens for global keyboard shortcuts.
  */
 function CommandShortcutListener() {
   const { toggleCommand } = useUIStore();
-  
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Command palette: Cmd/Ctrl + K
@@ -68,17 +68,17 @@ function CommandShortcutListener() {
         toggleCommand();
       }
     };
-    
+
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toggleCommand]);
-  
+
   return null;
 }
 
 /**
  * Console Providers
- * 
+ *
  * Additional providers specific to the console section.
  * Wraps console routes with tenant context, etc.
  */
@@ -87,10 +87,5 @@ interface ConsoleProvidersProps {
 }
 
 export function ConsoleProviders({ children }: ConsoleProvidersProps) {
-  return (
-    <>
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }
-

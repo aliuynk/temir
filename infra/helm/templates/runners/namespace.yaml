@@ -4,8 +4,8 @@ kind: Namespace
 metadata:
   name: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
-    app.kubernetes.io/part-of: agent-commons
+    app.kubernetes.io/name: temir
+    app.kubernetes.io/part-of: temir
     app.kubernetes.io/component: runners
 {{- end }}
 

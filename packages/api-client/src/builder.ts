@@ -10,12 +10,12 @@
 // Types
 // ============================================================================
 
-import type { HelperManifest, HelperManifestInput as HelperManifestDraft } from '@ac/types';
+import type { HelperManifest, HelperManifestInput as HelperManifestDraft } from '@temir/types';
 
 /**
  * Manifest input field definition (discriminated union).
  *
- * This matches the `ManifestInputSchema` in `@ac/schemas` via `@ac/types`,
+ * This matches the `ManifestInputSchema` in `@temir/schemas` via `@temir/types`,
  * enabling correct narrowing (e.g. `Extract<..., { type: 'string' }>`).
  */
 export type HelperManifestInput = HelperManifest['inputs'][number];
@@ -122,9 +122,10 @@ export interface ManifestValidationResult {
 // ============================================================================
 
 const getBaseUrl = (): string => {
-  const rawBaseUrl = typeof window !== 'undefined' 
-    ? (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000')
-    : (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000');
+  const rawBaseUrl =
+    typeof window !== 'undefined'
+      ? (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000')
+      : (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000');
   return rawBaseUrl.replace(/\/$/, '').replace(/\/v1$/, '');
 };
 
@@ -132,12 +133,9 @@ interface FetchOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
 }
 
-async function builderFetch<T>(
-  path: string,
-  options: FetchOptions = {},
-): Promise<T> {
+async function builderFetch<T>(path: string, options: FetchOptions = {}): Promise<T> {
   const url = `${getBaseUrl()}/v1/builder${path}`;
-  
+
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -181,10 +179,7 @@ export async function createHelper(
 /**
  * List all helpers owned by a tenant.
  */
-export async function listHelpers(
-  tenantId: string,
-  token: string,
-): Promise<HelperSummary[]> {
+export async function listHelpers(tenantId: string, token: string): Promise<HelperSummary[]> {
   return builderFetch(`/helpers?tenantId=${encodeURIComponent(tenantId)}`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` },
@@ -199,10 +194,13 @@ export async function getHelper(
   tenantId: string,
   token: string,
 ): Promise<HelperDetail> {
-  return builderFetch(`/helpers/${encodeURIComponent(helperId)}?tenantId=${encodeURIComponent(tenantId)}`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  return builderFetch(
+    `/helpers/${encodeURIComponent(helperId)}?tenantId=${encodeURIComponent(tenantId)}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
 }
 
 /**
@@ -214,11 +212,14 @@ export async function updateHelper(
   request: UpdateHelperRequest,
   token: string,
 ): Promise<HelperVersionSummary> {
-  return builderFetch(`/helpers/${encodeURIComponent(helperId)}?tenantId=${encodeURIComponent(tenantId)}`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${token}` },
-    body: request,
-  });
+  return builderFetch(
+    `/helpers/${encodeURIComponent(helperId)}?tenantId=${encodeURIComponent(tenantId)}`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` },
+      body: request,
+    },
+  );
 }
 
 /**
@@ -229,10 +230,13 @@ export async function deleteHelper(
   tenantId: string,
   token: string,
 ): Promise<{ success: boolean }> {
-  return builderFetch(`/helpers/${encodeURIComponent(helperId)}?tenantId=${encodeURIComponent(tenantId)}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  return builderFetch(
+    `/helpers/${encodeURIComponent(helperId)}?tenantId=${encodeURIComponent(tenantId)}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
 }
 
 /**
@@ -244,11 +248,14 @@ export async function createVersion(
   request: CreateVersionRequest,
   token: string,
 ): Promise<HelperVersionSummary> {
-  return builderFetch(`/helpers/${encodeURIComponent(helperId)}/versions?tenantId=${encodeURIComponent(tenantId)}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: request,
-  });
+  return builderFetch(
+    `/helpers/${encodeURIComponent(helperId)}/versions?tenantId=${encodeURIComponent(tenantId)}`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: request,
+    },
+  );
 }
 
 /**
@@ -259,10 +266,13 @@ export async function listVersions(
   tenantId: string,
   token: string,
 ): Promise<HelperVersionSummary[]> {
-  return builderFetch(`/helpers/${encodeURIComponent(helperId)}/versions?tenantId=${encodeURIComponent(tenantId)}`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  return builderFetch(
+    `/helpers/${encodeURIComponent(helperId)}/versions?tenantId=${encodeURIComponent(tenantId)}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
 }
 
 /**
@@ -370,7 +380,7 @@ export function incrementVersion(
   if (![major, minor, patch].every(Number.isFinite)) {
     return '1.0.0';
   }
-  
+
   switch (type) {
     case 'major':
       return `${major + 1}.0.0`;
@@ -390,7 +400,7 @@ export function createDefaultManifest(
   ownerAccountId: string,
 ): HelperManifestDraft {
   return {
-    schema: 'ac.manifest.v1',
+    schema: 'temir.manifest.v1',
     name: helperId,
     version: '0.1.0',
     description: '',

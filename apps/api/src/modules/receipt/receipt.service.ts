@@ -1,10 +1,11 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { Kysely } from 'kysely';
-import { sql } from 'kysely';
 import { isDeepStrictEqual } from 'node:util';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import type { Kysely } from 'kysely';
+
 import { ReceiptSigner } from './receipt.signer';
+import type { AppControlDatabase } from '../../database';
+import { CONTROL_DB_KYSELY } from '../../database';
 
 export interface RegisterReceiptInput {
   runId: string;
@@ -71,7 +72,13 @@ export class ReceiptService {
 
   async verifyStoredReceipt(receipt: ReceiptRecord): Promise<{
     verified: boolean;
-    reason?: 'unsigned' | 'unknown_kid' | 'unsupported_alg' | 'invalid_signature' | 'payload_mismatch' | 'malformed_payload';
+    reason?:
+      | 'unsigned'
+      | 'unknown_kid'
+      | 'unsupported_alg'
+      | 'invalid_signature'
+      | 'payload_mismatch'
+      | 'malformed_payload';
   }> {
     if (!receipt.signatureJws) {
       return { verified: false, reason: 'unsigned' };
@@ -119,16 +126,14 @@ export class ReceiptService {
         signature_jws: signature.jws,
       })
       .onConflict((oc) =>
-        oc
-          .column('run_id')
-          .doUpdateSet({
-            host_id: input.hostId,
-            json: input.json,
-            pdf_url: input.pdfUrl ?? null,
-            signature_alg: signature.alg,
-            signature_kid: signature.kid,
-            signature_jws: signature.jws,
-          }),
+        oc.column('run_id').doUpdateSet({
+          host_id: input.hostId,
+          json: input.json,
+          pdf_url: input.pdfUrl ?? null,
+          signature_alg: signature.alg,
+          signature_kid: signature.kid,
+          signature_jws: signature.jws,
+        }),
       )
       .returningAll()
       .executeTakeFirst();

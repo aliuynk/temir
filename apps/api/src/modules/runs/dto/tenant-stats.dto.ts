@@ -25,7 +25,7 @@ export interface TenantStatsDto {
     startDate: string;
     endDate: string;
   };
-  
+
   // Run counts
   totalRuns: number;
   successfulRuns: number;
@@ -33,18 +33,18 @@ export interface TenantStatsDto {
   pendingRuns: number;
   runningRuns: number;
   cancelledRuns: number;
-  
+
   // Derived metrics
   successRate: number; // Percentage 0-100
-  
+
   // Financial
   totalSpendMinor: number;
   currency: string;
-  
+
   // Performance
   avgDurationMs: number;
   p95DurationMs: number;
-  
+
   // Breakdown by helper (top 5)
   topHelpers: Array<{
     helperId: string;
@@ -53,7 +53,7 @@ export interface TenantStatsDto {
     successRate: number;
     spendMinor: number;
   }>;
-  
+
   // Daily trend (last 7 days)
   dailyTrend: Array<{
     date: string;
@@ -62,7 +62,7 @@ export interface TenantStatsDto {
     failed: number;
     spendMinor: number;
   }>;
-  
+
   // Comparison to previous period
   comparison: {
     runsChange: number; // Percentage change
@@ -81,11 +81,11 @@ export interface DashboardStatsDto {
   activeHelpers: number;
   totalSpendMinor: number;
   currency: string;
-  
+
   // Changes from previous period
   runsTrend: number; // Percentage
   successRateTrend: number;
-  
+
   // Recent activity
   recentRuns: Array<{
     runId: string;
@@ -96,4 +96,3 @@ export interface DashboardStatsDto {
     durationMs?: number;
   }>;
 }
-

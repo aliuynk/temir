@@ -1,8 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Kysely, Selectable } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
+import type { AppControlDatabase } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
 
 export type SlackHelperInstallRow = Selectable<AppControlDatabase['slack_helper_installs']>;
 
@@ -23,9 +25,7 @@ type UpdateSlackHelperInstall = Partial<
 export class SlackHelperInstallsRepository {
   private readonly logger = new Logger(SlackHelperInstallsRepository.name);
 
-  constructor(
-    @Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>,
-  ) {}
+  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
 
   private q() {
     return this.db.withSchema('app_control');

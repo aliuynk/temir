@@ -1,6 +1,6 @@
+import type { HelperManifestInput as HelperManifest } from '@temir/types';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { HelperManifestInput as HelperManifest } from '@ac/types';
 
 /**
  * Builder Store
@@ -12,14 +12,14 @@ import type { HelperManifestInput as HelperManifest } from '@ac/types';
  * - Auto-save persistence
  */
 
-export type WizardStep = 
-  | 'basics'        // Name, description, categories
-  | 'inputs'        // Input field definitions
-  | 'outputs'       // Output field definitions
-  | 'pricing'       // Pricing configuration
-  | 'permissions'   // Connectors, secrets, network
-  | 'runtime'       // Execution level, webhook/container config
-  | 'review';       // Final review before publish
+export type WizardStep =
+  | 'basics' // Name, description, categories
+  | 'inputs' // Input field definitions
+  | 'outputs' // Output field definitions
+  | 'pricing' // Pricing configuration
+  | 'permissions' // Connectors, secrets, network
+  | 'runtime' // Execution level, webhook/container config
+  | 'review'; // Final review before publish
 
 export interface ManifestValidationState {
   valid: boolean;
@@ -42,10 +42,10 @@ export interface BuilderState {
   // Wizard navigation
   currentStep: WizardStep;
   completedSteps: WizardStep[];
-  
+
   // Validation state
   validation: ManifestValidationState;
-  
+
   // UI state
   isSaving: boolean;
   lastSaved: string | null;
@@ -96,7 +96,7 @@ export const useBuilderStore = create<BuilderState>()(
           editingVersion: null,
           isNewHelper: true,
           draft: {
-            schema: 'ac.manifest.v1',
+            schema: 'temir.manifest.v1',
             version: '0.1.0',
             surfaces: ['api'],
             inputs: [],
@@ -196,7 +196,7 @@ export const useBuilderStore = create<BuilderState>()(
       },
     }),
     {
-      name: 'ac-builder-store',
+      name: 'temir-builder-store',
       partialize: (state) => ({
         editingHelperId: state.editingHelperId,
         editingVersion: state.editingVersion,
@@ -206,8 +206,8 @@ export const useBuilderStore = create<BuilderState>()(
         completedSteps: state.completedSteps,
         hasUnsavedChanges: state.hasUnsavedChanges,
       }),
-    }
-  )
+    },
+  ),
 );
 
 // ============================================================================

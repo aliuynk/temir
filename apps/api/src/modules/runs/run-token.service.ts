@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
-import type { HelperManifest, RunTokenClaims } from '@ac/schemas';
-import { RunTokenSchema } from '@ac/schemas';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { HelperManifest, RunTokenClaims } from '@temir/schemas';
+import { RunTokenSchema } from '@temir/schemas';
 import {
   SignJWT,
   calculateJwkThumbprint,
@@ -47,7 +47,7 @@ export class RunTokenService {
   private kid: string | undefined;
 
   constructor(private readonly config: ConfigService) {
-    this.issuer = config.get<string>('RUN_TOKEN_ISSUER') ?? 'ac.control-plane';
+    this.issuer = config.get<string>('RUN_TOKEN_ISSUER') ?? 'temir.control-plane';
     this.audiences = ['hosts', 'proxies'];
     this.ttlSeconds = Number(config.get<string>('RUN_TOKEN_TTL_SECONDS') ?? 60);
     this.defaultMaxDurationMs = Number(

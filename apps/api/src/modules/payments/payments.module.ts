@@ -41,12 +41,7 @@ import { StripeWebhookHandler } from './stripe-webhook.handler';
 @Module({
   imports: [AuthModule, TenantModule, LedgerModule, RunsModule],
   controllers: [PaymentsController, CreditsController, HostingCreditsController, BuilderController],
-  providers: [
-    StripeProvider,
-    PaymentsRepository,
-    PaymentsService,
-    StripeWebhookHandler,
-  ],
+  providers: [StripeProvider, PaymentsRepository, PaymentsService, StripeWebhookHandler],
   exports: [PaymentsService, StripeProvider, PaymentsRepository],
 })
 export class PaymentsModule {}

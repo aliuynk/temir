@@ -44,7 +44,7 @@ function createCorsOriginValidator(): (
     }
 
     // Check for wildcard subdomain patterns in allowed origins
-    // e.g., WEB_ORIGIN=*.example.com matches app.example.com
+    // e.g., WEB_ORIGIN=*.temir.ai matches console.temir.ai
     for (const allowed of allowedOrigins) {
       if (allowed.startsWith('*.')) {
         const domain = allowed.slice(2); // Remove '*.'
@@ -105,7 +105,6 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
-  // eslint-disable-next-line no-console
   console.error(err);
   process.exit(1);
 });

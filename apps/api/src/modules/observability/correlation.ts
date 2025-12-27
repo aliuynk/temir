@@ -15,15 +15,15 @@ type CorrelationFields = {
 };
 
 const HEADER_MAP: Record<keyof Omit<CorrelationFields, 'request_id'>, string> = {
-  run_id: 'x-ac-run-id',
-  install_id: 'x-ac-install-id',
-  helper_id: 'x-ac-helper-id',
-  helper_version: 'x-ac-helper-version',
-  surface: 'x-ac-surface',
-  source: 'x-ac-source',
-  host_id: 'x-ac-host-id',
-  tenant_id: 'x-ac-tenant-id',
-  trace_id: 'x-ac-trace-id',
+  run_id: 'x-temir-run-id',
+  install_id: 'x-temir-install-id',
+  helper_id: 'x-temir-helper-id',
+  helper_version: 'x-temir-helper-version',
+  surface: 'x-temir-surface',
+  source: 'x-temir-source',
+  host_id: 'x-temir-host-id',
+  tenant_id: 'x-temir-tenant-id',
+  trace_id: 'x-temir-trace-id',
 };
 
 type PinoReq = IncomingMessage & { body?: Record<string, unknown>; id?: string | number };
@@ -44,7 +44,9 @@ export function genRequestId(req: PinoReq): string {
  * Also reused by downstream services (Temporal, host-agent) for consistent shapes.
  */
 export function correlationProps(req: PinoReq, _res?: ServerResponse): CorrelationFields {
-  const props: CorrelationFields = { request_id: coerceHeader(req, 'x-request-id') ?? (req.id ? String(req.id) : undefined) };
+  const props: CorrelationFields = {
+    request_id: coerceHeader(req, 'x-request-id') ?? (req.id ? String(req.id) : undefined),
+  };
 
   (Object.keys(HEADER_MAP) as Array<keyof typeof HEADER_MAP>).forEach((field) => {
     const value = coerceHeader(req, HEADER_MAP[field]);

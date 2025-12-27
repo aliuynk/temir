@@ -1,18 +1,19 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
-
+import type { TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
+import type { HelperManifest } from '@temir/schemas';
 import type { Kysely, Transaction } from 'kysely';
 
-import type { HelperManifest } from '@ac/schemas';
-
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import type { AppControlDatabase } from '../../database';
+import { CONTROL_DB_KYSELY } from '../../database';
 import { LedgerService } from '../ledger/ledger.service';
 import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { PolicyService } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
 import { RunStatus } from './domain/run-status';
-import { Run } from './domain/run.entity';
-import { CreateRunDto, RunSource, RunSurface } from './dto/create-run.dto';
+import type { Run } from './domain/run.entity';
+import type { CreateRunDto } from './dto/create-run.dto';
+import { RunSource, RunSurface } from './dto/create-run.dto';
 import { DispatchRouterService } from '../host-controller/dispatch-router.service';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
@@ -40,7 +41,7 @@ describe('RunsService', () => {
   // Test Fixtures
   // ─────────────────────────────────────────────────────────────────────────────
   const mockManifest = {
-    schema: 'ac.manifest.v1',
+    schema: 'temir.manifest.v1',
     name: 'test-helper',
     version: '1.0.0',
     description: 'Test helper for unit tests',
@@ -118,9 +119,13 @@ describe('RunsService', () => {
   const createMockTransaction = () => {
     const mockTx = {} as Transaction<AppControlDatabase>;
     return {
-      execute: jest.fn().mockImplementation(async (fn: (tx: Transaction<AppControlDatabase>) => Promise<unknown>) => {
-        return fn(mockTx);
-      }),
+      execute: jest
+        .fn()
+        .mockImplementation(
+          async (fn: (tx: Transaction<AppControlDatabase>) => Promise<unknown>) => {
+            return fn(mockTx);
+          },
+        ),
     };
   };
 
@@ -392,7 +397,9 @@ describe('RunsService', () => {
     });
 
     it('should handle Temporal dispatch failure', async () => {
-      jest.spyOn(temporalClient, 'startRunWorkflow').mockRejectedValue(new Error('Temporal unavailable'));
+      jest
+        .spyOn(temporalClient, 'startRunWorkflow')
+        .mockRejectedValue(new Error('Temporal unavailable'));
 
       await expect(service.createRun(validDto)).rejects.toThrow('Temporal unavailable');
 
@@ -475,7 +482,7 @@ describe('RunsService', () => {
         runId: 'run_test_123',
         hostId: 'host_local',
         createdAt: new Date(),
-        json: { schema: 'ac.receipt.v1' },
+        json: { schema: 'temir.receipt.v1' },
         pdfUrl: null,
         signatureAlg: 'EdDSA',
         signatureKid: 'key_123',

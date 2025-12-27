@@ -3,16 +3,11 @@ import * as React from 'react';
 import { cn } from '../../utils';
 
 // Page container
-const Page = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn('flex flex-col min-h-screen', className)}
-    {...props}
-  />
-));
+const Page = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn('flex flex-col min-h-screen', className)} {...props} />
+  ),
+);
 Page.displayName = 'Page';
 
 // Page header with title, description, and actions
@@ -24,37 +19,26 @@ interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'ti
 
 const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
   ({ title, description, actions, className, children, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn('flex flex-col gap-4 pb-6', className)}
-      {...props}
-    >
+    <div ref={ref} className={cn('flex flex-col gap-4 pb-6', className)} {...props}>
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {description && (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          )}
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
       {children}
     </div>
-  )
+  ),
 );
 PageHeader.displayName = 'PageHeader';
 
 // Page content area
-const PageContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn('flex-1', className)}
-    {...props}
-  />
-));
+const PageContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn('flex-1', className)} {...props} />
+  ),
+);
 PageContent.displayName = 'PageContent';
 
 // Page section for grouping content
@@ -65,49 +49,33 @@ interface PageSectionProps extends React.HTMLAttributes<HTMLElement> {
 
 const PageSection = React.forwardRef<HTMLElement, PageSectionProps>(
   ({ title, description, className, children, ...props }, ref) => (
-    <section
-      ref={ref}
-      className={cn('space-y-4', className)}
-      {...props}
-    >
+    <section ref={ref} className={cn('space-y-4', className)} {...props}>
       {(title || description) && (
         <div className="space-y-1">
           {title && <h2 className="text-lg font-semibold">{title}</h2>}
-          {description && (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          )}
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
       )}
       {children}
     </section>
-  )
+  ),
 );
 PageSection.displayName = 'PageSection';
 
 // Page footer
-const PageFooter = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn('mt-auto pt-6', className)}
-    {...props}
-  />
-));
+const PageFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn('mt-auto pt-6', className)} {...props} />
+  ),
+);
 PageFooter.displayName = 'PageFooter';
 
 // Page shell - wraps content with consistent padding
-const PageShell = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn('container py-6 lg:py-8', className)}
-    {...props}
-  />
-));
+const PageShell = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn('container py-6 lg:py-8', className)} {...props} />
+  ),
+);
 PageShell.displayName = 'PageShell';
 
 // Page loading state
@@ -117,10 +85,7 @@ const PageLoading = React.forwardRef<
 >(({ message = 'Loading...', className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn(
-      'flex flex-col items-center justify-center min-h-[400px] gap-4',
-      className
-    )}
+    className={cn('flex flex-col items-center justify-center min-h-[400px] gap-4', className)}
     {...props}
   >
     <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -145,13 +110,13 @@ const PageError = React.forwardRef<HTMLDivElement, PageErrorProps>(
       className,
       ...props
     },
-    ref
+    ref,
   ) => (
     <div
       ref={ref}
       className={cn(
         'flex flex-col items-center justify-center min-h-[400px] gap-4 text-center',
-        className
+        className,
       )}
       {...props}
     >
@@ -175,15 +140,12 @@ const PageError = React.forwardRef<HTMLDivElement, PageErrorProps>(
         <p className="text-sm text-muted-foreground max-w-sm">{message}</p>
       </div>
       {retry && (
-        <button
-          onClick={retry}
-          className="text-sm text-primary hover:underline"
-        >
+        <button onClick={retry} className="text-sm text-primary hover:underline">
           Try again
         </button>
       )}
     </div>
-  )
+  ),
 );
 PageError.displayName = 'PageError';
 
@@ -197,4 +159,3 @@ export {
   PageSection,
   PageShell,
 };
-

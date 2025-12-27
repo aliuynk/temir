@@ -1,16 +1,13 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-
 import {
   acceptInvitation,
   createTenant,
   previewInvitation,
   type OnboardingStatusResponse,
-  type TenantRole
-} from '@ac/api-client';
+  type TenantRole,
+} from '@temir/api-client';
 import {
   Alert,
   AlertDescription,
@@ -26,7 +23,7 @@ import {
   Input,
   Label,
   Skeleton,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   Building2,
@@ -38,6 +35,8 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 import { useAuthStore } from '@/stores';
 
@@ -217,7 +216,9 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
       const authToken = await getToken();
       if (!authToken) {
         // Preserve token in redirect
-        router.push(`/sign-in?redirect_url=${encodeURIComponent(`/onboarding?token=${inviteToken}`)}`);
+        router.push(
+          `/sign-in?redirect_url=${encodeURIComponent(`/onboarding?token=${inviteToken}`)}`,
+        );
         return;
       }
 
@@ -243,9 +244,7 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
       setStep('success');
     } catch (err) {
       console.error('Failed to accept invitation:', err);
-      setDirectInviteError(
-        err instanceof Error ? err.message : 'Failed to accept invitation',
-      );
+      setDirectInviteError(err instanceof Error ? err.message : 'Failed to accept invitation');
     } finally {
       setAcceptingDirectInvite(false);
     }
@@ -274,18 +273,14 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
                 <Building2 className="h-8 w-8 text-primary" />
               </div>
               <div>
-                <CardTitle className="text-2xl">Welcome to Agent Commons</CardTitle>
+                <CardTitle className="text-2xl">Welcome to Temir</CardTitle>
                 <CardDescription className="mt-2">
                   To get started, create a workspace for your team or accept a pending invitation.
                 </CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Button
-                onClick={() => setStep('create')}
-                className="w-full"
-                size="lg"
-              >
+              <Button onClick={() => setStep('create')} className="w-full" size="lg">
                 <Plus className="mr-2 h-4 w-4" />
                 Create a new workspace
               </Button>
@@ -297,9 +292,7 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
                       <span className="w-full border-t" />
                     </div>
                     <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-card px-2 text-muted-foreground">
-                        Or
-                      </span>
+                      <span className="bg-card px-2 text-muted-foreground">Or</span>
                     </div>
                   </div>
 
@@ -358,13 +351,10 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
 
               <div className="space-y-2">
                 <Label htmlFor="slug">
-                  Workspace URL{' '}
-                  <span className="text-muted-foreground">(optional)</span>
+                  Workspace URL <span className="text-muted-foreground">(optional)</span>
                 </Label>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">
-                    agentcommons.ai/
-                  </span>
+                  <span className="text-sm text-muted-foreground">console.temir.ai/</span>
                   <Input
                     id="slug"
                     placeholder="acme-corp"
@@ -484,9 +474,7 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
                       className="w-full"
                       size="lg"
                     >
-                      {acceptingDirectInvite
-                        ? 'Joining...'
-                        : `Join ${invitePreview.tenantName}`}
+                      {acceptingDirectInvite ? 'Joining...' : `Join ${invitePreview.tenantName}`}
                     </Button>
                   )}
                 </>

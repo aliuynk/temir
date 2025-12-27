@@ -46,13 +46,7 @@ const ROLE_PERMISSIONS: Record<TenantInfo['role'], string[]> = {
     'manage_billing',
     'delete_tenant',
   ],
-  admin: [
-    'read',
-    'run',
-    'manage_installs',
-    'manage_members',
-    'manage_integrations',
-  ],
+  admin: ['read', 'run', 'manage_installs', 'manage_members', 'manage_integrations'],
   member: ['read', 'run'],
   viewer: ['read'],
 };
@@ -63,9 +57,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   permissions: new Set<string>(),
 
   setCurrentTenant: (tenant) => {
-    const permissions = tenant
-      ? new Set(ROLE_PERMISSIONS[tenant.role])
-      : new Set<string>();
+    const permissions = tenant ? new Set(ROLE_PERMISSIONS[tenant.role]) : new Set<string>();
 
     set({ currentTenant: tenant, permissions });
   },
@@ -109,4 +101,3 @@ export function useCurrentTenantId(): string | null {
 export function useHasPermission(permission: string): boolean {
   return useAuthStore((state) => state.permissions.has(permission));
 }
-

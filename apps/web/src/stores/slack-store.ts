@@ -7,9 +7,9 @@
  * - Helper configuration UI state
  */
 
+import type { SlackHelperConfig } from '@temir/api-client';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { SlackInstallation, SlackHelperConfig } from '@ac/api-client';
 
 // =============================================================================
 // Types
@@ -147,10 +147,8 @@ export const useSlackStore = create<SlackState>()(
             },
           },
         })),
-      cancelEditingHelper: () =>
-        set({ helperConfig: initialHelperConfigState }),
-      clearHelperConfig: () =>
-        set({ helperConfig: initialHelperConfigState }),
+      cancelEditingHelper: () => set({ helperConfig: initialHelperConfigState }),
+      clearHelperConfig: () => set({ helperConfig: initialHelperConfigState }),
 
       // UI State
       isAddHelperModalOpen: false,
@@ -224,5 +222,3 @@ export function parseOAuthResult(searchParams: URLSearchParams): {
     error: message || 'Connection failed. Please try again.',
   };
 }
-
-

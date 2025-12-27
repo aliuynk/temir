@@ -1,7 +1,7 @@
 'use client';
 
-import { Button } from '@ac/ui';
 import * as Sentry from '@sentry/nextjs';
+import { Button } from '@temir/ui';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
@@ -22,7 +22,7 @@ interface ErrorBoundaryState {
 
 /**
  * Error Boundary Component
- * 
+ *
  * Catches JavaScript errors in child components and displays a fallback UI.
  * Integrates with Sentry for error reporting.
  */
@@ -101,7 +101,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
 /**
  * Feature-level Error Boundary
- * 
+ *
  * A simpler error boundary for feature sections that shows
  * a less intrusive error message.
  */
@@ -151,7 +151,7 @@ export class FeatureErrorBoundary extends Component<
 
 /**
  * Async Error Boundary (for Suspense)
- * 
+ *
  * Use this with React Suspense for async component loading.
  */
 export function AsyncErrorFallback({
@@ -174,4 +174,3 @@ export function AsyncErrorFallback({
     </div>
   );
 }
-

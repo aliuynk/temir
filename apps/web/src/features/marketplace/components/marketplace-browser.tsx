@@ -1,9 +1,10 @@
 'use client';
 
-import { Button, Input } from '@ac/ui';
+import { Button, Input } from '@temir/ui';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+
 import { useMarketplaceHelpers } from '../hooks';
 import type { Category, MarketplaceHelper } from '../types';
 import { CategoryFilter } from './category-filter';
@@ -57,10 +58,7 @@ export default function MarketplaceBrowser({
       </div>
 
       {filteredHelpers.length > 0 ? (
-        <motion.div
-          layout
-          className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-        >
+        <motion.div layout className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <AnimatePresence mode="popLayout">
             {filteredHelpers.map((helper) => (
               <motion.div

@@ -10,13 +10,7 @@ import {
 } from '@nestjs/common';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import {
-  TenantGuard,
-  TenantContext,
-  TenantParam,
-  type TenantContextPayload,
-} from '../tenant';
-
+import { TenantGuard, TenantContext, TenantParam, type TenantContextPayload } from '../tenant';
 import { BillingService } from './billing.service';
 import {
   CreatePortalSessionDto,
@@ -24,12 +18,14 @@ import {
   ListInvoicesQueryDto,
   UpdateSpendAlertsDto,
   UsageBreakdownQueryDto,
-  type ListInvoicesResponse,
-  type ListPaymentMethodsResponse,
-  type PortalSessionResponse,
-  type SpendAlertsConfig,
-  type UpcomingInvoiceResponse,
-  type UsageBreakdownResponse,
+} from './dto/billing.dto';
+import type {
+  ListInvoicesResponse,
+  ListPaymentMethodsResponse,
+  PortalSessionResponse,
+  SpendAlertsConfig,
+  UpcomingInvoiceResponse,
+  UsageBreakdownResponse,
 } from './dto/billing.dto';
 
 /**
@@ -108,11 +104,7 @@ export class BillingControllerV2 {
       throw new ForbiddenException('Tenant mismatch');
     }
 
-    return this.billingService.createPortalSession(
-      dto.tenantId,
-      dto.returnUrl,
-      dto.flowType,
-    );
+    return this.billingService.createPortalSession(dto.tenantId, dto.returnUrl, dto.flowType);
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -196,4 +188,3 @@ export class BillingControllerV2 {
     });
   }
 }
-

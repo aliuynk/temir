@@ -1,32 +1,25 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
+import { createInstall, listInstalls } from '@temir/api-client';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@temir/ui';
+import {
+  ArrowRight,
+  Check,
+  Code,
+  Globe,
+  Layers,
+  Loader2,
+  MessageSquare,
+  Puzzle,
+  Terminal,
+} from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { createInstall, listInstalls } from '@ac/api-client';
-import {
-    Button,
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@ac/ui';
-import {
-    ArrowRight,
-    Check,
-    Code,
-    Globe,
-    Layers,
-    Loader2,
-    MessageSquare,
-    Puzzle,
-    Terminal,
-} from 'lucide-react';
-import Link from 'next/link';
-
 import { useAuthStore } from '@/stores';
+
 import type { MarketplaceHelper } from '../types';
 
 interface DeploymentOptionsProps {
@@ -150,7 +143,9 @@ function groupDeploymentOptions(surfaces: string[], helperId: string): Deploymen
     {
       id: 'enduser',
       label: 'End-User Surfaces',
-      options: ['hosted', 'embed', 'api'].filter((s) => surfaces.includes(s)).map((s) => allOptions[s]!),
+      options: ['hosted', 'embed', 'api']
+        .filter((s) => surfaces.includes(s))
+        .map((s) => allOptions[s]!),
     },
     {
       id: 'integrations',
@@ -194,13 +189,7 @@ function DeploymentRow({
   return <InstallRow option={option} helper={helper} />;
 }
 
-function InstallRow({
-  option,
-  helper,
-}: {
-  option: DeploymentOption;
-  helper: MarketplaceHelper;
-}) {
+function InstallRow({ option, helper }: { option: DeploymentOption; helper: MarketplaceHelper }) {
   const { isSignedIn, getToken } = useAuth();
   const router = useRouter();
   const { currentTenant } = useAuthStore();

@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Kubernetes Deployment Pipeline
+# Temir - Kubernetes Deployment Pipeline
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Deploys to K3s cluster on Hetzner infrastructure.
@@ -31,7 +31,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ github.repository_owner }}/ac
+  IMAGE_PREFIX: ${{ github.repository_owner }}/temir
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
@@ -196,12 +196,12 @@ jobs:
 
       - name: Create namespace if not exists
         run: |
-          kubectl create namespace ac-${{ needs.setup.outputs.environment }} --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create namespace temir-${{ needs.setup.outputs.environment }} --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install ac-platform ./infra/helm \
-            --namespace ac-${{ needs.setup.outputs.environment }} \
+          helm upgrade --install temir-platform ./infra/helm \
+            --namespace temir-${{ needs.setup.outputs.environment }} \
             --values ./infra/helm/values-${{ needs.setup.outputs.environment }}.yaml \
             --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
             --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }} \
@@ -212,21 +212,21 @@ jobs:
       - name: Verify deployment
         run: |
           echo "Waiting for deployments to be ready..."
-          kubectl rollout status deployment/ac-platform-api -n ac-${{ needs.setup.outputs.environment }} --timeout=5m
-          kubectl rollout status deployment/ac-platform-web -n ac-${{ needs.setup.outputs.environment }} --timeout=5m
-          kubectl rollout status deployment/ac-platform-temporal-worker -n ac-${{ needs.setup.outputs.environment }} --timeout=5m
+          kubectl rollout status deployment/temir-platform-api -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
+          kubectl rollout status deployment/temir-platform-web -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
+          kubectl rollout status deployment/temir-platform-temporal-worker -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
 
       - name: Get deployment status
         if: always()
         run: |
           echo "=== Pods ==="
-          kubectl get pods -n ac-${{ needs.setup.outputs.environment }}
+          kubectl get pods -n temir-${{ needs.setup.outputs.environment }}
           echo ""
           echo "=== Services ==="
-          kubectl get svc -n ac-${{ needs.setup.outputs.environment }}
+          kubectl get svc -n temir-${{ needs.setup.outputs.environment }}
           echo ""
           echo "=== Ingress ==="
-          kubectl get ingress -n ac-${{ needs.setup.outputs.environment }}
+          kubectl get ingress -n temir-${{ needs.setup.outputs.environment }}
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Post-Deploy Verification

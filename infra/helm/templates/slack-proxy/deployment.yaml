@@ -2,34 +2,34 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-slack-proxy
+  name: {{ include "temir.fullname" . }}-slack-proxy
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: slack-proxy
 spec:
   replicas: {{ .Values.slackProxy.replicaCount }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: slack-proxy
   template:
     metadata:
       labels:
-        {{- include "agent-commons.labels" . | nindent 8 }}
+        {{- include "temir.labels" . | nindent 8 }}
         app.kubernetes.io/component: slack-proxy
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "agent-commons.serviceAccountName" . }}
+      serviceAccountName: {{ include "temir.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
       containers:
         - name: slack-proxy
           securityContext:
             {{- toYaml .Values.global.containerSecurityContext | nindent 12 }}
-          image: {{ .Values.slackProxy.image.repository | default (printf "%s/ac-slack-proxy" .Values.global.imageRegistry) }}:{{ .Values.slackProxy.image.tag | default .Values.global.imageTag }}
+          image: {{ .Values.slackProxy.image.repository | default (printf "%s/temir-slack-proxy" .Values.global.imageRegistry) }}:{{ .Values.slackProxy.image.tag | default .Values.global.imageTag }}
           imagePullPolicy: {{ .Values.slackProxy.image.pullPolicy | default .Values.global.imagePullPolicy }}
           ports:
             - name: http
@@ -43,7 +43,7 @@ spec:
               value: {{ $value | quote }}
             {{- end }}
             - name: RUN_TOKEN_JWKS_URL
-              value: "http://{{ include "agent-commons.fullname" . }}-api:{{ .Values.api.service.port }}/v1/internal/keys/jwks"
+              value: "http://{{ include "temir.fullname" . }}-api:{{ .Values.api.service.port }}/v1/internal/keys/jwks"
           envFrom:
             {{- range .Values.slackProxy.envFromSecrets }}
             - secretRef:

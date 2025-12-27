@@ -7,9 +7,6 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
-import { queryKeys } from '@/lib/query-client';
-import { useAuthStore } from '@/stores';
 import {
   cancelRun,
   getRun,
@@ -19,7 +16,10 @@ import {
   type ListRunsResponse,
   type RunResponse,
   type RunStatus,
-} from '@ac/api-client';
+} from '@temir/api-client';
+
+import { queryKeys } from '@/lib/query-client';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Types
@@ -66,9 +66,9 @@ export function useRuns(params: UseRunsParams = {}, options: UseRunsOptions = {}
 
   const queryParams: ListRunsParams | null = tenantId
     ? {
-      tenantId,
-      ...params,
-    }
+        tenantId,
+        ...params,
+      }
     : null;
 
   return useQuery<ListRunsResponse, Error>({
@@ -135,13 +135,17 @@ export function useRun(runId: string | undefined, options: UseRunsOptions = {}) 
         throw new Error('Not authenticated');
       }
 
-      const { data } = await getRun(runId, {
-        tenantId,
-      }, {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const { data } = await getRun(
+        runId,
+        {
+          tenantId,
         },
-      });
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
 
       return data;
     },
@@ -178,13 +182,17 @@ export function useActiveRun(runId: string | undefined) {
         throw new Error('Not authenticated');
       }
 
-      const { data } = await getRun(runId, {
-        tenantId,
-      }, {
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const { data } = await getRun(
+        runId,
+        {
+          tenantId,
         },
-      });
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
 
       return data;
     },

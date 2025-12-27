@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -15,7 +14,7 @@ import {
   Separator,
   Switch,
   Textarea,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   CheckCircle2,
@@ -29,6 +28,8 @@ import {
   Webhook,
   Zap,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+
 import { useBuilderStore } from '@/stores/builder-store';
 
 /**
@@ -148,14 +149,16 @@ export function StepRuntime() {
   const [webhookUrl, setWebhookUrl] = useState(hostRequirements.webhook?.url || '');
   const [timeout, setTimeout] = useState(hostRequirements.webhook?.timeout_ms || 30000);
   const [useHmac, setUseHmac] = useState(!!hostRequirements.webhook?.hmac_secret_ref);
-  const [hmacSecretRef, setHmacSecretRef] = useState(hostRequirements.webhook?.hmac_secret_ref || '');
+  const [hmacSecretRef, setHmacSecretRef] = useState(
+    hostRequirements.webhook?.hmac_secret_ref || '',
+  );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [customHeaders, setCustomHeaders] = useState(
     hostRequirements.webhook?.headers
       ? Object.entries(hostRequirements.webhook.headers)
           .map(([k, v]) => `${k}: ${v}`)
           .join('\n')
-      : ''
+      : '',
   );
 
   // URL validation
@@ -173,7 +176,10 @@ export function StepRuntime() {
         setUrlError('URL must use http or https protocol');
         return false;
       }
-      if (parsed.protocol === 'http:' && !parsed.hostname.match(/localhost|127\.0\.0\.1|\.local$/)) {
+      if (
+        parsed.protocol === 'http:' &&
+        !parsed.hostname.match(/localhost|127\.0\.0\.1|\.local$/)
+      ) {
         setUrlError('Non-localhost HTTP URLs are not secure. Use HTTPS for production.');
         return false;
       }
@@ -229,7 +235,16 @@ export function StepRuntime() {
     if ((level === 'L1' && isValid && webhookUrl) || level === 'L2' || level === 'L3') {
       markStepComplete('runtime');
     }
-  }, [level, webhookUrl, timeout, useHmac, hmacSecretRef, customHeaders, updateDraft, markStepComplete]);
+  }, [
+    level,
+    webhookUrl,
+    timeout,
+    useHmac,
+    hmacSecretRef,
+    customHeaders,
+    updateDraft,
+    markStepComplete,
+  ]);
 
   return (
     <div className="space-y-8">
@@ -237,14 +252,15 @@ export function StepRuntime() {
       <div>
         <h2 className="text-xl font-semibold">Runtime Configuration</h2>
         <p className="text-muted-foreground">
-          Choose how your helper executes. This determines where the actual work happens when users run your helper.
+          Choose how your helper executes. This determines where the actual work happens when users
+          run your helper.
         </p>
       </div>
 
       {/* Execution Level Selection */}
       <section className="space-y-4">
         <h3 className="text-lg font-medium">Execution Level</h3>
-        
+
         <RadioGroup
           value={level}
           onValueChange={(value) => setLevel(value as ExecutionLevel)}
@@ -257,8 +273,8 @@ export function StepRuntime() {
                 level === option.value
                   ? 'border-primary ring-1 ring-primary'
                   : option.status === 'coming_soon'
-                  ? 'opacity-60'
-                  : 'hover:border-primary/50'
+                    ? 'opacity-60'
+                    : 'hover:border-primary/50'
               }`}
               onClick={() => {
                 if (option.status === 'available') {
@@ -274,7 +290,7 @@ export function StepRuntime() {
                     disabled={option.status === 'coming_soon'}
                     className="mt-1"
                   />
-                  
+
                   <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-2">
                       <option.icon className="h-5 w-5 text-primary" />
@@ -293,19 +309,18 @@ export function StepRuntime() {
                         </Badge>
                       )}
                       {option.status === 'available' && level === option.value && (
-                        <Badge className="text-xs bg-green-600">
-                          Selected
-                        </Badge>
+                        <Badge className="text-xs bg-green-600">Selected</Badge>
                       )}
                     </div>
-                    
-                    <p className="text-sm text-muted-foreground">
-                      {option.description}
-                    </p>
-                    
+
+                    <p className="text-sm text-muted-foreground">{option.description}</p>
+
                     <ul className="grid grid-cols-2 gap-1 mt-2">
                       {option.features.map((feature, i) => (
-                        <li key={i} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <li
+                          key={i}
+                          className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
                           <CheckCircle2 className="h-3 w-3 text-green-500" />
                           {feature}
                         </li>
@@ -415,7 +430,7 @@ export function StepRuntime() {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                {TIMEOUT_PRESETS.find((p) => p.value === timeout)?.description || 
+                {TIMEOUT_PRESETS.find((p) => p.value === timeout)?.description ||
                   'How long to wait for the webhook to respond.'}
               </p>
             </div>
@@ -429,14 +444,10 @@ export function StepRuntime() {
                     HMAC Request Signing
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Sign requests so your webhook can verify they came from Agent Commons.
+                    Sign requests so your webhook can verify they came from Temir.
                   </p>
                 </div>
-                <Switch
-                  id="use-hmac"
-                  checked={useHmac}
-                  onCheckedChange={setUseHmac}
-                />
+                <Switch id="use-hmac" checked={useHmac} onCheckedChange={setUseHmac} />
               </div>
 
               {useHmac && (
@@ -449,8 +460,8 @@ export function StepRuntime() {
                     placeholder="my-webhook-hmac-secret"
                   />
                   <p className="text-xs text-muted-foreground">
-                    The name of the secret in your secrets store. The actual secret value
-                    should be configured in your tenant's secrets management.
+                    The name of the secret in your secrets store. The actual secret value should be
+                    configured in your tenant's secrets management.
                   </p>
                 </div>
               )}
@@ -495,9 +506,11 @@ export function StepRuntime() {
             <Alert>
               <Zap className="h-4 w-4" />
               <AlertDescription>
-                <p className="mb-2">When a run is triggered, Agent Commons will POST to your webhook with:</p>
+                <p className="mb-2">
+                  When a run is triggered, Temir will POST to your webhook with:
+                </p>
                 <pre className="bg-muted p-3 rounded-md text-xs overflow-x-auto mt-2">
-{`{
+                  {`{
   "helper": {
     "id": "your-helper-id",
     "version": "0.1.0"
@@ -513,8 +526,8 @@ export function StepRuntime() {
 }`}
                 </pre>
                 <p className="mt-2 text-xs">
-                  Headers included: <code>X-AC-Run-Id</code>, <code>X-AC-Run-Token</code>, 
-                  <code>X-AC-Signature</code> (if HMAC enabled), <code>Idempotency-Key</code>
+                  Headers included: <code>X-Temir-Run-Id</code>, <code>X-Temir-Run-Token</code>,
+                  <code>X-Temir-Signature</code> (if HMAC enabled), <code>Idempotency-Key</code>
                 </p>
               </AlertDescription>
             </Alert>
@@ -531,7 +544,8 @@ export function StepRuntime() {
             <Globe className="h-4 w-4" />
             <AlertDescription>
               <p className="font-medium mb-2">
-                {level === 'L2' ? 'Native Container' : 'Trusted Container'} execution is coming soon!
+                {level === 'L2' ? 'Native Container' : 'Trusted Container'} execution is coming
+                soon!
               </p>
               <p className="text-sm text-muted-foreground mb-4">
                 {level === 'L2'
@@ -543,7 +557,11 @@ export function StepRuntime() {
                   Configure Container
                 </Button>
                 <Button variant="ghost" size="sm" asChild>
-                  <a href="https://docs.agentcommons.io/execution-levels" target="_blank" rel="noopener noreferrer">
+                  <a
+                    href="https://docs.temir.ai/execution-levels"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     Learn More
                     <ExternalLink className="h-3 w-3 ml-1" />
                   </a>
@@ -645,7 +663,7 @@ export function StepRuntime() {
       <div className="text-center pt-4">
         <Button variant="link" asChild>
           <a
-            href="https://docs.agentcommons.io/builder/runtime-configuration"
+            href="https://docs.temir.ai/builder/runtime-configuration"
             target="_blank"
             rel="noopener noreferrer"
           >

@@ -9,7 +9,6 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
 import {
   getV1BuilderAccountDashboardLink,
   getV1BuilderAccountStatus,
@@ -25,7 +24,7 @@ import {
   type GetOnboardingLinkDto,
   type GetV1BuilderTransfersParams,
   type TransferListResponse,
-} from '@ac/api-client';
+} from '@temir/api-client';
 
 // ============================================================================
 // Query Keys
@@ -235,4 +234,3 @@ export function useInvalidateBuilder() {
     },
   };
 }
-

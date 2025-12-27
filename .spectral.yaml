@@ -9,20 +9,11 @@ rules:
   info-license: off
   oas3-api-servers: warn
 
-  # Custom rules for Agent Commons
+  # Custom rules for Temir
   operation-description:
     description: Operations should have a description
     severity: warn
-    given: "$.paths[*][*]"
+    given: '$.paths[*][*]'
     then:
       field: description
       function: truthy
-
-
-
-
-
-
-
-
-

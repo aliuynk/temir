@@ -4,37 +4,35 @@
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: ac-runner-high
+  name: temir-runner-high
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 value: 100
 globalDefault: false
-description: "High priority for premium helper runs"
+description: 'High priority for premium helper runs'
 
 ---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: ac-runner-standard
+  name: temir-runner-standard
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 value: 50
 globalDefault: false
-description: "Standard priority for regular helper runs"
+description: 'Standard priority for regular helper runs'
 
 ---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: ac-runner-low
+  name: temir-runner-low
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 value: 10
 globalDefault: false
-description: "Low priority for batch/background helper runs"
+description: 'Low priority for batch/background helper runs'
 preemptionPolicy: Never
-
-

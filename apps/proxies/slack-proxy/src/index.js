@@ -7,7 +7,7 @@ import { parse } from 'node:url';
 const jwksUrl = process.env.RUN_TOKEN_JWKS_URL || 'http://api:4000/v1/internal/keys/jwks';
 const internalToken = process.env.INTERNAL_API_TOKEN || 'dev-internal-token';
 const jwks = createRemoteJWKSet(new URL(jwksUrl), {
-  headers: { 'x-ac-internal-token': internalToken },
+  headers: { 'x-temir-internal-token': internalToken },
   cooldownDuration: 5 * 60 * 1000,
 });
 
@@ -55,9 +55,10 @@ const app = Fastify({ logger: true });
 await app.register(rateLimit, { max: 60, timeWindow: '1 minute' });
 
 app.all('/*', async (request, reply) => {
-  const runToken = request.headers['x-ac-run-token'];
+  const runToken = request.headers['x-temir-run-token'];
   const target = request.headers['x-slack-url'];
-  const presentedInternal = request.headers['x-ac-internal-token'] || request.headers['x-internal-token'];
+  const presentedInternal =
+    request.headers['x-temir-internal-token'] || request.headers['x-internal-token'];
 
   if (!runToken && presentedInternal !== internalToken) {
     return reply.code(401).send({ error: 'missing run token' });
@@ -86,7 +87,11 @@ app.all('/*', async (request, reply) => {
   const forwardHeaders = {};
   for (const [key, value] of Object.entries(request.headers)) {
     const lower = key.toLowerCase();
-    if (lower === 'x-ac-run-token' || lower === 'x-ac-internal-token' || lower === 'x-internal-token') {
+    if (
+      lower === 'x-temir-run-token' ||
+      lower === 'x-temir-internal-token' ||
+      lower === 'x-internal-token'
+    ) {
       continue;
     }
     forwardHeaders[key] = value;

@@ -6,39 +6,35 @@ import * as React from 'react';
 
 import { cn } from '../../utils';
 
-const avatarVariants = cva(
-  'relative flex shrink-0 overflow-hidden rounded-full',
-  {
-    variants: {
-      size: {
-        xs: 'h-6 w-6',
-        sm: 'h-8 w-8',
-        default: 'h-10 w-10',
-        lg: 'h-12 w-12',
-        xl: 'h-16 w-16',
-        '2xl': 'h-24 w-24',
-      },
+const avatarVariants = cva('relative flex shrink-0 overflow-hidden rounded-full', {
+  variants: {
+    size: {
+      xs: 'h-6 w-6',
+      sm: 'h-8 w-8',
+      default: 'h-10 w-10',
+      lg: 'h-12 w-12',
+      xl: 'h-16 w-16',
+      '2xl': 'h-24 w-24',
     },
-    defaultVariants: {
-      size: 'default',
-    },
-  }
-);
+  },
+  defaultVariants: {
+    size: 'default',
+  },
+});
 
 interface AvatarProps
   extends React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>,
     VariantProps<typeof avatarVariants> {}
 
-const Avatar = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Root>,
-  AvatarProps
->(({ className, size, ...props }, ref) => (
-  <AvatarPrimitive.Root
-    ref={ref}
-    className={cn(avatarVariants({ size }), className)}
-    {...props}
-  />
-));
+const Avatar = React.forwardRef<React.ElementRef<typeof AvatarPrimitive.Root>, AvatarProps>(
+  ({ className, size, ...props }, ref) => (
+    <AvatarPrimitive.Root
+      ref={ref}
+      className={cn(avatarVariants({ size }), className)}
+      {...props}
+    />
+  ),
+);
 Avatar.displayName = AvatarPrimitive.Root.displayName;
 
 const AvatarImage = React.forwardRef<
@@ -61,7 +57,7 @@ const AvatarFallback = React.forwardRef<
     ref={ref}
     className={cn(
       'flex h-full w-full items-center justify-center rounded-full bg-muted text-muted-foreground font-medium',
-      className
+      className,
     )}
     {...props}
   />
@@ -90,15 +86,14 @@ interface UserAvatarProps extends AvatarProps {
   alt?: string;
 }
 
-const UserAvatar = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Root>,
-  UserAvatarProps
->(({ src, name, alt, size, className, ...props }, ref) => (
-  <Avatar ref={ref} size={size} className={className} {...props}>
-    {src && <AvatarImage src={src} alt={alt || name} />}
-    <AvatarFallback>{getInitials(name)}</AvatarFallback>
-  </Avatar>
-));
+const UserAvatar = React.forwardRef<React.ElementRef<typeof AvatarPrimitive.Root>, UserAvatarProps>(
+  ({ src, name, alt, size, className, ...props }, ref) => (
+    <Avatar ref={ref} size={size} className={className} {...props}>
+      {src && <AvatarImage src={src} alt={alt || name} />}
+      <AvatarFallback>{getInitials(name)}</AvatarFallback>
+    </Avatar>
+  ),
+);
 UserAvatar.displayName = 'UserAvatar';
 
 // Avatar group for showing multiple users
@@ -115,16 +110,9 @@ const AvatarGroup = React.forwardRef<HTMLDivElement, AvatarGroupProps>(
     const remainingCount = childArray.length - max;
 
     return (
-      <div
-        ref={ref}
-        className={cn('flex -space-x-2', className)}
-        {...props}
-      >
+      <div ref={ref} className={cn('flex -space-x-2', className)} {...props}>
         {visibleChildren.map((child, index) => (
-          <div
-            key={index}
-            className="ring-2 ring-background rounded-full"
-          >
+          <div key={index} className="ring-2 ring-background rounded-full">
             {React.isValidElement(child)
               ? React.cloneElement(child as React.ReactElement<AvatarProps>, { size })
               : child}
@@ -139,7 +127,7 @@ const AvatarGroup = React.forwardRef<HTMLDivElement, AvatarGroupProps>(
         )}
       </div>
     );
-  }
+  },
 );
 AvatarGroup.displayName = 'AvatarGroup';
 
@@ -152,4 +140,3 @@ export {
   getInitials,
   UserAvatar,
 };
-

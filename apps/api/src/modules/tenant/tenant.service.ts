@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import type { TenantRole } from '../../database/control-db.types';
 import {
@@ -52,9 +47,7 @@ export class TenantService {
       this.logger.warn(
         `User ${userId} attempted to access tenant ${requestedTenantId} without membership`,
       );
-      throw new ForbiddenException(
-        `You do not have access to tenant ${requestedTenantId}`,
-      );
+      throw new ForbiddenException(`You do not have access to tenant ${requestedTenantId}`);
     }
 
     return {
@@ -85,11 +78,7 @@ export class TenantService {
   /**
    * Check if user can perform a specific action in a tenant.
    */
-  async canPerform(
-    userId: string,
-    tenantId: string,
-    action: TenantAction,
-  ): Promise<boolean> {
+  async canPerform(userId: string, tenantId: string, action: TenantAction): Promise<boolean> {
     const role = await this.getUserRole(userId, tenantId);
     if (!role) return false;
     return canPerformAction(role, action);
@@ -99,11 +88,7 @@ export class TenantService {
    * Assert that a user can perform an action in a tenant.
    * Throws ForbiddenException if not allowed.
    */
-  async assertCanPerform(
-    userId: string,
-    tenantId: string,
-    action: TenantAction,
-  ): Promise<void> {
+  async assertCanPerform(userId: string, tenantId: string, action: TenantAction): Promise<void> {
     const role = await this.getUserRole(userId, tenantId);
 
     if (!role) {
@@ -188,10 +173,7 @@ export class TenantService {
     }
 
     // Get target user's current role
-    const currentMembership = await this.userTenantsRepo.findMembership(
-      targetUserId,
-      tenantId,
-    );
+    const currentMembership = await this.userTenantsRepo.findMembership(targetUserId, tenantId);
     if (!currentMembership) {
       throw new NotFoundException(`User ${targetUserId} is not a member of this tenant`);
     }
@@ -253,22 +235,14 @@ export class TenantService {
     }
 
     // Get target user's role
-    const targetMembership = await this.userTenantsRepo.findMembership(
-      targetUserId,
-      tenantId,
-    );
+    const targetMembership = await this.userTenantsRepo.findMembership(targetUserId, tenantId);
     if (!targetMembership) {
       throw new NotFoundException(`User ${targetUserId} is not a member of this tenant`);
     }
 
     // Can't remove someone with equal or higher role (unless you're owner)
-    if (
-      requestingRole !== 'owner' &&
-      !hasMinimumRole(requestingRole, targetMembership.role)
-    ) {
-      throw new ForbiddenException(
-        'You cannot remove a user with equal or higher permissions',
-      );
+    if (requestingRole !== 'owner' && !hasMinimumRole(requestingRole, targetMembership.role)) {
+      throw new ForbiddenException('You cannot remove a user with equal or higher permissions');
     }
 
     const removed = await this.userTenantsRepo.remove(targetUserId, tenantId);
@@ -277,4 +251,3 @@ export class TenantService {
     }
   }
 }
-

@@ -2,15 +2,15 @@
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-web
+  name: {{ include "temir.fullname" . }}-web
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: web
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: {{ include "agent-commons.fullname" . }}-web
+    name: {{ include "temir.fullname" . }}-web
   minReplicas: {{ .Values.web.autoscaling.minReplicas }}
   maxReplicas: {{ .Values.web.autoscaling.maxReplicas }}
   metrics:

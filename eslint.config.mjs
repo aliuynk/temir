@@ -1,5 +1,5 @@
 // For more info, see https://github.com/storybookjs/eslint-plugin-storybook#configuration-flat-config-format
-import storybook from "eslint-plugin-storybook";
+import storybook from 'eslint-plugin-storybook';
 
 import js from '@eslint/js';
 import tsParser from '@typescript-eslint/parser';
@@ -53,12 +53,30 @@ const baseTypescriptConfig = {
   },
 };
 
+const typescriptOverrides = {
+  files: ['**/*.{ts,tsx}'],
+  rules: {
+    // TypeScript handles undefined checks; ESLint's no-undef is not type-aware.
+    'no-undef': 'off',
+  },
+};
+
+const storybookOverrides = {
+  files: ['**/*.stories.{ts,tsx,js,jsx}', '**/src/stories/**/*.{ts,tsx,js,jsx}'],
+  rules: {
+    // Storybook 8 uses renderer packages; the plugin rule is too strict for our setup.
+    'storybook/no-renderer-packages': 'off',
+  },
+};
+
 export default [
   ignores,
   js.configs.recommended,
   importPlugin.flatConfigs.recommended,
   importPlugin.flatConfigs.typescript,
   baseTypescriptConfig,
+  typescriptOverrides,
   prettierConfig,
-  ...storybook.configs["flat/recommended"]
+  ...storybook.configs['flat/recommended'],
+  storybookOverrides,
 ];

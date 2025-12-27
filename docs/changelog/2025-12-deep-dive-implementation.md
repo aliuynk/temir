@@ -13,13 +13,15 @@ This document summarizes the critical fixes implemented following the architectu
 **Change:** The `loadSigningKey()` method now enforces that `RUN_TOKEN_PRIVATE_KEY` must be set in production environments. This prevents accidental deployment with the development fallback key.
 
 **Before:**
+
 ```typescript
 // Would silently use dev key in production
-const privateKeyPem = this.config.get<string>('RUN_TOKEN_PRIVATE_KEY') 
-  ?? DEFAULT_DEV_ED25519_PRIVATE_KEY;
+const privateKeyPem =
+  this.config.get<string>('RUN_TOKEN_PRIVATE_KEY') ?? DEFAULT_DEV_ED25519_PRIVATE_KEY;
 ```
 
 **After:**
+
 ```typescript
 // Throws fatal error in production if key not set
 if (!privateKeyPem && isProduction) {
@@ -34,39 +36,41 @@ if (!privateKeyPem && isProduction) {
 ### ✅ Align Temporal Timeout Hierarchy
 
 **Files:**
+
 - `apps/temporal-worker/src/workflows/run.ts`
 - `apps/temporal-worker/src/activities/run.ts`
 - `apps/api/src/modules/runs/temporal.client.ts`
 
 **Change:** Aligned timeouts to prevent premature cancellation:
 
-| Component | Before | After | Rationale |
-|-----------|--------|-------|-----------|
-| Dispatch startToCloseTimeout | 2m | 3m | Allow for host + network + retries |
-| Dispatch heartbeatTimeout | 30s | 60s | Must exceed HOST_AGENT_TIMEOUT_MS (45s) |
-| Activity heartbeat interval | 10s | 15s | 4 heartbeats before 60s timeout |
-| workflowRunTimeout | (none) | 10m | Prevent stuck single runs |
-| workflowExecutionTimeout | (none) | 30m | Prevent infinitely retrying workflows |
+| Component                    | Before | After | Rationale                               |
+| ---------------------------- | ------ | ----- | --------------------------------------- |
+| Dispatch startToCloseTimeout | 2m     | 3m    | Allow for host + network + retries      |
+| Dispatch heartbeatTimeout    | 30s    | 60s   | Must exceed HOST_AGENT_TIMEOUT_MS (45s) |
+| Activity heartbeat interval  | 10s    | 15s   | 4 heartbeats before 60s timeout         |
+| workflowRunTimeout           | (none) | 10m   | Prevent stuck single runs               |
+| workflowExecutionTimeout     | (none) | 30m   | Prevent infinitely retrying workflows   |
 
 ### ✅ Add Temporal Workflow Search Attributes
 
 **File:** `apps/temporal-worker/src/workflows/run.ts`
 
-**Change:** Added `upsertSearchAttributes()` with Agent Commons-specific attributes:
+**Change:** Added `upsertSearchAttributes()` with Temir-specific attributes:
 
 ```typescript
 upsertSearchAttributes({
-  AcRunId: [input.runId],
-  AcTenantId: [input.tenantId],
-  AcHelperId: [input.helperId],
-  AcSurface: [input.surface],
-  AcInstallId: [input.installId],
+  TemirRunId: [input.runId],
+  TemirTenantId: [input.tenantId],
+  TemirHelperId: [input.helperId],
+  TemirSurface: [input.surface],
+  TemirInstallId: [input.installId],
 });
 ```
 
 **Script added:** `scripts/register-temporal-search-attributes.sh`
 
 **Usage:**
+
 ```bash
 make temporal-search-attrs
 # Or directly:
@@ -78,11 +82,13 @@ make temporal-search-attrs
 **File:** `apps/api/src/modules/ledger/ledger.service.ts`
 
 **New methods:**
+
 - `recordRefund(input: RefundInput): Promise<string>` — Creates balanced double-entry refund posting
 - `getAccountBalance(accountId: string)` — Calculates current account balance
 - `getRefundsForRun(runId: string)` — Returns refund history for a run
 
 **Refund flow:**
+
 ```
 recordRefund({
   runId: 'run_xxx',
@@ -103,17 +109,19 @@ Debit:  refunds                   +100  (contra-revenue)
 **File:** `apps/api/src/observability/otel.ts`
 
 **Added:**
+
 - `startObservability()` / `shutdownObservability()` — SDK lifecycle management
 - `getTracer()` — Get named tracer for custom spans
-- `setRunContext()` — Add AC-specific attributes to active span
+- `setRunContext()` — Add Temir-specific attributes to active span
 - `injectTraceContext()` — Propagate trace context to outbound calls
 - `withSpan()` — Create custom spans with automatic error handling
-- `AC_ATTRIBUTES` — Standardized attribute constants
+- `TEMIR_ATTRIBUTES` — Standardized attribute constants
 
 **Configuration:**
+
 ```bash
 OTEL_ENABLED=true
-OTEL_SERVICE_NAME=ac-api
+OTEL_SERVICE_NAME=temir-api
 OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 ```
 
@@ -124,14 +132,16 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 ### ✅ Contract Codegen Pipeline
 
 **Files:**
+
 - `packages/schemas/scripts/export-json-schema.ts`
 - `packages/schemas/package.json` (new script: `export:json-schema`)
 
 **Usage:**
+
 ```bash
 make export-schemas
 # Or:
-pnpm --filter @ac/schemas export:json-schema
+pnpm --filter @temir/schemas export:json-schema
 ```
 
 **Generates:** `packages/schemas/dist/json-schema/*.schema.json`
@@ -139,23 +149,25 @@ pnpm --filter @ac/schemas export:json-schema
 ### ✅ E2E Test Harness
 
 **Files:**
+
 - `apps/api/test/e2e/setup.ts` — Test utilities and fixtures
 - `apps/api/test/e2e/run-lifecycle.e2e-spec.ts` — E2E tests
 
 **Usage:**
+
 ```bash
 make test-e2e
 # Or:
-pnpm --filter @ac/api test:e2e
+pnpm --filter @temir/api test:e2e
 ```
 
 ### ✅ Makefile Targets
 
-| Target | Description |
-|--------|-------------|
-| `make test-e2e` | Run E2E tests |
+| Target                       | Description                         |
+| ---------------------------- | ----------------------------------- |
+| `make test-e2e`              | Run E2E tests                       |
 | `make temporal-search-attrs` | Register Temporal search attributes |
-| `make export-schemas` | Export Zod schemas to JSON Schema |
+| `make export-schemas`        | Export Zod schemas to JSON Schema   |
 
 ---
 
@@ -164,11 +176,13 @@ pnpm --filter @ac/api test:e2e
 ### ✅ Stripe v20 API Compatibility
 
 **Files:**
+
 - `apps/api/src/modules/payments/types/payment.types.ts`
 - `apps/api/src/modules/payments/providers/stripe.provider.ts`
 - `apps/api/src/modules/payments/repositories/payments.repository.ts`
 
 **Changes:**
+
 - Added `defaultPaymentMethodId` to `StripeCustomer` type
 - Fixed invoice subscription/tax field access for Stripe v20 API
 - Updated `invoices.retrieveUpcoming` → `invoices.createPreview`
@@ -177,6 +191,7 @@ pnpm --filter @ac/api test:e2e
 ### ✅ Web App Type Fixes
 
 **Files:**
+
 - `apps/web/src/lib/tenant-utils.ts`
 - `apps/web/src/hooks/use-tenant.ts`
 - `apps/web/src/features/billing/hooks/use-billing-v2.ts`
@@ -185,6 +200,7 @@ pnpm --filter @ac/api test:e2e
 - `apps/web/src/features/onboarding/hooks/use-tenant-init.ts`
 
 **Changes:**
+
 - Fixed tenant ID extraction with proper null handling
 - Renamed `SpendAlertsConfig` type → `SpendAlertsConfigType` to avoid component/type collision
 - Fixed `UseUsageBreakdownParams` forward reference in query keys
@@ -194,12 +210,12 @@ pnpm --filter @ac/api test:e2e
 
 ## Remaining Items (Not Yet Implemented)
 
-| Priority | Item | Notes |
-|----------|------|-------|
-| P0 | Go type generation from JSON Schema | Script created, codegen tooling TBD |
-| P2 | Key rotation strategy | Design documented in deep-dive |
-| P2 | mTLS between services | Requires cert infrastructure |
-| P2 | Full trace propagation to Temporal worker | OTEL SDK setup for worker TBD |
+| Priority | Item                                      | Notes                               |
+| -------- | ----------------------------------------- | ----------------------------------- |
+| P0       | Go type generation from JSON Schema       | Script created, codegen tooling TBD |
+| P2       | Key rotation strategy                     | Design documented in deep-dive      |
+| P2       | mTLS between services                     | Requires cert infrastructure        |
+| P2       | Full trace propagation to Temporal worker | OTEL SDK setup for worker TBD       |
 
 ---
 
@@ -220,4 +236,3 @@ Before deploying these changes:
 - [Technical Deep-Dive](../technical-deep-dive.md) — Full analysis document
 - [Data Contracts](../data-contracts.md) — Schema documentation
 - [Observability](../observability.md) — Tracing/metrics standards
-

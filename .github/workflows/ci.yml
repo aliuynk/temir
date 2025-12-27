@@ -105,7 +105,7 @@ jobs:
         run: pnpm turbo run build --filter='./packages/*'
 
       - name: Run API tests
-        run: pnpm --filter @ac/api test -- --coverage
+        run: pnpm --filter @temir/api test -- --coverage
         env:
           CI: true
 
@@ -142,7 +142,7 @@ jobs:
         run: pnpm turbo run build --filter='./packages/*'
 
       - name: Run web unit tests
-        run: pnpm --filter @ac/web test
+        run: pnpm --filter @temir/web test
         env:
           CI: true
 
@@ -243,12 +243,12 @@ jobs:
 
       - name: Create databases
         run: |
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE ac_control;"
-          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE ac_ledger;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE temir_control;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE temir_ledger;"
 
       - name: Run migrations (control)
         run: |
-          flyway -url="jdbc:postgresql://localhost:5432/ac_control" \
+          flyway -url="jdbc:postgresql://localhost:5432/temir_control" \
             -user=postgres -password=postgres \
             -locations="filesystem:db/migrations/control" \
             -baselineOnMigrate=true \
@@ -256,7 +256,7 @@ jobs:
 
       - name: Run migrations (ledger)
         run: |
-          flyway -url="jdbc:postgresql://localhost:5432/ac_ledger" \
+          flyway -url="jdbc:postgresql://localhost:5432/temir_ledger" \
             -user=postgres -password=postgres \
             -locations="filesystem:db/migrations/ledger" \
             -baselineOnMigrate=true \
@@ -264,12 +264,12 @@ jobs:
 
       - name: Validate migrations are clean
         run: |
-          flyway -url="jdbc:postgresql://localhost:5432/ac_control" \
+          flyway -url="jdbc:postgresql://localhost:5432/temir_control" \
             -user=postgres -password=postgres \
             -locations="filesystem:db/migrations/control" \
             validate
 
-          flyway -url="jdbc:postgresql://localhost:5432/ac_ledger" \
+          flyway -url="jdbc:postgresql://localhost:5432/temir_ledger" \
             -user=postgres -password=postgres \
             -locations="filesystem:db/migrations/ledger" \
             validate
@@ -326,8 +326,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Regenerate @ac/api-client
-        run: pnpm --filter @ac/api-client generate
+      - name: Regenerate @temir/api-client
+        run: pnpm --filter @temir/api-client generate
 
       - name: Ensure no generated drift
         run: |

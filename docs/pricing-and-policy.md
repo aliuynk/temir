@@ -19,33 +19,33 @@ For now, we assume **USD as the primary currency**. All pricing/floor logic expe
 
 The platform uses a **single payer model**: the tenant (project/customer) that installs and runs helpers is the entity that pays for usage. Builders never pay infra directly; they only receive revenue from runs.
 
-- **Tenant balance (credit bucket)**  
-  - Canonical ledger account: `balance:tenant:<tenant_id>` (liability; credits add funds, debits consume).  
-  - Legacy alias: `receivables:tenant:<tenant_id>` is still exposed for compatibility via `app_ledger.vw_tenant_receivables_compat`.  
-  - Materialized helper: `app_ledger.ledger_account_balances` holds pre-aggregated per-account totals (refresh via cron/Temporal).  
-  - Inflows: successful payments via Stripe/LemonSqueezy credit this account.  
-  - Outflows: each paid run debits this account by `chargedPriceMinor`.  
-   - Enforcement: tenant balances are strictly **prepaid**. We do not allow negative balances. For any billable run (`chargedPriceMinor > 0`), run creation must ensure `tenant_balance >= chargedPriceMinor` or reject the run. Only truly free/trial helpers may run when balance is zero, subject to their own quotas and policy limits. Enforcement is gated behind the `TENANT_BALANCE_ENFORCEMENT_ENABLED` flag to allow phased rollout.
+- **Tenant balance (credit bucket)**
+  - Canonical ledger account: `balance:tenant:<tenant_id>` (liability; credits add funds, debits consume).
+  - Legacy alias: `receivables:tenant:<tenant_id>` is still exposed for compatibility via `app_ledger.vw_tenant_receivables_compat`.
+  - Materialized helper: `app_ledger.ledger_account_balances` holds pre-aggregated per-account totals (refresh via cron/Temporal).
+  - Inflows: successful payments via Stripe/LemonSqueezy credit this account.
+  - Outflows: each paid run debits this account by `chargedPriceMinor`.
+  - Enforcement: tenant balances are strictly **prepaid**. We do not allow negative balances. For any billable run (`chargedPriceMinor > 0`), run creation must ensure `tenant_balance >= chargedPriceMinor` or reject the run. Only truly free/trial helpers may run when balance is zero, subject to their own quotas and policy limits. Enforcement is gated behind the `TENANT_BALANCE_ENFORCEMENT_ENABLED` flag to allow phased rollout.
 
-- **Hosting credits (platform-hosted helper infra)**  
-  - Canonical ledger account: `hosting:tenant:<builder_tenant_id>` (liability; credits add prepaid hosting capacity, debits consume infra).  
-  - Inflows: builder purchases "Hosting Credits" (Stripe product) → credit `hosting:tenant:<builder_tenant_id>`.  
-  - Outflows: each platform-hosted run (L2/L3) debits this account by `platform_cost_minor` and credits `platform_cost_recovery`.  
+- **Hosting credits (platform-hosted helper infra)**
+  - Canonical ledger account: `hosting:tenant:<builder_tenant_id>` (liability; credits add prepaid hosting capacity, debits consume infra).
+  - Inflows: builder purchases "Hosting Credits" (Stripe product) → credit `hosting:tenant:<builder_tenant_id>`.
+  - Outflows: each platform-hosted run (L2/L3) debits this account by `platform_cost_minor` and credits `platform_cost_recovery`.
   - Enforcement: `HOSTING_BALANCE_ENFORCEMENT_ENABLED=true` prevents platform-hosted runs when hosting credits are insufficient.
   - Minimum balance: `HOSTING_MIN_BALANCE_MINOR` (default $1.00) required to start L2/L3 runs.
   - Cost computation: Based on resource profile (container_small/medium/large) and actual execution duration.
   - Visibility: surfaced to builders as "Hosting credits" (separate from buyer credits and builder earnings).
   - Implementation: `HostingCreditsService` in `apps/api/src/modules/ledger/hosting-credits.service.ts`.
 
-- **Builders as revenue recipients**  
-  - Builders have **payout accounts** (e.g. `publisher:<builder_id>`, `coauthor:<id>`).  
-  - They receive credits from runs via the ledger based on manifest splits and platform take.  
+- **Builders as revenue recipients**
+  - Builders have **payout accounts** (e.g. `publisher:<builder_id>`, `coauthor:<id>`).
+  - They receive credits from runs via the ledger based on manifest splits and platform take.
   - They **do not** have hosting/usage balances in v1; infra cost is covered by tenant payments and the platform’s margin.
 
-- **Why this matters**  
+- **Why this matters**
   - This matches cloud and marketplace norms:
-    - GCP project = billing unit; library authors don’t get GCP bills.  
-    - Buyer pays; platform takes a fee; seller gets a payout.  
+    - GCP project = billing unit; library authors don’t get GCP bills.
+    - Buyer pays; platform takes a fee; seller gets a payout.
   - It keeps billing responsibilities clear and allows you to enforce usage limits at the tenant level.
 
 ---
@@ -368,6 +368,7 @@ Key properties of this design:
 ## Implementation Status
 
 ✅ **Completed:**
+
 - Install pricing configuration exposed in Builder Console UI (`/console/settings/installs`)
 - `PricingConfigDialog` for configuring free/trial/paid modes
 - Trial usage tracking and reset functionality
@@ -379,6 +380,7 @@ Key properties of this design:
 - **Dispatch Router** for multi-level execution routing (L1/L2/L3)
 
 **Next recommended steps:**
+
 - Connect Host Controller to actual Kubernetes cluster (currently dry-run mode)
 - Add Stripe product for hosting credits top-up
 - Extend receipts with explicit pricing details (list vs charged price, pricing mode)

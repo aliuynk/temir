@@ -23,4 +23,3 @@ Original: `docs/mvp-ops-readiness.md`
 - Logging guidance based on structured logs for Node and Go services.
 - Early metrics and tracing considerations around run health and host agent performance.
 - Secrets management assumptions using `.env` files locally and Vault/SSM in later environments.
-

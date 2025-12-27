@@ -9,7 +9,7 @@
  * - Running Temporal dev server OR Testcontainers Temporal
  *
  * Usage:
- *   pnpm --filter @ac/api test:e2e
+ *   pnpm --filter @temir/api test:e2e
  */
 
 import { Test, TestingModule } from '@nestjs/testing';
@@ -116,7 +116,7 @@ export async function createTestHelper(
   const version = overrides.version || '1.0.0';
 
   const manifest = {
-    schema: 'ac.manifest.v1',
+    schema: 'temir.manifest.v1',
     name: helperId,
     version,
     description: 'E2E test helper',
@@ -268,10 +268,7 @@ export async function getLedgerEntriesForRun(
 /**
  * Clean up test data after tests complete.
  */
-export async function cleanupTestData(
-  ctx: TestContext,
-  tenantId: string,
-): Promise<void> {
+export async function cleanupTestData(ctx: TestContext, tenantId: string): Promise<void> {
   // Delete in reverse order of foreign key dependencies
   await ctx.db
     .withSchema('app_control')
@@ -305,9 +302,3 @@ export async function cleanupTestData(
     .where('tenant_id', '=', tenantId)
     .execute();
 }
-
-
-
-
-
-

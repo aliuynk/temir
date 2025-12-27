@@ -2,7 +2,7 @@
 
 ## Overview
 
-Agent Commons uses **Stripe** as its payment provider, with full support for:
+Temir uses **Stripe** as its payment provider, with full support for:
 
 - **Per-run payments** - Pay for individual helper executions
 - **Subscription billing** - Credit buckets for recurring usage
@@ -34,6 +34,7 @@ Agent Commons uses **Stripe** as its payment provider, with full support for:
 ### StripeProvider
 
 Low-level wrapper around the Stripe SDK. Handles:
+
 - Customer creation/management
 - Connected account (Express) creation
 - Payment intents
@@ -45,6 +46,7 @@ Low-level wrapper around the Stripe SDK. Handles:
 ### PaymentsService
 
 Business logic orchestration:
+
 - Get-or-create customer patterns
 - Run-specific checkout flows
 - Connect onboarding
@@ -54,6 +56,7 @@ Business logic orchestration:
 ### PaymentsRepository
 
 Data access layer for:
+
 - Stripe customers
 - Connected accounts
 - Payment intents
@@ -65,6 +68,7 @@ Data access layer for:
 ### StripeWebhookHandler
 
 Processes Stripe webhooks with:
+
 - Signature verification
 - Idempotent event storage
 - Automatic retry handling
@@ -151,16 +155,16 @@ publisher_balances (
 POST /payments/checkout/run
 {
   "runId": "run_xxx",
-  "successUrl": "https://app.example.com/success",
-  "cancelUrl": "https://app.example.com/cancel"
+  "successUrl": "https://console.temir.ai/success",
+  "cancelUrl": "https://console.temir.ai/cancel"
 }
 
 # Create subscription checkout
 POST /payments/checkout/subscription
 {
   "priceId": "price_xxx",
-  "successUrl": "https://app.example.com/success",
-  "cancelUrl": "https://app.example.com/cancel"
+  "successUrl": "https://console.temir.ai/success",
+  "cancelUrl": "https://console.temir.ai/cancel"
 }
 ```
 
@@ -211,8 +215,8 @@ POST /payments/connect/accounts
 # Get onboarding link
 POST /payments/connect/accounts/me/onboarding-link
 {
-  "refreshUrl": "https://app.example.com/connect/refresh",
-  "returnUrl": "https://app.example.com/connect/complete"
+  "refreshUrl": "https://console.temir.ai/connect/refresh",
+  "returnUrl": "https://console.temir.ai/connect/complete"
 }
 
 # Get Express Dashboard link
@@ -317,12 +321,14 @@ POST /payments/refunds
 All payment events create double-entry ledger postings:
 
 ### Payment Received
+
 ```
 Debit:  asset:cash:stripe          $10.00
 Credit: balance:tenant:abc         $10.00
 ```
 
 ### Run Revenue Recognition
+
 ```
 Debit:  balance:tenant:abc         $10.00
 Credit: revenue:runs               $8.00
@@ -330,12 +336,14 @@ Credit: revenue:platform_take      $2.00
 ```
 
 ### Builder Payout
+
 ```
 Debit:  liability:builder_payables $8.00
 Credit: asset:cash:stripe          $8.00
 ```
 
 ### Refund
+
 ```
 Credit: asset:cash:stripe          $10.00
 Debit:  revenue:runs               $8.00
@@ -411,6 +419,7 @@ STRIPE_ENABLE_MANUAL_PAYOUTS=false
 ### Test Mode
 
 Use Stripe test keys for development:
+
 - `sk_test_xxx` / `pk_test_xxx`
 - Test card: `4242 4242 4242 4242`
 
@@ -440,7 +449,7 @@ describe('PaymentsService', () => {
       successUrl: 'https://example.com/success',
       cancelUrl: 'https://example.com/cancel',
     });
-    
+
     expect(session.sessionId).toBeDefined();
     expect(session.url).toContain('checkout.stripe.com');
   });
@@ -487,21 +496,21 @@ Credits top-up allows tenants to prepay for runs with optional bonus credits.
 
 ### Credit Packages
 
-| Package | Amount | Bonus | Total |
-|---------|--------|-------|-------|
-| Starter | $10 | 0% | $10 |
-| Pro | $50 | 10% | $55 |
-| Business | $200 | 15% | $230 |
-| Enterprise | $1000 | 20% | $1,200 |
+| Package    | Amount | Bonus | Total  |
+| ---------- | ------ | ----- | ------ |
+| Starter    | $10    | 0%    | $10    |
+| Pro        | $50    | 10%   | $55    |
+| Business   | $200   | 15%   | $230   |
+| Enterprise | $1000  | 20%   | $1,200 |
 
 ### Ledger Entries (Pro Package)
 
-| Account | Direction | Amount |
-|---------|-----------|--------|
-| `asset:cash:stripe` | Debit | $50 |
-| `balance:tenant:xxx` | Credit | $55 |
-| `expense:promotions` | Debit | $5 |
-| `liability:promotional_credits` | Credit | $5 |
+| Account                         | Direction | Amount |
+| ------------------------------- | --------- | ------ |
+| `asset:cash:stripe`             | Debit     | $50    |
+| `balance:tenant:xxx`            | Credit    | $55    |
+| `expense:promotions`            | Debit     | $5     |
+| `liability:promotional_credits` | Credit    | $5     |
 
 See [billing-and-credits.md](./billing-and-credits.md) for full documentation.
 
@@ -510,6 +519,7 @@ See [billing-and-credits.md](./billing-and-credits.md) for full documentation.
 ## Builder Earnings & Connect
 
 See [billing-and-credits.md](./billing-and-credits.md) for comprehensive builder earnings documentation including:
+
 - Stripe Connect onboarding flow
 - Earnings dashboard
 - Transfer history

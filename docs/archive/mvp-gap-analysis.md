@@ -27,7 +27,7 @@ Original: `docs/mvp-gap-analysis.md`
   - Invokes n8n webhooks and registers signed receipts.
 - **Slack Proxy (`apps/proxies/slack-proxy`):** Fastify pass-through with rate limit; expects `x-slack-url`; no Run Token validation.
 - **Web (`apps/web`):** Next.js surfaces for marketplace, console, hosted, embed; manifest-driven forms and outputs; shared run engine across surfaces; marketplace aligned with catalog-backed helper shape.
-- **Packages:** Types and schemas shared across services; UI kit in `@ac/ui`; API client manually typed (generation planned).
+- **Packages:** Types and schemas shared across services; UI kit in `@temir/ui`; API client manually typed (generation planned).
 - **Infra:** Dockerfiles, docker-compose skeleton, Helm/Terraform placeholders, Kong gateway config.
 
 ## Major Gaps vs. Specification
@@ -69,4 +69,3 @@ Original: `docs/mvp-gap-analysis.md`
 2. **Receipt Signatures:** Implement cryptographic signing of receipts in Host Agent.
 3. **Run Orchestration:** Implement first run orchestration path (Slack → Temporal → Host Agent → Receipt/Ledger stub).
 4. **Hosted App Testing:** Equip hosted app/CLI entry point to trigger the MVP helper for end-to-end testing.
-

@@ -1,13 +1,7 @@
-import {
-  Injectable,
-  ForbiddenException,
-  BadRequestException,
-  Logger,
-} from '@nestjs/common';
-import { HelperManifestSchema, type HelperManifest } from '@ac/schemas';
+import { Injectable, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
+import { HelperManifestSchema, type HelperManifest } from '@temir/schemas';
 import { ZodError } from 'zod';
 
-import { BuilderRepository, type HelperRow, type HelperVersionRow } from './repositories/builder.repository';
 import type {
   CreateHelperDto,
   UpdateHelperDto,
@@ -21,6 +15,11 @@ import type {
   ManifestValidationError,
   ManifestValidationWarning,
 } from './dto/builder.dto';
+import {
+  BuilderRepository,
+  type HelperRow,
+  type HelperVersionRow,
+} from './repositories/builder.repository';
 
 /**
  * BuilderService handles the business logic for helper creation and management.
@@ -41,10 +40,7 @@ export class BuilderService {
   // Helper CRUD
   // ============================================================================
 
-  async createHelper(
-    dto: CreateHelperDto,
-    userId: string,
-  ): Promise<CreateHelperResponse> {
+  async createHelper(dto: CreateHelperDto, userId: string): Promise<CreateHelperResponse> {
     this.logger.log(`Creating helper ${dto.helperId} for tenant ${dto.tenantId}`);
 
     // Validate manifest
@@ -150,11 +146,7 @@ export class BuilderService {
     }
 
     // Update the existing version (for drafts) or create new version
-    const updated = await this.repo.updateVersion(
-      helperId,
-      latestVersion.version,
-      dto.manifest,
-    );
+    const updated = await this.repo.updateVersion(helperId, latestVersion.version, dto.manifest);
 
     return this.toVersionSummary(updated);
   }
@@ -203,12 +195,9 @@ export class BuilderService {
       );
     }
 
-    const versionRow = await this.repo.createVersion(
-      helperId,
-      dto.version,
-      dto.manifest,
-      { publish: dto.publish },
-    );
+    const versionRow = await this.repo.createVersion(helperId, dto.version, dto.manifest, {
+      publish: dto.publish,
+    });
 
     return this.toVersionSummary(versionRow);
   }
@@ -276,11 +265,7 @@ export class BuilderService {
     };
   }
 
-  async deprecateVersion(
-    helperId: string,
-    version: string,
-    tenantId: string,
-  ): Promise<void> {
+  async deprecateVersion(helperId: string, version: string, tenantId: string): Promise<void> {
     const helper = await this.repo.findHelperOrThrow(helperId);
     this.verifyOwnership(helper, tenantId);
 
@@ -415,5 +400,3 @@ export class BuilderService {
     };
   }
 }
-
-

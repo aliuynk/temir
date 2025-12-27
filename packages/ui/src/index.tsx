@@ -1,9 +1,9 @@
 /**
- * Agent Commons Design System
- * 
+ * Temir Design System
+ *
  * A production-grade component library built on Radix UI primitives
  * with Tailwind CSS styling.
- * 
+ *
  * @packageDocumentation
  */
 

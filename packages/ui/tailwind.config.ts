@@ -2,17 +2,14 @@ import type { Config } from 'tailwindcss';
 import animate from 'tailwindcss-animate';
 
 /**
- * Agent Commons Design System - Tailwind Configuration
- * 
+ * Temir Design System - Tailwind Configuration
+ *
  * This configuration extends Tailwind with our design tokens and custom utilities.
  * All consuming applications should extend this config.
  */
 const config: Config = {
   darkMode: ['class'],
-  content: [
-    './src/**/*.{ts,tsx}',
-    '../../packages/ui/src/**/*.{ts,tsx}',
-  ],
+  content: ['./src/**/*.{ts,tsx}', '../../packages/ui/src/**/*.{ts,tsx}'],
   theme: {
     container: {
       center: true,
@@ -147,27 +144,27 @@ const config: Config = {
 
       /* Box Shadows */
       boxShadow: {
-        'sm': 'var(--shadow-sm)',
-        'DEFAULT': 'var(--shadow)',
-        'md': 'var(--shadow-md)',
-        'lg': 'var(--shadow-lg)',
-        'xl': 'var(--shadow-xl)',
+        sm: 'var(--shadow-sm)',
+        DEFAULT: 'var(--shadow)',
+        md: 'var(--shadow-md)',
+        lg: 'var(--shadow-lg)',
+        xl: 'var(--shadow-xl)',
         'inner-sm': 'inset 0 1px 2px 0 rgb(0 0 0 / 0.05)',
-        'glow': '0 0 20px hsl(var(--primary) / 0.35)',
+        glow: '0 0 20px hsl(var(--primary) / 0.35)',
         'glow-sm': '0 0 10px hsl(var(--primary) / 0.25)',
       },
 
       /* Z-Index Scale */
       zIndex: {
-        'dropdown': 'var(--z-dropdown)',
-        'sticky': 'var(--z-sticky)',
-        'fixed': 'var(--z-fixed)',
+        dropdown: 'var(--z-dropdown)',
+        sticky: 'var(--z-sticky)',
+        fixed: 'var(--z-fixed)',
         'modal-backdrop': 'var(--z-modal-backdrop)',
-        'modal': 'var(--z-modal)',
-        'popover': 'var(--z-popover)',
-        'tooltip': 'var(--z-tooltip)',
-        'toast': 'var(--z-toast)',
-        'command': 'var(--z-command)',
+        modal: 'var(--z-modal)',
+        popover: 'var(--z-popover)',
+        tooltip: 'var(--z-tooltip)',
+        toast: 'var(--z-toast)',
+        command: 'var(--z-command)',
       },
 
       /* Keyframes */
@@ -223,7 +220,7 @@ const config: Config = {
         'spin-slow': {
           to: { transform: 'rotate(360deg)' },
         },
-        'shimmer': {
+        shimmer: {
           '0%': { backgroundPosition: '-200% 0' },
           '100%': { backgroundPosition: '200% 0' },
         },
@@ -235,7 +232,7 @@ const config: Config = {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-5%)' },
         },
-        'shake': {
+        shake: {
           '0%, 100%': { transform: 'translateX(0)' },
           '10%, 30%, 50%, 70%, 90%': { transform: 'translateX(-2px)' },
           '20%, 40%, 60%, 80%': { transform: 'translateX(2px)' },
@@ -277,10 +274,10 @@ const config: Config = {
         'scale-in': 'scale-in 0.2s ease-out',
         'scale-out': 'scale-out 0.2s ease-out',
         'spin-slow': 'spin-slow 2s linear infinite',
-        'shimmer': 'shimmer 2s infinite linear',
+        shimmer: 'shimmer 2s infinite linear',
         'pulse-subtle': 'pulse-subtle 2s ease-in-out infinite',
         'bounce-subtle': 'bounce-subtle 1s ease-in-out infinite',
-        'shake': 'shake 0.5s ease-in-out',
+        shake: 'shake 0.5s ease-in-out',
         'enter-from-right': 'enter-from-right 0.25s ease',
         'enter-from-left': 'enter-from-left 0.25s ease',
         'exit-to-right': 'exit-to-right 0.25s ease',
@@ -290,10 +287,10 @@ const config: Config = {
 
       /* Transition Duration */
       transitionDuration: {
-        'fast': 'var(--transition-fast)',
-        'base': 'var(--transition-base)',
-        'slow': 'var(--transition-slow)',
-        'slower': 'var(--transition-slower)',
+        fast: 'var(--transition-fast)',
+        base: 'var(--transition-base)',
+        slow: 'var(--transition-slow)',
+        slower: 'var(--transition-slower)',
       },
 
       /* Background Image */
@@ -301,16 +298,17 @@ const config: Config = {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
         'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
         'brand-gradient': 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
-        'shimmer': 'linear-gradient(90deg, hsl(var(--muted)) 0%, hsl(var(--muted-foreground) / 0.1) 50%, hsl(var(--muted)) 100%)',
+        shimmer:
+          'linear-gradient(90deg, hsl(var(--muted)) 0%, hsl(var(--muted-foreground) / 0.1) 50%, hsl(var(--muted)) 100%)',
       },
 
       /* Min/Max Width */
       minWidth: {
-        'xs': '20rem',
-        'sm': '24rem',
-        'md': '28rem',
-        'lg': '32rem',
-        'xl': '36rem',
+        xs: '20rem',
+        sm: '24rem',
+        md: '28rem',
+        lg: '32rem',
+        xl: '36rem',
         '2xl': '42rem',
         '3xl': '48rem',
         '4xl': '56rem',
@@ -323,9 +321,9 @@ const config: Config = {
 
       /* Aspect Ratio */
       aspectRatio: {
-        'portrait': '3 / 4',
-        'landscape': '4 / 3',
-        'ultrawide': '21 / 9',
+        portrait: '3 / 4',
+        landscape: '4 / 3',
+        ultrawide: '21 / 9',
       },
     },
   },

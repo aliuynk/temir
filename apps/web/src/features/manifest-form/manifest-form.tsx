@@ -1,9 +1,21 @@
-import { createSchemaFromManifestInputs } from '@ac/schemas';
-import type { HelperManifest } from '@ac/types';
-import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Input, Label } from '@ac/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { createSchemaFromManifestInputs } from '@temir/schemas';
+import type { HelperManifest } from '@temir/types';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Input,
+  Label,
+} from '@temir/ui';
 import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+
 import { buildInitialValuesFromManifest, serializeManifestInputs } from './utils';
 
 type ManifestInput = HelperManifest['inputs'][number];
@@ -148,7 +160,7 @@ function InputRenderer({
         id={input.name}
         type="number"
         className={inputClassName}
-        value={value as string | number | readonly string[] | undefined ?? ''}
+        value={(value as string | number | readonly string[] | undefined) ?? ''}
         onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
         min={input.min}
         max={input.max}
@@ -168,7 +180,7 @@ function InputRenderer({
           className="h-4 w-4 rounded border-primary text-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         />
         <Label htmlFor={input.name} className="font-normal">
-          {Boolean(value) ? 'True' : 'False'}
+          {value ? 'True' : 'False'}
         </Label>
       </div>
     );

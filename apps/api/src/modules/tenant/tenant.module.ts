@@ -1,16 +1,16 @@
 import { forwardRef, Module } from '@nestjs/common';
 
-import { AuthModule } from '../auth/auth.module';
-import { InstallModule } from '../install/install.module';
 import { InvitationsRepository } from './invitations.repository';
 import { OnboardingController } from './onboarding.controller';
 import { OnboardingService } from './onboarding.service';
-import { TenantController } from './tenant.controller';
 import { TenantDevController } from './tenant-dev.controller';
+import { TenantController } from './tenant.controller';
 import { TenantGuard } from './tenant.guard';
 import { TenantService } from './tenant.service';
 import { TenantsRepository } from './tenants.repository';
 import { UserTenantsRepository } from './user-tenants.repository';
+import { AuthModule } from '../auth/auth.module';
+import { InstallModule } from '../install/install.module';
 
 /**
  * TenantModule provides multi-tenancy infrastructure.
@@ -72,4 +72,3 @@ import { UserTenantsRepository } from './user-tenants.repository';
   ],
 })
 export class TenantModule {}
-

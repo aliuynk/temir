@@ -10,13 +10,13 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { IsString, IsOptional, IsInt, Min, Max, IsEnum } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsString, IsOptional, IsInt, Min, Max, IsEnum } from 'class-validator';
 import type { Request } from 'express';
 
+import { PaymentsService } from './payments.service';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { LedgerService } from '../ledger/ledger.service';
-import { PaymentsService } from './payments.service';
 import { PaymentsRepository } from './repositories/payments.repository';
 
 // ============================================================================
@@ -334,9 +334,12 @@ export class BuilderController {
       this.ledger.getAccountTotalForPeriod(publisherId, sixtyDaysAgo, thirtyDaysAgo),
     ]);
 
-    const changePercent = previousPeriod > 0
-      ? Math.round(((currentPeriod - previousPeriod) / previousPeriod) * 100)
-      : currentPeriod > 0 ? 100 : 0;
+    const changePercent =
+      previousPeriod > 0
+        ? Math.round(((currentPeriod - previousPeriod) / previousPeriod) * 100)
+        : currentPeriod > 0
+          ? 100
+          : 0;
 
     return {
       earnings,
@@ -415,10 +418,7 @@ export class BuilderController {
       return [];
     }
 
-    const transfers = await this.repository.findTransfersByAccount(
-      account.accountId,
-      limit,
-    );
+    const transfers = await this.repository.findTransfersByAccount(account.accountId, limit);
 
     return transfers.map((t) => ({
       transferId: t.transferId,
@@ -433,7 +433,7 @@ export class BuilderController {
 
   private async getHelperEarningsStats(userId: string): Promise<HelperEarningsStats[]> {
     const publisherId = `publisher:${userId}`;
-    
+
     // Get earnings by helper from ledger
     const stats = await this.ledger.getPublisherEarningsByHelper(publisherId);
 
@@ -451,10 +451,7 @@ export class BuilderController {
   // ─────────────────────────────────────────────────────────────────────────────
 
   private getUserId(req: Request): string {
-    const userId =
-      (req as any).userId ??
-      (req as any).user?.userId ??
-      (req as any).user?.sub;
+    const userId = (req as any).userId ?? (req as any).user?.userId ?? (req as any).user?.sub;
     if (!userId) {
       throw new UnauthorizedException('Missing user ID');
     }
@@ -466,4 +463,3 @@ export class BuilderController {
     return tenantId ?? '';
   }
 }
-

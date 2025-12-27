@@ -1,32 +1,17 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 
 import type { InviteStatus, TenantRole } from '../../database/control-db.types';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { UserEmail } from '../auth/user-email.decorator';
-import {
-  AcceptInviteDto,
-  CreateTenantDto,
-  type CreateTenantResponse,
-  InviteMemberDto,
-  type InviteResponse,
-  type OnboardingStatusResponse,
-  type TenantDetailsResponse,
+import { AcceptInviteDto, CreateTenantDto, InviteMemberDto } from './dto/tenant.dto';
+import type {
+  CreateTenantResponse,
+  InviteResponse,
+  OnboardingStatusResponse,
+  TenantDetailsResponse,
 } from './dto/tenant.dto';
 import { OnboardingService } from './onboarding.service';
-import {
-  RequiresTenantAction,
-  TenantParam,
-  UserId,
-} from './tenant.decorators';
+import { RequiresTenantAction, TenantParam, UserId } from './tenant.decorators';
 import { TenantGuard } from './tenant.guard';
 import type { TenantSummary } from './tenant.types';
 
@@ -122,11 +107,7 @@ export class OnboardingController {
     @Param('tenantId') tenantId: string,
     @Query('status') status?: InviteStatus,
   ): Promise<InviteResponse[]> {
-    const invites = await this.onboardingService.getTenantInvitations(
-      userId,
-      tenantId,
-      status,
-    );
+    const invites = await this.onboardingService.getTenantInvitations(userId, tenantId, status);
 
     return invites.map((invite) => ({
       inviteId: invite.inviteId,
@@ -160,9 +141,7 @@ export class OnboardingController {
    * Used to show invite details on the accept page.
    */
   @Get('invites/preview')
-  async previewInvitation(
-    @Query('token') token: string,
-  ): Promise<{
+  async previewInvitation(@Query('token') token: string): Promise<{
     valid: boolean;
     tenantName?: string;
     role?: TenantRole;
@@ -186,4 +165,3 @@ export class OnboardingController {
     return this.onboardingService.acceptInvitation(userId, dto.token);
   }
 }
-

@@ -8,9 +8,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@ac/ui';
+} from '@temir/ui';
 import { Loader2 } from 'lucide-react';
+
 import { useSlackStore } from '@/stores';
+
 import { useDisconnectSlack } from '../hooks/use-slack';
 
 /**
@@ -25,11 +27,7 @@ interface DisconnectDialogProps {
 }
 
 export function DisconnectDialog({ teamName, onSuccess }: DisconnectDialogProps) {
-  const {
-    isDisconnectConfirmOpen,
-    pendingDisconnectId,
-    closeDisconnectConfirm,
-  } = useSlackStore();
+  const { isDisconnectConfirmOpen, pendingDisconnectId, closeDisconnectConfirm } = useSlackStore();
 
   const disconnectMutation = useDisconnectSlack();
 
@@ -53,18 +51,17 @@ export function DisconnectDialog({ teamName, onSuccess }: DisconnectDialogProps)
           <DialogDescription>
             {teamName ? (
               <>
-                This will disconnect <strong>{teamName}</strong> from Agent Commons.
+                This will disconnect <strong>{teamName}</strong> from Temir.
               </>
             ) : (
-              'This will disconnect this workspace from Agent Commons.'
+              'This will disconnect this workspace from Temir.'
             )}
             <br />
             <br />
             • All configured helpers will stop responding
             <br />
             • Slash commands will no longer work
-            <br />
-            • You can reconnect anytime by installing the app again
+            <br />• You can reconnect anytime by installing the app again
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -94,4 +91,3 @@ export function DisconnectDialog({ teamName, onSuccess }: DisconnectDialogProps)
     </Dialog>
   );
 }
-

@@ -1,3 +1,4 @@
+import type { RawBodyRequest } from '@nestjs/common';
 import {
   BadRequestException,
   Body,
@@ -10,7 +11,6 @@ import {
   Param,
   Post,
   Query,
-  RawBodyRequest,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -32,7 +32,6 @@ import {
   CreatePaymentIntentDto,
   CreateRunCheckoutDto,
   CreateSubscriptionCheckoutDto,
-  CreateSubscriptionDto,
   GetOnboardingLinkDto,
   RefundRunDto,
 } from './dto/payments.dto';
@@ -408,11 +407,7 @@ export class PaymentsController {
       throw new BadRequestException('Missing Stripe signature');
     }
 
-    const result = await this.webhookHandler.handleWebhook(
-      req.rawBody,
-      signature,
-      false,
-    );
+    const result = await this.webhookHandler.handleWebhook(req.rawBody, signature, false);
 
     return { received: result.received };
   }
@@ -433,11 +428,7 @@ export class PaymentsController {
       throw new BadRequestException('Missing Stripe signature');
     }
 
-    const result = await this.webhookHandler.handleWebhook(
-      req.rawBody,
-      signature,
-      true,
-    );
+    const result = await this.webhookHandler.handleWebhook(req.rawBody, signature, true);
 
     return { received: result.received };
   }

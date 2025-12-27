@@ -8,6 +8,7 @@ This document describes the SSE implementation for real-time run status updates,
 ## Overview
 
 SSE provides server-push updates for run status changes, enabling:
+
 - **Instant updates** - No polling delay
 - **Reduced server load** - One connection per client, not N requests
 - **Better UX** - Immediate feedback on status transitions
@@ -65,6 +66,7 @@ Accept: text/event-stream
 **Response**: Server-Sent Events stream
 
 Events sent:
+
 - `status` - Run status update
 - `complete` - Run reached terminal state (connection closes)
 
@@ -100,6 +102,7 @@ Accept: text/event-stream
 Receives all run events for the tenant. Does not auto-close.
 
 Events sent:
+
 - `connected` - Connection established
 - `status` - Run status update (for any run)
 
@@ -112,7 +115,7 @@ interface RunStatusEvent {
   runId: string;
   status: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'refunded';
   tenantId: string;
-  timestamp: string;          // ISO 8601
+  timestamp: string; // ISO 8601
   outputs?: Record<string, unknown>;
   error?: {
     reason: string;
@@ -231,6 +234,7 @@ This keeps the connection alive and helps detect dead connections.
 ### Client Reconnection
 
 The `useRunSse` hook handles reconnection automatically:
+
 - Exponential backoff starting at 1 second
 - Maximum 5 reconnection attempts
 - Resets on successful reconnection
@@ -244,6 +248,7 @@ The `useRunSse` hook handles reconnection automatically:
 ## Tenant Isolation
 
 All SSE endpoints enforce tenant isolation:
+
 1. `ClerkAuthGuard` verifies JWT authentication
 2. `TenantGuard` verifies user has access to tenant
 3. Run ownership verified against tenant
@@ -318,12 +323,14 @@ EVENT_BUS_KEY_PREFIX=myapp
 The event bus is abstracted via `IRunEventBus` interface with two implementations:
 
 **InMemoryRunEventBus** (single instance):
+
 ```typescript
 // Uses Node.js EventEmitter
 // Channels: run:{runId}, tenant:{tenantId}
 ```
 
 **RedisRunEventBus** (horizontal scaling):
+
 ```typescript
 // Uses Redis pub/sub with local bridge
 // Channels: ac:run:{runId}, ac:tenant:{tenantId}
@@ -332,14 +339,15 @@ The event bus is abstracted via `IRunEventBus` interface with two implementation
 
 ### Redis Channel Structure
 
-| Channel | Description |
-|---------|-------------|
-| `ac:run:{runId}` | Events for a specific run |
-| `ac:tenant:{tenantId}` | All events for a tenant |
+| Channel                | Description               |
+| ---------------------- | ------------------------- |
+| `ac:run:{runId}`       | Events for a specific run |
+| `ac:tenant:{tenantId}` | All events for a tenant   |
 
 ### Fallback Behavior
 
 If Redis connection fails:
+
 1. Events are still delivered locally (within same instance)
 2. Warning logged for each failed publish
 3. Automatic reconnection attempts
@@ -357,6 +365,7 @@ If `ioredis` is not installed, the bus automatically falls back to in-memory mod
 ### Phase 2: Dedicated SSE Service
 
 For very high scale (>10k concurrent connections):
+
 - Separate SSE service with WebSocket internally
 - API publishes to message queue (Redis/Kafka)
 - SSE service consumes and broadcasts
@@ -375,6 +384,7 @@ const { status, connection, result, run } = useRunEngine({
 ## Monitoring
 
 Key metrics to track:
+
 - Active SSE connections per instance
 - Event delivery latency
 - Connection error rate
@@ -401,6 +411,7 @@ Key metrics to track:
 ## Browser Support
 
 SSE is supported in all modern browsers:
+
 - Chrome 6+
 - Firefox 6+
 - Safari 5+
@@ -408,4 +419,3 @@ SSE is supported in all modern browsers:
 - Opera 11+
 
 For older browsers, fall back to polling via `useRunEngine`.
-

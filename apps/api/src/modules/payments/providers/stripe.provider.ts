@@ -1,4 +1,5 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import type { OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import Stripe from 'stripe';
 
 import type {
@@ -65,7 +66,7 @@ export class StripeProvider implements OnModuleInit {
     this.stripe = new Stripe(this.config.secretKey, {
       typescript: true,
       appInfo: {
-        name: 'AgentCommons',
+        name: 'Temir',
         version: '1.0.0',
       },
     });
@@ -145,7 +146,7 @@ export class StripeProvider implements OnModuleInit {
     // Extract default payment method from invoice_settings (Stripe v20+ API)
     const defaultPm = customer.invoice_settings?.default_payment_method;
     const defaultPaymentMethodId =
-      typeof defaultPm === 'string' ? defaultPm : defaultPm?.id ?? null;
+      typeof defaultPm === 'string' ? defaultPm : (defaultPm?.id ?? null);
 
     return {
       customerId: customer.id,
@@ -332,7 +333,8 @@ export class StripeProvider implements OnModuleInit {
   private mapPaymentIntent(intent: Stripe.PaymentIntent, tenantId: string): PaymentIntent {
     return {
       paymentIntentId: intent.id,
-      customerId: typeof intent.customer === 'string' ? intent.customer : intent.customer?.id ?? null,
+      customerId:
+        typeof intent.customer === 'string' ? intent.customer : (intent.customer?.id ?? null),
       tenantId,
       amountMinor: intent.amount,
       currency: intent.currency.toUpperCase(),
@@ -347,7 +349,7 @@ export class StripeProvider implements OnModuleInit {
             destination:
               typeof intent.transfer_data.destination === 'string'
                 ? intent.transfer_data.destination
-                : intent.transfer_data.destination?.id ?? '',
+                : (intent.transfer_data.destination?.id ?? ''),
             amount: intent.transfer_data.amount ?? undefined,
           }
         : null,
@@ -461,15 +463,13 @@ export class StripeProvider implements OnModuleInit {
       paymentIntentId:
         typeof session.payment_intent === 'string'
           ? session.payment_intent
-          : session.payment_intent?.id ?? null,
+          : (session.payment_intent?.id ?? null),
       subscriptionId:
         typeof session.subscription === 'string'
           ? session.subscription
-          : session.subscription?.id ?? null,
+          : (session.subscription?.id ?? null),
       customerId:
-        typeof session.customer === 'string'
-          ? session.customer
-          : session.customer?.id ?? null,
+        typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null),
       amountTotal: session.amount_total,
       currency: session.currency?.toUpperCase() ?? null,
       expiresAt: new Date(session.expires_at * 1000),
@@ -537,12 +537,13 @@ export class StripeProvider implements OnModuleInit {
     const productId =
       typeof subscription.items.data[0]?.price.product === 'string'
         ? subscription.items.data[0].price.product
-        : subscription.items.data[0]?.price.product?.id ?? null;
+        : (subscription.items.data[0]?.price.product?.id ?? null);
 
     // Access billing period from the subscription object (API version compatibility)
     const sub = subscription as any;
-    const currentPeriodStart = sub.current_period_start ?? sub.billing_cycle_anchor ?? Date.now() / 1000;
-    const currentPeriodEnd = sub.current_period_end ?? (currentPeriodStart + 30 * 24 * 60 * 60);
+    const currentPeriodStart =
+      sub.current_period_start ?? sub.billing_cycle_anchor ?? Date.now() / 1000;
+    const currentPeriodEnd = sub.current_period_end ?? currentPeriodStart + 30 * 24 * 60 * 60;
 
     return {
       subscriptionId: subscription.id,
@@ -608,7 +609,7 @@ export class StripeProvider implements OnModuleInit {
         destinationAccountId:
           typeof transfer.destination === 'string'
             ? transfer.destination
-            : transfer.destination?.id ?? '',
+            : (transfer.destination?.id ?? ''),
         amountMinor: transfer.amount,
         sourceType: (transfer.metadata?.source_type as any) ?? 'manual',
         runId: transfer.metadata?.run_id,
@@ -631,7 +632,7 @@ export class StripeProvider implements OnModuleInit {
       destinationAccountId:
         typeof transfer.destination === 'string'
           ? transfer.destination
-          : transfer.destination?.id ?? '',
+          : (transfer.destination?.id ?? ''),
       amountMinor: transfer.amount,
       currency: transfer.currency.toUpperCase(),
       status: 'paid' as TransferStatus, // Transfers are immediate in Stripe
@@ -641,7 +642,7 @@ export class StripeProvider implements OnModuleInit {
       sourceTransaction:
         typeof transfer.source_transaction === 'string'
           ? transfer.source_transaction
-          : transfer.source_transaction?.id ?? null,
+          : (transfer.source_transaction?.id ?? null),
       description: transfer.description,
       idempotencyKey: null,
       metadata: transfer.metadata as Record<string, unknown>,
@@ -686,9 +687,8 @@ export class StripeProvider implements OnModuleInit {
       paymentIntentId:
         typeof refund.payment_intent === 'string'
           ? refund.payment_intent
-          : refund.payment_intent?.id ?? null,
-      chargeId:
-        typeof refund.charge === 'string' ? refund.charge : refund.charge?.id ?? null,
+          : (refund.payment_intent?.id ?? null),
+      chargeId: typeof refund.charge === 'string' ? refund.charge : (refund.charge?.id ?? null),
       amountMinor: refund.amount,
       currency: refund.currency.toUpperCase(),
       status: refund.status as 'pending' | 'succeeded' | 'failed' | 'canceled',
@@ -708,7 +708,7 @@ export class StripeProvider implements OnModuleInit {
     isConnect = false,
   ): Stripe.Event {
     const secret = isConnect
-      ? this.config.connectWebhookSecret ?? this.config.webhookSecret
+      ? (this.config.connectWebhookSecret ?? this.config.webhookSecret)
       : this.config.webhookSecret;
 
     return this.stripe.webhooks.constructEvent(payload, signature, secret);
@@ -789,7 +789,7 @@ export class StripeProvider implements OnModuleInit {
       invoices: invoices.data.map((inv) => {
         // Handle subscription field - can be string, object, or null in Stripe v20
         const sub = (inv as { subscription?: string | { id: string } | null }).subscription;
-        const subscriptionId = typeof sub === 'string' ? sub : sub?.id ?? null;
+        const subscriptionId = typeof sub === 'string' ? sub : (sub?.id ?? null);
 
         // Handle tax field - may not exist on all invoice types
         const taxMinor = (inv as { tax?: number | null }).tax ?? 0;
@@ -797,7 +797,7 @@ export class StripeProvider implements OnModuleInit {
         return {
           invoiceId: inv.id,
           invoiceNumber: inv.number,
-          customerId: typeof inv.customer === 'string' ? inv.customer : inv.customer?.id ?? '',
+          customerId: typeof inv.customer === 'string' ? inv.customer : (inv.customer?.id ?? ''),
           subscriptionId,
           status: inv.status as 'draft' | 'open' | 'paid' | 'uncollectible' | 'void',
           amountDueMinor: inv.amount_due,
@@ -811,7 +811,9 @@ export class StripeProvider implements OnModuleInit {
           periodStart: new Date((inv.period_start ?? inv.created) * 1000),
           periodEnd: new Date((inv.period_end ?? inv.created) * 1000),
           dueDate: inv.due_date ? new Date(inv.due_date * 1000) : null,
-          paidAt: inv.status_transitions?.paid_at ? new Date(inv.status_transitions.paid_at * 1000) : null,
+          paidAt: inv.status_transitions?.paid_at
+            ? new Date(inv.status_transitions.paid_at * 1000)
+            : null,
           lineItems: (inv.lines?.data ?? []).map((line: Stripe.InvoiceLineItem) => ({
             id: line.id,
             description: line.description,
@@ -940,59 +942,66 @@ export class StripeProvider implements OnModuleInit {
   // Payment Methods
   // ─────────────────────────────────────────────────────────────────────────────
 
-  async listPaymentMethods(customerId: string): Promise<Array<{
-    paymentMethodId: string;
-    customerId: string | null;
-    type: string;
-    card: {
-      brand: string;
-      last4: string;
-      expMonth: number;
-      expYear: number;
-      fingerprint: string;
-    } | null;
-    billingDetails: {
-      name: string | null;
-      email: string | null;
-      address: {
-        city: string | null;
-        country: string | null;
-        postalCode: string | null;
+  async listPaymentMethods(customerId: string): Promise<
+    Array<{
+      paymentMethodId: string;
+      customerId: string | null;
+      type: string;
+      card: {
+        brand: string;
+        last4: string;
+        expMonth: number;
+        expYear: number;
+        fingerprint: string;
       } | null;
-    };
-    isDefault: boolean;
-    createdAt: Date;
-  }>> {
+      billingDetails: {
+        name: string | null;
+        email: string | null;
+        address: {
+          city: string | null;
+          country: string | null;
+          postalCode: string | null;
+        } | null;
+      };
+      isDefault: boolean;
+      createdAt: Date;
+    }>
+  > {
     const paymentMethods = await this.stripe.paymentMethods.list({
       customer: customerId,
       type: 'card',
     });
 
     // Get customer to determine default payment method
-    const customer = await this.stripe.customers.retrieve(customerId) as Stripe.Customer;
-    const defaultPmId = typeof customer.invoice_settings?.default_payment_method === 'string'
-      ? customer.invoice_settings.default_payment_method
-      : customer.invoice_settings?.default_payment_method?.id;
+    const customer = (await this.stripe.customers.retrieve(customerId)) as Stripe.Customer;
+    const defaultPmId =
+      typeof customer.invoice_settings?.default_payment_method === 'string'
+        ? customer.invoice_settings.default_payment_method
+        : customer.invoice_settings?.default_payment_method?.id;
 
     return paymentMethods.data.map((pm) => ({
       paymentMethodId: pm.id,
-      customerId: typeof pm.customer === 'string' ? pm.customer : pm.customer?.id ?? null,
+      customerId: typeof pm.customer === 'string' ? pm.customer : (pm.customer?.id ?? null),
       type: pm.type,
-      card: pm.card ? {
-        brand: pm.card.brand,
-        last4: pm.card.last4,
-        expMonth: pm.card.exp_month,
-        expYear: pm.card.exp_year,
-        fingerprint: pm.card.fingerprint ?? '',
-      } : null,
+      card: pm.card
+        ? {
+            brand: pm.card.brand,
+            last4: pm.card.last4,
+            expMonth: pm.card.exp_month,
+            expYear: pm.card.exp_year,
+            fingerprint: pm.card.fingerprint ?? '',
+          }
+        : null,
       billingDetails: {
         name: pm.billing_details.name,
         email: pm.billing_details.email,
-        address: pm.billing_details.address ? {
-          city: pm.billing_details.address.city,
-          country: pm.billing_details.address.country,
-          postalCode: pm.billing_details.address.postal_code,
-        } : null,
+        address: pm.billing_details.address
+          ? {
+              city: pm.billing_details.address.city,
+              country: pm.billing_details.address.country,
+              postalCode: pm.billing_details.address.postal_code,
+            }
+          : null,
       },
       isDefault: pm.id === defaultPmId,
       createdAt: new Date(pm.created * 1000),
@@ -1009,11 +1018,12 @@ export class StripeProvider implements OnModuleInit {
     defaultPaymentMethodId: string | null;
   } | null> {
     try {
-      const customer = await this.stripe.customers.retrieve(customerId) as Stripe.Customer;
+      const customer = (await this.stripe.customers.retrieve(customerId)) as Stripe.Customer;
       if (customer.deleted) return null;
 
       const defaultPm = customer.invoice_settings?.default_payment_method;
-      const defaultPaymentMethodId = typeof defaultPm === 'string' ? defaultPm : defaultPm?.id ?? null;
+      const defaultPaymentMethodId =
+        typeof defaultPm === 'string' ? defaultPm : (defaultPm?.id ?? null);
 
       return {
         customerId: customer.id,
@@ -1029,4 +1039,3 @@ export class StripeProvider implements OnModuleInit {
     }
   }
 }
-

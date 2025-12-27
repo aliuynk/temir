@@ -17,7 +17,7 @@ The `apps/web` application is a Next.js 16 project that serves two distinct "sur
 - **Manifest-driven UI**: `ManifestForm` renders inputs from the manifest; `ResultsViewer` renders outputs using the declared manifest schema plus any additional backend fields. File upload orchestration is not yet implemented (planned: presigned upload + redaction hints).
 - **Marketplace**: List/detail pages backed by the catalog API and the canonical `MarketplaceHelper` shape. Some historic components/tests have been realigned to manifest-backed data only.
 - **Surfaces parity**: Console and Hosted/Embed now use the same run lifecycle; Slack/Notion remain planned (API/proxy pieces exist).
-- **API client**: Calls go through `@ac/api-client`, which validates responses against `@ac/schemas` at runtime to catch drift early. Types are generated from `openapi/openapi.yaml` via `pnpm --filter @ac/api-client codegen` (openapi-typescript) and overlaid with runtime validation.
+- **API client**: Calls go through `@temir/api-client`, which validates responses against `@temir/schemas` at runtime to catch drift early. Types are generated from `openapi/openapi.yaml` via `pnpm --filter @temir/api-client codegen` (openapi-typescript) and overlaid with runtime validation.
 - **Data layer (client)**: SWR-based hooks standardize fetching/caching for catalog helpers, hosted apps, and console helpers (`useMarketplaceHelper[s]`, `useHostedApp`, `useConsoleHelper[s]`). Server routes can continue to use direct data fetch functions with Next.js caching when appropriate.
 
 ## 1. Surface Separation
@@ -126,7 +126,7 @@ apps/web/src/
 
 The web app does not call `fetch` directly for backend APIs. Instead it uses a shared API client:
 
-- **Package**: `@ac/api-client` (`packages/api-client`)
+- **Package**: `@temir/api-client` (`packages/api-client`)
 - **Base URL**: derived from `NEXT_PUBLIC_API_BASE_URL`, with `/v1` appended if missing.
 - **Responsibilities**:
   - Typed helpers for run lifecycle (`createRun`, `getRun`, `getRunReceipt`), aligned with `openapi/openapi.yaml` and the `RunsController` / `ReceiptController` in `apps/api`.
@@ -134,7 +134,7 @@ The web app does not call `fetch` directly for backend APIs. Instead it uses a s
   - Hosted app lookup (`getHostedAppBySubdomain`) backed by `HostedAppsController`.
   - Shared TypeScript types for run payloads and responses to keep UI, API, and Temporal in sync.
 
-Feature modules in `apps/web` (Console, Hosted, Embed, future Marketplace) should import from `@ac/api-client` (via thin feature-specific wrappers) instead of issuing their own `fetch` calls. This keeps the web surfaces contract-driven and reduces drift as the API evolves.
+Feature modules in `apps/web` (Console, Hosted, Embed, future Marketplace) should import from `@temir/api-client` (via thin feature-specific wrappers) instead of issuing their own `fetch` calls. This keeps the web surfaces contract-driven and reduces drift as the API evolves.
 
 ## 4. State Management (Zustand)
 
@@ -489,11 +489,11 @@ The Console uses a shell layout providing consistent navigation and structure ac
 | Component       | Location                                    | Purpose                      |
 | --------------- | ------------------------------------------- | ---------------------------- |
 | `ConsoleLayout` | `src/components/console/console-layout.tsx` | Shell wrapper with sidebar   |
-| `Sidebar`       | `@ac/ui`                                    | Collapsible navigation panel |
-| `SidebarNav`    | `@ac/ui`                                    | Navigation links with icons  |
-| `Breadcrumb`    | `@ac/ui`                                    | Route-based breadcrumb trail |
-| `PageShell`     | `@ac/ui`                                    | Consistent content padding   |
-| `CommandMenu`   | `@ac/ui`                                    | ⌘K quick navigation          |
+| `Sidebar`       | `@temir/ui`                                 | Collapsible navigation panel |
+| `SidebarNav`    | `@temir/ui`                                 | Navigation links with icons  |
+| `Breadcrumb`    | `@temir/ui`                                 | Route-based breadcrumb trail |
+| `PageShell`     | `@temir/ui`                                 | Consistent content padding   |
+| `CommandMenu`   | `@temir/ui`                                 | ⌘K quick navigation          |
 
 ### Console Navigation Items
 
@@ -560,7 +560,7 @@ List of all receipts with download options.
 We use **Storybook** for developing and documenting shared UI components in isolation.
 
 - **Location**: `packages/ui/.storybook`
-- **Run**: `pnpm --filter @ac/ui storybook`
+- **Run**: `pnpm --filter @temir/ui storybook`
 - **Access**: `http://localhost:6006`
 - **Purpose**: Develop, test, and document UI components without running the full Next.js application
 
@@ -570,20 +570,20 @@ See `packages/ui/README.md` and `docs/local-development.md` for detailed Storybo
 
 ## 11. Design System Integration
 
-The web application consumes the `@ac/ui` design system package. See [design-system.md](./design-system.md) for complete component documentation.
+The web application consumes the `@temir/ui` design system package. See [design-system.md](./design-system.md) for complete component documentation.
 
 ### Key Integration Points
 
-1. **Global Styles**: `app/globals.css` imports design tokens from `@ac/ui`
-2. **Tailwind Config**: Extends `@ac/ui/tailwind.config.ts`
-3. **Component Imports**: All UI components from `@ac/ui`
-4. **Theme Provider**: Uses `ThemeProvider` from `@ac/ui`
+1. **Global Styles**: `app/globals.css` imports design tokens from `@temir/ui`
+2. **Tailwind Config**: Extends `@temir/ui/tailwind.config.ts`
+3. **Component Imports**: All UI components from `@temir/ui`
+4. **Theme Provider**: Uses `ThemeProvider` from `@temir/ui`
 
 ### Import Pattern
 
 ```tsx
-// ✅ Correct: Import from @ac/ui
-import { Button, Card, DataTable, toast } from '@ac/ui';
+// ✅ Correct: Import from @temir/ui
+import { Button, Card, DataTable, toast } from '@temir/ui';
 
 // ❌ Avoid: Creating local UI components
 import { Button } from '@/components/ui/button';

@@ -1,8 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Kysely, Selectable } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY, SlackEventStatus } from '../../../database';
+import type { AppControlDatabase, SlackEventStatus } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
 
 export type SlackEventRow = Selectable<AppControlDatabase['slack_events']>;
 
@@ -19,9 +21,7 @@ type NewSlackEvent = {
 export class SlackEventsRepository {
   private readonly logger = new Logger(SlackEventsRepository.name);
 
-  constructor(
-    @Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>,
-  ) {}
+  constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
 
   private q() {
     return this.db.withSchema('app_control');

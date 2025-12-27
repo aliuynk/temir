@@ -12,7 +12,6 @@ import type { Response } from 'express';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { TenantGuard, TenantId, UserId } from '../tenant';
-
 import { SlackService } from './slack.service';
 
 /**
@@ -43,11 +42,7 @@ export class SlackOAuthController {
    */
   @Get('authorize')
   @UseGuards(ClerkAuthGuard, TenantGuard)
-  async authorize(
-    @TenantId() tenantId: string,
-    @UserId() userId: string,
-    @Res() res: Response,
-  ) {
+  async authorize(@TenantId() tenantId: string, @UserId() userId: string, @Res() res: Response) {
     this.logger.log(`Initiating Slack OAuth for tenant ${tenantId}, user ${userId}`);
 
     const authUrl = this.slackService.generateAuthUrl(tenantId, userId);
@@ -100,4 +95,3 @@ export class SlackOAuthController {
     }
   }
 }
-

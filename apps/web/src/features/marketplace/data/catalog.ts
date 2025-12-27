@@ -1,7 +1,7 @@
+import type { CatalogHelper } from '@temir/api-client';
+import { getCatalogHelper, getCatalogHelpers } from '@temir/api-client';
+import type { HelperManifest } from '@temir/types';
 
-import type { CatalogHelper } from '@ac/api-client';
-import { getCatalogHelper, getCatalogHelpers } from '@ac/api-client';
-import type { HelperManifest } from '@ac/types';
 import type { Category, MarketplaceHelper } from '../types';
 
 export async function fetchMarketplaceHelpers(): Promise<MarketplaceHelper[]> {
@@ -36,7 +36,6 @@ export function buildCategories(helpers: MarketplaceHelper[]): Category[] {
   ];
   return categories;
 }
-
 
 function mapCatalogToMarketplace(helper: CatalogHelper): MarketplaceHelper {
   return {

@@ -1,15 +1,12 @@
-import { Global, Module, Logger, OnApplicationShutdown, Inject } from '@nestjs/common';
+import type { OnApplicationShutdown } from '@nestjs/common';
+import { Global, Module, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool } from 'pg';
 import { Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
 
 import { ControlDbService } from './control-db.service';
 import type { AppControlDatabase } from './control-db.types';
-import {
-  CONTROL_DB_KYSELY,
-  CONTROL_DB_POOL,
-  LEDGER_DB_POOL,
-} from './database.constants';
+import { CONTROL_DB_KYSELY, CONTROL_DB_POOL, LEDGER_DB_POOL } from './database.constants';
 import { LedgerDbService } from './ledger-db.service';
 
 /**
@@ -19,12 +16,12 @@ import { LedgerDbService } from './ledger-db.service';
  *
  * Manages connections to TWO SEPARATE PostgreSQL databases:
  *
- *   1. Control Database (ac_control)
+ *   1. Control Database (temir_control)
  *      - Operational data: tenants, helpers, runs, installs, receipts
  *      - Uses Kysely for type-safe queries
  *      - Standard application pooling
  *
- *   2. Ledger Database (ac_ledger)
+ *   2. Ledger Database (temir_ledger)
  *      - Financial data: ledger_entries, ledger_accounts
  *      - Append-only architecture
  *      - Accessed via raw SQL only (no ORM)
@@ -53,7 +50,7 @@ import { LedgerDbService } from './ledger-db.service';
 
         const connectionString =
           config.get<string>('CONTROL_DB_URL') ??
-          'postgres://ac_control_user:ac_control_pass@localhost:5432/ac_control';
+          'postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control';
 
         const sslEnabled = config.get<string>('CONTROL_DB_SSL') === 'true';
         const sslRejectUnauthorized =
@@ -63,9 +60,7 @@ import { LedgerDbService } from './ledger-db.service';
           connectionString,
           max: Number(config.get<number>('CONTROL_DB_POOL_MAX') ?? 20),
           min: Number(config.get<number>('CONTROL_DB_POOL_MIN') ?? 2),
-          idleTimeoutMillis: Number(
-            config.get<number>('CONTROL_DB_IDLE_TIMEOUT_MS') ?? 10000,
-          ),
+          idleTimeoutMillis: Number(config.get<number>('CONTROL_DB_IDLE_TIMEOUT_MS') ?? 10000),
           connectionTimeoutMillis: Number(
             config.get<number>('CONTROL_DB_CONNECTION_TIMEOUT_MS') ?? 5000,
           ),
@@ -78,7 +73,7 @@ import { LedgerDbService } from './ledger-db.service';
                   : {}),
               }
             : undefined,
-          application_name: 'ac-api-control',
+          application_name: 'temir-api-control',
         };
 
         const pool = new Pool(poolConfig);
@@ -132,7 +127,7 @@ import { LedgerDbService } from './ledger-db.service';
 
         const connectionString =
           config.get<string>('LEDGER_DB_URL') ??
-          'postgres://ac_ledger_user:ac_ledger_pass@localhost:5433/ac_ledger';
+          'postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger';
 
         const sslEnabled = config.get<string>('LEDGER_DB_SSL') === 'true';
         const sslRejectUnauthorized =
@@ -143,9 +138,7 @@ import { LedgerDbService } from './ledger-db.service';
           // Ledger pool is smaller - fewer but longer-lived transactions
           max: Number(config.get<number>('LEDGER_DB_POOL_MAX') ?? 10),
           min: Number(config.get<number>('LEDGER_DB_POOL_MIN') ?? 1),
-          idleTimeoutMillis: Number(
-            config.get<number>('LEDGER_DB_IDLE_TIMEOUT_MS') ?? 30000,
-          ),
+          idleTimeoutMillis: Number(config.get<number>('LEDGER_DB_IDLE_TIMEOUT_MS') ?? 30000),
           connectionTimeoutMillis: Number(
             config.get<number>('LEDGER_DB_CONNECTION_TIMEOUT_MS') ?? 5000,
           ),
@@ -157,7 +150,7 @@ import { LedgerDbService } from './ledger-db.service';
                   : {}),
               }
             : undefined,
-          application_name: 'ac-api-ledger',
+          application_name: 'temir-api-ledger',
         };
 
         const pool = new Pool(poolConfig);

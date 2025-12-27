@@ -32,8 +32,10 @@ export interface UseUsageBreakdownParams {
 export const billingV2Keys = {
   all: ['billing-v2'] as const,
   invoices: (tenantId: string) => [...billingV2Keys.all, 'invoices', tenantId] as const,
-  upcomingInvoice: (tenantId: string) => [...billingV2Keys.all, 'upcoming-invoice', tenantId] as const,
-  paymentMethods: (tenantId: string) => [...billingV2Keys.all, 'payment-methods', tenantId] as const,
+  upcomingInvoice: (tenantId: string) =>
+    [...billingV2Keys.all, 'upcoming-invoice', tenantId] as const,
+  paymentMethods: (tenantId: string) =>
+    [...billingV2Keys.all, 'payment-methods', tenantId] as const,
   spendAlerts: (tenantId: string) => [...billingV2Keys.all, 'spend-alerts', tenantId] as const,
   usageBreakdown: (tenantId: string, params?: UseUsageBreakdownParams) =>
     [...billingV2Keys.all, 'usage-breakdown', tenantId, params] as const,
@@ -195,9 +197,7 @@ const getApiBaseUrl = () => {
 /**
  * Fetch invoice history for the tenant.
  */
-export function useInvoices(
-  options: UseBillingOptions & { limit?: number } = {},
-) {
+export function useInvoices(options: UseBillingOptions & { limit?: number } = {}) {
   const { getToken } = useAuth();
   const { currentTenant } = useAuthStore();
   const tenantId = currentTenant?.id;
@@ -219,14 +219,11 @@ export function useInvoices(
         params.set('limit', options.limit.toString());
       }
 
-      const response = await fetch(
-        `${getApiBaseUrl()}/v1/billing/invoices?${params}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+      const response = await fetch(`${getApiBaseUrl()}/v1/billing/invoices?${params}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
         },
-      );
+      });
 
       if (!response.ok) {
         throw new Error('Failed to fetch invoices');
@@ -554,4 +551,3 @@ export function useInvalidateBillingV2() {
     },
   };
 }
-

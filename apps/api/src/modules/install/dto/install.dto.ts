@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import {
   IsEnum,
   IsOptional,
@@ -9,13 +10,12 @@ import {
   IsDateString,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 import { RunSurface } from '../../runs/dto/create-run.dto';
 
 /**
  * DTO for creating an install (adding a helper to a workspace).
- * 
+ *
  * Note: tenantId is derived from the authenticated user's tenant context
  * via TenantGuard, not from the request body. This ensures proper tenant
  * isolation and prevents cross-tenant attacks.
@@ -138,4 +138,3 @@ export class ListInstallsQueryDto {
   @IsOptional()
   helperId?: string;
 }
-

@@ -43,4 +43,3 @@ Deliver the first end-to-end helper run that matches the README’s Level‑1 n8
 - Postgres DSNs for control and ledger databases.
 - n8n webhook secret and endpoint.
 - Ed25519 keys and S3-compatible object store.
-

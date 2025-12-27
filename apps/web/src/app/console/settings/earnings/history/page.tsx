@@ -1,26 +1,15 @@
 'use client';
 
-import { useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import Link from 'next/link';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  DataTable,
-  PageHeader,
-  Skeleton,
-} from '@ac/ui';
-import { useAuthStore } from '@/stores';
-import { useTransfers } from '@/features/console/hooks/use-builder';
-import { formatEarnings, type TransferSummary } from '@ac/api-client';
 import type { ColumnDef } from '@tanstack/react-table';
-import {
-  ArrowLeft,
-  DollarSign,
-  ExternalLink,
-} from 'lucide-react';
+import { formatEarnings, type TransferSummary } from '@temir/api-client';
+import { Badge, Button, Card, CardContent, DataTable, PageHeader, Skeleton } from '@temir/ui';
+import { ArrowLeft, DollarSign, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+
+import { useTransfers } from '@/features/console/hooks/use-builder';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Utils
@@ -62,11 +51,7 @@ const columns: ColumnDef<TransferSummary>[] = [
   {
     accessorKey: 'description',
     header: 'Description',
-    cell: ({ row }) => (
-      <span className="text-sm">
-        {row.original.description || 'Payout'}
-      </span>
-    ),
+    cell: ({ row }) => <span className="text-sm">{row.original.description || 'Payout'}</span>,
   },
   {
     accessorKey: 'runId',
@@ -93,7 +78,10 @@ const columns: ColumnDef<TransferSummary>[] = [
       const status = row.original.status;
       const variant = status === 'paid' ? 'success' : 'secondary';
       return (
-        <Badge variant={variant === 'success' ? 'default' : 'secondary'} className={variant === 'success' ? 'bg-success text-success-foreground' : ''}>
+        <Badge
+          variant={variant === 'success' ? 'default' : 'secondary'}
+          className={variant === 'success' ? 'bg-success text-success-foreground' : ''}
+        >
           {status}
         </Badge>
       );
@@ -104,11 +92,7 @@ const columns: ColumnDef<TransferSummary>[] = [
     header: () => <div className="text-right">Amount</div>,
     cell: ({ row }) => (
       <div className="text-right font-mono font-medium text-success">
-        +
-        {formatEarnings(
-          row.original.amountMinor ?? 0,
-          row.original.currency ?? 'USD',
-        )}
+        +{formatEarnings(row.original.amountMinor ?? 0, row.original.currency ?? 'USD')}
       </div>
     ),
   },
@@ -125,18 +109,13 @@ export default function TransferHistoryPage() {
   const [page, setPage] = useState(0);
   const limit = 20;
 
-  const {
-    data,
-    isLoading,
-    error,
-    refetch,
-  } = useTransfers({ limit, offset: page * limit });
+  const { data, isLoading, error, refetch } = useTransfers({ limit, offset: page * limit });
 
   if (!isSignedIn || !currentTenant) {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <DollarSign className="h-16 w-16 text-muted-foreground/50 mb-4" />
-        <h2 className="text-2xl font-bold tracking-tight">Welcome to Agent Commons</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Welcome to Temir</h2>
         <p className="text-muted-foreground mt-2">
           Please sign in and select a workspace to view transfer history.
         </p>
@@ -192,12 +171,7 @@ export default function TransferHistoryPage() {
               ))}
             </div>
           ) : transfers.length > 0 ? (
-            <DataTable
-              columns={columns}
-              data={transfers}
-              pageSize={limit}
-              showPagination
-            />
+            <DataTable columns={columns} data={transfers} pageSize={limit} showPagination />
           ) : (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <DollarSign className="h-12 w-12 text-muted-foreground/50 mb-4" />

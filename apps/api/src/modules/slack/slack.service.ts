@@ -1,3 +1,5 @@
+import { createHmac, randomBytes as cryptoRandomBytes, timingSafeEqual } from 'crypto';
+
 import {
   BadRequestException,
   Injectable,
@@ -6,16 +8,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac, randomBytes as cryptoRandomBytes, timingSafeEqual } from 'crypto';
 
-import { RunSource, RunSurface } from '../runs/dto/create-run.dto';
-import { RunsService } from '../runs/runs.service';
-import { InstallsRepository } from '../runs/repositories/installs.repository';
-import { HelpersRepository } from '../runs/repositories/helpers.repository';
-
-import { SlackInstallationsRepository } from './repositories/slack-installations.repository';
-import { SlackHelperInstallsRepository } from './repositories/slack-helper-installs.repository';
 import { SlackEventsRepository } from './repositories/slack-events.repository';
+import { SlackHelperInstallsRepository } from './repositories/slack-helper-installs.repository';
+import { SlackInstallationsRepository } from './repositories/slack-installations.repository';
 import type {
   SlackInstallation,
   SlackHelperInstall,
@@ -28,6 +24,10 @@ import type {
   SlackResponsePayload,
   SlackPostMessageResponse,
 } from './slack.types';
+import { RunSource, RunSurface } from '../runs/dto/create-run.dto';
+import { HelpersRepository } from '../runs/repositories/helpers.repository';
+import { InstallsRepository } from '../runs/repositories/installs.repository';
+import { RunsService } from '../runs/runs.service';
 
 const SLACK_API_BASE = 'https://slack.com/api';
 const SLACK_OAUTH_AUTHORIZE = 'https://slack.com/oauth/v2/authorize';
@@ -84,7 +84,8 @@ export class SlackService {
     this.clientSecret = clientSecret;
     this.signingSecret = signingSecret;
     this.redirectUri = redirectUri;
-    this.stateSecret = this.config.get('SLACK_STATE_SECRET') || cryptoRandomBytes(32).toString('hex');
+    this.stateSecret =
+      this.config.get('SLACK_STATE_SECRET') || cryptoRandomBytes(32).toString('hex');
   }
 
   // ==========================================================================
@@ -171,11 +172,7 @@ export class SlackService {
    * Verify Slack request signature.
    * @see https://api.slack.com/authentication/verifying-requests-from-slack
    */
-  verifySignature(
-    signature: string,
-    timestamp: string,
-    body: string,
-  ): boolean {
+  verifySignature(signature: string, timestamp: string, body: string): boolean {
     if (!this.enabled) return false;
     const fiveMinutesAgo = Math.floor(Date.now() / 1000) - 60 * 5;
 
@@ -187,10 +184,7 @@ export class SlackService {
 
     const sigBasestring = `v0:${timestamp}:${body}`;
     const expectedSignature =
-      'v0=' +
-      createHmac('sha256', this.signingSecret)
-        .update(sigBasestring, 'utf8')
-        .digest('hex');
+      'v0=' + createHmac('sha256', this.signingSecret).update(sigBasestring, 'utf8').digest('hex');
 
     try {
       return timingSafeEqual(
@@ -216,7 +210,7 @@ export class SlackService {
     if (!installation) {
       return {
         response_type: 'ephemeral',
-        text: '⚠️ This workspace is not connected to Agent Commons. Please ask an admin to reinstall the app.',
+        text: '⚠️ This workspace is not connected to Temir. Please ask an admin to reinstall the app.',
       };
     }
 
@@ -240,9 +234,7 @@ export class SlackService {
 
       // Fall back to default helper if no command match
       if (!helperInstall) {
-        helperInstall = await this.helperInstalls.findDefault(
-          installation.slack_installation_id,
-        );
+        helperInstall = await this.helperInstalls.findDefault(installation.slack_installation_id);
       }
 
       if (!helperInstall) {
@@ -252,7 +244,7 @@ export class SlackService {
 
         return {
           response_type: 'ephemeral',
-          text: `⚠️ No helper is configured for \`${command.command}\`. Please configure a helper in the Agent Commons console.`,
+          text: `⚠️ No helper is configured for \`${command.command}\`. Please configure a helper in the Temir console.`,
         };
       }
 
@@ -265,12 +257,7 @@ export class SlackService {
         triggerId: command.trigger_id,
       };
 
-      const run = await this.triggerRun(
-        installation,
-        helperInstall,
-        command.text,
-        runContext,
-      );
+      const run = await this.triggerRun(installation, helperInstall, command.text, runContext);
 
       await this.events.updateStatus(String(event.event_id), 'processing', {
         run_id: run.runId,
@@ -362,7 +349,7 @@ export class SlackService {
     const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
 
     // Build inputs from the command text
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     const inputs = this.parseInputs(inputText, helperVersion.manifest as any);
 
     // Create the run
@@ -416,20 +403,13 @@ export class SlackService {
       body.thread_ts = options.threadTs;
     }
 
-    return this.slackApiCall<SlackPostMessageResponse>(
-      'chat.postMessage',
-      botToken,
-      body,
-    );
+    return this.slackApiCall<SlackPostMessageResponse>('chat.postMessage', botToken, body);
   }
 
   /**
    * Post to a response URL (for slash commands and interactions).
    */
-  async postToResponseUrl(
-    responseUrl: string,
-    payload: SlackResponsePayload,
-  ): Promise<void> {
+  async postToResponseUrl(responseUrl: string, payload: SlackResponsePayload): Promise<void> {
     this.assertEnabled();
     const response = await fetch(responseUrl, {
       method: 'POST',
@@ -633,9 +613,7 @@ export class SlackService {
 
   private encodeState(state: SlackOAuthState): string {
     const json = JSON.stringify(state);
-    const hmac = createHmac('sha256', this.stateSecret)
-      .update(json)
-      .digest('hex');
+    const hmac = createHmac('sha256', this.stateSecret).update(json).digest('hex');
     const payload = Buffer.from(json).toString('base64url');
     return `${payload}.${hmac}`;
   }
@@ -649,9 +627,7 @@ export class SlackService {
       if (!payload || !hmac) return null;
 
       const json = Buffer.from(payload, 'base64url').toString('utf8');
-      const expectedHmac = createHmac('sha256', this.stateSecret)
-        .update(json)
-        .digest('hex');
+      const expectedHmac = createHmac('sha256', this.stateSecret).update(json).digest('hex');
 
       if (!timingSafeEqual(Buffer.from(hmac, 'utf8'), Buffer.from(expectedHmac, 'utf8'))) {
         return null;
@@ -870,16 +846,14 @@ export class SlackService {
     });
 
     // Find default helper
-    const defaultHelper = await this.helperInstalls.findDefault(
-      installation.slack_installation_id,
-    );
+    const defaultHelper = await this.helperInstalls.findDefault(installation.slack_installation_id);
 
     if (!defaultHelper) {
       // No default helper configured, send a helpful message
       await this.postMessage(
         installation.bot_access_token,
         channelId,
-        "👋 I'm connected but no default helper is configured. Please set up a helper in the Agent Commons console.",
+        "👋 I'm connected but no default helper is configured. Please set up a helper in the Temir console.",
         { threadTs },
       );
       return;
@@ -890,18 +864,13 @@ export class SlackService {
 
     // Trigger the run
     try {
-      const run = await this.triggerRun(
-        installation,
-        defaultHelper,
-        cleanedText,
-        {
-          teamId,
-          channelId,
-          userId,
-          responseUrl: '', // No response URL for events
-          threadTs,
-        },
-      );
+      const run = await this.triggerRun(installation, defaultHelper, cleanedText, {
+        teamId,
+        channelId,
+        userId,
+        responseUrl: '', // No response URL for events
+        threadTs,
+      });
 
       // Send acknowledgment
       await this.postMessage(
@@ -955,15 +924,13 @@ export class SlackService {
     });
 
     // Find default helper
-    const defaultHelper = await this.helperInstalls.findDefault(
-      installation.slack_installation_id,
-    );
+    const defaultHelper = await this.helperInstalls.findDefault(installation.slack_installation_id);
 
     if (!defaultHelper) {
       await this.postMessage(
         installation.bot_access_token,
         channelId,
-        "👋 Hi! I'm connected but no default helper is configured yet. Please ask your admin to set one up in the Agent Commons console.",
+        "👋 Hi! I'm connected but no default helper is configured yet. Please ask your admin to set one up in the Temir console.",
         { threadTs },
       );
       return;
@@ -971,18 +938,13 @@ export class SlackService {
 
     // Trigger the run
     try {
-      const run = await this.triggerRun(
-        installation,
-        defaultHelper,
-        text,
-        {
-          teamId,
-          channelId,
-          userId,
-          responseUrl: '',
-          threadTs,
-        },
-      );
+      const run = await this.triggerRun(installation, defaultHelper, text, {
+        teamId,
+        channelId,
+        userId,
+        responseUrl: '',
+        threadTs,
+      });
 
       // Send acknowledgment
       await this.postMessage(
@@ -1026,7 +988,7 @@ export class SlackService {
         type: 'header',
         text: {
           type: 'plain_text',
-          text: '🤖 Agent Commons',
+          text: '🤖 Temir',
           emoji: true,
         },
       },
@@ -1045,7 +1007,7 @@ export class SlackService {
         type: 'section',
         text: {
           type: 'mrkdwn',
-          text: '*No helpers configured yet*\n\nAsk your admin to configure helpers in the Agent Commons console.',
+          text: '*No helpers configured yet*\n\nAsk your admin to configure helpers in the Temir console.',
         },
       });
     } else {
@@ -1080,7 +1042,7 @@ export class SlackService {
         elements: [
           {
             type: 'mrkdwn' as const,
-            text: `Connected to Agent Commons • Workspace: ${installation.team_name}`,
+            text: `Connected to Temir • Workspace: ${installation.team_name}`,
           },
         ],
       },

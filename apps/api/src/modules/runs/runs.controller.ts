@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import {
   TenantGuard,
@@ -20,10 +21,10 @@ import {
 import { CancelRunDto } from './dto/cancel-run.dto';
 import { CreateRunDto } from './dto/create-run.dto';
 import { ListRunsQueryDto, type ListRunsResponseDto } from './dto/list-runs.dto';
+import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import { RunsRepository } from './repositories/runs.repository';
 import { RunsService } from './runs.service';
-import { HelpersRepository } from './repositories/helpers.repository';
 
 /**
  * RunsController handles run creation and retrieval with tenant isolation.
@@ -106,10 +107,7 @@ export class RunsController {
    */
   @Post()
   @TenantParam('tenantId')
-  async start(
-    @Body() body: CreateRunDto,
-    @TenantContext() ctx: TenantContextPayload,
-  ) {
+  async start(@Body() body: CreateRunDto, @TenantContext() ctx: TenantContextPayload) {
     // Verify the install belongs to the user's tenant (defense in depth)
     const install = await this.installsRepo.findById(body.installId);
     if (install.tenant_id !== ctx.tenantId) {
@@ -149,9 +147,7 @@ export class RunsController {
     const run = await this.runsRepo.findById(id);
 
     if (run && run.tenantId !== ctx.tenantId) {
-      throw new ForbiddenException(
-        `Run ${id} does not belong to tenant ${ctx.tenantId}`,
-      );
+      throw new ForbiddenException(`Run ${id} does not belong to tenant ${ctx.tenantId}`);
     }
 
     // Return full run details with receipt and events

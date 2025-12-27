@@ -1,8 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
-
 import {
   getTenantDetails,
   getTenantMembers,
@@ -16,7 +14,7 @@ import {
   type TenantDetailsResponse,
   type TenantRole,
   type UserTenantMembership,
-} from '@ac/api-client';
+} from '@temir/api-client';
 import {
   Alert,
   AlertDescription,
@@ -53,7 +51,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   Check,
   Copy,
@@ -65,6 +63,7 @@ import {
   UserMinus,
   Users,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { useAuthStore } from '@/stores';
 
@@ -84,7 +83,7 @@ export default function TeamSettingsPage() {
   const [inviteRole, setInviteRole] = useState<TenantRole>('member');
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
-  
+
   // Invite success state (shows the invite URL to copy)
   const [inviteSuccess, setInviteSuccess] = useState<{
     email: string;
@@ -111,10 +110,8 @@ export default function TeamSettingsPage() {
 
         const detailsRes = await getTenantDetails(currentTenant.id, auth);
 
-        let membersRes: Awaited<ReturnType<typeof getTenantMembers>> | null =
-          null;
-        let invitesRes: Awaited<ReturnType<typeof listInvitations>> | null =
-          null;
+        let membersRes: Awaited<ReturnType<typeof getTenantMembers>> | null = null;
+        let invitesRes: Awaited<ReturnType<typeof listInvitations>> | null = null;
 
         if (canManageMembers()) {
           membersRes = await getTenantMembers(currentTenant.id, auth);
@@ -162,10 +159,7 @@ export default function TeamSettingsPage() {
       );
 
       // Add to list (without token for security)
-      setInvitations((prev) => [
-        { ...invite, token: undefined, inviteUrl: undefined },
-        ...prev,
-      ]);
+      setInvitations((prev) => [{ ...invite, token: undefined, inviteUrl: undefined }, ...prev]);
 
       // Show success dialog with invite URL
       if (invite.inviteUrl) {
@@ -225,9 +219,7 @@ export default function TeamSettingsPage() {
         { role: newRole },
         auth,
       );
-      setMembers((prev) =>
-        prev.map((m) => (m.userId === updated.userId ? updated : m)),
-      );
+      setMembers((prev) => prev.map((m) => (m.userId === updated.userId ? updated : m)));
     } catch (err) {
       console.error('Failed to update role:', err);
     }
@@ -287,9 +279,7 @@ export default function TeamSettingsPage() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Team Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your workspace members and permissions.
-        </p>
+        <p className="text-muted-foreground">Manage your workspace members and permissions.</p>
       </div>
 
       {/* Workspace Info */}
@@ -311,9 +301,7 @@ export default function TeamSettingsPage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Members</CardTitle>
-            <CardDescription>
-              People who have access to this workspace.
-            </CardDescription>
+            <CardDescription>People who have access to this workspace.</CardDescription>
           </div>
           {canManage && (
             <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -326,9 +314,7 @@ export default function TeamSettingsPage() {
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Invite a team member</DialogTitle>
-                  <DialogDescription>
-                    Send an invitation to join this workspace.
-                  </DialogDescription>
+                  <DialogDescription>Send an invitation to join this workspace.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4">
                   {inviteError && (
@@ -382,10 +368,7 @@ export default function TeamSettingsPage() {
                   >
                     Cancel
                   </Button>
-                  <Button
-                    onClick={handleInvite}
-                    disabled={inviteLoading || !inviteEmail.trim()}
-                  >
+                  <Button onClick={handleInvite} disabled={inviteLoading || !inviteEmail.trim()}>
                     {inviteLoading ? 'Sending...' : 'Send invitation'}
                   </Button>
                 </DialogFooter>
@@ -417,18 +400,14 @@ export default function TeamSettingsPage() {
                         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
                           <Users className="h-4 w-4" />
                         </div>
-                        <span className="font-mono text-sm">
-                          {member.userId ?? 'Unknown user'}
-                        </span>
+                        <span className="font-mono text-sm">{member.userId ?? 'Unknown user'}</span>
                       </div>
                     </TableCell>
                     <TableCell>
                       <RoleBadge role={member.role ?? 'member'} />
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {member.createdAt
-                        ? new Date(member.createdAt).toLocaleDateString()
-                        : '--'}
+                      {member.createdAt ? new Date(member.createdAt).toLocaleDateString() : '--'}
                     </TableCell>
                     {canManage && (
                       <TableCell>
@@ -441,46 +420,34 @@ export default function TeamSettingsPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem
                               onClick={() =>
-                                member.userId &&
-                                handleUpdateRole(member.userId, 'viewer')
+                                member.userId && handleUpdateRole(member.userId, 'viewer')
                               }
-                              disabled={
-                                !member.userId || member.role === 'viewer'
-                              }
+                              disabled={!member.userId || member.role === 'viewer'}
                             >
                               <Shield className="mr-2 h-4 w-4" />
                               Make Viewer
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() =>
-                                member.userId &&
-                                handleUpdateRole(member.userId, 'member')
+                                member.userId && handleUpdateRole(member.userId, 'member')
                               }
-                              disabled={
-                                !member.userId || member.role === 'member'
-                              }
+                              disabled={!member.userId || member.role === 'member'}
                             >
                               <Shield className="mr-2 h-4 w-4" />
                               Make Member
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() =>
-                                member.userId &&
-                                handleUpdateRole(member.userId, 'admin')
+                                member.userId && handleUpdateRole(member.userId, 'admin')
                               }
-                              disabled={
-                                !member.userId || member.role === 'admin'
-                              }
+                              disabled={!member.userId || member.role === 'admin'}
                             >
                               <Shield className="mr-2 h-4 w-4" />
                               Make Admin
                             </DropdownMenuItem>
                             <Separator className="my-1" />
                             <DropdownMenuItem
-                              onClick={() =>
-                                member.userId &&
-                                handleRemoveMember(member.userId)
-                              }
+                              onClick={() => member.userId && handleRemoveMember(member.userId)}
                               className="text-destructive focus:text-destructive"
                             >
                               <UserMinus className="mr-2 h-4 w-4" />
@@ -506,9 +473,7 @@ export default function TeamSettingsPage() {
               <Mail className="h-5 w-5" />
               Pending Invitations
             </CardTitle>
-            <CardDescription>
-              Invitations that have been sent but not yet accepted.
-            </CardDescription>
+            <CardDescription>Invitations that have been sent but not yet accepted.</CardDescription>
           </CardHeader>
           <CardContent>
             <Table>
@@ -595,27 +560,14 @@ function InviteSuccessDialog({
             Share this link with the invitee to let them join your workspace:
           </p>
           <div className="flex items-center gap-2">
-            <Input
-              value={inviteUrl}
-              readOnly
-              className="font-mono text-xs"
-            />
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={handleCopy}
-              className="shrink-0"
-            >
-              {copied ? (
-                <Check className="h-4 w-4 text-green-500" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )}
+            <Input value={inviteUrl} readOnly className="font-mono text-xs" />
+            <Button variant="outline" size="icon" onClick={handleCopy} className="shrink-0">
+              {copied ? <Check className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            This link expires in 7 days. The invitee will need to sign up or sign in
-            to accept the invitation.
+            This link expires in 7 days. The invitee will need to sign up or sign in to accept the
+            invitation.
           </p>
         </div>
         <DialogFooter>

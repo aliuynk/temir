@@ -1,21 +1,7 @@
 'use client';
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@ac/ui';
-import {
-  Type,
-  Hash,
-  ToggleLeft,
-  List,
-  FileText,
-  Code,
-  type LucideIcon,
-} from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@temir/ui';
+import { Type, Hash, ToggleLeft, List, FileText, Code, type LucideIcon } from 'lucide-react';
 
 /**
  * Field Type Selector
@@ -77,11 +63,7 @@ interface FieldTypeSelectorProps {
   disabled?: boolean;
 }
 
-export function FieldTypeSelector({
-  value,
-  onChange,
-  disabled,
-}: FieldTypeSelectorProps) {
+export function FieldTypeSelector({ value, onChange, disabled }: FieldTypeSelectorProps) {
   const selectedType = FIELD_TYPES.find((t) => t.value === value);
 
   return (
@@ -103,9 +85,7 @@ export function FieldTypeSelector({
               <type.icon className="h-4 w-4 text-muted-foreground" />
               <div>
                 <div className="font-medium">{type.label}</div>
-                <div className="text-xs text-muted-foreground">
-                  {type.description}
-                </div>
+                <div className="text-xs text-muted-foreground">{type.description}</div>
               </div>
             </div>
           </SelectItem>
@@ -124,5 +104,3 @@ export function getFieldTypeLabel(type: FieldType): string {
   const option = FIELD_TYPES.find((t) => t.value === type);
   return option?.label ?? 'Unknown';
 }
-
-

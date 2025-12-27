@@ -1,5 +1,5 @@
-import { getCatalogHelper, getCatalogHelpers, type CatalogHelper } from '@ac/api-client';
-import type { HelperManifest } from '@ac/types';
+import { getCatalogHelper, getCatalogHelpers, type CatalogHelper } from '@temir/api-client';
+import type { HelperManifest } from '@temir/types';
 
 export type HelperSource = 'n8n' | 'openai' | 'external_http' | 'huggingface' | 'custom';
 export type HelperSurface = 'console' | 'slack' | 'hosted' | 'embed' | 'api' | 'notion';
@@ -32,28 +32,28 @@ function inferHelperSource(helperId: string, manifest?: HelperManifest): HelperS
     if (type === 'external_http' || type === 'http') return 'external_http';
     if (type === 'huggingface' || type === 'hf') return 'huggingface';
   }
-  
+
   // Fallback: infer from helper ID naming conventions
   if (helperId.includes('slack') || helperId.includes('summarizer')) {
     return 'external_http';
   }
-  
+
   return 'n8n'; // Default
 }
 
 /**
  * Get console helpers with their install IDs.
- * 
+ *
  * This function fetches helpers from the catalog and matches them
  * with the provided install mapping for the current tenant.
- * 
+ *
  * @param installMapping Map of helperId -> installId for the current tenant
  */
 export async function getConsoleHelpersWithInstalls(
   installMapping: Map<string, string>,
 ): Promise<ConsoleHelper[]> {
   const { data: helpers } = await getCatalogHelpers();
-  
+
   return helpers
     .map((helper) => mapCatalogHelperToConsole(helper, installMapping))
     .filter((helper): helper is ConsoleHelper => helper !== null);
@@ -61,7 +61,7 @@ export async function getConsoleHelpersWithInstalls(
 
 /**
  * Get a single console helper with its install ID.
- * 
+ *
  * @param helperId The helper ID
  * @param installId The install ID for this helper in the current tenant
  */
@@ -71,7 +71,7 @@ export async function getConsoleHelperWithInstall(
 ): Promise<ConsoleHelper | undefined> {
   const response = await getCatalogHelper(helperId).catch(() => undefined);
   if (!response) return undefined;
-  
+
   // Create a mapping with just this helper
   const mapping = new Map([[helperId, installId]]);
   return mapCatalogHelperToConsole(response.data, mapping) ?? undefined;
@@ -83,7 +83,7 @@ function mapCatalogHelperToConsole(
 ): ConsoleHelper | null {
   const helperId = helper.helperId ?? '';
   const installId = installMapping.get(helperId);
-  
+
   // No install for this helper in the current tenant
   if (!installId) {
     return null;

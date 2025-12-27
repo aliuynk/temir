@@ -1,18 +1,7 @@
-import {
-  Controller,
-  ForbiddenException,
-  Get,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Query, UseGuards } from '@nestjs/common';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import {
-  TenantGuard,
-  TenantContext,
-  TenantParam,
-  type TenantContextPayload,
-} from '../tenant';
+import { TenantGuard, TenantContext, TenantParam, type TenantContextPayload } from '../tenant';
 import { TenantBalanceService } from './tenant-balance.service';
 import { LedgerDbService } from '../../database';
 
@@ -134,10 +123,7 @@ export class BillingController {
     const limit = query.limit ? parseInt(query.limit, 10) : 50;
     const offset = query.offset ? parseInt(query.offset, 10) : 0;
 
-    const accountIds = [
-      `balance:tenant:${query.tenantId}`,
-      `receivables:tenant:${query.tenantId}`,
-    ];
+    const accountIds = [`balance:tenant:${query.tenantId}`, `receivables:tenant:${query.tenantId}`];
 
     // Build date filters
     let dateFilter = '';
@@ -251,10 +237,7 @@ export class BillingController {
       : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const endDate = query.endDate ? new Date(query.endDate) : now;
 
-    const accountIds = [
-      `balance:tenant:${query.tenantId}`,
-      `receivables:tenant:${query.tenantId}`,
-    ];
+    const accountIds = [`balance:tenant:${query.tenantId}`, `receivables:tenant:${query.tenantId}`];
 
     // Get totals
     const totalsResult = await this.ledgerDb.query<{
@@ -343,4 +326,3 @@ export class BillingController {
     };
   }
 }
-

@@ -71,7 +71,7 @@ export const runWorkflowInputSchema = z.object({
    * This enables correlation across API → Temporal → dispatch targets even though Temporal is an async boundary.
    */
   traceContext: z.record(z.string()).optional(),
-  
+
   // New fields for multi-level execution
   /** Execution level (L1, L2, L3) */
   executionLevel: executionLevelSchema.default('L1'),
@@ -107,11 +107,13 @@ export const runWorkflowDispatchResultSchema = z.union([
     /** Actual platform cost in minor units */
     platformCostMinor: z.number().int().min(0).optional(),
     /** Resource usage metrics */
-    resourceUsage: z.object({
-      cpuSecondsUsed: z.number().min(0),
-      memoryMbSecondsUsed: z.number().min(0),
-      gpuSecondsUsed: z.number().min(0).optional(),
-    }).optional(),
+    resourceUsage: z
+      .object({
+        cpuSecondsUsed: z.number().min(0),
+        memoryMbSecondsUsed: z.number().min(0),
+        gpuSecondsUsed: z.number().min(0).optional(),
+      })
+      .optional(),
   }),
   z.object({
     status: z.literal('failed'),

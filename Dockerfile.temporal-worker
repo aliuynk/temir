@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Temporal Worker
+# Temir - Temporal Worker
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Multi-stage build for Temporal workflow/activity worker with:
@@ -7,8 +7,8 @@
 #   - Non-root user for security
 #   - OpenTelemetry instrumentation support
 #
-# Build: docker build -f Dockerfile.temporal-worker -t ac-temporal-worker .
-# Run:   docker run --env-file .env ac-temporal-worker
+# Build: docker build -f Dockerfile.temporal-worker -t temir-temporal-worker .
+# Run:   docker run --env-file .env temir-temporal-worker
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -50,12 +50,12 @@ COPY --from=deps /repo/node_modules ./node_modules
 COPY . .
 
 # Build shared packages first
-RUN pnpm --filter @ac/temporal-contracts build || true
-RUN pnpm --filter @ac/schemas build || true
-RUN pnpm --filter @ac/types build || true
+RUN pnpm --filter @temir/temporal-contracts build || true
+RUN pnpm --filter @temir/schemas build || true
+RUN pnpm --filter @temir/types build || true
 
 # Build the worker
-RUN pnpm --filter @ac/temporal-worker build
+RUN pnpm --filter @temir/temporal-worker build
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 3: Production Runner
@@ -79,10 +79,10 @@ COPY --from=builder /repo/apps/temporal-worker/package.json ./package.json
 COPY --from=builder /repo/node_modules ./node_modules
 
 # Copy built packages
-COPY --from=builder /repo/packages/temporal-contracts/dist ./node_modules/@ac/temporal-contracts/dist
-COPY --from=builder /repo/packages/temporal-contracts/package.json ./node_modules/@ac/temporal-contracts/package.json
-COPY --from=builder /repo/packages/schemas/dist ./node_modules/@ac/schemas/dist
-COPY --from=builder /repo/packages/schemas/package.json ./node_modules/@ac/schemas/package.json
+COPY --from=builder /repo/packages/temporal-contracts/dist ./node_modules/@temir/temporal-contracts/dist
+COPY --from=builder /repo/packages/temporal-contracts/package.json ./node_modules/@temir/temporal-contracts/package.json
+COPY --from=builder /repo/packages/schemas/dist ./node_modules/@temir/schemas/dist
+COPY --from=builder /repo/packages/schemas/package.json ./node_modules/@temir/schemas/package.json
 
 # Switch to non-root user
 USER worker

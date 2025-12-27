@@ -3,10 +3,10 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ac-runner-default-deny
+  name: temir-runner-default-deny
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   podSelector: {}
@@ -18,15 +18,15 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ac-runner-egress
+  name: temir-runner-egress
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: ac-runner
+      app.kubernetes.io/name: temir-runner
   policyTypes:
     - Egress
   egress:
@@ -48,7 +48,7 @@ spec:
               kubernetes.io/metadata.name: {{ .Release.Namespace | quote }}
           podSelector:
             matchLabels:
-              {{- include "agent-commons.selectorLabels" . | nindent 14 }}
+              {{- include "temir.selectorLabels" . | nindent 14 }}
               app.kubernetes.io/component: http-proxy
       ports:
         - protocol: TCP
@@ -61,7 +61,7 @@ spec:
               kubernetes.io/metadata.name: {{ .Release.Namespace | quote }}
           podSelector:
             matchLabels:
-              {{- include "agent-commons.selectorLabels" . | nindent 14 }}
+              {{- include "temir.selectorLabels" . | nindent 14 }}
               app.kubernetes.io/component: api
       ports:
         - protocol: TCP
@@ -71,10 +71,10 @@ spec:
 apiVersion: v1
 kind: ResourceQuota
 metadata:
-  name: ac-runner-quota
+  name: temir-runner-quota
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   hard:
@@ -91,10 +91,10 @@ spec:
 apiVersion: v1
 kind: LimitRange
 metadata:
-  name: ac-runner-limits
+  name: temir-runner-limits
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   limits:

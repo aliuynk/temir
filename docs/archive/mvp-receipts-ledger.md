@@ -14,7 +14,7 @@ Original: `docs/mvp-receipts-ledger.md`
 
 ## Receipt Pipeline (Historical)
 
-- Receipt assembly in the host agent using `ac.receipt.v1` JSON with hashed inputs and external workflow steps.
+- Receipt assembly in the host agent using `temir.receipt.v1` JSON with hashed inputs and external workflow steps.
 - Signature generation using Ed25519 and storage of JSON receipts in object storage.
 - Registration of receipts in `app_control.receipts` and optional PDF rendering.
 
@@ -23,4 +23,3 @@ Original: `docs/mvp-receipts-ledger.md`
 - Bootstrap of ledger accounts for platform revenue, publisher liabilities, and tenant receivables.
 - Posting on run success using idempotent entries keyed by `run_id`.
 - Manual refund flow inserting inverse ledger entries and updating run status.
-

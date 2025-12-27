@@ -4,8 +4,8 @@ import type {
   RunWorkflowError,
   RunWorkflowInput,
   RunWorkflowResult,
-} from '@ac/temporal-contracts';
-import { CANCEL_RUN_SIGNAL } from '@ac/temporal-contracts';
+} from '@temir/temporal-contracts';
+import { CANCEL_RUN_SIGNAL } from '@temir/temporal-contracts';
 import {
   ApplicationFailure,
   condition,
@@ -116,23 +116,25 @@ const dispatchActivities = proxyActivities<Pick<RunActivities, 'dispatchRun'>>({
  * L2 native container dispatch activity.
  * Calls Host Controller which creates and monitors per-run Kubernetes Jobs.
  */
-const l2NativeContainerActivities = proxyActivities<Pick<RunActivities, 'dispatchNativeContainer'>>({
-  startToCloseTimeout: '2h',
-  heartbeatTimeout: '60s',
-  retry: {
-    initialInterval: '2s',
-    backoffCoefficient: 2,
-    maximumInterval: '30s',
-    maximumAttempts: 3,
-    nonRetryableErrorTypes: [
-      'BadRequest',
-      'NotFound',
-      'InvalidInput',
-      'BudgetExceeded',
-      'Unauthorized',
-    ],
+const l2NativeContainerActivities = proxyActivities<Pick<RunActivities, 'dispatchNativeContainer'>>(
+  {
+    startToCloseTimeout: '2h',
+    heartbeatTimeout: '60s',
+    retry: {
+      initialInterval: '2s',
+      backoffCoefficient: 2,
+      maximumInterval: '30s',
+      maximumAttempts: 3,
+      nonRetryableErrorTypes: [
+        'BadRequest',
+        'NotFound',
+        'InvalidInput',
+        'BudgetExceeded',
+        'Unauthorized',
+      ],
+    },
   },
-});
+);
 
 /**
  * L1 webhook dispatch activity.
@@ -383,17 +385,17 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
   // Set searchable attributes for operational visibility.
   // These enable filtering workflows by tenant, helper, surface in Temporal UI and queries.
   // NOTE: Requires these custom search attributes to be registered in Temporal server:
-  //   temporal operator search-attribute create --name AcRunId --type Keyword
-  //   temporal operator search-attribute create --name AcTenantId --type Keyword
-  //   temporal operator search-attribute create --name AcHelperId --type Keyword
-  //   temporal operator search-attribute create --name AcSurface --type Keyword
-  //   temporal operator search-attribute create --name AcInstallId --type Keyword
+  //   temporal operator search-attribute create --name TemirRunId --type Keyword
+  //   temporal operator search-attribute create --name TemirTenantId --type Keyword
+  //   temporal operator search-attribute create --name TemirHelperId --type Keyword
+  //   temporal operator search-attribute create --name TemirSurface --type Keyword
+  //   temporal operator search-attribute create --name TemirInstallId --type Keyword
   upsertSearchAttributes({
-    AcRunId: [input.runId],
-    AcTenantId: [input.tenantId],
-    AcHelperId: [input.helperId],
-    AcSurface: [input.surface],
-    AcInstallId: [input.installId],
+    TemirRunId: [input.runId],
+    TemirTenantId: [input.tenantId],
+    TemirHelperId: [input.helperId],
+    TemirSurface: [input.surface],
+    TemirInstallId: [input.installId],
   });
 
   try {

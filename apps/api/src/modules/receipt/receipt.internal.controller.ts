@@ -1,7 +1,7 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 
-import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 import { ReceiptService } from './receipt.service';
+import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 
 interface RegisterReceiptDto {
   runId: string;

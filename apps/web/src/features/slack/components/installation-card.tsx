@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { formatSlashCommand, type SlackHelperConfig } from '@temir/api-client';
 import {
   Badge,
   Button,
@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Skeleton,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   CheckCircle2,
   ChevronDown,
@@ -27,8 +27,10 @@ import {
   Trash2,
   Unplug,
 } from 'lucide-react';
-import { formatSlashCommand, type SlackHelperConfig } from '@ac/api-client';
+import { useState } from 'react';
+
 import { useSlackStore } from '@/stores';
+
 import { useSlackInstallation } from '../hooks/use-slack';
 
 /**
@@ -87,18 +89,12 @@ export function InstallationCard({
                   <Badge variant="secondary">Disconnected</Badge>
                 )}
               </CardTitle>
-              <CardDescription className="font-mono text-xs">
-                {teamId}
-              </CardDescription>
+              <CardDescription className="font-mono text-xs">{teamId}</CardDescription>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsExpanded(!isExpanded)}
-            >
+            <Button variant="outline" size="sm" onClick={() => setIsExpanded(!isExpanded)}>
               {isExpanded ? 'Collapse' : 'Manage'}
               <ChevronDown
                 className={`h-4 w-4 ml-1 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
@@ -252,5 +248,3 @@ export function InstallationCardSkeleton() {
     </Card>
   );
 }
-
-

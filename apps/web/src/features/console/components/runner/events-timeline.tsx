@@ -1,6 +1,7 @@
-import { Badge, cn } from '@ac/ui';
+import { Badge, cn } from '@temir/ui';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Circle, Clock, XCircle } from 'lucide-react';
+
 import type { RunEvent } from '../../api';
 
 export function EventsTimeline({ events }: { events: RunEvent[] }) {
@@ -20,7 +21,9 @@ export function EventsTimeline({ events }: { events: RunEvent[] }) {
 
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Execution Log</h3>
+      <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
+        Execution Log
+      </h3>
       <div className="space-y-4 border-l-2 border-muted pl-4 ml-2">
         {events.map((event, index) => (
           <motion.div
@@ -35,7 +38,10 @@ export function EventsTimeline({ events }: { events: RunEvent[] }) {
             </div>
             <div className="rounded-md border bg-card p-3 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <Badge variant="outline" className={cn("capitalize", getBadgeVariant(event.status ?? 'unknown'))}>
+                <Badge
+                  variant="outline"
+                  className={cn('capitalize', getBadgeVariant(event.status ?? 'unknown'))}
+                >
                   {event.status ?? 'unknown'}
                 </Badge>
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -82,4 +88,3 @@ function getBadgeVariant(status: string) {
       return 'text-muted-foreground';
   }
 }
-

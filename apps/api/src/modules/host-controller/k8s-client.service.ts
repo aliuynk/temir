@@ -1,14 +1,9 @@
 import * as k8s from '@kubernetes/client-node';
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-} from '@nestjs/common';
+import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-
-import type { HostJobSpec } from '@ac/schemas';
-import { RESOURCE_PROFILES } from '@ac/schemas';
+import type { HostJobSpec } from '@temir/schemas';
+import { RESOURCE_PROFILES } from '@temir/schemas';
 
 /**
  * K8s job creation result.
@@ -68,7 +63,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   private readonly inCluster: boolean;
 
   constructor(private readonly config: ConfigService) {
-    this.namespace = this.config.get('K8S_RUNNER_NAMESPACE') ?? 'ac-runners';
+    this.namespace = this.config.get('K8S_RUNNER_NAMESPACE') ?? 'temir-runners';
     this.enabled = this.config.get('K8S_ENABLED') !== 'false';
     this.inCluster = this.config.get('K8S_IN_CLUSTER') === 'true';
   }
@@ -129,7 +124,15 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
    */
   private async verifyConnection(): Promise<void> {
     try {
-      await this.coreApi.listNamespacedPod(this.namespace, undefined, undefined, undefined, undefined, undefined, 1);
+      await this.coreApi.listNamespacedPod(
+        this.namespace,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        1,
+      );
       this.logger.debug('K8s connection verified');
     } catch (error) {
       throw new Error(`K8s connection failed: ${(error as Error).message}`);
@@ -156,10 +159,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     });
 
     try {
-      const response = await this.batchApi.createNamespacedJob(
-        this.namespace,
-        jobManifest,
-      );
+      const response = await this.batchApi.createNamespacedJob(this.namespace, jobManifest);
 
       const job = response.body;
 
@@ -196,7 +196,9 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
         error: k8sError.body?.message ?? (error as Error).message,
         statusCode: k8sError.statusCode,
       });
-      throw new Error(`Failed to create K8s job: ${k8sError.body?.message ?? (error as Error).message}`);
+      throw new Error(
+        `Failed to create K8s job: ${k8sError.body?.message ?? (error as Error).message}`,
+      );
     }
   }
 
@@ -207,10 +209,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     this.assertAvailable();
 
     try {
-      const response = await this.batchApi.readNamespacedJobStatus(
-        jobId,
-        this.namespace,
-      );
+      const response = await this.batchApi.readNamespacedJobStatus(jobId, this.namespace);
 
       const job = response.body;
       const status = job.status;
@@ -263,7 +262,10 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   /**
    * Delete a K8s Job.
    */
-  async deleteJob(jobId: string, propagationPolicy: 'Foreground' | 'Background' = 'Background'): Promise<void> {
+  async deleteJob(
+    jobId: string,
+    propagationPolicy: 'Foreground' | 'Background' = 'Background',
+  ): Promise<void> {
     this.assertAvailable();
 
     this.logger.debug({ msg: 'Deleting K8s job', jobId });
@@ -348,8 +350,8 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
           name: secretName,
           namespace: this.namespace,
           labels: {
-            'ac.run-id': runId,
-            'app.kubernetes.io/managed-by': 'ac-host-controller',
+            'temir.run-id': runId,
+            'app.kubernetes.io/managed-by': 'temir-host-controller',
           },
         },
         type: 'Opaque',
@@ -395,8 +397,8 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
           name: configMapName,
           namespace: this.namespace,
           labels: {
-            'ac.run-id': runId,
-            'app.kubernetes.io/managed-by': 'ac-host-controller',
+            'temir.run-id': runId,
+            'app.kubernetes.io/managed-by': 'temir-host-controller',
           },
         },
         data: {
@@ -484,7 +486,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   private buildJobManifest(jobId: string, spec: HostJobSpec): k8s.V1Job {
     const resourceConfig = RESOURCE_PROFILES[spec.profile];
     const timeoutSeconds = spec.timeoutSeconds ?? resourceConfig.timeoutSeconds;
-    const serviceAccount = this.config.get('K8S_RUNNER_SERVICE_ACCOUNT') ?? 'ac-runner';
+    const serviceAccount = this.config.get('K8S_RUNNER_SERVICE_ACCOUNT') ?? 'temir-runner';
     const cleanupTtl = Number(this.config.get('JOB_CLEANUP_TTL_SECONDS') ?? 300);
     const runtimeClassName = this.config.get<string>('K8S_RUNNER_RUNTIME_CLASS') ?? undefined;
     const imagePullSecretsRaw = this.config.get<string>('K8S_RUNNER_IMAGE_PULL_SECRETS') ?? '';
@@ -495,17 +497,19 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       .map((name: string) => ({ name }));
 
     const env: k8s.V1EnvVar[] = [
-      { name: 'AC_RUN_ID', value: spec.runId },
-      { name: 'AC_HELPER_ID', value: spec.helperId },
-      { name: 'AC_HELPER_VERSION', value: spec.helperVersion },
-      { name: 'AC_TENANT_ID', value: spec.tenantId },
+      { name: 'TEMIR_RUN_ID', value: spec.runId },
+      { name: 'TEMIR_HELPER_ID', value: spec.helperId },
+      { name: 'TEMIR_HELPER_VERSION', value: spec.helperVersion },
+      { name: 'TEMIR_TENANT_ID', value: spec.tenantId },
       {
-        name: 'AC_TOOL_PROXY_URL',
-        value: this.config.get('TOOL_PROXY_URL') ?? 'http://tool-proxy.ac-system.svc.cluster.local:8080',
+        name: 'TEMIR_TOOL_PROXY_URL',
+        value:
+          this.config.get('TOOL_PROXY_URL') ??
+          'http://tool-proxy.temir-system.svc.cluster.local:8080',
       },
-      { name: 'AC_INPUTS', value: JSON.stringify(spec.inputs) },
+      { name: 'TEMIR_INPUTS', value: JSON.stringify(spec.inputs) },
       {
-        name: 'AC_RUN_TOKEN',
+        name: 'TEMIR_RUN_TOKEN',
         valueFrom: {
           secretKeyRef: {
             name: `run-${spec.runId}-token`,
@@ -523,8 +527,8 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     }
 
     const volumeMounts: k8s.V1VolumeMount[] = [
-      { name: 'inputs', mountPath: '/ac/inputs', readOnly: true },
-      { name: 'outputs', mountPath: '/ac/outputs' },
+      { name: 'inputs', mountPath: '/temir/inputs', readOnly: true },
+      { name: 'outputs', mountPath: '/temir/outputs' },
       { name: 'tmp', mountPath: '/tmp' },
     ];
 
@@ -543,7 +547,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     if (spec.secrets && spec.secrets.length > 0) {
       volumeMounts.push({
         name: 'secrets',
-        mountPath: '/ac/secrets',
+        mountPath: '/temir/secrets',
         readOnly: true,
       });
       volumes.push({
@@ -578,14 +582,14 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
         name: jobId,
         namespace: this.namespace,
         labels: {
-          'app.kubernetes.io/name': 'ac-runner',
+          'app.kubernetes.io/name': 'temir-runner',
           'app.kubernetes.io/component': 'helper-job',
-          'app.kubernetes.io/managed-by': 'ac-host-controller',
-          'ac.run-id': spec.runId,
-          'ac.helper-id': spec.helperId,
-          'ac.tenant-id': spec.tenantId,
-          'ac.builder-tenant-id': spec.builderTenantId,
-          'ac.profile': spec.profile,
+          'app.kubernetes.io/managed-by': 'temir-host-controller',
+          'temir.run-id': spec.runId,
+          'temir.helper-id': spec.helperId,
+          'temir.tenant-id': spec.tenantId,
+          'temir.builder-tenant-id': spec.builderTenantId,
+          'temir.profile': spec.profile,
         },
       },
       spec: {
@@ -595,15 +599,15 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
         template: {
           metadata: {
             labels: {
-              'app.kubernetes.io/name': 'ac-runner',
+              'app.kubernetes.io/name': 'temir-runner',
               'app.kubernetes.io/component': 'helper-job',
-              'app.kubernetes.io/managed-by': 'ac-host-controller',
-              'ac.run-id': spec.runId,
-              'ac.helper-id': spec.helperId,
-              'ac.tenant-id': spec.tenantId,
-              'ac.builder-tenant-id': spec.builderTenantId,
-              'ac.profile': spec.profile,
-              'ac.job-id': jobId,
+              'app.kubernetes.io/managed-by': 'temir-host-controller',
+              'temir.run-id': spec.runId,
+              'temir.helper-id': spec.helperId,
+              'temir.tenant-id': spec.tenantId,
+              'temir.builder-tenant-id': spec.builderTenantId,
+              'temir.profile': spec.profile,
+              'temir.job-id': jobId,
             },
           },
           spec: {
@@ -619,14 +623,14 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
             // Toleration for runner nodes
             tolerations: [
               {
-                key: 'ac.nodepool',
+                key: 'temir.nodepool',
                 value: 'runners',
                 effect: 'NoSchedule',
               },
             ],
             // Node selector for runner nodes
             nodeSelector: {
-              'ac.nodepool': 'runners',
+              'temir.nodepool': 'runners',
             },
             containers: [
               {

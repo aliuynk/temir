@@ -1,15 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { LedgerDbService } from '../../database';
 import { LedgerService } from './ledger.service';
+import { LedgerDbService } from '../../database';
 
 /**
  * Input for recording a hosting credit top-up.
@@ -89,14 +84,9 @@ export class HostingCreditsService {
     private readonly ledgerDb: LedgerDbService,
     private readonly config: ConfigService,
   ) {
-    this.enforcementEnabled =
-      this.config.get('HOSTING_BALANCE_ENFORCEMENT_ENABLED') === 'true';
-    this.minBalanceMinor = Number(
-      this.config.get('HOSTING_MIN_BALANCE_MINOR') ?? 100,
-    ); // $1.00 default
-    this.defaultCostMinor = Number(
-      this.config.get('HOSTING_DEFAULT_COST_MINOR') ?? 10,
-    ); // $0.10 default
+    this.enforcementEnabled = this.config.get('HOSTING_BALANCE_ENFORCEMENT_ENABLED') === 'true';
+    this.minBalanceMinor = Number(this.config.get('HOSTING_MIN_BALANCE_MINOR') ?? 100); // $1.00 default
+    this.defaultCostMinor = Number(this.config.get('HOSTING_DEFAULT_COST_MINOR') ?? 10); // $0.10 default
 
     this.logger.log({
       msg: 'HostingCreditsService initialized',
@@ -117,8 +107,7 @@ export class HostingCreditsService {
     const accountId = this.getHostingAccountId(builderTenantId);
 
     // Get ledger balance
-    const { balance, currency, lastEntry } =
-      await this.ledger.getAccountBalance(accountId);
+    const { balance, currency, lastEntry } = await this.ledger.getAccountBalance(accountId);
 
     // Get reserved credits (from pending runs)
     const reservedMinor = await this.getReservedCredits(builderTenantId);
@@ -464,5 +453,3 @@ export class HostingCreditsService {
     return this.minBalanceMinor;
   }
 }
-
-

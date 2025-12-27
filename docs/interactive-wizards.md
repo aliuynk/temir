@@ -4,7 +4,7 @@ Last Updated: December 2025
 
 # Interactive Helpers: Wizards, Dynamic Inputs, and Multi‑Step UX
 
-Agent Commons helpers are intentionally **not** “chatbots”. A helper is a task app with a contract:
+Temir helpers are intentionally **not** “chatbots”. A helper is a task app with a contract:
 
 > typed inputs → execution → typed outputs + signed receipt
 
@@ -34,26 +34,29 @@ This preserves:
 
 ### 2.1 Phases
 
-1) **Prerequisite check**
+1. **Prerequisite check**
+
 - Required connector grant exists? (e.g., GA4 OAuth)
 - Required install config exists? (e.g., webhook URL, host profile)
 
-2) **Wizard / input resolution**
+2. **Wizard / input resolution**
+
 - Dependent selections (e.g., property → metrics/dimensions)
 - Validation (schema-level + connector-level)
 
-3) **Run**
+3. **Run**
+
 - Create run with resolved inputs
 - Stream run events
 - Render outputs + receipt
 
 ### 2.2 Where the wizard “lives”
 
-| Surface | Wizard UX |
-|--------|-----------|
-| Console | Stepper UI (React) |
-| Hosted | Stepper UI (React) with hosted session |
-| Slack | Modal(s) using Block Kit (`views.open`, `views.update`) |
+| Surface | Wizard UX                                               |
+| ------- | ------------------------------------------------------- |
+| Console | Stepper UI (React)                                      |
+| Hosted  | Stepper UI (React) with hosted session                  |
+| Slack   | Modal(s) using Block Kit (`views.open`, `views.update`) |
 
 All three are wrappers around the same “resolve inputs” API endpoints.
 
@@ -138,12 +141,15 @@ GA4 requires the end user to connect their own Google account.
 ### 4.1 Surface behavior
 
 **Console**
+
 - If no grant → show “Connect GA4” → OAuth → resume wizard
 
 **Hosted**
+
 - If no grant → show “Connect GA4” → OAuth → set hosted session → resume wizard
 
 **Slack**
+
 - If no grant → ephemeral message with “Connect GA4” button (browser OAuth)
 - After success → open modal wizard (property → metrics/dimensions) → Submit
 
@@ -162,9 +168,9 @@ The run must receive **resolved, stable IDs**, not display names:
 
 The helper can then:
 
-1) fetch the report via the GA4 Tool Proxy
-2) analyze the returned data
-3) emit outputs (summary + insights + optional CSV artifact)
+1. fetch the report via the GA4 Tool Proxy
+2. analyze the returned data
+3. emit outputs (summary + insights + optional CSV artifact)
 
 ---
 

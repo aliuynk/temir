@@ -6,17 +6,17 @@ metadata:
   name: {{ .Values.runners.serviceAccountName | quote }}
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: ac-runner-role
+  name: temir-runner-role
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 rules:
   - apiGroups: [""]
@@ -30,15 +30,15 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: ac-runner-binding
+  name: temir-runner-binding
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: ac-runner-role
+  name: temir-runner-role
 subjects:
   - kind: ServiceAccount
     name: {{ .Values.runners.serviceAccountName | quote }}
@@ -49,10 +49,10 @@ subjects:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: ac-host-controller-role
+  name: temir-host-controller-role
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: host-controller
 rules:
   - apiGroups: ["batch"]
@@ -72,18 +72,18 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: ac-host-controller-binding
+  name: temir-host-controller-binding
   namespace: {{ .Values.runners.namespace | quote }}
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: host-controller
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: ac-host-controller-role
+  name: temir-host-controller-role
 subjects:
   - kind: ServiceAccount
-    name: {{ include "agent-commons.serviceAccountName" . }}
+    name: {{ include "temir.serviceAccountName" . }}
     namespace: {{ .Release.Namespace | quote }}
 {{- end }}
 

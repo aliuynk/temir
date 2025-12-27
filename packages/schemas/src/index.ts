@@ -162,10 +162,10 @@ export const ManifestPermissionsSchema = z
     (val) =>
       Boolean(
         val.slack ||
-        val.notion ||
-        val.network ||
-        (val.connectors && val.connectors.length) ||
-        (val.secrets && val.secrets.length),
+          val.notion ||
+          val.network ||
+          (val.connectors && val.connectors.length) ||
+          (val.secrets && val.secrets.length),
       ),
     { message: 'At least one permission block must be present' },
   );
@@ -217,12 +217,12 @@ export const ManifestDependencySchema = z.object({
  * Each profile maps to specific CPU, memory, timeout, and cost configurations.
  */
 export const HostProfileSchema = z.enum([
-  'container_small',   // 0.25 CPU, 256Mi, 60s timeout
-  'container_medium',  // 1.0 CPU, 1Gi, 300s timeout
-  'container_large',   // 4.0 CPU, 8Gi, 600s timeout
-  'job_medium',        // 2.0 CPU, 4Gi, 1800s timeout (long-running)
-  'job_large',         // 4.0 CPU, 16Gi, 3600s timeout (batch processing)
-  'gpu_small',         // 2.0 CPU, 8Gi, 1 GPU, 600s timeout
+  'container_small', // 0.25 CPU, 256Mi, 60s timeout
+  'container_medium', // 1.0 CPU, 1Gi, 300s timeout
+  'container_large', // 4.0 CPU, 8Gi, 600s timeout
+  'job_medium', // 2.0 CPU, 4Gi, 1800s timeout (long-running)
+  'job_large', // 4.0 CPU, 16Gi, 3600s timeout (batch processing)
+  'gpu_small', // 2.0 CPU, 8Gi, 1 GPU, 600s timeout
 ]);
 
 export type HostProfile = z.infer<typeof HostProfileSchema>;
@@ -313,7 +313,9 @@ export const ManifestOnboardingSchema = z
      * Which surfaces to auto-install for.
      * If not specified and auto_install is true, uses platform defaults.
      */
-    auto_install_surfaces: z.array(z.enum(['console', 'hosted', 'embed', 'api', 'slack', 'notion'])).optional(),
+    auto_install_surfaces: z
+      .array(z.enum(['console', 'hosted', 'embed', 'api', 'slack', 'notion']))
+      .optional(),
     /**
      * Whether this helper should be featured in the marketplace.
      */
@@ -330,7 +332,7 @@ export const ManifestOnboardingSchema = z
   .optional();
 
 export const HelperManifestSchema = z.object({
-  schema: z.literal('ac.manifest.v1'),
+  schema: z.literal('temir.manifest.v1'),
   name: SlugSchema,
   version: z.string(),
   description: z.string().max(2000),
@@ -442,7 +444,7 @@ const ReceiptSignatureSchema = z.object({
 });
 
 export const ReceiptSchema = z.object({
-  schema: z.literal('ac.receipt.v1'),
+  schema: z.literal('temir.receipt.v1'),
   run_id: NonEmptyStringSchema,
   helper: z.object({ id: NonEmptyStringSchema, version: z.string() }),
   tenant_id: NonEmptyStringSchema,
@@ -739,11 +741,13 @@ export const HostJobStatusSchema = z.discriminatedUnion('phase', [
     completedAt: IsoDateTimeSchema,
     outputs: z.record(z.unknown()),
     durationMs: z.number().int().min(0),
-    resourceUsage: z.object({
-      cpuSecondsUsed: z.number().min(0),
-      memoryMbSecondsUsed: z.number().min(0),
-      gpuSecondsUsed: z.number().min(0).optional(),
-    }).optional(),
+    resourceUsage: z
+      .object({
+        cpuSecondsUsed: z.number().min(0),
+        memoryMbSecondsUsed: z.number().min(0),
+        gpuSecondsUsed: z.number().min(0).optional(),
+      })
+      .optional(),
     platformCostMinor: z.number().int().min(0),
   }),
   z.object({

@@ -4,9 +4,9 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-api
+  name: {{ include "temir.fullname" . }}-api
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
   {{- if .Values.podDisruptionBudget.minAvailable }}
@@ -16,7 +16,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: api
 {{- end }}
 ---
@@ -24,9 +24,9 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-web
+  name: {{ include "temir.fullname" . }}-web
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: web
 spec:
   {{- if .Values.podDisruptionBudget.minAvailable }}
@@ -36,7 +36,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: web
 {{- end }}
 ---
@@ -44,9 +44,9 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-temporal-worker
+  name: {{ include "temir.fullname" . }}-temporal-worker
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: temporal-worker
 spec:
   {{- if .Values.podDisruptionBudget.minAvailable }}
@@ -56,7 +56,7 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: temporal-worker
 {{- end }}
 {{- end }}

@@ -150,4 +150,3 @@ export interface UsageBreakdownRow {
   spendMinor: number;
   avgDurationMs: number;
 }
-

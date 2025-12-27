@@ -16,21 +16,15 @@ import { nanoid } from 'nanoid';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { HelpersRepository } from '../runs/repositories/helpers.repository';
 import { InstallsRepository, type InstallRow } from '../runs/repositories/installs.repository';
+import { RequiresTenantAction, TenantContext, TenantParam } from '../tenant/tenant.decorators';
 import { TenantGuard } from '../tenant/tenant.guard';
-import {
-  RequiresTenantAction,
-  TenantContext,
-  TenantParam,
-} from '../tenant/tenant.decorators';
 import type { TenantContextPayload } from '../tenant/tenant.types';
-import {
-  CreateInstallDto,
-  type InstallListResponse,
-  type InstallPricingResponse,
-  type InstallResponse,
-  ListInstallsQueryDto,
-  type TrialUsageResponse,
-  UpdateInstallPricingDto,
+import { CreateInstallDto, ListInstallsQueryDto, UpdateInstallPricingDto } from './dto/install.dto';
+import type {
+  InstallListResponse,
+  InstallPricingResponse,
+  InstallResponse,
+  TrialUsageResponse,
 } from './dto/install.dto';
 
 /**
@@ -116,7 +110,7 @@ export class InstallsController {
    * POST /v1/installs?tenantId=xxx
    * Body: { helperId, surface }
    *
-   * The tenantId is passed via query parameter (or X-AC-Tenant-ID header),
+   * The tenantId is passed via query parameter (or X-Temir-Tenant-ID header),
    * NOT in the body. This ensures proper tenant isolation via TenantGuard.
    *
    * Requires manage_installs permission.
@@ -315,4 +309,3 @@ export class InstallsController {
     };
   }
 }
-

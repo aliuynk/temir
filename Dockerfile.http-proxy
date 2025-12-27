@@ -1,11 +1,11 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - HTTP Proxy
+# Temir - HTTP Proxy
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # General HTTP egress proxy with Run Token verification and domain allowlisting.
 #
-# Build: docker build -f Dockerfile.http-proxy -t ac-http-proxy .
-# Run:   docker run -p 4102:4102 ac-http-proxy
+# Build: docker build -f Dockerfile.http-proxy -t temir-http-proxy .
+# Run:   docker run -p 4102:4102 temir-http-proxy
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 

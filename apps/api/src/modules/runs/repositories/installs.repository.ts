@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Kysely, Selectable, Transaction } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
-import { RunSurface } from '../dto/create-run.dto';
+import type { AppControlDatabase } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
+import type { RunSurface } from '../dto/create-run.dto';
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
 

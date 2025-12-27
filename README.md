@@ -1,8 +1,8 @@
-Agent Commons — Comprehensive Project Documentation
+Temir — The Ironclad Infrastructure for AI Agents
 Version: 1.0 (Draft)
-Date: September 21, 2025
+Date: December 26, 2025
 Owner: You (Platform)
-Working Name: Agent Commons (rename any time)
+Project Name: Temir
 
 0. One‑paragraph summary
    We’re building a multi‑surface App Store for AI helpers (“helpers”). A helper is a small app that does a specific job (e.g., “turn invoice PDFs into draft bills”). Buyers can run the same helper in Slack/Notion, on a white‑label subdomain, via an embed widget on their site, or by API. Each run generates a human‑readable, signed receipt (proof of what happened). Helpers are built from reusable parts (e.g., PDF reader, Xero connector). When a helper runs, the platform auto‑splits the revenue across everyone whose parts were used. Compute can run on our host, on a builder’s own host (BYOH), or on a partner host—and it all works with the same receipts, billing, and guardrails. MVP includes Level‑1 n8n integration so n8n creators can list their existing workflows as helpers—no plugin, no editor from us.
@@ -21,16 +21,17 @@ Working Name: Agent Commons (rename any time)
      - ✅ **Slack Surface** — Full OAuth install flow, slash commands, app mentions, DMs, interactive messages, button actions. See `docs/slack-integration.md`.
      - ✅ **SSE for Runs** — Real-time status updates via Server-Sent Events, per-run and tenant-wide streams, heartbeat mechanism. See `docs/sse-run-events.md`.
      - ✅ **File Upload Pipeline** — S3 presigned URLs, direct client upload, SHA-256 integrity hashes, tenant-scoped storage. See `docs/file-uploads.md`.
+
 - **Implemented (Nov 2024 — Phase 2)**:
-    - ✅ **Redis Pub/Sub for SSE** — Horizontal scaling via Redis event bus; auto-fallback to in-memory. See `docs/sse-run-events.md#horizontal-scaling-redis-pubsub`.
-    - ✅ **Temporal Hardening** — Workflow retry policies, heartbeats, graceful cancellation, exponential backoff with jitter.
-    - ✅ **CI/CD Pipeline** — GitHub Actions with lint, typecheck, tests, schema validation, Docker builds, Helm deploys. See `.github/workflows/`.
-    - ✅ **Deployment Infrastructure** — Docker Compose and K8s manifests for Hetzner deployment. See `infra/`.
-    - ✅ **Unit Test Coverage** — PolicyService (29 tests), Ledger Builder (25 tests), RunsService (lifecycle tests). See `docs/testing.md`.
-    - ✅ **Stripe Payment Integration** — Full Stripe Connect for marketplace payouts, per-run payments, subscriptions, webhook handling, ledger reconciliation. See `docs/payments.md`.
-   - **In progress/planned**: Notion surface, resale/install flows in UI, refunds/quarantine UI, ranking/reputation, broader OpenAPI coverage across all endpoints.
-   - **Implementation tracking**: See `docs/implementation-status.md` for the single source of truth on what's built, in progress, and planned.
-   - **Observability direction**: OpenTelemetry traces across API/Temporal/host-agent, structured logs with correlation IDs (`run_id`, `install_id`, `helper_id`, `surface`, `host_id`, `trace_id`), Prometheus/OTEL metrics for run health, and receipts as user-facing audit. See `docs/observability.md` for standards and checklist.
+  - ✅ **Redis Pub/Sub for SSE** — Horizontal scaling via Redis event bus; auto-fallback to in-memory. See `docs/sse-run-events.md#horizontal-scaling-redis-pubsub`.
+  - ✅ **Temporal Hardening** — Workflow retry policies, heartbeats, graceful cancellation, exponential backoff with jitter.
+  - ✅ **CI/CD Pipeline** — GitHub Actions with lint, typecheck, tests, schema validation, Docker builds, Helm deploys. See `.github/workflows/`.
+  - ✅ **Deployment Infrastructure** — Docker Compose and K8s manifests for Hetzner deployment. See `infra/`.
+  - ✅ **Unit Test Coverage** — PolicyService (29 tests), Ledger Builder (25 tests), RunsService (lifecycle tests). See `docs/testing.md`.
+  - ✅ **Stripe Payment Integration** — Full Stripe Connect for marketplace payouts, per-run payments, subscriptions, webhook handling, ledger reconciliation. See `docs/payments.md`.
+  - **In progress/planned**: Notion surface, resale/install flows in UI, refunds/quarantine UI, ranking/reputation, broader OpenAPI coverage across all endpoints.
+  - **Implementation tracking**: See `docs/implementation-status.md` for the single source of truth on what's built, in progress, and planned.
+  - **Observability direction**: OpenTelemetry traces across API/Temporal/host-agent, structured logs with correlation IDs (`run_id`, `install_id`, `helper_id`, `surface`, `host_id`, `trace_id`), Prometheus/OTEL metrics for run health, and receipts as user-facing audit. See `docs/observability.md` for standards and checklist.
 
 1. Goals & Non‑Goals
    Goals
@@ -102,7 +103,7 @@ Result: Bot replies “Draft bill created” + View Receipt link.
 
 Receipt Page: Shows steps, cost, who got paid, redactions, Download PDF.
 
-White‑label App (optional): Create yourbrand.yourhelper.app with an auto‑generated form; same helper, same receipts.
+White‑label App (optional): Create yourbrand.temir.ai with an auto‑generated form; same helper, same receipts.
 
 Embed (optional): Paste a <script> in your site to show the same helper form.
 
@@ -112,7 +113,7 @@ Builder Console: For creators—define inputs/outputs, permissions, price, tests
 Buyer Journey
 Browse marketplace → open helper detail → see sample receipt → Add to Slack.
 In Slack: upload a file or type a command → bot posts result + View Receipt.
-Optionally: Hosted App at yourbrand.yourhelper.app (auto‑generated form) or Embed via <script>.
+Optionally: Hosted App at yourbrand.temir.ai (auto‑generated form) or Embed via <script>.
 Builder Journey
 New Helper → Source: External Workflow (n8n) → paste webhook URL + secret.
 Define inputs/outputs (we auto‑generate form/API), set permissions, price, optional static splits.
@@ -168,19 +169,20 @@ Console Runner — Outputs & Reuse Policy:
 Outputs in the Console Runner are treated as first‑class, reusable artifacts. Any output that appears in a run should be (a) re‑usable as an input to future runs, (b) exportable or shareable in a structured way, and (c) promotable into acceptance tests—without copy/paste or leaving the platform.
 
 Implementation is staged:
+
 - Stage 1: re‑run with the same inputs and provide copy/export actions per output card.
 - Stage 2: “use as input in new run” via a minimal mapping UI between outputs and target helper inputs.
 - Stage 3: “promote run to test case” so builders can turn real runs into acceptance tests.
 
-5.2) White‑Label SaaS (Hosted Apps)
-Platform users can publish a white‑label site (subdomain or custom domain) that renders a manifest‑driven form for a helper (n8n/OpenAI/agent). End consumers use the site; the helper executes on our platform; signed receipts and payouts follow platform policy.
+  5.2) White‑Label SaaS (Hosted Apps)
+  Platform users can publish a white‑label site (subdomain or custom domain) that renders a manifest‑driven form for a helper (n8n/OpenAI/agent). End consumers use the site; the helper executes on our platform; signed receipts and payouts follow platform policy.
 
 Entities
 Hosted App: hosted_app_id, install_id, tenant_id, helper_id, subdomain|custom_domain, theme, price_minor, currency, published.
 Install: ties helper to a surface (Slack/Hosted/Embed/API) with policies, secrets, and budgets.
 
 Domains & Branding
-Subdomain issued on publish (e.g., yourbrand.agentcommons.app); optional custom domain via DNS + TLS automation; theming stored with hosted app.
+Subdomain issued on publish (e.g., yourbrand.temir.ai); optional custom domain via DNS + TLS automation; theming stored with hosted app.
 
 Form Generation
 Forms are auto‑rendered from manifest.inputs with client/server validation; file inputs use pre‑signed URLs; redaction rules apply before logging in receipts.
@@ -242,11 +244,11 @@ L3: Platform‑Hosted (full platform SLA).
    Method/URL: POST to builder’s HTTPS webhook URL.
    Headers:
    Content-Type: application/json (or multipart for big files)
-   X-AC-Run-Id, X-AC-Install-Id
-   X-AC-Run-Token (JWT with helper id/version, tenant_id, caps, expiry)
-   X-AC-Signature: sha256=<hex> (HMAC over raw body with shared secret)
+   X-Temir-Run-Id, X-Temir-Install-Id
+   X-Temir-Run-Token (JWT with helper id/version, tenant_id, caps, expiry)
+   X-Temir-Signature: sha256=<hex> (HMAC over raw body with shared secret)
    Idempotency-Key: <uuid> (retry safety)
-   X-AC-Deadline: <iso8601> (hard stop time)
+   X-Temir-Deadline: <iso8601> (hard stop time)
    Body (JSON):
    {
    "helper": {"id":"invoice-helper","version":"0.7.0"},
@@ -264,7 +266,7 @@ L3: Platform‑Hosted (full platform SLA).
    200 (success): { "status":"ok", "outputs":{...}, "execution_id":"64217", "notes":"...", "metrics":{"model_tokens":32100} }
    422 (business error): { "status":"error", "code":"INVALID_INPUT", "message":"..." } (non‑retry)
    429/503 (transient): { "status":"error", "code":"UPSTREAM_BUSY", "message":"..." } (retry once)
-   Timeout: client‑side abort at X-AC-Deadline.
+   Timeout: client‑side abort at X-Temir-Deadline.
    Security
    HMAC validation (constant‑time compare); reject if bad.
    Run Token verified by proxies & receipt service; allow‑list domain enforcement.
@@ -438,7 +440,7 @@ Run dispatch
 2. Temporal Worker calls Hugging Face (direct or via Tool Proxy):
    - Shared API: `POST https://api-inference.huggingface.co/models/{model_id}`
    - Dedicated endpoint: builder URL (HTTPS required).
-     Headers: `Authorization: Bearer <token>`, `X-AC-Run-Id`, `X-AC-Install-Id`, `Content-Type: application/json`.
+     Headers: `Authorization: Bearer <token>`, `X-Temir-Run-Id`, `X-Temir-Install-Id`, `Content-Type: application/json`.
      Body:
    ```
    {
@@ -506,7 +508,7 @@ Refunds & quality
 - external_flow (n8n) exec=64217 3.1s created draft bill
   Result: Draft bill D‑8821 (€1,240)
   Cost: $0.25 Split: $0.25 Helper Owner
- Privacy: file redacted
+  Privacy: file redacted
   Signature: host_eu1_2025_09 ✔
 
 9. Royalty & Ledger — Double‑Entry Model
@@ -695,7 +697,7 @@ Telemetry: Prometheus (metrics), Loki (logs), Tempo/Jaeger (traces).
 
   14.2 Receipt (JSON + JWS)
   {
-  "schema": "ac.receipt.v1",
+  "schema": "temir.receipt.v1",
   "run_id": "run_01HF...",
   "helper": {"id": "invoice-helper", "version": "0.7.0"},
   "tenant_id": "acme-co",
@@ -720,7 +722,7 @@ Telemetry: Prometheus (metrics), Loki (logs), Tempo/Jaeger (traces).
 
   14.3 Run Token (claims)
   {
-  "iss": "ac.control-plane",
+  "iss": "temir.control-plane",
   "sub": "run_01HF...",
   "aud": ["hosts","proxies"],
   "helper_id": "invoice-helper",

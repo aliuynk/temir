@@ -12,7 +12,7 @@ const maxBodyBytes = Number(process.env.MAX_BODY_BYTES || 1_000_000); // 1 MB de
 const defaultTimeoutMs = Number(process.env.DEFAULT_TIMEOUT_MS || 10_000); // per request cap
 
 const jwks = createRemoteJWKSet(new URL(jwksUrl), {
-  headers: { 'x-ac-internal-token': internalToken },
+  headers: { 'x-temir-internal-token': internalToken },
   cooldownDuration: 5 * 60 * 1000,
 });
 
@@ -37,7 +37,8 @@ function validateRequest(body) {
   if (!body || typeof body !== 'object') return 'invalid_payload';
   const { url, method } = body;
   if (typeof url !== 'string') return 'url_required';
-  if (typeof method !== 'string' || !METHODS.includes(method.toUpperCase())) return 'invalid_method';
+  if (typeof method !== 'string' || !METHODS.includes(method.toUpperCase()))
+    return 'invalid_method';
   return null;
 }
 
@@ -47,7 +48,7 @@ function sanitizeHeaders(headers) {
   for (const [key, value] of Object.entries(headers)) {
     if (!key) continue;
     const lower = key.toLowerCase();
-    if (lower.startsWith('x-ac-')) continue; // never forward internal headers
+    if (lower.startsWith('x-temir-')) continue; // never forward internal headers
     sanitized[key] = value;
   }
   return sanitized;
@@ -85,8 +86,9 @@ const app = Fastify({ logger: true });
 await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
 
 app.post('/invoke', async (request, reply) => {
-  const runToken = request.headers['x-ac-run-token'];
-  const presentedInternal = request.headers['x-ac-internal-token'] || request.headers['x-internal-token'];
+  const runToken = request.headers['x-temir-run-token'];
+  const presentedInternal =
+    request.headers['x-temir-internal-token'] || request.headers['x-internal-token'];
 
   if (!runToken && presentedInternal !== internalToken) {
     return reply.code(401).send({ error: 'missing_run_token' });

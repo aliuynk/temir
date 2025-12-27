@@ -4,7 +4,7 @@ Last Updated: December 2025
 
 # Connectors & Per‑User OAuth Grants
 
-This document defines how Agent Commons integrates with third‑party systems (Google, Notion, Xero, etc.) using **per‑user OAuth2**, while keeping the platform’s core invariants intact:
+This document defines how Temir integrates with third‑party systems (Google, Notion, Xero, etc.) using **per‑user OAuth2**, while keeping the platform’s core invariants intact:
 
 - **Runs stay atomic** (clear inputs → side effects → receipt), even when UX is multi‑step.
 - **Secrets never leak** into manifests, receipts, logs, or client code.
@@ -39,15 +39,15 @@ An **Actor** is the stable identity we key per‑user grants to.
 
 We represent it as a single string `actor_id`, namespaced by surface:
 
-| Surface | Example `actor_id` | Source of truth |
-|--------|---------------------|----------------|
-| Console | `clerk:user_2abc...` | Clerk user id |
-| Slack | `slack:T12345:U67890` | Slack `team_id` + `user_id` |
-| Hosted/Embed | `end_user:google:10987654321` | Google `sub` from OAuth2 |
+| Surface      | Example `actor_id`            | Source of truth             |
+| ------------ | ----------------------------- | --------------------------- |
+| Console      | `clerk:user_2abc...`          | Clerk user id               |
+| Slack        | `slack:T12345:U67890`         | Slack `team_id` + `user_id` |
+| Hosted/Embed | `end_user:google:10987654321` | Google `sub` from OAuth2    |
 
 **Rules**
 
-- `actor_id` is **not** an auth mechanism. It is a lookup key used *after* the surface has authenticated the request.
+- `actor_id` is **not** an auth mechanism. It is a lookup key used _after_ the surface has authenticated the request.
 - `actor_id` must be stable and portable across services. Treat it as an immutable identifier.
 - Store it in `metadata.user.id` when creating runs so it flows into `RunTokenClaims.user_context.id` for Tool Proxy resolution.
 
@@ -73,7 +73,7 @@ It is scoped by:
 - `connector` (e.g., `ga4`)
 - `actor_id` (who authorized the connector)
 
-It is **not** embedded in an install. Installs declare *required connectors*; grants satisfy them at runtime per actor.
+It is **not** embedded in an install. Installs declare _required connectors_; grants satisfy them at runtime per actor.
 
 ---
 
@@ -122,7 +122,7 @@ Hosted surfaces need a session concept because end users are not Clerk users.
 
 Recommended approach:
 
-- `ac_hosted_session` cookie (HTTP‑only, SameSite=Lax, Secure in prod)
+- `temir_hosted_session` cookie (HTTP‑only, SameSite=Lax, Secure in prod)
 - Server stores a session record keyed by random id
 - After OAuth2 completes, the hosted session is bound to `actor_id = end_user:google:<sub>`
 
@@ -138,7 +138,7 @@ This enables:
 
 ### 4.1 Platform‑owned OAuth app credentials
 
-Agent Commons owns the OAuth app credentials (client id/secret and redirect URIs) for platform connectors.
+Temir owns the OAuth app credentials (client id/secret and redirect URIs) for platform connectors.
 
 This is required to support:
 

@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { Button, PageHeader } from '@ac/ui';
+import { Button, PageHeader } from '@temir/ui';
 import { Plus } from 'lucide-react';
+import Link from 'next/link';
 
 import { HelpersList } from '@/features/builder';
 
@@ -32,5 +32,3 @@ export default function BuilderPage() {
     </div>
   );
 }
-
-

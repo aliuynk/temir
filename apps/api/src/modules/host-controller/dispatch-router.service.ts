@@ -1,16 +1,10 @@
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { DispatchTarget, ExecutionLevel, HelperManifest, HostProfile } from '@temir/schemas';
+import { RESOURCE_PROFILES } from '@temir/schemas';
 
-import type {
-  DispatchTarget,
-  ExecutionLevel,
-  HelperManifest,
-  HostProfile,
-} from '@ac/schemas';
-import { RESOURCE_PROFILES } from '@ac/schemas';
-
-import { HelpersRepository } from '../runs/repositories/helpers.repository';
 import { HostControllerService } from './host-controller.service';
+import { HelpersRepository } from '../runs/repositories/helpers.repository';
 
 /**
  * Input for routing a run to the appropriate execution target.
@@ -92,7 +86,8 @@ export class DispatchRouterService {
 
     const manifest = helperData.manifest as HelperManifest;
     const hostRequirements = manifest.host_requirements ?? { level: 'L1' };
-    const executionLevel = input.executionLevelOverride ?? (hostRequirements.level as ExecutionLevel);
+    const executionLevel =
+      input.executionLevelOverride ?? (hostRequirements.level as ExecutionLevel);
 
     // Resolve builder tenant ID from DB (authoritative). Manifest owner_account_id is a payout/account identifier.
     // Hosting credits and platform-hosted execution must be charged to a tenant.
@@ -260,7 +255,7 @@ export class DispatchRouterService {
         command: container.command,
         env: {
           ...container.env,
-          AC_ATTESTATION_REQUIRED: 'true',
+          TEMIR_ATTESTATION_REQUIRED: 'true',
         },
         secrets: container.secrets,
       },
@@ -306,4 +301,3 @@ export class DispatchRouterService {
     return levels;
   }
 }
-

@@ -1,19 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { LedgerDbService, ControlDbService } from '../../database';
+import { ControlDbService, LedgerDbService } from '../../database';
+import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { StripeProvider } from '../payments/providers/stripe.provider';
 import { PaymentsRepository } from '../payments/repositories/payments.repository';
-import { TenantBalanceService } from '../ledger/tenant-balance.service';
-
-import type {
-  SpendAlertConfig,
-  SpendAlertState,
-  SpendAlertStatus,
-  UsageBreakdownParams,
-  UsageBreakdownRow,
-  UsageGroupBy,
-} from './billing.types';
-
 import type {
   Invoice,
   InvoiceLineItem,
@@ -27,7 +17,14 @@ import type {
   UpcomingInvoiceResponse,
   PortalSessionResponse,
 } from './dto/billing.dto';
-
+import type {
+  SpendAlertConfig,
+  SpendAlertState,
+  SpendAlertStatus,
+  UsageBreakdownParams,
+  UsageBreakdownRow,
+  UsageGroupBy,
+} from './billing.types';
 /**
  * BillingService handles enhanced billing operations:
  * - Invoice history retrieval
@@ -40,7 +37,10 @@ export class BillingService {
   private readonly logger = new Logger(BillingService.name);
 
   // Default alert configuration
-  private readonly defaultAlertConfig: Omit<SpendAlertConfig, 'tenantId' | 'createdAt' | 'updatedAt'> = {
+  private readonly defaultAlertConfig: Omit<
+    SpendAlertConfig,
+    'tenantId' | 'createdAt' | 'updatedAt'
+  > = {
     enabled: false,
     monthlyLimitMinor: null,
     warningThresholdPercent: 80,
@@ -95,15 +95,17 @@ export class BillingService {
       periodEnd: inv.periodEnd.toISOString(),
       dueDate: inv.dueDate?.toISOString() ?? null,
       paidAt: inv.paidAt?.toISOString() ?? null,
-      lineItems: inv.lineItems.map((li): InvoiceLineItem => ({
-        id: li.id,
-        description: li.description,
-        amountMinor: li.amountMinor,
-        currency: li.currency,
-        quantity: li.quantity,
-        periodStart: li.periodStart.toISOString(),
-        periodEnd: li.periodEnd.toISOString(),
-      })),
+      lineItems: inv.lineItems.map(
+        (li): InvoiceLineItem => ({
+          id: li.id,
+          description: li.description,
+          amountMinor: li.amountMinor,
+          currency: li.currency,
+          quantity: li.quantity,
+          periodStart: li.periodStart.toISOString(),
+          periodEnd: li.periodEnd.toISOString(),
+        }),
+      ),
       createdAt: inv.createdAt.toISOString(),
     }));
 
@@ -136,15 +138,17 @@ export class BillingService {
         currency: upcoming.currency,
         periodStart: upcoming.periodStart.toISOString(),
         periodEnd: upcoming.periodEnd.toISOString(),
-        lineItems: upcoming.lineItems.map((li): InvoiceLineItem => ({
-          id: li.id,
-          description: li.description,
-          amountMinor: li.amountMinor,
-          currency: li.currency,
-          quantity: li.quantity,
-          periodStart: li.periodStart.toISOString(),
-          periodEnd: li.periodEnd.toISOString(),
-        })),
+        lineItems: upcoming.lineItems.map(
+          (li): InvoiceLineItem => ({
+            id: li.id,
+            description: li.description,
+            amountMinor: li.amountMinor,
+            currency: li.currency,
+            quantity: li.quantity,
+            periodStart: li.periodStart.toISOString(),
+            periodEnd: li.periodEnd.toISOString(),
+          }),
+        ),
       };
     } catch (error) {
       // No upcoming invoice (no subscription)
@@ -223,13 +227,15 @@ export class BillingService {
       paymentMethodId: pm.paymentMethodId,
       type: pm.type,
       isDefault: pm.paymentMethodId === defaultId,
-      card: pm.card ? {
-        brand: pm.card.brand,
-        last4: pm.card.last4,
-        expMonth: pm.card.expMonth,
-        expYear: pm.card.expYear,
-        fingerprint: pm.card.fingerprint,
-      } : undefined,
+      card: pm.card
+        ? {
+            brand: pm.card.brand,
+            last4: pm.card.last4,
+            expMonth: pm.card.expMonth,
+            expYear: pm.card.expYear,
+            fingerprint: pm.card.fingerprint,
+          }
+        : undefined,
       billingDetails: {
         name: pm.billingDetails.name,
         email: pm.billingDetails.email,
@@ -433,7 +439,8 @@ export class BillingService {
       failedCount: row.failedCount,
       spendMinor: row.spendMinor,
       avgDurationMs: row.avgDurationMs,
-      percentOfTotal: totalSpendMinor > 0 ? Math.round((row.spendMinor / totalSpendMinor) * 100) : 0,
+      percentOfTotal:
+        totalSpendMinor > 0 ? Math.round((row.spendMinor / totalSpendMinor) * 100) : 0,
     }));
 
     // Get comparison period (same duration, prior period)
@@ -451,12 +458,12 @@ export class BillingService {
     const previousSpendMinor = previousBreakdown.reduce((sum, item) => sum + item.spendMinor, 0);
     const previousRuns = previousBreakdown.reduce((sum, item) => sum + item.runCount, 0);
 
-    const spendChangePercent = previousSpendMinor > 0
-      ? Math.round(((totalSpendMinor - previousSpendMinor) / previousSpendMinor) * 100)
-      : 0;
-    const runsChangePercent = previousRuns > 0
-      ? Math.round(((totalRuns - previousRuns) / previousRuns) * 100)
-      : 0;
+    const spendChangePercent =
+      previousSpendMinor > 0
+        ? Math.round(((totalSpendMinor - previousSpendMinor) / previousSpendMinor) * 100)
+        : 0;
+    const runsChangePercent =
+      previousRuns > 0 ? Math.round(((totalRuns - previousRuns) / previousRuns) * 100) : 0;
 
     return {
       tenantId,
@@ -495,15 +502,15 @@ export class BillingService {
         break;
       case 'day':
         groupExpr = 'DATE(r.created_at)::text';
-        labelExpr = 'TO_CHAR(r.created_at, \'YYYY-MM-DD\')';
+        labelExpr = "TO_CHAR(r.created_at, 'YYYY-MM-DD')";
         break;
       case 'week':
-        groupExpr = 'DATE_TRUNC(\'week\', r.created_at)::date::text';
-        labelExpr = 'TO_CHAR(DATE_TRUNC(\'week\', r.created_at), \'YYYY-MM-DD\')';
+        groupExpr = "DATE_TRUNC('week', r.created_at)::date::text";
+        labelExpr = "TO_CHAR(DATE_TRUNC('week', r.created_at), 'YYYY-MM-DD')";
         break;
       case 'month':
-        groupExpr = 'DATE_TRUNC(\'month\', r.created_at)::date::text';
-        labelExpr = 'TO_CHAR(DATE_TRUNC(\'month\', r.created_at), \'YYYY-MM\')';
+        groupExpr = "DATE_TRUNC('month', r.created_at)::date::text";
+        labelExpr = "TO_CHAR(DATE_TRUNC('month', r.created_at), 'YYYY-MM')";
         break;
       default:
         groupExpr = 'r.helper_id';
@@ -550,4 +557,3 @@ export class BillingService {
     }));
   }
 }
-

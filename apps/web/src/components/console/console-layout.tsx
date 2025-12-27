@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth, useUser } from '@clerk/nextjs';
 import {
   Breadcrumb,
   BreadcrumbItem as BreadcrumbItemComponent,
@@ -36,9 +37,8 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-  UserAvatar
-} from '@ac/ui';
-import { useAuth, useUser } from '@clerk/nextjs';
+  UserAvatar,
+} from '@temir/ui';
 import {
   ChevronsUpDown,
   CreditCard,
@@ -69,6 +69,7 @@ import { BalanceWidget } from '@/features/billing';
 import { TenantSwitcher } from '@/features/onboarding';
 import { useTenantInit } from '@/features/onboarding/hooks/use-tenant-init';
 import { useUIStore } from '@/stores/ui-store';
+
 import { MobileBottomNav } from './mobile-nav';
 
 interface ConsoleLayoutProps {
@@ -223,7 +224,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                     <Sparkles className="size-4" />
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">Agent Commons</span>
+                    <span className="truncate font-semibold">Temir</span>
                     <span className="truncate text-xs text-muted-foreground">Console</span>
                   </div>
                 </Link>
@@ -456,9 +457,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
         </header>
 
         {/* Main Content */}
-        <main className="flex-1 overflow-auto p-4 lg:p-6 pb-20 md:pb-6">
-          {children}
-        </main>
+        <main className="flex-1 overflow-auto p-4 lg:p-6 pb-20 md:pb-6">{children}</main>
       </SidebarInset>
 
       {/* Mobile Bottom Navigation */}
@@ -525,7 +524,11 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItemData[] {
     }
 
     // Check if it's a dynamic segment (UUID or ID)
-    if (segment.match(/^[a-f0-9-]{36}$/i) || segment.startsWith('hlp_') || segment.startsWith('run_')) {
+    if (
+      segment.match(/^[a-f0-9-]{36}$/i) ||
+      segment.startsWith('hlp_') ||
+      segment.startsWith('run_')
+    ) {
       label = 'Details';
     }
 
@@ -537,4 +540,3 @@ function generateBreadcrumbs(pathname: string): BreadcrumbItemData[] {
 
   return breadcrumbs;
 }
-

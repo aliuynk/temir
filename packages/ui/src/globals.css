@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ============================================================================
-   AGENT COMMONS DESIGN SYSTEM
+   TEMIR DESIGN SYSTEM
    Version: 1.0.0
    
    A production-grade design system built for scale.
@@ -26,48 +26,48 @@
        Color Palette - Light Mode
        Using HSL for easy manipulation
        ------------------------------------------------------------------------- */
-    
+
     /* Background & Surface */
     --background: 0 0% 100%;
     --foreground: 224 71% 4%;
-    
+
     --card: 0 0% 100%;
     --card-foreground: 224 71% 4%;
-    
+
     --popover: 0 0% 100%;
     --popover-foreground: 224 71% 4%;
-    
+
     /* Brand Colors */
     --primary: 262 83% 58%;
     --primary-foreground: 210 40% 98%;
-    
+
     --secondary: 220 14% 96%;
     --secondary-foreground: 220 9% 46%;
-    
+
     /* Semantic Colors */
     --muted: 220 14% 96%;
     --muted-foreground: 220 9% 46%;
-    
+
     --accent: 262 83% 58%;
     --accent-foreground: 210 40% 98%;
-    
+
     --destructive: 0 84% 60%;
     --destructive-foreground: 210 40% 98%;
-    
+
     --success: 142 76% 36%;
     --success-foreground: 210 40% 98%;
-    
+
     --warning: 38 92% 50%;
     --warning-foreground: 224 71% 4%;
-    
+
     --info: 199 89% 48%;
     --info-foreground: 210 40% 98%;
-    
+
     /* UI Elements */
     --border: 220 13% 91%;
     --input: 220 13% 91%;
     --ring: 262 83% 58%;
-    
+
     /* Sidebar - Console specific */
     --sidebar: 220 14% 96%;
     --sidebar-foreground: 224 71% 4%;
@@ -75,14 +75,14 @@
     --sidebar-accent: 262 83% 58%;
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-muted: 220 9% 46%;
-    
+
     /* Chart Colors */
     --chart-1: 262 83% 58%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    
+
     /* Radius */
     --radius: 0.5rem;
     --radius-sm: 0.25rem;
@@ -90,14 +90,14 @@
     --radius-xl: 1rem;
     --radius-2xl: 1.5rem;
     --radius-full: 9999px;
-    
+
     /* Shadows */
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
     --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
     --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-    
+
     /* Spacing Scale */
     --space-0: 0;
     --space-1: 0.25rem;
@@ -112,7 +112,7 @@
     --space-16: 4rem;
     --space-20: 5rem;
     --space-24: 6rem;
-    
+
     /* Typography Scale */
     --font-size-xs: 0.75rem;
     --font-size-sm: 0.875rem;
@@ -124,7 +124,7 @@
     --font-size-4xl: 2.25rem;
     --font-size-5xl: 3rem;
     --font-size-6xl: 3.75rem;
-    
+
     /* Line Heights */
     --line-height-none: 1;
     --line-height-tight: 1.25;
@@ -132,7 +132,7 @@
     --line-height-normal: 1.5;
     --line-height-relaxed: 1.625;
     --line-height-loose: 2;
-    
+
     /* Z-Index Scale */
     --z-dropdown: 50;
     --z-sticky: 100;
@@ -143,13 +143,13 @@
     --z-tooltip: 600;
     --z-toast: 700;
     --z-command: 800;
-    
+
     /* Transitions */
     --transition-fast: 150ms;
     --transition-base: 200ms;
     --transition-slow: 300ms;
     --transition-slower: 500ms;
-    
+
     /* Easing */
     --ease-in: cubic-bezier(0.4, 0, 1, 1);
     --ease-out: cubic-bezier(0, 0, 0.2, 1);
@@ -161,44 +161,44 @@
     /* -------------------------------------------------------------------------
        Color Palette - Dark Mode
        ------------------------------------------------------------------------- */
-    
+
     --background: 224 71% 4%;
     --foreground: 213 31% 91%;
-    
+
     --card: 224 71% 4%;
     --card-foreground: 213 31% 91%;
-    
+
     --popover: 224 71% 4%;
     --popover-foreground: 213 31% 91%;
-    
+
     --primary: 263 70% 50%;
     --primary-foreground: 210 40% 98%;
-    
+
     --secondary: 215 28% 17%;
     --secondary-foreground: 210 40% 98%;
-    
+
     --muted: 215 28% 17%;
     --muted-foreground: 217 10% 64%;
-    
+
     --accent: 263 70% 50%;
     --accent-foreground: 210 40% 98%;
-    
+
     --destructive: 0 63% 31%;
     --destructive-foreground: 210 40% 98%;
-    
+
     --success: 142 71% 29%;
     --success-foreground: 210 40% 98%;
-    
+
     --warning: 32 95% 44%;
     --warning-foreground: 224 71% 4%;
-    
+
     --info: 199 89% 48%;
     --info-foreground: 210 40% 98%;
-    
+
     --border: 215 28% 17%;
     --input: 215 28% 17%;
     --ring: 263 70% 50%;
-    
+
     /* Sidebar - Dark */
     --sidebar: 215 28% 10%;
     --sidebar-foreground: 213 31% 91%;
@@ -206,7 +206,7 @@
     --sidebar-accent: 263 70% 50%;
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-muted: 217 10% 64%;
-    
+
     /* Chart Colors - Dark */
     --chart-1: 263 70% 50%;
     --chart-2: 160 60% 45%;
@@ -230,14 +230,25 @@
 
   html {
     @apply antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
   }
 
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+    font-family: var(
+      --font-sans,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      'Helvetica Neue',
+      Arial,
+      sans-serif
+    );
     min-height: 100vh;
     min-height: 100dvh;
   }
@@ -277,7 +288,12 @@
   }
 
   /* Typography */
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     @apply font-semibold tracking-tight;
   }
 
@@ -333,8 +349,8 @@
   }
 
   /* Form Elements */
-  input[type="search"]::-webkit-search-cancel-button,
-  input[type="search"]::-webkit-search-decoration {
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
     -webkit-appearance: none;
     appearance: none;
   }
@@ -661,7 +677,8 @@
 }
 
 @keyframes ping {
-  75%, 100% {
+  75%,
+  100% {
     transform: scale(2);
     opacity: 0;
   }
@@ -674,7 +691,8 @@
 }
 
 @keyframes bounce {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(-25%);
     animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
   }

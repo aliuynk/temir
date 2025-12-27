@@ -1,8 +1,10 @@
 'use client';
 
+import type { HelperManifestPricing } from '@temir/api-client';
 import { useEffect } from 'react';
-import type { HelperManifestPricing } from '@ac/api-client';
+
 import { useBuilderStore } from '@/stores/builder-store';
+
 import { PricingEditor } from '../manifest-editor/pricing-editor';
 
 /**
@@ -45,5 +47,3 @@ export function StepPricing() {
     </div>
   );
 }
-
-

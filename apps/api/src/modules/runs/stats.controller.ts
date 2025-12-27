@@ -1,21 +1,12 @@
-import {
-  Controller,
-  ForbiddenException,
-  Get,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Query, UseGuards } from '@nestjs/common';
+
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import {
-  TenantGuard,
-  TenantContext,
-  TenantParam,
-  type TenantContextPayload,
-} from '../tenant';
-import { TenantStatsQueryDto, type DashboardStatsDto, type TenantStatsDto } from './dto/tenant-stats.dto';
-import { RunsRepository } from './repositories/runs.repository';
-import { InstallsRepository } from './repositories/installs.repository';
+import { TenantGuard, TenantContext, TenantParam, type TenantContextPayload } from '../tenant';
+import { TenantStatsQueryDto } from './dto/tenant-stats.dto';
+import type { DashboardStatsDto, TenantStatsDto } from './dto/tenant-stats.dto';
 import { HelpersRepository } from './repositories/helpers.repository';
+import { InstallsRepository } from './repositories/installs.repository';
+import { RunsRepository } from './repositories/runs.repository';
 
 /**
  * StatsController provides analytics endpoints for tenant dashboards.
@@ -52,13 +43,7 @@ export class StatsController {
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     // Parallel fetch for performance
-    const [
-      allTimeStats,
-      todayStats,
-      yesterdayStats,
-      recentRuns,
-      installs,
-    ] = await Promise.all([
+    const [allTimeStats, todayStats, yesterdayStats, recentRuns, installs] = await Promise.all([
       this.runsRepo.getStats(tenantId),
       this.runsRepo.getStats(tenantId, startOfToday),
       this.runsRepo.getStats(tenantId, startOfYesterday, startOfToday),
@@ -69,7 +54,7 @@ export class StatsController {
     // Get helper names for recent runs
     const helperNames = new Map<string, string>();
     const helperIds = [...new Set(recentRuns.map((r) => r.helperId))];
-    
+
     for (const helperId of helperIds) {
       try {
         const helper = await this.helpersRepo.findLatest(helperId);
@@ -83,16 +68,21 @@ export class StatsController {
     }
 
     // Calculate trends (vs yesterday)
-    const runsTrend = yesterdayStats.totalRuns > 0
-      ? Math.round(((todayStats.totalRuns - yesterdayStats.totalRuns) / yesterdayStats.totalRuns) * 100)
-      : todayStats.totalRuns > 0 ? 100 : 0;
+    const runsTrend =
+      yesterdayStats.totalRuns > 0
+        ? Math.round(
+            ((todayStats.totalRuns - yesterdayStats.totalRuns) / yesterdayStats.totalRuns) * 100,
+          )
+        : todayStats.totalRuns > 0
+          ? 100
+          : 0;
 
-    const todaySuccessRate = todayStats.totalRuns > 0
-      ? (todayStats.successfulRuns / todayStats.totalRuns) * 100
-      : 0;
-    const yesterdaySuccessRate = yesterdayStats.totalRuns > 0
-      ? (yesterdayStats.successfulRuns / yesterdayStats.totalRuns) * 100
-      : 0;
+    const todaySuccessRate =
+      todayStats.totalRuns > 0 ? (todayStats.successfulRuns / todayStats.totalRuns) * 100 : 0;
+    const yesterdaySuccessRate =
+      yesterdayStats.totalRuns > 0
+        ? (yesterdayStats.successfulRuns / yesterdayStats.totalRuns) * 100
+        : 0;
     const successRateTrend = Math.round(todaySuccessRate - yesterdaySuccessRate);
 
     // Count unique helpers with at least one install
@@ -101,9 +91,10 @@ export class StatsController {
     return {
       totalRuns: allTimeStats.totalRuns,
       runsToday: todayStats.totalRuns,
-      successRate: allTimeStats.totalRuns > 0
-        ? Math.round((allTimeStats.successfulRuns / allTimeStats.totalRuns) * 1000) / 10
-        : 0,
+      successRate:
+        allTimeStats.totalRuns > 0
+          ? Math.round((allTimeStats.successfulRuns / allTimeStats.totalRuns) * 1000) / 10
+          : 0,
       activeHelpers,
       totalSpendMinor: allTimeStats.totalSpendMinor,
       currency: 'USD', // TODO: Support multi-currency
@@ -135,7 +126,9 @@ export class StatsController {
     }
 
     const now = new Date();
-    const startDate = query.startDate ? new Date(query.startDate) : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const startDate = query.startDate
+      ? new Date(query.startDate)
+      : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const endDate = query.endDate ? new Date(query.endDate) : now;
 
     // Calculate previous period for comparison
@@ -144,12 +137,7 @@ export class StatsController {
     const previousEndDate = startDate;
 
     // Parallel fetch
-    const [
-      currentStats,
-      previousStats,
-      dailyTrend,
-      topHelpersRaw,
-    ] = await Promise.all([
+    const [currentStats, previousStats, dailyTrend, topHelpersRaw] = await Promise.all([
       this.runsRepo.getStats(query.tenantId, startDate, endDate),
       this.runsRepo.getStats(query.tenantId, previousStartDate, previousEndDate),
       this.runsRepo.getDailyStats(query.tenantId, 7),
@@ -179,21 +167,33 @@ export class StatsController {
     }));
 
     // Calculate comparisons
-    const runsChange = previousStats.totalRuns > 0
-      ? Math.round(((currentStats.totalRuns - previousStats.totalRuns) / previousStats.totalRuns) * 100)
-      : currentStats.totalRuns > 0 ? 100 : 0;
+    const runsChange =
+      previousStats.totalRuns > 0
+        ? Math.round(
+            ((currentStats.totalRuns - previousStats.totalRuns) / previousStats.totalRuns) * 100,
+          )
+        : currentStats.totalRuns > 0
+          ? 100
+          : 0;
 
-    const currentSuccessRate = currentStats.totalRuns > 0
-      ? (currentStats.successfulRuns / currentStats.totalRuns) * 100
-      : 0;
-    const previousSuccessRate = previousStats.totalRuns > 0
-      ? (previousStats.successfulRuns / previousStats.totalRuns) * 100
-      : 0;
+    const currentSuccessRate =
+      currentStats.totalRuns > 0 ? (currentStats.successfulRuns / currentStats.totalRuns) * 100 : 0;
+    const previousSuccessRate =
+      previousStats.totalRuns > 0
+        ? (previousStats.successfulRuns / previousStats.totalRuns) * 100
+        : 0;
     const successRateChange = Math.round((currentSuccessRate - previousSuccessRate) * 10) / 10;
 
-    const spendChange = previousStats.totalSpendMinor > 0
-      ? Math.round(((currentStats.totalSpendMinor - previousStats.totalSpendMinor) / previousStats.totalSpendMinor) * 100)
-      : currentStats.totalSpendMinor > 0 ? 100 : 0;
+    const spendChange =
+      previousStats.totalSpendMinor > 0
+        ? Math.round(
+            ((currentStats.totalSpendMinor - previousStats.totalSpendMinor) /
+              previousStats.totalSpendMinor) *
+              100,
+          )
+        : currentStats.totalSpendMinor > 0
+          ? 100
+          : 0;
 
     return {
       tenantId: query.tenantId,
@@ -222,4 +222,3 @@ export class StatsController {
     };
   }
 }
-

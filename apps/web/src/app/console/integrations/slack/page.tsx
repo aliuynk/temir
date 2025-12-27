@@ -10,5 +10,3 @@ import { SlackIntegrationPage } from '@/features/slack';
 export default function SlackPage() {
   return <SlackIntegrationPage />;
 }
-
-

@@ -1,5 +1,5 @@
 /**
- * Tenant Module - Multi-tenancy infrastructure for Agent Commons.
+ * Tenant Module - Multi-tenancy infrastructure for Temir.
  *
  * This module provides:
  * - User-tenant membership management
@@ -77,4 +77,3 @@ export {
   hasMinimumRole,
   canPerformAction,
 } from './tenant.types';
-

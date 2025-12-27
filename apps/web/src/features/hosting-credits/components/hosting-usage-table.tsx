@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMinorCurrency, formatDuration, getProfileDisplayName } from '@temir/api-client';
 import {
   Card,
   CardContent,
@@ -13,9 +14,8 @@ import {
   TableHeader,
   TableRow,
   Badge,
-} from '@ac/ui';
+} from '@temir/ui';
 import { History, Loader2 } from 'lucide-react';
-import { formatMinorCurrency, formatDuration, getProfileDisplayName } from '@ac/api-client';
 
 import { useHostingUsage } from '../hooks/use-hosting-credits';
 
@@ -86,17 +86,13 @@ export function HostingUsageTable({ limit = 20 }: HostingUsageTableProps) {
           <History className="h-5 w-5" />
           Usage History
         </CardTitle>
-        <CardDescription>
-          Recent hosting credit usage for L2/L3 helper executions
-        </CardDescription>
+        <CardDescription>Recent hosting credit usage for L2/L3 helper executions</CardDescription>
       </CardHeader>
       <CardContent>
         {entries.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <p>No usage history yet.</p>
-            <p className="text-sm mt-1">
-              Usage will appear here when you run L2/L3 helpers.
-            </p>
+            <p className="text-sm mt-1">Usage will appear here when you run L2/L3 helpers.</p>
           </div>
         ) : (
           <>
@@ -134,9 +130,7 @@ export function HostingUsageTable({ limit = 20 }: HostingUsageTableProps) {
                         </code>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline">
-                          {getProfileDisplayName(entry.profile)}
-                        </Badge>
+                        <Badge variant="outline">{getProfileDisplayName(entry.profile)}</Badge>
                       </TableCell>
                       <TableCell>{formatDuration(entry.durationMs)}</TableCell>
                       <TableCell className="text-right font-medium">
@@ -153,4 +147,3 @@ export function HostingUsageTable({ limit = 20 }: HostingUsageTableProps) {
     </Card>
   );
 }
-

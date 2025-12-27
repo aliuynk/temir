@@ -1,6 +1,6 @@
-# @ac/ui
+# @temir/ui
 
-This package contains the shared UI components for the Agent Commons platform.
+This package contains the shared UI components for the Temir platform.
 It is built on top of [Radix UI](https://www.radix-ui.com/) and [Tailwind CSS](https://tailwindcss.com/), following the [shadcn/ui](https://ui.shadcn.com/) pattern.
 
 ## Workflow
@@ -15,16 +15,16 @@ It is built on top of [Radix UI](https://www.radix-ui.com/) and [Tailwind CSS](h
 
 ### Rules
 
-*   **"Dumb" Components Only**: Components here should be presentational and stateless (mostly).
-*   **No Business Logic**: Do not import domain types or logic from `apps/web`.
-*   **Accessibility**: Ensure all components are accessible (Radix UI handles most of this).
+- **"Dumb" Components Only**: Components here should be presentational and stateless (mostly).
+- **No Business Logic**: Do not import domain types or logic from `apps/web`.
+- **Accessibility**: Ensure all components are accessible (Radix UI handles most of this).
 
 ## Usage
 
-Import components directly from `@ac/ui`:
+Import components directly from `@temir/ui`:
 
 ```tsx
-import { Button } from '@ac/ui';
+import { Button } from '@temir/ui';
 
 export default function MyPage() {
   return <Button>Click me</Button>;
@@ -40,7 +40,7 @@ This package uses [Storybook](https://storybook.js.org/) for component developme
 From the repository root:
 
 ```bash
-pnpm --filter @ac/ui storybook
+pnpm --filter @temir/ui storybook
 ```
 
 This will start Storybook on `http://localhost:6006`.
@@ -74,7 +74,7 @@ export const Default: Story = {
 To build a static version of Storybook:
 
 ```bash
-pnpm --filter @ac/ui build-storybook
+pnpm --filter @temir/ui build-storybook
 ```
 
 The output will be in `storybook-static/`.

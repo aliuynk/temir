@@ -1,10 +1,1 @@
 export * from './payment.types';
-
-
-
-
-
-
-
-
-

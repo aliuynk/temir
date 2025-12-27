@@ -17,13 +17,13 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
-      "@ac/*": ["packages/*/src"],
-      "@ac/ui/*": ["packages/ui/src/*"],
-      "@ac/types": ["packages/types/src/index.ts"],
-      "@ac/config": ["packages/config/src/index.ts"],
-      "@ac/receipt": ["packages/receipt/src/index.ts"],
-      "@ac/schemas": ["packages/schemas/src/index.ts"],
-      "@ac/temporal-contracts": ["packages/temporal-contracts/src/index.ts"]
+      "@temir/*": ["packages/*/src"],
+      "@temir/ui/*": ["packages/ui/src/*"],
+      "@temir/types": ["packages/types/src/index.ts"],
+      "@temir/config": ["packages/config/src/index.ts"],
+      "@temir/receipt": ["packages/receipt/src/index.ts"],
+      "@temir/schemas": ["packages/schemas/src/index.ts"],
+      "@temir/temporal-contracts": ["packages/temporal-contracts/src/index.ts"]
     }
   }
 }

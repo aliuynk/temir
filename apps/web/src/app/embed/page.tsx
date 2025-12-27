@@ -1,11 +1,13 @@
 'use client';
 
+import type { HelperManifest } from '@temir/types';
+import { useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+
 import { HostedRunner } from '@/features/hosted/components/hosted-runner';
 import { useHostedApp } from '@/features/hosted/hooks';
-import type { HelperManifest } from '@ac/types';
-import { useSearchParams } from 'next/navigation';
 
-export default function EmbedPage() {
+function EmbedContent() {
   const searchParams = useSearchParams();
   const subdomain = searchParams.get('subdomain') ?? undefined;
   const { data: app, error } = useHostedApp(subdomain);
@@ -57,5 +59,13 @@ export default function EmbedPage() {
         surface="embed"
       />
     </main>
+  );
+}
+
+export default function EmbedPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <EmbedContent />
+    </Suspense>
   );
 }

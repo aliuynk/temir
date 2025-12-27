@@ -1,6 +1,6 @@
-import { Test, TestingModule } from '@nestjs/testing';
-
-import type { HelperManifest } from '@ac/schemas';
+import type { TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
+import type { HelperManifest } from '@temir/schemas';
 
 // InstallPricing is defined locally to match the PolicyService expectations
 interface InstallPricing {
@@ -42,14 +42,20 @@ describe('PolicyService', () => {
   // ─────────────────────────────────────────────────────────────────────────────
   // Helper factories
   // ─────────────────────────────────────────────────────────────────────────────
-  const makePerRunPricing = (amountMinor: number, platformTakePct = 20): HelperManifest['pricing'] => ({
+  const makePerRunPricing = (
+    amountMinor: number,
+    platformTakePct = 20,
+  ): HelperManifest['pricing'] => ({
     model: 'per_run',
     amount_minor: amountMinor,
     currency: 'USD',
     platform_take_pct: platformTakePct,
   });
 
-  const makeHybridPricing = (baseMinor: number, perRunMinor: number): HelperManifest['pricing'] => ({
+  const makeHybridPricing = (
+    baseMinor: number,
+    perRunMinor: number,
+  ): HelperManifest['pricing'] => ({
     model: 'hybrid',
     base_minor: baseMinor,
     per_run_minor: perRunMinor,
@@ -490,4 +496,3 @@ describe('PolicyService', () => {
     });
   });
 });
-

@@ -10,5 +10,3 @@ import { BuilderWizard } from '@/features/builder';
 export default function NewHelperPage() {
   return <BuilderWizard mode="create" />;
 }
-
-

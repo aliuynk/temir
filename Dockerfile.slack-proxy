@@ -1,11 +1,11 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Slack Proxy
+# Temir - Slack Proxy
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Egress proxy for Slack API calls with Run Token verification.
 #
-# Build: docker build -f Dockerfile.slack-proxy -t ac-slack-proxy .
-# Run:   docker run -p 4101:4101 ac-slack-proxy
+# Build: docker build -f Dockerfile.slack-proxy -t temir-slack-proxy .
+# Run:   docker run -p 4101:4101 temir-slack-proxy
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 

@@ -2,34 +2,34 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-host-agent
+  name: {{ include "temir.fullname" . }}-host-agent
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: host-agent
 spec:
   replicas: {{ .Values.hostAgent.replicaCount }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: host-agent
   template:
     metadata:
       labels:
-        {{- include "agent-commons.labels" . | nindent 8 }}
+        {{- include "temir.labels" . | nindent 8 }}
         app.kubernetes.io/component: host-agent
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "agent-commons.serviceAccountName" . }}
+      serviceAccountName: {{ include "temir.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
       containers:
         - name: host-agent
           securityContext:
             {{- toYaml .Values.global.containerSecurityContext | nindent 12 }}
-          image: {{ .Values.hostAgent.image.repository | default (printf "%s/ac-host-agent" .Values.global.imageRegistry) }}:{{ .Values.hostAgent.image.tag | default .Values.global.imageTag }}
+          image: {{ .Values.hostAgent.image.repository | default (printf "%s/temir-host-agent" .Values.global.imageRegistry) }}:{{ .Values.hostAgent.image.tag | default .Values.global.imageTag }}
           imagePullPolicy: {{ .Values.hostAgent.image.pullPolicy | default .Values.global.imagePullPolicy }}
           ports:
             - name: http
@@ -44,9 +44,9 @@ spec:
             {{- end }}
             # API URL
             - name: API_BASE_URL
-              value: "http://{{ include "agent-commons.fullname" . }}-api:{{ .Values.api.service.port }}"
+              value: "http://{{ include "temir.fullname" . }}-api:{{ .Values.api.service.port }}"
             - name: RUN_TOKEN_JWKS_URL
-              value: "http://{{ include "agent-commons.fullname" . }}-api:{{ .Values.api.service.port }}/v1/internal/keys/jwks"
+              value: "http://{{ include "temir.fullname" . }}-api:{{ .Values.api.service.port }}/v1/internal/keys/jwks"
           envFrom:
             {{- range .Values.hostAgent.envFromSecrets }}
             - secretRef:

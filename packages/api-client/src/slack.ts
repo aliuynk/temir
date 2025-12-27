@@ -4,7 +4,7 @@
  * Provides typed functions for interacting with the Slack integration endpoints.
  * Handles OAuth flow initiation, installation management, and helper configuration.
  *
- * @module @ac/api-client/slack
+ * @module @temir/api-client/slack
  */
 
 import { customFetch } from './custom-fetch';
@@ -162,9 +162,7 @@ export async function getSlackOAuthUrl(token: string): Promise<string> {
  * @param token - Authentication token
  * @returns List of installations
  */
-export async function listSlackInstallations(
-  token: string,
-): Promise<ListInstallationsResponse> {
+export async function listSlackInstallations(token: string): Promise<ListInstallationsResponse> {
   return customFetch<ListInstallationsResponse>('/v1/slack/installations', {
     method: 'GET',
     headers: {
@@ -184,15 +182,12 @@ export async function getSlackInstallation(
   installationId: string,
   token: string,
 ): Promise<GetInstallationResponse> {
-  return customFetch<GetInstallationResponse>(
-    `/v1/slack/installations/${installationId}`,
-    {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+  return customFetch<GetInstallationResponse>(`/v1/slack/installations/${installationId}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
     },
-  );
+  });
 }
 
 /**
@@ -208,17 +203,14 @@ export async function configureSlackHelper(
   request: ConfigureSlackHelperRequest,
   token: string,
 ): Promise<SlackHelperConfig> {
-  return customFetch<SlackHelperConfig>(
-    `/v1/slack/installations/${installationId}/helpers`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(request),
+  return customFetch<SlackHelperConfig>(`/v1/slack/installations/${installationId}/helpers`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
     },
-  );
+    body: JSON.stringify(request),
+  });
 }
 
 /**
@@ -285,15 +277,12 @@ export async function disconnectSlackInstallation(
   installationId: string,
   token: string,
 ): Promise<{ success: boolean }> {
-  return customFetch<{ success: boolean }>(
-    `/v1/slack/installations/${installationId}`,
-    {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+  return customFetch<{ success: boolean }>(`/v1/slack/installations/${installationId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
     },
-  );
+  });
 }
 
 // =============================================================================
@@ -340,5 +329,3 @@ export function getWorkspaceIconUrl(teamId: string): string {
 export function helperSupportsSlack(surfaces: string[]): boolean {
   return surfaces.includes('slack');
 }
-
-

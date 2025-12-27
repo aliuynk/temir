@@ -4,10 +4,10 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: ac-runner
-  namespace: ac-runners
+  name: temir-runner
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 
 ---
@@ -15,81 +15,79 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: ac-runner-role
-  namespace: ac-runners
+  name: temir-runner-role
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 rules:
   # Allow reading ConfigMaps for inputs
-  - apiGroups: [""]
-    resources: ["configmaps"]
-    verbs: ["get"]
+  - apiGroups: ['']
+    resources: ['configmaps']
+    verbs: ['get']
   # Allow reading Secrets for run tokens and helper secrets
-  - apiGroups: [""]
-    resources: ["secrets"]
-    verbs: ["get"]
+  - apiGroups: ['']
+    resources: ['secrets']
+    verbs: ['get']
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: ac-runner-binding
-  namespace: ac-runners
+  name: temir-runner-binding
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: ac-runner-role
+  name: temir-runner-role
 subjects:
   - kind: ServiceAccount
-    name: ac-runner
-    namespace: ac-runners
+    name: temir-runner
+    namespace: temir-runners
 
 ---
-# ClusterRole for Host Controller (manages jobs in ac-runners namespace)
+# ClusterRole for Host Controller (manages jobs in temir-runners namespace)
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: ac-host-controller
+  name: temir-host-controller
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: host-controller
 rules:
   # Job management
-  - apiGroups: ["batch"]
-    resources: ["jobs"]
-    verbs: ["create", "get", "list", "watch", "delete"]
+  - apiGroups: ['batch']
+    resources: ['jobs']
+    verbs: ['create', 'get', 'list', 'watch', 'delete']
   # Pod monitoring
-  - apiGroups: [""]
-    resources: ["pods", "pods/log"]
-    verbs: ["get", "list", "watch"]
+  - apiGroups: ['']
+    resources: ['pods', 'pods/log']
+    verbs: ['get', 'list', 'watch']
   # Secret and ConfigMap management for run data
-  - apiGroups: [""]
-    resources: ["secrets", "configmaps"]
-    verbs: ["create", "get", "delete"]
+  - apiGroups: ['']
+    resources: ['secrets', 'configmaps']
+    verbs: ['create', 'get', 'delete']
   # Events for job monitoring
-  - apiGroups: [""]
-    resources: ["events"]
-    verbs: ["get", "list", "watch"]
+  - apiGroups: ['']
+    resources: ['events']
+    verbs: ['get', 'list', 'watch']
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: ac-host-controller-binding
+  name: temir-host-controller-binding
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: host-controller
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: ac-host-controller
+  name: temir-host-controller
 subjects:
   - kind: ServiceAccount
-    name: ac-api
-    namespace: ac-system
-
-
+    name: temir-api
+    namespace: temir-system

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Skeleton } from '@temir/ui';
 import { useParams } from 'next/navigation';
-import { Skeleton } from '@ac/ui';
+import { useEffect } from 'react';
 
 import { BuilderWizard, useHelper, useBuilderStore } from '@/features/builder';
 
@@ -14,18 +14,14 @@ import { BuilderWizard, useHelper, useBuilderStore } from '@/features/builder';
 export default function EditHelperPage() {
   const params = useParams();
   const helperId = params.helperId as string;
-  
+
   const { data: helper, isLoading, error } = useHelper(helperId);
   const { startEditingHelper } = useBuilderStore();
 
   // Initialize edit mode when helper data is loaded
   useEffect(() => {
     if (helper?.latestVersion?.manifest) {
-      startEditingHelper(
-        helperId,
-        helper.latestVersion.version,
-        helper.latestVersion.manifest
-      );
+      startEditingHelper(helperId, helper.latestVersion.version, helper.latestVersion.manifest);
     }
   }, [helper, helperId, startEditingHelper]);
 
@@ -60,5 +56,3 @@ export default function EditHelperPage() {
 
   return <BuilderWizard mode="edit" helperId={helperId} />;
 }
-
-

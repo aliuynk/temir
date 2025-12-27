@@ -1,9 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-
-import type { RunStatus, RunSummary } from '@ac/api-client';
+import type { RunStatus, RunSummary } from '@temir/api-client';
 import {
   Alert,
   AlertDescription,
@@ -23,8 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
-  type ColumnDef
-} from '@ac/ui';
+  type ColumnDef,
+} from '@temir/ui';
 import {
   AlertCircle,
   CheckCircle2,
@@ -38,6 +35,8 @@ import {
   RefreshCw,
   XCircle,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useRuns } from '@/features/console/hooks/use-runs';
@@ -47,7 +46,14 @@ import { useAuthStore } from '@/stores';
 // Column Definitions
 // ============================================================================
 
-const statusConfig: Record<RunStatus, { icon: React.ReactNode; variant: 'default' | 'secondary' | 'destructive' | 'outline'; label: string }> = {
+const statusConfig: Record<
+  RunStatus,
+  {
+    icon: React.ReactNode;
+    variant: 'default' | 'secondary' | 'destructive' | 'outline';
+    label: string;
+  }
+> = {
   pending: {
     icon: <Clock className="h-3 w-3" />,
     variant: 'secondary',
@@ -140,20 +146,14 @@ const columns: ColumnDef<RunSummary>[] = [
   },
   {
     accessorKey: 'helperName',
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Helper" />
-    ),
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Helper" />,
     cell: ({ row }) => (
-      <div className="font-medium">
-        {row.original.helperName ?? row.original.helperId}
-      </div>
+      <div className="font-medium">{row.original.helperName ?? row.original.helperId}</div>
     ),
   },
   {
     accessorKey: 'status',
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Status" />
-    ),
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     cell: ({ row }) => <StatusBadge status={row.original.status} />,
     filterFn: (row, id, value) => value.includes(row.getValue(id)),
   },
@@ -168,9 +168,7 @@ const columns: ColumnDef<RunSummary>[] = [
   },
   {
     accessorKey: 'priceMinor',
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Cost" />
-    ),
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Cost" />,
     cell: ({ row }) => (
       <span className="tabular-nums">
         {formatPrice(row.original.priceMinor ?? 0, row.original.currency ?? 'USD')}
@@ -179,9 +177,7 @@ const columns: ColumnDef<RunSummary>[] = [
   },
   {
     accessorKey: 'durationMs',
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Duration" />
-    ),
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Duration" />,
     cell: ({ row }) => (
       <span className="text-muted-foreground tabular-nums">
         {formatDuration(row.original.durationMs ?? 0)}
@@ -190,9 +186,7 @@ const columns: ColumnDef<RunSummary>[] = [
   },
   {
     accessorKey: 'createdAt',
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Created" />
-    ),
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
     cell: ({ row }) => (
       <span className="text-muted-foreground">
         {row.original.createdAt ? formatRelativeTime(row.original.createdAt) : '--'}
@@ -272,16 +266,11 @@ export default function RunsPage() {
   if (!currentTenant) {
     return (
       <div className="space-y-8">
-        <PageHeader
-          title="Runs"
-          description="View and manage your helper executions."
-        />
+        <PageHeader title="Runs" description="View and manage your helper executions." />
         <Alert>
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>No workspace selected</AlertTitle>
-          <AlertDescription>
-            Please select a workspace to view runs.
-          </AlertDescription>
+          <AlertDescription>Please select a workspace to view runs.</AlertDescription>
         </Alert>
       </div>
     );
@@ -290,21 +279,13 @@ export default function RunsPage() {
   if (error) {
     return (
       <div className="space-y-8">
-        <PageHeader
-          title="Runs"
-          description="View and manage your helper executions."
-        />
+        <PageHeader title="Runs" description="View and manage your helper executions." />
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Error loading runs</AlertTitle>
           <AlertDescription>
             {error.message}
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2"
-              onClick={() => refetch()}
-            >
+            <Button variant="outline" size="sm" className="mt-2" onClick={() => refetch()}>
               Try again
             </Button>
           </AlertDescription>
@@ -319,12 +300,7 @@ export default function RunsPage() {
         title="Runs"
         description={`${data?.total ?? 0} total runs across all helpers`}
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isRefetching}
-          >
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
             {isRefetching ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
@@ -360,10 +336,7 @@ export default function RunsPage() {
 
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Surface:</span>
-          <Select
-            value={surfaceFilter}
-            onValueChange={setSurfaceFilter}
-          >
+          <Select value={surfaceFilter} onValueChange={setSurfaceFilter}>
             <SelectTrigger className="w-[140px]">
               <SelectValue />
             </SelectTrigger>

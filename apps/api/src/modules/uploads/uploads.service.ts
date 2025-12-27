@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { UploadsRepository, UploadRow } from './repositories/uploads.repository';
+import { UploadsRepository, type UploadRow } from './repositories/uploads.repository';
 import { StorageService } from './storage.service';
 
 /**
@@ -152,9 +152,7 @@ export class UploadsService {
     }
 
     // Create upload record
-    const presignExpiresAt = new Date(
-      Date.now() + UploadsService.PRESIGN_EXPIRY_SECONDS * 1000,
-    );
+    const presignExpiresAt = new Date(Date.now() + UploadsService.PRESIGN_EXPIRY_SECONDS * 1000);
 
     const upload = await this.repository.create({
       tenant_id: request.tenantId,
@@ -209,10 +207,7 @@ export class UploadsService {
   /**
    * Confirm an upload after client has uploaded to S3.
    */
-  async confirmUpload(
-    uploadId: string,
-    tenantId: string,
-  ): Promise<Upload> {
+  async confirmUpload(uploadId: string, tenantId: string): Promise<Upload> {
     const upload = await this.repository.findByIdAndTenant(uploadId, tenantId);
 
     if (!upload) {
@@ -235,9 +230,7 @@ export class UploadsService {
     const metadata = await this.storage.headObject(upload.storage_key);
 
     if (!metadata) {
-      throw new BadRequestException(
-        `File not found in storage. Please upload the file first.`,
-      );
+      throw new BadRequestException(`File not found in storage. Please upload the file first.`);
     }
 
     // Verify size matches
@@ -264,9 +257,7 @@ export class UploadsService {
       throw new NotFoundException(`Upload ${uploadId} not found after update`);
     }
 
-    this.logger.log(
-      `Confirmed upload ${uploadId}: hash=${sha256Hash.substring(0, 16)}...`,
-    );
+    this.logger.log(`Confirmed upload ${uploadId}: hash=${sha256Hash.substring(0, 16)}...`);
 
     return this.toUploadDomain(confirmed);
   }
@@ -331,9 +322,7 @@ export class UploadsService {
     }
 
     if (upload.status !== 'ready') {
-      throw new BadRequestException(
-        `Upload ${uploadId} is not ready (status: ${upload.status})`,
-      );
+      throw new BadRequestException(`Upload ${uploadId} is not ready (status: ${upload.status})`);
     }
 
     if (!upload.sha256_hash) {
@@ -400,9 +389,7 @@ export class UploadsService {
       }
 
       if (upload.status !== 'ready') {
-        throw new BadRequestException(
-          `Upload ${uploadId} is not ready (status: ${upload.status})`,
-        );
+        throw new BadRequestException(`Upload ${uploadId} is not ready (status: ${upload.status})`);
       }
 
       const inputName = inputNameMap?.[uploadId] ?? null;
@@ -494,4 +481,3 @@ export class UploadsService {
     };
   }
 }
-

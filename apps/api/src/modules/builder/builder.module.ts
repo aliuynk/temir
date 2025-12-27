@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { TenantModule } from '../tenant';
-
 import { BuilderController } from './builder.controller';
 import { BuilderService } from './builder.service';
 import { BuilderRepository } from './repositories/builder.repository';
@@ -27,5 +26,3 @@ import { BuilderRepository } from './repositories/builder.repository';
   exports: [BuilderService],
 })
 export class BuilderModule {}
-
-

@@ -41,8 +41,8 @@ export async function startObservability(): Promise<NodeSDK | undefined> {
     const { SemanticResourceAttributes } = semconvMod;
 
     const OTEL_ENDPOINT = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-    const SERVICE_NAME = process.env.OTEL_SERVICE_NAME ?? 'ac-temporal-worker';
-    const SERVICE_NAMESPACE = process.env.OTEL_SERVICE_NAMESPACE ?? 'agent-commons';
+    const SERVICE_NAME = process.env.OTEL_SERVICE_NAME ?? 'temir-temporal-worker';
+    const SERVICE_NAMESPACE = process.env.OTEL_SERVICE_NAMESPACE ?? 'temir';
     const SERVICE_VERSION =
       process.env.OTEL_SERVICE_VERSION ?? process.env.npm_package_version ?? '0.0.0';
 

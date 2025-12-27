@@ -1,28 +1,28 @@
 apiVersion: v2
-name: agent-commons
+name: temir
 version: 0.1.0
-appVersion: "0.1.0"
+appVersion: '0.1.0'
 description: |
-  Agent Commons Platform - Helm chart for Kubernetes deployment.
+  Temir Platform - Helm chart for Kubernetes deployment.
   Deploys all microservices, configurations, and dependencies.
 
 type: application
 
 keywords:
-  - agent-commons
+  - temir
   - ai-agents
   - workflow-automation
   - temporal
   - nestjs
   - nextjs
 
-home: https://github.com/your-org/agent-commons
+home: https://github.com/Kayrakan/temir
 sources:
-  - https://github.com/your-org/agent-commons
+  - https://github.com/Kayrakan/temir
 
 maintainers:
-  - name: Agent Commons Team
-    email: team@agentcommons.io
+  - name: Temir Team
+    email: team@temir.ai
 
 dependencies:
   # Temporal is deployed separately or as a subchart

@@ -3,12 +3,12 @@
 -- ═══════════════════════════════════════════════════════════════════════════════
 --
 -- This seed creates demo data for the Console Runner vertical slice.
--- Run against the ac_control database.
+-- Run against the temir_control database.
 --
 -- Usage:
 --   make seed-console
 --   # or directly:
---   docker exec -i ac-postgres-control psql -U ac_control_user -d ac_control < db/seeds/console-demo.sql
+--   docker exec -i temir-postgres-control psql -U temir_control_user -d temir_control < db/seeds/console-demo.sql
 --
 -- ═══════════════════════════════════════════════════════════════════════════════
 
@@ -59,7 +59,7 @@ VALUES (
   'invoice-helper',
   '0.7.0',
   '{
-    "schema": "ac.manifest.v1",
+    "schema": "temir.manifest.v1",
     "name": "invoice-helper",
     "version": "0.7.0",
     "description": "Create draft bills from supplier invoices.",
@@ -116,7 +116,7 @@ VALUES (
   'slack-summarizer',
   '1.0.0',
   '{
-    "schema": "ac.manifest.v1",
+    "schema": "temir.manifest.v1",
     "name": "slack-summarizer",
     "version": "1.0.0",
     "description": "Summarize Slack threads with action items.",

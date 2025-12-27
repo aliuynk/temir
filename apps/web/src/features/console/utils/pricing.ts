@@ -1,10 +1,13 @@
+import type { InstallPricingResponseMode } from '@temir/api-client';
+
 import type { Install, InstallPricing } from '../hooks/use-installs';
-import type { InstallPricingResponseMode } from '@ac/api-client';
 
 /**
  * Human-readable label for an install pricing mode.
  */
-export function formatPricingMode(mode: InstallPricingResponseMode | 'free' | 'trial' | 'paid'): string {
+export function formatPricingMode(
+  mode: InstallPricingResponseMode | 'free' | 'trial' | 'paid',
+): string {
   switch (mode) {
     case 'free':
       return 'Free';
@@ -56,10 +59,7 @@ export function calculateTrialProgress(
   const result: TrialProgress = {};
 
   if (pricing.trial.runsLimit && pricing.trial.runsLimit > 0 && usage.runsUsed !== undefined) {
-    result.runsPercent = Math.min(
-      100,
-      (usage.runsUsed / pricing.trial.runsLimit) * 100,
-    );
+    result.runsPercent = Math.min(100, (usage.runsUsed / pricing.trial.runsLimit) * 100);
   }
 
   if (

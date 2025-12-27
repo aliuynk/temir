@@ -101,7 +101,7 @@ describe('Run Lifecycle E2E', () => {
           .expect(200);
 
         expect(receiptResponse.body.json).toBeDefined();
-        expect(receiptResponse.body.json.schema).toBe('ac.receipt.v1');
+        expect(receiptResponse.body.json.schema).toBe('temir.receipt.v1');
         expect(receiptResponse.body.json.run_id).toBe(runId);
       }
     }, 60000);
@@ -248,8 +248,3 @@ describe('Run Lifecycle E2E - Hero Helpers', () => {
     it.todo('should post result back to Slack');
   });
 });
-
-
-
-
-

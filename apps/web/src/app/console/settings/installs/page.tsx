@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import Link from 'next/link';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   Badge,
   Button,
@@ -15,17 +14,13 @@ import {
   PageHeader,
   Skeleton,
   cn,
-} from '@ac/ui';
-import { useAuthStore } from '@/stores';
-import {
-  useInstalls,
-  useDeleteInstall,
-  type Install,
-  type InstallPricing,
-} from '@/features/console/hooks/use-installs';
-import { PricingConfigDialog } from '@/features/console/components/pricing-config-dialog';
-import { formatPricingMode, getPricingModeVariant } from '@/features/console/utils/pricing';
-import type { ColumnDef } from '@tanstack/react-table';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@temir/ui';
 import {
   AlertCircle,
   DollarSign,
@@ -37,14 +32,13 @@ import {
   Timer,
   Trash2,
 } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@ac/ui';
+import Link from 'next/link';
+import { useState } from 'react';
+
+import { PricingConfigDialog } from '@/features/console/components/pricing-config-dialog';
+import { useInstalls, useDeleteInstall, type Install } from '@/features/console/hooks/use-installs';
+import { formatPricingMode, getPricingModeVariant } from '@/features/console/utils/pricing';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Utils
@@ -201,9 +195,7 @@ export default function InstallsSettingsPage() {
           </div>
           <div>
             <span className="font-medium">{row.original.helperName}</span>
-            <span className="block text-xs text-muted-foreground">
-              {row.original.helperId}
-            </span>
+            <span className="block text-xs text-muted-foreground">{row.original.helperId}</span>
           </div>
         </div>
       ),
@@ -211,9 +203,7 @@ export default function InstallsSettingsPage() {
     {
       accessorKey: 'surface',
       header: 'Surface',
-      cell: ({ row }) => (
-        <Badge variant="outline">{formatSurface(row.original.surface)}</Badge>
-      ),
+      cell: ({ row }) => <Badge variant="outline">{formatSurface(row.original.surface)}</Badge>,
     },
     {
       accessorKey: 'pricing',
@@ -243,9 +233,7 @@ export default function InstallsSettingsPage() {
       accessorKey: 'createdAt',
       header: 'Installed',
       cell: ({ row }) => (
-        <span className="text-sm text-muted-foreground">
-          {formatDate(row.original.createdAt)}
-        </span>
+        <span className="text-sm text-muted-foreground">{formatDate(row.original.createdAt)}</span>
       ),
     },
     {
@@ -265,7 +253,7 @@ export default function InstallsSettingsPage() {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <Package className="h-16 w-16 text-muted-foreground/50 mb-4" />
-        <h2 className="text-2xl font-bold tracking-tight">Welcome to Agent Commons</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Welcome to Temir</h2>
         <p className="text-muted-foreground mt-2">
           Please sign in and select a workspace to manage installs.
         </p>
@@ -328,10 +316,7 @@ export default function InstallsSettingsPage() {
               ))}
             </div>
           ) : installs.length > 0 ? (
-            <DataTable
-              columns={columns}
-              data={installs}
-            />
+            <DataTable columns={columns} data={installs} />
           ) : (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <Package className="h-12 w-12 text-muted-foreground/50 mb-4" />

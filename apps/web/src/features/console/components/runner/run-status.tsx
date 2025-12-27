@@ -1,7 +1,8 @@
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@ac/ui';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@temir/ui';
 import { motion } from 'framer-motion';
 import { AlertCircle, FileText } from 'lucide-react';
 import Link from 'next/link';
+
 import type { CreateRunResponse, ReceiptSummary } from '../../api';
 
 interface RunStatusProps {
@@ -14,10 +15,13 @@ export function RunStatus({ run, receipt, error }: RunStatusProps) {
   const isError = run.status === 'failed' || !!error;
 
   return (
-    <Card className={isError ? "border-destructive/50" : ""}>
+    <Card className={isError ? 'border-destructive/50' : ''}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-base font-medium">Run Details</CardTitle>
-        <Badge variant={isError ? "destructive" : run.status === 'succeeded' ? "default" : "secondary"} className="capitalize gap-1.5 pl-1.5">
+        <Badge
+          variant={isError ? 'destructive' : run.status === 'succeeded' ? 'default' : 'secondary'}
+          className="capitalize gap-1.5 pl-1.5"
+        >
           {(run.status === 'running' || run.status === 'pending') && (
             <span className="relative flex h-2 w-2">
               <motion.span
@@ -35,11 +39,15 @@ export function RunStatus({ run, receipt, error }: RunStatusProps) {
         <dl className="grid grid-cols-2 gap-4 text-sm">
           <div>
             <dt className="text-muted-foreground">Run ID</dt>
-            <dd className="font-mono text-xs truncate" title={run.runId}>{run.runId}</dd>
+            <dd className="font-mono text-xs truncate" title={run.runId}>
+              {run.runId}
+            </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Created</dt>
-            <dd className="text-xs">{run.createdAt ? new Date(run.createdAt).toLocaleTimeString() : '-'}</dd>
+            <dd className="text-xs">
+              {run.createdAt ? new Date(run.createdAt).toLocaleTimeString() : '-'}
+            </dd>
           </div>
         </dl>
 
@@ -61,9 +69,7 @@ export function RunStatus({ run, receipt, error }: RunStatusProps) {
                 <span className="text-sm font-medium">Receipt Generated</span>
               </div>
               <Button asChild variant="outline" size="sm">
-                <Link href={`/console/runs/${run.runId}`}>
-                  View full details
-                </Link>
+                <Link href={`/console/runs/${run.runId}`}>View full details</Link>
               </Button>
             </div>
             <pre className="max-h-[100px] overflow-auto rounded bg-background p-2 text-[10px] text-muted-foreground font-mono border">

@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { useUser } from '@clerk/nextjs';
+import { getBuilderOnboardingStatus } from '@temir/api-client';
 import {
   Button,
   Card,
@@ -16,7 +16,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   Input,
   Label,
   Select,
@@ -25,13 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
   cn,
-} from '@ac/ui';
-import {
-  useAccountStatus,
-  useCreateConnectedAccount,
-  useOnboardingLink,
-} from '@/features/console/hooks/use-builder';
-import { getBuilderOnboardingStatus } from '@ac/api-client';
+} from '@temir/ui';
 import {
   AlertCircle,
   ArrowRight,
@@ -44,6 +37,13 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
+import { useState } from 'react';
+
+import {
+  useAccountStatus,
+  useCreateConnectedAccount,
+  useOnboardingLink,
+} from '@/features/console/hooks/use-builder';
 
 // ============================================================================
 // Types
@@ -139,8 +139,7 @@ function StatusBadge({ status }: StatusBadgeProps) {
       <Icon
         className={cn(
           'h-3.5 w-3.5',
-          (status === 'pending_verification' || status === 'pending') &&
-            'animate-spin',
+          (status === 'pending_verification' || status === 'pending') && 'animate-spin',
         )}
       />
       {config.label}
@@ -264,10 +263,7 @@ function CreateAccountDialog({ open, onOpenChange, onSuccess }: CreateAccountDia
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            onClick={handleCreate}
-            disabled={!email || !country || createAccount.isPending}
-          >
+          <Button onClick={handleCreate} disabled={!email || !country || createAccount.isPending}>
             {createAccount.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -423,26 +419,25 @@ export function ConnectOnboarding({ onComplete }: ConnectOnboardingProps) {
           </div>
 
           {/* Requirements */}
-          {account?.requirementsCurrentlyDue &&
-            account.requirementsCurrentlyDue.length > 0 && (
-              <div className="mt-4 p-4 bg-warning/10 border border-warning/20 rounded-lg">
-                <p className="text-sm font-medium text-warning flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4" />
-                  Action Required
-                </p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Complete the following to enable payouts:
-                </p>
-                <ul className="text-sm text-muted-foreground mt-2 list-disc list-inside">
-                  {account.requirementsCurrentlyDue.slice(0, 3).map((req) => (
-                    <li key={req}>{req.replace(/_/g, ' ')}</li>
-                  ))}
-                  {account.requirementsCurrentlyDue.length > 3 && (
-                    <li>and {account.requirementsCurrentlyDue.length - 3} more...</li>
-                  )}
-                </ul>
-              </div>
-            )}
+          {account?.requirementsCurrentlyDue && account.requirementsCurrentlyDue.length > 0 && (
+            <div className="mt-4 p-4 bg-warning/10 border border-warning/20 rounded-lg">
+              <p className="text-sm font-medium text-warning flex items-center gap-2">
+                <AlertCircle className="h-4 w-4" />
+                Action Required
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Complete the following to enable payouts:
+              </p>
+              <ul className="text-sm text-muted-foreground mt-2 list-disc list-inside">
+                {account.requirementsCurrentlyDue.slice(0, 3).map((req) => (
+                  <li key={req}>{req.replace(/_/g, ' ')}</li>
+                ))}
+                {account.requirementsCurrentlyDue.length > 3 && (
+                  <li>and {account.requirementsCurrentlyDue.length - 3} more...</li>
+                )}
+              </ul>
+            </div>
+          )}
         </CardContent>
 
         <CardFooter className="border-t bg-muted/50">

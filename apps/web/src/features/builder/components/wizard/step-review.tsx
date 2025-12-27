@@ -1,6 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import type {
+  HelperManifestInput,
+  HelperManifestOutput,
+  HelperManifestPricing,
+} from '@temir/api-client';
+import type { HelperManifestInput as HelperManifest } from '@temir/types';
 import {
   Alert,
   AlertDescription,
@@ -17,7 +22,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   AlertTriangle,
@@ -33,9 +38,10 @@ import {
   Shield,
   Webhook,
 } from 'lucide-react';
-import type { HelperManifestInput as HelperManifest } from '@ac/types';
-import type { HelperManifestInput, HelperManifestOutput, HelperManifestPricing } from '@ac/api-client';
+import { useState } from 'react';
+
 import { useBuilderStore } from '@/stores/builder-store';
+
 import { useCreateHelper, useValidateManifest } from '../../hooks/use-builder';
 
 /**
@@ -225,7 +231,11 @@ export function StepReview() {
             </CardHeader>
             <CardContent className="space-y-4">
               {!validation ? (
-                <Button variant="outline" onClick={handleValidate} disabled={validateMutation.isPending}>
+                <Button
+                  variant="outline"
+                  onClick={handleValidate}
+                  disabled={validateMutation.isPending}
+                >
                   {validateMutation.isPending ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -390,7 +400,9 @@ function RuntimeSummary({ hostRequirements }: { hostRequirements?: HostRequireme
       <div className="flex items-center gap-2">
         <Icon className={`h-4 w-4 ${color}`} />
         <span className="font-medium text-sm">{label}</span>
-        <Badge variant="outline" className="text-xs">{level}</Badge>
+        <Badge variant="outline" className="text-xs">
+          {level}
+        </Badge>
       </div>
 
       {level === 'L1' && webhook?.url && (
@@ -402,7 +414,7 @@ function RuntimeSummary({ hostRequirements }: { hostRequirements?: HostRequireme
               <p className="font-mono text-xs break-all">{webhook.url}</p>
             </div>
           </div>
-          
+
           <div className="flex gap-4 text-xs text-muted-foreground">
             <span>Timeout: {(webhook.timeout_ms || 30000) / 1000}s</span>
             {webhook.hmac_secret_ref && (
@@ -420,7 +432,9 @@ function RuntimeSummary({ hostRequirements }: { hostRequirements?: HostRequireme
 
       {(level === 'L2' || level === 'L3') && (
         <div className="pl-6">
-          <Badge variant="secondary" className="text-xs">Coming Soon</Badge>
+          <Badge variant="secondary" className="text-xs">
+            Coming Soon
+          </Badge>
         </div>
       )}
     </div>
@@ -463,8 +477,8 @@ function PricingSummary({ pricing }: { pricing?: HelperManifestPricing }) {
         <div className="text-sm">
           <p className="font-medium">Hybrid pricing</p>
           <p className="text-muted-foreground">
-            ${((pricing.base_minor || 0) / 100).toFixed(2)} base +
-            ${((pricing.per_run_minor || 0) / 100).toFixed(2)} per run
+            ${((pricing.base_minor || 0) / 100).toFixed(2)} base + $
+            {((pricing.per_run_minor || 0) / 100).toFixed(2)} per run
           </p>
         </div>
       );
@@ -472,4 +486,3 @@ function PricingSummary({ pricing }: { pricing?: HelperManifestPricing }) {
       return null;
   }
 }
-

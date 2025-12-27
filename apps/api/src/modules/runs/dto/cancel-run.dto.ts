@@ -12,4 +12,3 @@ export interface CancelRunResponseDto {
   status: string;
   cancelRequested: boolean;
 }
-

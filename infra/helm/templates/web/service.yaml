@@ -2,9 +2,9 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-web
+  name: {{ include "temir.fullname" . }}-web
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: web
 spec:
   type: {{ .Values.web.service.type }}
@@ -14,7 +14,7 @@ spec:
       protocol: TCP
       name: http
   selector:
-    {{- include "agent-commons.selectorLabels" . | nindent 4 }}
+    {{- include "temir.selectorLabels" . | nindent 4 }}
     app.kubernetes.io/component: web
 {{- end }}
 

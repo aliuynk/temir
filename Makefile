@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Development Commands
+# Temir - Development Commands
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Usage:
@@ -31,7 +31,7 @@ SHELL := /bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
 
 bootstrap:
-	@echo "🚀 Bootstrapping Agent Commons..."
+	@echo "🚀 Bootstrapping Temir..."
 	@corepack enable && corepack prepare pnpm@10.22.0 --activate
 	@pnpm install
 	@echo "✅ Bootstrap complete. Run 'make infra-up && make migrate' to start."
@@ -50,13 +50,13 @@ dev:
 	@pnpm dev
 
 dev-api:
-	@pnpm --filter @ac/api dev
+	@pnpm --filter @temir/api dev
 
 dev-web:
-	@pnpm --filter @ac/web dev
+	@pnpm --filter @temir/web dev
 
 dev-worker:
-	@pnpm --filter @ac/temporal-worker dev
+	@pnpm --filter @temir/temporal-worker dev
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Code Quality
@@ -78,13 +78,13 @@ test:
 	@pnpm test
 
 test-web:
-	@pnpm --filter @ac/web test
+	@pnpm --filter @temir/web test
 
 test-api:
-	@pnpm --filter @ac/api test
+	@pnpm --filter @temir/api test
 
 test-e2e:
-	@pnpm --filter @ac/api test:e2e
+	@pnpm --filter @temir/api test:e2e
 
 ci:
 	@pnpm run ci:check
@@ -135,27 +135,27 @@ infra-gateway:
 
 docker-build-api:
 	@echo "🐳 Building API image..."
-	@docker build -f Dockerfile.api -t ac-api:local .
+	@docker build -f Dockerfile.api -t temir-api:local .
 
 docker-build-web:
 	@echo "🐳 Building Web image..."
-	@docker build -f Dockerfile.web -t ac-web:local .
+	@docker build -f Dockerfile.web -t temir-web:local .
 
 docker-build-worker:
 	@echo "🐳 Building Temporal Worker image..."
-	@docker build -f Dockerfile.temporal-worker -t ac-temporal-worker:local .
+	@docker build -f Dockerfile.temporal-worker -t temir-temporal-worker:local .
 
 docker-build-host-agent:
 	@echo "🐳 Building Host Agent image..."
-	@docker build -f Dockerfile.host-agent -t ac-host-agent:local .
+	@docker build -f Dockerfile.host-agent -t temir-host-agent:local .
 
 docker-build-slack-proxy:
 	@echo "🐳 Building Slack Proxy image..."
-	@docker build -f Dockerfile.slack-proxy -t ac-slack-proxy:local .
+	@docker build -f Dockerfile.slack-proxy -t temir-slack-proxy:local .
 
 docker-build-http-proxy:
 	@echo "🐳 Building HTTP Proxy image..."
-	@docker build -f Dockerfile.http-proxy -t ac-http-proxy:local .
+	@docker build -f Dockerfile.http-proxy -t temir-http-proxy:local .
 
 docker-build-all: docker-build-api docker-build-web docker-build-worker docker-build-host-agent docker-build-slack-proxy docker-build-http-proxy
 	@echo "✅ All images built successfully."
@@ -164,9 +164,9 @@ docker-build-all: docker-build-api docker-build-web docker-build-worker docker-b
 # Database Migrations
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# Agent Commons uses TWO SEPARATE databases:
-#   - ac_control (port 5432): Operational data
-#   - ac_ledger  (port 5433): Financial ledger (append-only)
+# Temir uses TWO SEPARATE databases:
+#   - temir_control (port 5432): Operational data
+#   - temir_ledger  (port 5433): Financial ledger (append-only)
 #
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -176,27 +176,27 @@ migrate: migrate-control migrate-ledger
 
 # Migrate Control database
 migrate-control:
-	@echo "🔄 Migrating Control database (ac_control)..."
+	@echo "🔄 Migrating Control database (temir_control)..."
 	@docker run --rm --network host \
 		-v $(PWD)/db/migrations/control:/flyway/sql \
 		flyway/flyway:11 \
 		-locations=filesystem:/flyway/sql \
-		-url=jdbc:postgresql://localhost:5432/ac_control \
-		-user=ac_control_user \
-		-password=ac_control_pass \
+		-url=jdbc:postgresql://localhost:5432/temir_control \
+		-user=temir_control_user \
+		-password=temir_control_pass \
 		-connectRetries=10 \
 		migrate
 
 # Migrate Ledger database
 migrate-ledger:
-	@echo "🔄 Migrating Ledger database (ac_ledger)..."
+	@echo "🔄 Migrating Ledger database (temir_ledger)..."
 	@docker run --rm --network host \
 		-v $(PWD)/db/migrations/ledger:/flyway/sql \
 		flyway/flyway:11 \
 		-locations=filesystem:/flyway/sql \
-		-url=jdbc:postgresql://localhost:5433/ac_ledger \
-		-user=ac_ledger_user \
-		-password=ac_ledger_pass \
+		-url=jdbc:postgresql://localhost:5433/temir_ledger \
+		-user=temir_ledger_user \
+		-password=temir_ledger_pass \
 		-connectRetries=10 \
 		migrate
 
@@ -209,9 +209,9 @@ migrate-info-control:
 		-v $(PWD)/db/migrations/control:/flyway/sql \
 		flyway/flyway:11 \
 		-locations=filesystem:/flyway/sql \
-		-url=jdbc:postgresql://localhost:5432/ac_control \
-		-user=ac_control_user \
-		-password=ac_control_pass \
+		-url=jdbc:postgresql://localhost:5432/temir_control \
+		-user=temir_control_user \
+		-password=temir_control_pass \
 		-connectRetries=10 \
 		info
 
@@ -221,9 +221,9 @@ migrate-info-ledger:
 		-v $(PWD)/db/migrations/ledger:/flyway/sql \
 		flyway/flyway:11 \
 		-locations=filesystem:/flyway/sql \
-		-url=jdbc:postgresql://localhost:5433/ac_ledger \
-		-user=ac_ledger_user \
-		-password=ac_ledger_pass \
+		-url=jdbc:postgresql://localhost:5433/temir_ledger \
+		-user=temir_ledger_user \
+		-password=temir_ledger_pass \
 		-connectRetries=10 \
 		info
 
@@ -236,9 +236,9 @@ migrate-clean:
 			-v $(PWD)/db/migrations/control:/flyway/sql \
 			flyway/flyway:11 \
 			-locations=filesystem:/flyway/sql \
-			-url=jdbc:postgresql://localhost:5432/ac_control \
-			-user=ac_control_user \
-			-password=ac_control_pass \
+			-url=jdbc:postgresql://localhost:5432/temir_control \
+			-user=temir_control_user \
+			-password=temir_control_pass \
 			-cleanDisabled=false \
 			-connectRetries=10 \
 			clean && \
@@ -246,9 +246,9 @@ migrate-clean:
 			-v $(PWD)/db/migrations/ledger:/flyway/sql \
 			flyway/flyway:11 \
 			-locations=filesystem:/flyway/sql \
-			-url=jdbc:postgresql://localhost:5433/ac_ledger \
-			-user=ac_ledger_user \
-			-password=ac_ledger_pass \
+			-url=jdbc:postgresql://localhost:5433/temir_ledger \
+			-user=temir_ledger_user \
+			-password=temir_ledger_pass \
 			-cleanDisabled=false \
 			-connectRetries=10 \
 			clean && \
@@ -277,11 +277,11 @@ db-reset:
 
 seed-console:
 	@echo "🌱 Seeding console demo data..."
-	@docker exec -i ac-postgres-control psql -U ac_control_user -d ac_control < db/seeds/console-demo.sql
+	@docker exec -i temir-postgres-control psql -U temir_control_user -d temir_control < db/seeds/console-demo.sql
 
 seed-hosted:
 	@echo "🌱 Seeding hosted demo data..."
-	@docker exec -i ac-postgres-control psql -U ac_control_user -d ac_control < db/seeds/hosted-demo.sql
+	@docker exec -i temir-postgres-control psql -U temir_control_user -d temir_control < db/seeds/hosted-demo.sql
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Code Generation
@@ -296,7 +296,7 @@ temporal-search-attrs:
 	@./scripts/register-temporal-search-attributes.sh
 
 export-schemas:
-	@pnpm --filter @ac/schemas export:json-schema
+	@pnpm --filter @temir/schemas export:json-schema
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Help
@@ -304,7 +304,7 @@ export-schemas:
 
 help:
 	@echo ""
-	@echo "Agent Commons Development Commands"
+	@echo "Temir Development Commands"
 	@echo "════════════════════════════════════════════════════════════════"
 	@echo ""
 	@echo "Setup:"

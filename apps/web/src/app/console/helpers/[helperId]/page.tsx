@@ -1,21 +1,13 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
-
-import { getCatalogHelper, listInstalls, type CatalogHelper } from '@ac/api-client';
-import type { HelperManifest } from '@ac/types';
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  Badge,
-  Button,
-  Skeleton,
-} from '@ac/ui';
+import { getCatalogHelper, listInstalls } from '@temir/api-client';
+import type { HelperManifest } from '@temir/types';
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Skeleton } from '@temir/ui';
 import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 
 import HelperRunner from '@/features/console/components/runner/helper-runner';
 import type { ConsoleHelper } from '@/features/console/data/helpers';
@@ -90,14 +82,14 @@ function HelperRunnerPageContent({ helperId }: { helperId: string }) {
         }
 
         // Build ConsoleHelper object
-  const manifest = catalogHelper.manifest as unknown as HelperManifest | undefined;
+        const manifest = catalogHelper.manifest as unknown as HelperManifest | undefined;
 
-  const consoleHelper: ConsoleHelper = {
-    helperId: catalogHelper.helperId ?? helperId,
-    version: catalogHelper.version ?? '0.0.0',
-    name: manifest?.name ?? helperId,
-    description: manifest?.description ?? '',
-    source: inferSource(helperId, manifest),
+        const consoleHelper: ConsoleHelper = {
+          helperId: catalogHelper.helperId ?? helperId,
+          version: catalogHelper.version ?? '0.0.0',
+          name: manifest?.name ?? helperId,
+          description: manifest?.description ?? '',
+          source: inferSource(helperId, manifest),
           surfaces: (manifest?.surfaces ?? ['console']) as ConsoleHelper['surfaces'],
           manifest: manifest!,
           installId,
@@ -197,11 +189,7 @@ function HelperRunnerPageContent({ helperId }: { helperId: string }) {
   );
 }
 
-export default function HelperRunnerPage({
-  params,
-}: {
-  params: Promise<{ helperId: string }>;
-}) {
+export default function HelperRunnerPage({ params }: { params: Promise<{ helperId: string }> }) {
   const [helperId, setHelperId] = useState<string | null>(null);
 
   useEffect(() => {

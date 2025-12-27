@@ -6,8 +6,6 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-
-import { useAuthStore } from '@/stores';
 import {
   createCreditsCheckout,
   getCreditPackages,
@@ -15,7 +13,9 @@ import {
   type CreateCreditsCheckoutDto,
   type CreditPackagesResponse,
   type CreditsBalanceResponse,
-} from '@ac/api-client';
+} from '@temir/api-client';
+
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Query Keys
@@ -121,9 +121,7 @@ export function useCreditsCheckout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (
-      params: CreateCreditsCheckoutDto,
-    ) => {
+    mutationFn: async (params: CreateCreditsCheckoutDto) => {
       const tenantId = currentTenant?.id;
       if (!tenantId) {
         throw new Error('No tenant selected');
@@ -182,4 +180,3 @@ export function useInvalidateCredits() {
     },
   };
 }
-

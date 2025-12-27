@@ -5,6 +5,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { DatabaseModule } from '../database';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
+import { BuilderModule } from './builder';
 import { CatalogModule } from './catalog/catalog.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
@@ -18,7 +19,6 @@ import { RunsModule } from './runs/runs.module';
 import { SlackModule } from './slack';
 import { TenantModule } from './tenant';
 import { UploadsModule } from './uploads';
-import { BuilderModule } from './builder';
 
 @Module({
   imports: [
@@ -52,4 +52,4 @@ import { BuilderModule } from './builder';
     BuilderModule,
   ],
 })
-export class AppModule { }
+export class AppModule {}

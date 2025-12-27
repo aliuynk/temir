@@ -1,11 +1,5 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  UnauthorizedException,
-} from '@nestjs/common';
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 import {
@@ -20,7 +14,7 @@ import { canPerformAction, type TenantAction } from './tenant.types';
 /**
  * Header name for tenant ID when not in route/body.
  */
-const TENANT_HEADER = 'x-ac-tenant-id';
+const TENANT_HEADER = 'x-temir-tenant-id';
 
 /**
  * TenantGuard enforces tenant isolation on protected routes.
@@ -76,16 +70,17 @@ export class TenantGuard implements CanActivate {
     const userId = user.sub as string;
 
     // Step 2: Check if tenant context is optional for this route
-    const isOptional = this.reflector.getAllAndOverride<boolean>(
-      TENANT_OPTIONAL_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    const isOptional = this.reflector.getAllAndOverride<boolean>(TENANT_OPTIONAL_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     // Step 3: Extract tenant ID from request
-    const paramKey = this.reflector.getAllAndOverride<string>(
-      TENANT_PARAM_KEY,
-      [context.getHandler(), context.getClass()],
-    ) ?? 'tenantId';
+    const paramKey =
+      this.reflector.getAllAndOverride<string>(TENANT_PARAM_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? 'tenantId';
 
     const tenantId = this.extractTenantId(request, paramKey);
 
@@ -103,21 +98,16 @@ export class TenantGuard implements CanActivate {
 
     // Step 4: Build and validate tenant context
     try {
-      const tenantContext = await this.tenantService.buildTenantContext(
-        userId,
-        tenantId,
-      );
+      const tenantContext = await this.tenantService.buildTenantContext(userId, tenantId);
 
       // Step 5: Check for required action permissions
-      const requiredAction = this.reflector.getAllAndOverride<TenantAction>(
-        TENANT_ACTION_KEY,
-        [context.getHandler(), context.getClass()],
-      );
+      const requiredAction = this.reflector.getAllAndOverride<TenantAction>(TENANT_ACTION_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
 
       if (requiredAction && !canPerformAction(tenantContext.role, requiredAction)) {
-        this.logger.warn(
-          `User ${userId} lacks permission ${requiredAction} in tenant ${tenantId}`,
-        );
+        this.logger.warn(`User ${userId} lacks permission ${requiredAction} in tenant ${tenantId}`);
         throw new ForbiddenException(
           `You do not have permission to ${requiredAction.replace(/_/g, ' ')} in this tenant`,
         );
@@ -173,7 +163,7 @@ export class TenantGuard implements CanActivate {
       return request.body[snakeKey];
     }
 
-    // Header fallback (X-AC-Tenant-ID)
+    // Header fallback (X-Temir-Tenant-ID)
     const headerValue = request.headers?.[TENANT_HEADER];
     if (headerValue) {
       return headerValue;
@@ -186,4 +176,3 @@ export class TenantGuard implements CanActivate {
     return str.replace(/([A-Z])/g, '_$1').toLowerCase();
   }
 }
-

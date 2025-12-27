@@ -2,9 +2,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-api
+  name: {{ include "temir.fullname" . }}-api
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
   {{- if not .Values.api.autoscaling.enabled }}
@@ -12,28 +12,28 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: api
   template:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
       labels:
-        {{- include "agent-commons.labels" . | nindent 8 }}
+        {{- include "temir.labels" . | nindent 8 }}
         app.kubernetes.io/component: api
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "agent-commons.serviceAccountName" . }}
+      serviceAccountName: {{ include "temir.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
       containers:
         - name: api
           securityContext:
             {{- toYaml .Values.global.containerSecurityContext | nindent 12 }}
-          image: {{ .Values.api.image.repository | default (printf "%s/ac-api" .Values.global.imageRegistry) }}:{{ .Values.api.image.tag | default .Values.global.imageTag }}
+          image: {{ .Values.api.image.repository | default (printf "%s/temir-api" .Values.global.imageRegistry) }}:{{ .Values.api.image.tag | default .Values.global.imageTag }}
           imagePullPolicy: {{ .Values.api.image.pullPolicy | default .Values.global.imagePullPolicy }}
           ports:
             - name: http
@@ -61,23 +61,23 @@ spec:
               value: {{ .Values.runners.serviceAccountName | quote }}
             {{- if .Values.httpProxy.enabled }}
             - name: TOOL_PROXY_URL
-              value: "http://{{ include \"agent-commons.fullname\" . }}-http-proxy.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.httpProxy.service.port }}/invoke"
+              value: "http://{{ include \"temir.fullname\" . }}-http-proxy.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.httpProxy.service.port }}/invoke"
             {{- end }}
             # Inject shared config
             - name: TEMPORAL_NAMESPACE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ include "agent-commons.fullname" . }}-config
+                  name: {{ include "temir.fullname" . }}-config
                   key: TEMPORAL_NAMESPACE
             - name: TEMPORAL_TASK_QUEUE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ include "agent-commons.fullname" . }}-config
+                  name: {{ include "temir.fullname" . }}-config
                   key: TEMPORAL_TASK_QUEUE
             - name: RUN_TOKEN_ISSUER
               valueFrom:
                 configMapKeyRef:
-                  name: {{ include "agent-commons.fullname" . }}-config
+                  name: {{ include "temir.fullname" . }}-config
                   key: RUN_TOKEN_ISSUER
           envFrom:
             {{- range .Values.api.envFromSecrets }}

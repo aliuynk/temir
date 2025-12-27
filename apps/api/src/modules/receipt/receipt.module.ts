@@ -1,21 +1,17 @@
 import { Module, forwardRef } from '@nestjs/common';
 
-import { AuthModule } from '../auth/auth.module';
-import { TenantModule } from '../tenant';
 import { RunsModule } from '../runs/runs.module';
-import { ReceiptKeysController } from './receipt.keys.controller';
-import { ReceiptInternalController } from './receipt.internal.controller';
+import { TenantModule } from '../tenant';
 import { ReceiptController, ReceiptsListController } from './receipt.controller';
+import { ReceiptInternalController } from './receipt.internal.controller';
+import { ReceiptKeysController } from './receipt.keys.controller';
 import { ReceiptService } from './receipt.service';
 import { ReceiptSigner } from './receipt.signer';
 import { ReceiptWellKnownController } from './receipt.well-known.controller';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [
-    AuthModule,
-    TenantModule,
-    forwardRef(() => RunsModule),
-  ],
+  imports: [AuthModule, TenantModule, forwardRef(() => RunsModule)],
   controllers: [
     ReceiptInternalController,
     ReceiptController,

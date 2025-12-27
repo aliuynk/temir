@@ -1,5 +1,5 @@
 {
-  "name": "@ac/temporal-worker",
+  "name": "@temir/temporal-worker",
   "version": "0.1.0",
   "private": true,
   "type": "commonjs",
@@ -21,7 +21,7 @@
     "@opentelemetry/semantic-conventions": "^1.9.0",
     "pino": "^9.4.0",
     "@sentry/node": "10.27.0",
-    "@ac/temporal-contracts": "workspace:*",
+    "@temir/temporal-contracts": "workspace:*",
     "@temporalio/activity": "^1.13.2",
     "@temporalio/common": "^1.13.2",
     "@temporalio/client": "^1.13.2",

@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import {
@@ -17,9 +8,8 @@ import {
   RequiresTenantAction,
   type TenantContextPayload,
 } from '../tenant';
-
 import { CreateUploadDto, CreateUploadResponseDto } from './dto/create-upload.dto';
-import { UploadsService, Upload, FileReference } from './uploads.service';
+import { UploadsService, type FileReference, type Upload } from './uploads.service';
 
 /**
  * Controller for file uploads.
@@ -139,11 +129,7 @@ export class UploadsController {
     @Query('includeUrl') includeUrl: string | undefined,
     @TenantContext() ctx: TenantContextPayload,
   ): Promise<FileReference> {
-    return this.uploadsService.getFileReference(
-      uploadId,
-      ctx.tenantId,
-      includeUrl === 'true',
-    );
+    return this.uploadsService.getFileReference(uploadId, ctx.tenantId, includeUrl === 'true');
   }
 
   /**
@@ -166,4 +152,3 @@ export class UploadsController {
     return { deleted: true };
   }
 }
-

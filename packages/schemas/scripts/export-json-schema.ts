@@ -1,7 +1,7 @@
 /**
  * Export Zod schemas as JSON Schema for cross-language codegen.
  *
- * Usage: pnpm --filter @ac/schemas export:json-schema
+ * Usage: pnpm --filter @temir/schemas export:json-schema
  *
  * This generates JSON Schema files that can be consumed by:
  * - Go: go-jsonschema or quicktype
@@ -56,8 +56,8 @@ for (const { schema, name } of schemas) {
 // Also export a combined schema file for convenience
 const combinedSchema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
-  $id: 'https://agentcommons.io/schemas/combined.json',
-  title: 'Agent Commons Schemas',
+  $id: 'https://temir.ai/schemas/combined.json',
+  title: 'Temir Schemas',
   $defs: {} as Record<string, unknown>,
 };
 
@@ -75,9 +75,3 @@ writeFileSync(combinedPath, JSON.stringify(combinedSchema, null, 2));
 console.log(`  ✓ Combined → ${combinedPath}`);
 
 console.log('\nJSON Schema export complete.');
-
-
-
-
-
-

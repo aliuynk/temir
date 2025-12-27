@@ -341,7 +341,7 @@ EVENT_BUS_MODE=memory
 ### Storage Structure
 
 ```
-s3://ac-uploads/
+s3://temir-uploads/
 ├── uploads/{tenantId}/{uploadId}/{filename}
 └── outputs/{tenantId}/{runId}/{outputName}/{filename}
 ```
@@ -725,8 +725,8 @@ apps/web/src/features/
 # ─────────────────────────────────────────────────────────────────────────
 
 # Database
-CONTROL_DB_URL=postgres://user:pass@host:5432/ac_control
-LEDGER_DB_URL=postgres://user:pass@host:5433/ac_ledger
+CONTROL_DB_URL=postgres://user:pass@host:5432/temir_control
+LEDGER_DB_URL=postgres://user:pass@host:5433/temir_ledger
 
 # Redis (SSE horizontal scaling)
 REDIS_URL=redis://localhost:6379       # Optional: enables Redis event bus
@@ -739,12 +739,12 @@ SLACK_ENABLED=true                     # set to false to disable
 SLACK_CLIENT_ID=xxx
 SLACK_CLIENT_SECRET=xxx
 SLACK_SIGNING_SECRET=xxx
-SLACK_REDIRECT_URI=https://api.example.com/v1/slack/oauth/callback
+SLACK_REDIRECT_URI=https://api.temir.ai/v1/slack/oauth/callback
 
 # ─────────────────────────────────────────────────────────────────────────
 # S3 Storage
 # ─────────────────────────────────────────────────────────────────────────
-S3_BUCKET=ac-uploads
+S3_BUCKET=temir-uploads
 S3_REGION=us-east-1
 S3_ENDPOINT=                           # For S3-compatible services
 S3_FORCE_PATH_STYLE=false
@@ -796,7 +796,7 @@ TURBO_TOKEN=xxx                        # Turbo remote cache
 TURBO_TEAM=xxx
 
 # Required for Deploy
-CONTAINER_REGISTRY=ghcr.io/your-org
+CONTAINER_REGISTRY=ghcr.io/temir
 CONTAINER_REGISTRY_TOKEN=xxx
 CLERK_SECRET_KEY=xxx
 SLACK_WEBHOOK_URL=xxx                  # Deploy notifications
@@ -903,12 +903,12 @@ DB_PASSWORD=xxx
 
 ### Deployment Strategy
 
-Agent Commons is designed for **Hetzner Cloud** or **Hetzner Dedicated Servers**:
+Temir is designed for **Hetzner Cloud** or **Hetzner Dedicated Servers**:
 
-| Option | Use Case | Stack |
-|--------|----------|-------|
-| Single Server | Dev, Staging, Small Prod | Docker Compose |
-| Multi-Node | Production | K3s (Kubernetes) |
+| Option        | Use Case                 | Stack            |
+| ------------- | ------------------------ | ---------------- |
+| Single Server | Dev, Staging, Small Prod | Docker Compose   |
+| Multi-Node    | Production               | K3s (Kubernetes) |
 
 ### Directory Structure
 
@@ -929,14 +929,14 @@ infra/
 
 ### Docker Compose (Single Server)
 
-| Service | Port | Description |
-|---------|------|-------------|
-| Caddy | 80, 443 | Reverse proxy + auto SSL |
-| API | 4000 | NestJS REST API |
-| Web | 3000 | Next.js Frontend |
-| Temporal | 7233 | Workflow orchestration |
-| Postgres (Control) | 5432 | Operational database |
-| Postgres (Ledger) | 5433 | Financial ledger |
+| Service            | Port    | Description              |
+| ------------------ | ------- | ------------------------ |
+| Caddy              | 80, 443 | Reverse proxy + auto SSL |
+| API                | 4000    | NestJS REST API          |
+| Web                | 3000    | Next.js Frontend         |
+| Temporal           | 7233    | Workflow orchestration   |
+| Postgres (Control) | 5432    | Operational database     |
+| Postgres (Ledger)  | 5433    | Financial ledger         |
 
 **Usage:**
 
@@ -954,11 +954,11 @@ make migrate
 
 ### K3s Cluster (Production)
 
-| Component | Spec | Count |
-|-----------|------|-------|
-| Control Plane | CX21 (2 vCPU, 4GB) | 3 |
-| Worker Nodes | CX41 (4 vCPU, 16GB) | 3 |
-| Database Servers | CX51 (8 vCPU, 32GB) | 2 |
+| Component        | Spec                | Count |
+| ---------------- | ------------------- | ----- |
+| Control Plane    | CX21 (2 vCPU, 4GB)  | 3     |
+| Worker Nodes     | CX41 (4 vCPU, 16GB) | 3     |
+| Database Servers | CX51 (8 vCPU, 32GB) | 2     |
 
 **Cost Estimate:** ~€146/month for full production cluster
 
@@ -1089,35 +1089,35 @@ ErrorBoundary
 
 ### What Was Built
 
-| Component | Location | Description |
-|-----------|----------|-------------|
-| Extended Schema | `packages/schemas/src/index.ts` | `HostProfile`, `ContainerConfig`, `WebhookConfig`, `HostJobSpec`, `DispatchTarget` |
-| Temporal Contracts | `packages/temporal-contracts/src/index.ts` | Extended with `executionLevel`, `dispatchTarget`, `platformCostMinor` |
-| Hosting Credits Service | `apps/api/src/modules/ledger/hosting-credits.service.ts` | Balance, validation, charging |
-| Host Controller Service | `apps/api/src/modules/host-controller/` | K8s job orchestration, cost computation |
-| Dispatch Router | `apps/api/src/modules/host-controller/dispatch-router.service.ts` | Multi-level routing |
-| K8s Infrastructure | `infra/k8s/runners/` | Namespace, RBAC, NetworkPolicy, ResourceQuota |
-| K8s Runner Manifests | `infra/k8s/runners/` | Runner namespace, RBAC, NetworkPolicy |
-| Database Migration | `db/migrations/V20__native_execution.sql` | Execution metadata, host registry, job tracking |
+| Component               | Location                                                          | Description                                                                        |
+| ----------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Extended Schema         | `packages/schemas/src/index.ts`                                   | `HostProfile`, `ContainerConfig`, `WebhookConfig`, `HostJobSpec`, `DispatchTarget` |
+| Temporal Contracts      | `packages/temporal-contracts/src/index.ts`                        | Extended with `executionLevel`, `dispatchTarget`, `platformCostMinor`              |
+| Hosting Credits Service | `apps/api/src/modules/ledger/hosting-credits.service.ts`          | Balance, validation, charging                                                      |
+| Host Controller Service | `apps/api/src/modules/host-controller/`                           | K8s job orchestration, cost computation                                            |
+| Dispatch Router         | `apps/api/src/modules/host-controller/dispatch-router.service.ts` | Multi-level routing                                                                |
+| K8s Infrastructure      | `infra/k8s/runners/`                                              | Namespace, RBAC, NetworkPolicy, ResourceQuota                                      |
+| K8s Runner Manifests    | `infra/k8s/runners/`                                              | Runner namespace, RBAC, NetworkPolicy                                              |
+| Database Migration      | `db/migrations/V20__native_execution.sql`                         | Execution metadata, host registry, job tracking                                    |
 
 ### Execution Levels
 
-| Level | Description | Host | Status |
-|-------|-------------|------|--------|
-| L1 | External webhook (n8n, OpenAI) | External | ✅ Complete |
-| L2 | Native container on K8s | Platform | ✅ Core Complete |
-| L3 | Trusted container with attestation | Platform/BYOH | 🚧 Schema only |
+| Level | Description                        | Host          | Status           |
+| ----- | ---------------------------------- | ------------- | ---------------- |
+| L1    | External webhook (n8n, OpenAI)     | External      | ✅ Complete      |
+| L2    | Native container on K8s            | Platform      | ✅ Core Complete |
+| L3    | Trusted container with attestation | Platform/BYOH | 🚧 Schema only   |
 
 ### Resource Profiles
 
-| Profile | CPU | Memory | Timeout | Cost/sec |
-|---------|-----|--------|---------|----------|
-| `container_small` | 250m | 256Mi | 60s | $0.001 |
-| `container_medium` | 1000m | 1Gi | 300s | $0.005 |
-| `container_large` | 4000m | 8Gi | 600s | $0.020 |
-| `job_medium` | 2000m | 4Gi | 1800s | $0.010 |
-| `job_large` | 4000m | 16Gi | 3600s | $0.030 |
-| `gpu_small` | 2000m | 8Gi | 600s | $0.100 |
+| Profile            | CPU   | Memory | Timeout | Cost/sec |
+| ------------------ | ----- | ------ | ------- | -------- |
+| `container_small`  | 250m  | 256Mi  | 60s     | $0.001   |
+| `container_medium` | 1000m | 1Gi    | 300s    | $0.005   |
+| `container_large`  | 4000m | 8Gi    | 600s    | $0.020   |
+| `job_medium`       | 2000m | 4Gi    | 1800s   | $0.010   |
+| `job_large`        | 4000m | 16Gi   | 3600s   | $0.030   |
+| `gpu_small`        | 2000m | 8Gi    | 600s    | $0.100   |
 
 ### Hosting Credits Flow
 
@@ -1147,8 +1147,8 @@ HOSTING_DEFAULT_COST_MINOR=10      # $0.10 default estimate
 
 # Host Controller
 HOST_CONTROLLER_DRY_RUN=true       # Enable for testing without K8s
-K8S_RUNNER_NAMESPACE=ac-runners
-K8S_RUNNER_SERVICE_ACCOUNT=ac-runner
+K8S_RUNNER_NAMESPACE=temir-runners
+K8S_RUNNER_SERVICE_ACCOUNT=temir-runner
 MAX_CONCURRENT_JOBS=100
 JOB_CLEANUP_TTL_SECONDS=300
 ```
@@ -1178,7 +1178,7 @@ JOB_CLEANUP_TTL_SECONDS=300
 | Date     | Change                                                                                                   |
 | -------- | -------------------------------------------------------------------------------------------------------- |
 | Nov 2024 | Initial document covering Week 1-4 implementations                                                       |
-| Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, K8s manifests, test coverage                         |
+| Nov 2024 | Added: Redis SSE scaling, Temporal hardening, CI/CD, K8s manifests, test coverage                        |
 | Nov 2024 | Added: Stripe payment integration with Connect for builder payouts                                       |
 | Nov 2025 | Added Web UI Design System section                                                                       |
 | Nov 2025 | Added Tenant Onboarding & Install Management section                                                     |
@@ -1187,4 +1187,4 @@ JOB_CLEANUP_TTL_SECONDS=300
 | Nov 2025 | Added production auto-install policy                                                                     |
 | Nov 2025 | Added Marketplace "Add to Workspace" flow                                                                |
 | Nov 2025 | Added: Web UI Design System (36 components), Zustand stores, providers, error boundaries, console layout |
-| Dec 2025 | Added: Native/Containerized Execution (L2/L3) - schemas, hosting credits, host controller, K8s infra    |
+| Dec 2025 | Added: Native/Containerized Execution (L2/L3) - schemas, hosting credits, host controller, K8s infra     |

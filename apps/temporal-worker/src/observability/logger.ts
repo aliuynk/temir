@@ -1,4 +1,4 @@
-import type { RunWorkflowInput } from '@ac/temporal-contracts';
+import type { RunWorkflowInput } from '@temir/temporal-contracts';
 import type { LogLevel, LogMetadata, Logger as TemporalLogger } from '@temporalio/common';
 import pino from 'pino';
 
@@ -6,7 +6,7 @@ const level = process.env.LOG_LEVEL ?? 'info';
 
 export const logger = pino({
   level,
-  base: { service: 'ac-temporal-worker' },
+  base: { service: 'temir-temporal-worker' },
   redact: {
     paths: ['req.headers.authorization', '*.runToken', '*.inputs', '*.metadata', '*.traceContext'],
     censor: '[redacted]',

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { getCatalogHelpers } from '@ac/api-client';
-import type { HelperManifest } from '@ac/types';
+import { getCatalogHelpers } from '@temir/api-client';
+import type { HelperManifest } from '@temir/types';
 
 export const catalogKeys = {
   all: ['catalog'] as const,
@@ -36,4 +36,3 @@ export function useHelpers() {
     staleTime: 60 * 1000,
   });
 }
-

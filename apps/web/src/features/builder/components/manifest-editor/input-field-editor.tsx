@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import type { HelperManifestInput } from '@temir/api-client';
 import {
   Button,
   Card,
@@ -15,15 +15,9 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@ac/ui';
-import {
-  GripVertical,
-  ChevronDown,
-  Trash2,
-  Plus,
-  X,
-} from 'lucide-react';
-import type { HelperManifestInput } from '@ac/api-client';
+} from '@temir/ui';
+import { GripVertical, ChevronDown, Trash2, Plus, X } from 'lucide-react';
+import { useState, useCallback } from 'react';
 
 import { FieldTypeSelector, type FieldType, getFieldTypeIcon } from './field-type-selector';
 
@@ -57,7 +51,7 @@ export function InputFieldEditor({
     (updates: Partial<HelperManifestInput>) => {
       onUpdate(index, { ...field, ...updates } as HelperManifestInput);
     },
-    [field, index, onUpdate]
+    [field, index, onUpdate],
   );
 
   const handleTypeChange = useCallback(
@@ -82,7 +76,7 @@ export function InputFieldEditor({
 
       onUpdate(index, { ...baseField, ...typeDefaults[type] } as HelperManifestInput);
     },
-    [field, index, onUpdate]
+    [field, index, onUpdate],
   );
 
   const Icon = getFieldTypeIcon(field.type);
@@ -174,10 +168,7 @@ export function InputFieldEditor({
             <div className="flex items-center justify-between gap-4">
               <div className="space-y-2">
                 <Label>Field Type</Label>
-                <FieldTypeSelector
-                  value={field.type}
-                  onChange={handleTypeChange}
-                />
+                <FieldTypeSelector value={field.type} onChange={handleTypeChange} />
               </div>
 
               <div className="flex items-center gap-2">
@@ -511,11 +502,8 @@ function JsonOptions({
           onChange={(e) => onUpdate({ schema_ref: e.target.value || undefined })}
           placeholder="https://example.com/schema.json"
         />
-        <p className="text-xs text-muted-foreground">
-          URL to a JSON Schema for validation
-        </p>
+        <p className="text-xs text-muted-foreground">URL to a JSON Schema for validation</p>
       </div>
     </div>
   );
 }
-

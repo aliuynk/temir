@@ -1,8 +1,10 @@
 'use client';
 
+import type { HelperManifestInput } from '@temir/api-client';
 import { useEffect } from 'react';
-import type { HelperManifestInput } from '@ac/api-client';
+
 import { useBuilderStore } from '@/stores/builder-store';
+
 import { InputsPanel } from '../manifest-editor/inputs-panel';
 
 /**
@@ -38,5 +40,3 @@ export function StepInputs() {
     </div>
   );
 }
-
-

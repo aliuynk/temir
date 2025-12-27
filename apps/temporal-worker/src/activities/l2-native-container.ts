@@ -2,8 +2,8 @@ import type {
   RunWorkflowDispatchResult,
   RunWorkflowError,
   RunWorkflowInput,
-} from '@ac/temporal-contracts';
-import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
+} from '@temir/temporal-contracts';
+import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
 import { withRun } from '../observability/logger';
@@ -22,7 +22,12 @@ const HOST_CONTROLLER_POLL_INTERVAL_MS = Number(
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
 const PROFILE_TIMEOUT_SECONDS: Record<
-  'container_small' | 'container_medium' | 'container_large' | 'job_medium' | 'job_large' | 'gpu_small',
+  | 'container_small'
+  | 'container_medium'
+  | 'container_large'
+  | 'job_medium'
+  | 'job_large'
+  | 'gpu_small',
   number
 > = {
   container_small: 60,
@@ -65,9 +70,9 @@ function buildDispatchError(
   details?: Record<string, unknown>,
 ): RunWorkflowDispatchResult {
   const retryable =
-    reason === 'host_controller_unreachable'
-    || reason === 'host_controller_timeout'
-    || reason === 'host_controller_error';
+    reason === 'host_controller_unreachable' ||
+    reason === 'host_controller_timeout' ||
+    reason === 'host_controller_error';
 
   return {
     status: 'failed',
@@ -121,7 +126,7 @@ async function registerReceipt(args: {
     runId: args.runId,
     hostId: args.hostId,
     json: {
-      schema: 'ac.receipt.v1',
+      schema: 'temir.receipt.v1',
       run_id: args.runId,
       helper: { id: args.helperId, version: args.helperVersion },
       tenant_id: args.tenantId,
@@ -165,7 +170,7 @@ async function registerReceipt(args: {
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'x-ac-internal-token': INTERNAL_TOKEN,
+    'x-temir-internal-token': INTERNAL_TOKEN,
   };
 
   const response = await withTraceContext(args.traceContext, async () => {
@@ -256,7 +261,7 @@ export async function dispatchNativeContainer(
 
     const createHeaders: Record<string, string> = {
       'Content-Type': 'application/json',
-      'x-ac-internal-token': INTERNAL_TOKEN,
+      'x-temir-internal-token': INTERNAL_TOKEN,
     };
 
     const createResponse = await withTraceContext(input.traceContext, async () => {
@@ -280,14 +285,17 @@ export async function dispatchNativeContainer(
     const { jobId } = created;
     createdJobId = jobId;
 
-    log.info({ jobId, profile: dispatchTarget.profile }, 'Created Kubernetes job via Host Controller');
+    log.info(
+      { jobId, profile: dispatchTarget.profile },
+      'Created Kubernetes job via Host Controller',
+    );
 
     // Poll until completion.
     while (true) {
       Context.current().heartbeat({ runId: input.runId, stage: 'l2_polling', jobId });
 
       const statusHeaders: Record<string, string> = {
-        'x-ac-internal-token': INTERNAL_TOKEN,
+        'x-temir-internal-token': INTERNAL_TOKEN,
       };
 
       const statusResponse = await withTraceContext(input.traceContext, async () => {
@@ -299,12 +307,12 @@ export async function dispatchNativeContainer(
         });
       });
 
-    if (!statusResponse.ok) {
-      const text = await statusResponse.text();
-      return buildDispatchError('host_controller_error', `Get job status failed: ${text}`, {
-        status: statusResponse.status,
-      });
-    }
+      if (!statusResponse.ok) {
+        const text = await statusResponse.text();
+        return buildDispatchError('host_controller_error', `Get job status failed: ${text}`, {
+          status: statusResponse.status,
+        });
+      }
 
       const status = (await statusResponse.json()) as
         | { phase: 'pending' | 'running'; jobId: string; runId: string; startedAt?: string }
@@ -322,13 +330,17 @@ export async function dispatchNativeContainer(
             reason: status.error.reason,
             message: status.error.message,
             retryable: status.error.retryable,
-            details: status.error.exitCode != null ? { exitCode: status.error.exitCode } : undefined,
+            details:
+              status.error.exitCode != null ? { exitCode: status.error.exitCode } : undefined,
           } as RunWorkflowError,
           platformCostMinor: status.platformCostMinor,
         });
       }
 
-      const succeeded = status as Extract<HostControllerJobCompletionResult, { phase: 'succeeded' }>;
+      const succeeded = status as Extract<
+        HostControllerJobCompletionResult,
+        { phase: 'succeeded' }
+      >;
 
       const hostId = `k8s-job:${jobId}`;
       const receipt = await registerReceipt({
@@ -365,7 +377,7 @@ export async function dispatchNativeContainer(
         // Best effort cancel. If the workflow is cancelled, do not leave jobs running.
         if (createdJobId) {
           const deleteHeaders: Record<string, string> = {
-            'x-ac-internal-token': INTERNAL_TOKEN,
+            'x-temir-internal-token': INTERNAL_TOKEN,
           };
 
           await withTraceContext(input.traceContext, async () => {

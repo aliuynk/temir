@@ -3,7 +3,7 @@ import {
   ReceiptSchema,
   ReceiptUnsignedJsonV1,
   ReceiptUnsignedSchema,
-} from '@ac/schemas';
+} from '@temir/schemas';
 import { CompactSign, importJWK } from 'jose';
 
 export interface ReceiptSignatureOptions {

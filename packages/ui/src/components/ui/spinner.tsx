@@ -36,7 +36,7 @@ const Spinner = React.forwardRef<SVGSVGElement, SpinnerProps>(
         {...props}
       />
     );
-  }
+  },
 );
 Spinner.displayName = 'Spinner';
 
@@ -53,21 +53,14 @@ const Loading = React.forwardRef<HTMLDivElement, LoadingProps>(
     return (
       <div
         ref={ref}
-        className={cn(
-          'flex flex-col items-center justify-center gap-4 py-12',
-          className
-        )}
+        className={cn('flex flex-col items-center justify-center gap-4 py-12', className)}
         {...props}
       >
         <Spinner size={size} />
-        {message && (
-          <p className="text-sm text-muted-foreground animate-pulse-subtle">
-            {message}
-          </p>
-        )}
+        {message && <p className="text-sm text-muted-foreground animate-pulse-subtle">{message}</p>}
       </div>
     );
-  }
+  },
 );
 Loading.displayName = 'Loading';
 
@@ -89,7 +82,7 @@ const LoadingInline = React.forwardRef<HTMLSpanElement, LoadingInlineProps>(
         {message}
       </span>
     );
-  }
+  },
 );
 LoadingInline.displayName = 'LoadingInline';
 
@@ -113,9 +106,8 @@ const LoadingOverlay = React.forwardRef<HTMLDivElement, LoadingOverlayProps>(
         </div>
       </div>
     );
-  }
+  },
 );
 LoadingOverlay.displayName = 'LoadingOverlay';
 
 export { Loading, LoadingInline, LoadingOverlay, Spinner, spinnerVariants };
-

@@ -1,9 +1,10 @@
 'use client';
 
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@ac/ui';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@temir/ui';
 import { motion } from 'framer-motion';
 import { Zap } from 'lucide-react';
 import Link from 'next/link';
+
 import type { MarketplaceHelper } from '../types';
 import { getSurfaceInfo } from './surface-capabilities';
 
@@ -33,14 +34,10 @@ export function HelperCard({ helper }: HelperCardProps) {
           </Badge>
         </div>
         <CardTitle className="mt-3 line-clamp-1 text-lg">{helper.name}</CardTitle>
-        <p className="text-xs text-muted-foreground">
-          {formatSurfaces(surfaces)}
-        </p>
+        <p className="text-xs text-muted-foreground">{formatSurfaces(surfaces)}</p>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
-        <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">
-          {helper.description}
-        </p>
+        <p className="line-clamp-2 flex-1 text-sm text-muted-foreground">{helper.description}</p>
 
         <div className="flex flex-wrap gap-1.5">
           {helper.categories.slice(0, 2).map((cat) => (

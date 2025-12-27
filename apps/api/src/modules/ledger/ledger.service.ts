@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import type { LedgerEntry } from '@ac/schemas';
-import { LedgerPostingSchema } from '@ac/schemas';
 import { Injectable, Logger } from '@nestjs/common';
+import type { LedgerEntry } from '@temir/schemas';
+import { LedgerPostingSchema } from '@temir/schemas';
 
-import { LedgerDbService } from '../../database';
+import type { LedgerDbService } from '../../database';
 
 type LedgerEntryInput = Omit<LedgerEntry, 'entry_id' | 'ts'> & {
   entry_id?: string;
@@ -38,13 +38,13 @@ export interface RefundInput {
  *
  * Intentional constraints:
  * - All ledger writes go through explicit SQL (no ORM, no query builder).
- * - Schema and invariants are defined by Flyway migrations and @ac/schemas.
+ * - Schema and invariants are defined by Flyway migrations and @temir/schemas.
  */
 @Injectable()
 export class LedgerService {
   private readonly logger = new Logger(LedgerService.name);
 
-  constructor(private readonly ledgerDb: LedgerDbService) { }
+  constructor(private readonly ledgerDb: LedgerDbService) {}
 
   async listEntries(params: {
     runId?: string;
@@ -402,15 +402,15 @@ export class LedgerService {
    * Get earnings breakdown by helper for a publisher account.
    * Groups ledger entries by helper_id from metadata.
    */
-  async getPublisherEarningsByHelper(
-    publisherId: string,
-  ): Promise<Array<{
-    helperId: string;
-    helperName: string | null;
-    totalMinor: number;
-    count: number;
-    currency: string;
-  }>> {
+  async getPublisherEarningsByHelper(publisherId: string): Promise<
+    Array<{
+      helperId: string;
+      helperName: string | null;
+      totalMinor: number;
+      count: number;
+      currency: string;
+    }>
+  > {
     const result = await this.ledgerDb.query<{
       helper_id: string;
       total_minor: string;
@@ -454,16 +454,18 @@ export class LedgerService {
   async getRecentEntries(
     accountId: string,
     limit: number = 20,
-  ): Promise<Array<{
-    entryId: string;
-    runId: string | null;
-    direction: 'debit' | 'credit';
-    minor: number;
-    currency: string;
-    description: string | null;
-    ts: string;
-    metadata: Record<string, unknown>;
-  }>> {
+  ): Promise<
+    Array<{
+      entryId: string;
+      runId: string | null;
+      direction: 'debit' | 'credit';
+      minor: number;
+      currency: string;
+      description: string | null;
+      ts: string;
+      metadata: Record<string, unknown>;
+    }>
+  > {
     const result = await this.ledgerDb.query<{
       entry_id: string;
       run_id: string | null;

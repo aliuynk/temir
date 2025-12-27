@@ -82,7 +82,7 @@ Ledger writes are sensitive and must stay extremely predictable and auditable.
   - It exposes `query` and `runInTransaction` over raw SQL.
 - Ledger posting:
   - `LedgerService` in `apps/api/src/modules/ledger/ledger.service.ts`:
-    - Validates postings using `LedgerPostingSchema` from `@ac/schemas`.
+    - Validates postings using `LedgerPostingSchema` from `@temir/schemas`.
     - Performs inserts into `app_ledger.ledger_entries` with **explicit SQL**.
     - Uses `idempotency_key` to ensure replay-safe writes.
   - No Kysely or ORM is used for ledger access.

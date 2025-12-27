@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { Separator, toast } from '@ac/ui';
+import { Separator, toast } from '@temir/ui';
 import { Server } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { useState, useEffect } from 'react';
 
 import {
   HostingBalanceCard,
@@ -66,16 +66,16 @@ export default function HostingCreditsPage() {
                 Container) helpers on our Kubernetes platform.
               </p>
               <p>
-                <strong>When are they charged?</strong> Credits are deducted after each
-                successful run based on the resource profile used and actual execution time.
+                <strong>When are they charged?</strong> Credits are deducted after each successful
+                run based on the resource profile used and actual execution time.
               </p>
               <p>
                 <strong>Resource Profiles:</strong>
               </p>
               <ul className="list-disc list-inside ml-4 space-y-1">
                 <li>
-                  <code className="bg-muted px-1 rounded">container_small</code> — 0.25 CPU, 256Mi RAM,
-                  ~$0.06/min
+                  <code className="bg-muted px-1 rounded">container_small</code> — 0.25 CPU, 256Mi
+                  RAM, ~$0.06/min
                 </li>
                 <li>
                   <code className="bg-muted px-1 rounded">container_medium</code> — 1 CPU, 1Gi RAM,
@@ -107,5 +107,3 @@ export default function HostingCreditsPage() {
     </div>
   );
 }
-
-

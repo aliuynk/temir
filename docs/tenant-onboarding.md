@@ -4,13 +4,13 @@
 **Owner:** Platform  
 **Last Updated:** November 2025
 
-This document describes the multi-tenant onboarding system that connects Clerk users to Agent Commons tenants.
+This document describes the multi-tenant onboarding system that connects Clerk users to Temir tenants.
 
 ---
 
 ## Overview
 
-Agent Commons uses a multi-tenant architecture where:
+Temir uses a multi-tenant architecture where:
 
 1. **Identity (Clerk)** - Users authenticate via Clerk, which provides the `user_id` (sub claim)
 2. **Tenants** - Organizations/workspaces stored in `app_control.tenants`
@@ -65,12 +65,12 @@ CREATE TABLE app_control.tenant_invitations (
 owner > admin > member > viewer
 ```
 
-| Role | Permissions |
-|------|-------------|
-| `owner` | All actions including `delete_tenant`, `manage_billing` |
-| `admin` | `read`, `run`, `manage_installs`, `manage_members`, `manage_integrations` |
-| `member` | `read`, `run` |
-| `viewer` | `read` only |
+| Role     | Permissions                                                               |
+| -------- | ------------------------------------------------------------------------- |
+| `owner`  | All actions including `delete_tenant`, `manage_billing`                   |
+| `admin`  | `read`, `run`, `manage_installs`, `manage_members`, `manage_integrations` |
+| `member` | `read`, `run`                                                             |
+| `viewer` | `read` only                                                               |
 
 ---
 
@@ -78,26 +78,26 @@ owner > admin > member > viewer
 
 ### Onboarding Controller (`/v1/onboarding`)
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/status` | Get onboarding status (tenants + pending invites) |
-| `POST` | `/tenants` | Create a new tenant (user becomes owner) |
-| `GET` | `/tenants` | List user's tenants (for switcher) |
-| `GET` | `/tenants/:tenantId` | Get tenant details |
-| `POST` | `/tenants/:tenantId/invites` | Invite a member |
-| `GET` | `/tenants/:tenantId/invites` | List invitations |
-| `DELETE` | `/tenants/:tenantId/invites/:inviteId` | Revoke invitation |
-| `POST` | `/invites/accept` | Accept an invitation |
+| Method   | Endpoint                               | Description                                       |
+| -------- | -------------------------------------- | ------------------------------------------------- |
+| `GET`    | `/status`                              | Get onboarding status (tenants + pending invites) |
+| `POST`   | `/tenants`                             | Create a new tenant (user becomes owner)          |
+| `GET`    | `/tenants`                             | List user's tenants (for switcher)                |
+| `GET`    | `/tenants/:tenantId`                   | Get tenant details                                |
+| `POST`   | `/tenants/:tenantId/invites`           | Invite a member                                   |
+| `GET`    | `/tenants/:tenantId/invites`           | List invitations                                  |
+| `DELETE` | `/tenants/:tenantId/invites/:inviteId` | Revoke invitation                                 |
+| `POST`   | `/invites/accept`                      | Accept an invitation                              |
 
 ### Tenant Controller (`/v1/tenants`)
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/` | List user's tenants |
-| `GET` | `/:tenantId/members` | Get tenant members |
-| `POST` | `/:tenantId/members` | Add a member |
-| `PATCH` | `/:tenantId/members/:userId` | Update member role |
-| `DELETE` | `/:tenantId/members/:userId` | Remove member |
+| Method   | Endpoint                     | Description         |
+| -------- | ---------------------------- | ------------------- |
+| `GET`    | `/`                          | List user's tenants |
+| `GET`    | `/:tenantId/members`         | Get tenant members  |
+| `POST`   | `/:tenantId/members`         | Add a member        |
+| `PATCH`  | `/:tenantId/members/:userId` | Update member role  |
+| `DELETE` | `/:tenantId/members/:userId` | Remove member       |
 
 ---
 
@@ -238,7 +238,7 @@ interface AuthState {
   currentTenant: TenantInfo | null;
   tenants: TenantInfo[];
   permissions: Set<string>;
-  
+
   setCurrentTenant: (tenant: TenantInfo | null) => void;
   setTenants: (tenants: TenantInfo[]) => void;
   hasPermission: (permission: string) => boolean;
@@ -249,7 +249,7 @@ interface AuthState {
 
 ### Persistence
 
-- Current tenant ID saved to `localStorage` as `ac-current-tenant`
+- Current tenant ID saved to `localStorage` as `temir-current-tenant`
 - On page load, attempts to restore previous selection
 - Falls back to first available tenant
 
@@ -290,7 +290,7 @@ SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USER=...
 SMTP_PASSWORD=...
-INVITE_FROM_EMAIL=noreply@agentcommons.ai
+INVITE_FROM_EMAIL=noreply@temir.ai
 ```
 
 ---
@@ -300,11 +300,12 @@ INVITE_FROM_EMAIL=noreply@agentcommons.ai
 ### Manual Testing
 
 1. **Create Tenant Flow**
+
    ```bash
    # Get auth token from Clerk
    curl -X GET http://localhost:4000/v1/onboarding/status \
      -H "Authorization: Bearer $TOKEN"
-   
+
    # Create tenant
    curl -X POST http://localhost:4000/v1/onboarding/tenants \
      -H "Authorization: Bearer $TOKEN" \
@@ -379,12 +380,12 @@ User can immediately run helpers
 
 ### Install API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/installs?tenantId=xxx` | List tenant's installs |
-| `GET` | `/installs/:id?tenantId=xxx` | Get install details |
-| `POST` | `/installs` | Create install (add helper) |
-| `DELETE` | `/installs/:id?tenantId=xxx` | Remove install |
+| Method   | Endpoint                     | Description                 |
+| -------- | ---------------------------- | --------------------------- |
+| `GET`    | `/installs?tenantId=xxx`     | List tenant's installs      |
+| `GET`    | `/installs/:id?tenantId=xxx` | Get install details         |
+| `POST`   | `/installs`                  | Create install (add helper) |
+| `DELETE` | `/installs/:id?tenantId=xxx` | Remove install              |
 
 ### Frontend Install Hook
 
@@ -393,10 +394,10 @@ import { useInstalls } from '@/features/console/hooks/use-installs';
 
 function HelpersPage() {
   const { installs, installMapping, addHelper, removeHelper } = useInstalls();
-  
+
   // Get install ID for a helper
   const installId = installMapping.get('invoice-helper');
-  
+
   // Add a new helper
   await addHelper('new-helper-id');
 }
@@ -408,12 +409,12 @@ function HelpersPage() {
 
 The auto-install behavior can be controlled via environment variables:
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `AUTO_INSTALL_ENABLED` | `true` | Enable/disable auto-install on tenant creation |
-| `AUTO_INSTALL_SURFACES` | `console` | Comma-separated surfaces to install for |
-| `AUTO_INSTALL_HELPER_IDS` | (all) | Comma-separated helper IDs to install (empty = all) |
-| `AUTO_INSTALL_EXCLUDE_IDS` | (none) | Comma-separated helper IDs to exclude |
+| Variable                   | Default   | Description                                         |
+| -------------------------- | --------- | --------------------------------------------------- |
+| `AUTO_INSTALL_ENABLED`     | `true`    | Enable/disable auto-install on tenant creation      |
+| `AUTO_INSTALL_SURFACES`    | `console` | Comma-separated surfaces to install for             |
+| `AUTO_INSTALL_HELPER_IDS`  | (all)     | Comma-separated helper IDs to install (empty = all) |
+| `AUTO_INSTALL_EXCLUDE_IDS` | (none)    | Comma-separated helper IDs to exclude               |
 
 Example production config:
 
@@ -439,7 +440,7 @@ AUTO_INSTALL_EXCLUDE_IDS=internal-test-helper
      "email": "user@example.com",
      "role": "member",
      "token": "base64url-encoded-token",
-     "inviteUrl": "https://app.agentcommons.ai/onboarding?token=xxx"
+     "inviteUrl": "https://console.temir.ai/onboarding?token=xxx"
    }
    ```
 3. UI shows the invite URL for copying/sharing
@@ -488,7 +489,7 @@ Helpers can opt into auto-install by adding to their manifest:
 
 ```json
 {
-  "schema": "ac.manifest.v1",
+  "schema": "temir.manifest.v1",
   "name": "my-helper",
   "onboarding": {
     "auto_install": true,
@@ -501,43 +502,42 @@ Helpers can opt into auto-install by adding to their manifest:
 
 ### Environment Variables
 
-| Variable | Default (dev) | Default (prod) | Description |
-|----------|---------------|----------------|-------------|
-| `AUTO_INSTALL_ENABLED` | `true` | `false` | Master switch |
-| `AUTO_INSTALL_REQUIRE_MANIFEST_FLAG` | `false` | `true` | Require `auto_install: true` in manifest |
-| `AUTO_INSTALL_SURFACES` | `console` | `console` | Default surfaces |
-| `AUTO_INSTALL_HELPER_IDS` | (all) | (all with flag) | Explicit allow list |
-| `AUTO_INSTALL_EXCLUDE_IDS` | (none) | (none) | Explicit deny list |
+| Variable                             | Default (dev) | Default (prod)  | Description                              |
+| ------------------------------------ | ------------- | --------------- | ---------------------------------------- |
+| `AUTO_INSTALL_ENABLED`               | `true`        | `false`         | Master switch                            |
+| `AUTO_INSTALL_REQUIRE_MANIFEST_FLAG` | `false`       | `true`          | Require `auto_install: true` in manifest |
+| `AUTO_INSTALL_SURFACES`              | `console`     | `console`       | Default surfaces                         |
+| `AUTO_INSTALL_HELPER_IDS`            | (all)         | (all with flag) | Explicit allow list                      |
+| `AUTO_INSTALL_EXCLUDE_IDS`           | (none)        | (none)          | Explicit deny list                       |
 
 ### Behavior Matrix
 
-| Environment | Manifest Flag | Result |
-|-------------|---------------|--------|
-| Development | Any | Auto-installed (all helpers) |
-| Production | `auto_install: true` | Auto-installed |
-| Production | `auto_install: false` or missing | Not auto-installed |
+| Environment | Manifest Flag                    | Result                       |
+| ----------- | -------------------------------- | ---------------------------- |
+| Development | Any                              | Auto-installed (all helpers) |
+| Production  | `auto_install: true`             | Auto-installed               |
+| Production  | `auto_install: false` or missing | Not auto-installed           |
 
 ---
 
 ## Changelog
 
-| Date | Change |
-|------|--------|
-| Nov 2025 | Initial implementation: tenant creation, invitations, member management |
-| Nov 2025 | Added frontend onboarding flow, tenant switcher, team settings |
+| Date     | Change                                                                               |
+| -------- | ------------------------------------------------------------------------------------ |
+| Nov 2025 | Initial implementation: tenant creation, invitations, member management              |
+| Nov 2025 | Added frontend onboarding flow, tenant switcher, team settings                       |
 | Nov 2025 | Added install system: auto-install on tenant creation, install API, useInstalls hook |
-| Nov 2025 | Removed demo-tenant fallbacks, wired real invite tokens via URL |
-| Nov 2025 | Centralized onboarding check in useOnboardingCheck hook |
-| Nov 2025 | Fixed console helpers list to be tenant-aware |
-| Nov 2025 | Fixed helper detail page to be install-aware |
-| Nov 2025 | Wired invitation flow end-to-end with real tokens |
-| Nov 2025 | Added auto-install policy configuration |
-| Nov 2025 | Fixed CreateInstallDto to use query param for tenantId |
-| Nov 2025 | Added invite preview endpoint for showing workspace names |
-| Nov 2025 | Refined invite UX with status-specific error states |
-| Nov 2025 | Added manifest `onboarding` schema for auto-install control |
-| Nov 2025 | Added production auto-install policy (manifest flag required) |
-| Nov 2025 | Built Marketplace "Add to Workspace" flow |
-| Nov 2025 | Added billing page with credits top-up, usage history |
-| Nov 2025 | Added install pricing configuration (free/trial/paid modes) |
-
+| Nov 2025 | Removed demo-tenant fallbacks, wired real invite tokens via URL                      |
+| Nov 2025 | Centralized onboarding check in useOnboardingCheck hook                              |
+| Nov 2025 | Fixed console helpers list to be tenant-aware                                        |
+| Nov 2025 | Fixed helper detail page to be install-aware                                         |
+| Nov 2025 | Wired invitation flow end-to-end with real tokens                                    |
+| Nov 2025 | Added auto-install policy configuration                                              |
+| Nov 2025 | Fixed CreateInstallDto to use query param for tenantId                               |
+| Nov 2025 | Added invite preview endpoint for showing workspace names                            |
+| Nov 2025 | Refined invite UX with status-specific error states                                  |
+| Nov 2025 | Added manifest `onboarding` schema for auto-install control                          |
+| Nov 2025 | Added production auto-install policy (manifest flag required)                        |
+| Nov 2025 | Built Marketplace "Add to Workspace" flow                                            |
+| Nov 2025 | Added billing page with credits top-up, usage history                                |
+| Nov 2025 | Added install pricing configuration (free/trial/paid modes)                          |

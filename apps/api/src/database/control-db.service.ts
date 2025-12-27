@@ -1,5 +1,6 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { Pool, QueryResult, QueryResultRow } from 'pg';
+import type { OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { Pool, QueryResult, QueryResultRow } from 'pg';
 
 import { CONTROL_DB_POOL } from './database.constants';
 import type { DbExecutor, Sql } from './db.executor';

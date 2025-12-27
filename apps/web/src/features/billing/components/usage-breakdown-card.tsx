@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import {
   Badge,
   Button,
@@ -9,13 +8,12 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Progress,
   Skeleton,
   Tabs,
   TabsList,
   TabsTrigger,
   cn,
-} from '@ac/ui';
+} from '@temir/ui';
 import {
   AlertCircle,
   ArrowDown,
@@ -26,6 +24,7 @@ import {
   Minus,
   Target,
 } from 'lucide-react';
+import { useState } from 'react';
 
 import {
   useUsageBreakdown,
@@ -97,16 +96,9 @@ function ChangeIndicator({ change }: { change: number }) {
 
   return (
     <span
-      className={cn(
-        'flex items-center text-sm',
-        isPositive ? 'text-destructive' : 'text-success',
-      )}
+      className={cn('flex items-center text-sm', isPositive ? 'text-destructive' : 'text-success')}
     >
-      {isPositive ? (
-        <ArrowUp className="h-3 w-3 mr-1" />
-      ) : (
-        <ArrowDown className="h-3 w-3 mr-1" />
-      )}
+      {isPositive ? <ArrowUp className="h-3 w-3 mr-1" /> : <ArrowDown className="h-3 w-3 mr-1" />}
       {Math.abs(change)}%
     </span>
   );
@@ -131,9 +123,7 @@ function BreakdownItemRow({ item, maxSpend }: { item: UsageBreakdownItem; maxSpe
             {item.runCount} runs
           </Badge>
         </div>
-        <span className="font-mono font-medium">
-          {formatCredits(item.spendMinor, 'USD')}
-        </span>
+        <span className="font-mono font-medium">{formatCredits(item.spendMinor, 'USD')}</span>
       </div>
 
       <div className="flex items-center gap-4">
@@ -193,9 +183,7 @@ function SummaryStats({
           <span className="text-sm text-muted-foreground">Total Spend</span>
           <ChangeIndicator change={comparison.spendChangePercent} />
         </div>
-        <p className="text-2xl font-bold font-mono">
-          {formatCredits(totalSpend, currency)}
-        </p>
+        <p className="text-2xl font-bold font-mono">{formatCredits(totalSpend, currency)}</p>
         <p className="text-xs text-muted-foreground mt-1">
           vs {formatCredits(comparison.previousPeriodSpendMinor, currency)} previous period
         </p>
@@ -290,8 +278,7 @@ export function UsageBreakdownCard({ className }: UsageBreakdownCardProps) {
     groupBy,
   });
 
-  const maxSpend =
-    data?.breakdown.reduce((max, item) => Math.max(max, item.spendMinor), 0) ?? 0;
+  const maxSpend = data?.breakdown.reduce((max, item) => Math.max(max, item.spendMinor), 0) ?? 0;
 
   return (
     <Card className={cn(className)}>
@@ -302,9 +289,7 @@ export function UsageBreakdownCard({ className }: UsageBreakdownCardProps) {
               <BarChart3 className="h-5 w-5" />
               Usage Breakdown
             </CardTitle>
-            <CardDescription>
-              Detailed analysis of your usage and spend.
-            </CardDescription>
+            <CardDescription>Detailed analysis of your usage and spend.</CardDescription>
           </div>
 
           <div className="flex items-center gap-2">
@@ -371,4 +356,3 @@ export function UsageBreakdownCard({ className }: UsageBreakdownCardProps) {
 }
 
 export default UsageBreakdownCard;
-

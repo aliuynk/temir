@@ -10,30 +10,30 @@ This document captures the current platform roadmap derived from the product spe
 
 ## Completed ✅
 
-| Item                         | Status  | Reference                                                                                |
-| ---------------------------- | ------- | ---------------------------------------------------------------------------------------- |
-| Tenant Isolation & RBAC      | ✅ Done | [implementation-status.md](./implementation-status.md#1-tenant-isolation--multi-tenancy) |
-| Slack Surface Integration    | ✅ Done | [slack-integration.md](./slack-integration.md)                                           |
-| SSE for Run Events           | ✅ Done | [sse-run-events.md](./sse-run-events.md)                                                 |
-| Redis Pub/Sub Scaling        | ✅ Done | [sse-run-events.md](./sse-run-events.md#horizontal-scaling-redis-pubsub)                 |
-| File Upload Pipeline         | ✅ Done | [file-uploads.md](./file-uploads.md)                                                     |
-| Temporal Workflow Hardening  | ✅ Done | Retry policies, heartbeats, cancellation                                                 |
-| CI/CD Pipeline               | ✅ Done | `.github/workflows/ci.yml`, `deploy.yml`                                                 |
-| Kubernetes + Helm Deployment | ✅ Done | `infra/helm/`                                                                            |
-| Policy & Ledger Unit Tests   | ✅ Done | `policy.service.spec.ts`, `run-ledger.builder.spec.ts`                                   |
-| Stripe Payment Integration   | ✅ Done | [payments.md](./payments.md)                                                             |
-| **Web UI Design System**     | ✅ Done | [design-system.md](./design-system.md) — 36 production components                        |
-| **Zustand State Management** | ✅ Done | [web-architecture.md](./web-architecture.md#5-state-management-zustand)                  |
-| **App Infrastructure**       | ✅ Done | Providers, Error Boundaries, Console Layout                                              |
-| **Console Core Pages**       | ✅ Done | Dashboard, Runs list with DataTable                                                      |
-| **Tenant Onboarding**        | ✅ Done | [tenant-onboarding.md](./tenant-onboarding.md) — Create, invite, switch tenants          |
-| **Team Settings UI**         | ✅ Done | Member management, invitations, role changes                                             |
+| Item                         | Status  | Reference                                                                                         |
+| ---------------------------- | ------- | ------------------------------------------------------------------------------------------------- |
+| Tenant Isolation & RBAC      | ✅ Done | [implementation-status.md](./implementation-status.md#1-tenant-isolation--multi-tenancy)          |
+| Slack Surface Integration    | ✅ Done | [slack-integration.md](./slack-integration.md)                                                    |
+| SSE for Run Events           | ✅ Done | [sse-run-events.md](./sse-run-events.md)                                                          |
+| Redis Pub/Sub Scaling        | ✅ Done | [sse-run-events.md](./sse-run-events.md#horizontal-scaling-redis-pubsub)                          |
+| File Upload Pipeline         | ✅ Done | [file-uploads.md](./file-uploads.md)                                                              |
+| Temporal Workflow Hardening  | ✅ Done | Retry policies, heartbeats, cancellation                                                          |
+| CI/CD Pipeline               | ✅ Done | `.github/workflows/ci.yml`, `deploy.yml`                                                          |
+| Kubernetes + Helm Deployment | ✅ Done | `infra/helm/`                                                                                     |
+| Policy & Ledger Unit Tests   | ✅ Done | `policy.service.spec.ts`, `run-ledger.builder.spec.ts`                                            |
+| Stripe Payment Integration   | ✅ Done | [payments.md](./payments.md)                                                                      |
+| **Web UI Design System**     | ✅ Done | [design-system.md](./design-system.md) — 36 production components                                 |
+| **Zustand State Management** | ✅ Done | [web-architecture.md](./web-architecture.md#5-state-management-zustand)                           |
+| **App Infrastructure**       | ✅ Done | Providers, Error Boundaries, Console Layout                                                       |
+| **Console Core Pages**       | ✅ Done | Dashboard, Runs list with DataTable                                                               |
+| **Tenant Onboarding**        | ✅ Done | [tenant-onboarding.md](./tenant-onboarding.md) — Create, invite, switch tenants                   |
+| **Team Settings UI**         | ✅ Done | Member management, invitations, role changes                                                      |
 | **TanStack Query**           | ✅ Done | [web-architecture.md](./web-architecture.md#5-data-fetching-tanstack-query) — Caching, refetching |
-| **Credits Top-Up**           | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Stripe Checkout, bonus credits      |
-| **Builder Earnings**         | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Connect onboarding, dashboard       |
-| **Install Pricing**          | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Free/trial/paid modes               |
-| **Receipts UI**              | ✅ Done | Receipt listing, detail viewer with signature verification                              |
-| **Billing Page**             | ✅ Done | Balance, usage history, usage by helper                                                  |
+| **Credits Top-Up**           | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Stripe Checkout, bonus credits               |
+| **Builder Earnings**         | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Connect onboarding, dashboard                |
+| **Install Pricing**          | ✅ Done | [billing-and-credits.md](./billing-and-credits.md) — Free/trial/paid modes                        |
+| **Receipts UI**              | ✅ Done | Receipt listing, detail viewer with signature verification                                        |
+| **Billing Page**             | ✅ Done | Balance, usage history, usage by helper                                                           |
 
 ---
 

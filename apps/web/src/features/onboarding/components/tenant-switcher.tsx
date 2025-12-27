@@ -1,11 +1,7 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-
-import { listTenants } from '@ac/api-client';
-import { makeTenantUrl } from '@/lib/tenant-utils';
+import { listTenants } from '@temir/api-client';
 import {
   Button,
   DropdownMenu,
@@ -14,9 +10,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@ac/ui';
+} from '@temir/ui';
 import { Building2, Check, ChevronsUpDown, Plus, Settings } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
+import { makeTenantUrl } from '@/lib/tenant-utils';
 import { useAuthStore, type TenantInfo } from '@/stores';
 
 export function TenantSwitcher() {
@@ -84,11 +83,7 @@ export function TenantSwitcher() {
 
   if (!currentTenant) {
     return (
-      <Button
-        variant="outline"
-        className="w-[200px] justify-between"
-        onClick={handleCreateTenant}
-      >
+      <Button variant="outline" className="w-[200px] justify-between" onClick={handleCreateTenant}>
         <span className="flex items-center gap-2">
           <Plus className="h-4 w-4" />
           Create workspace
@@ -100,11 +95,7 @@ export function TenantSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          className="w-[200px] justify-between"
-        >
+        <Button variant="outline" role="combobox" className="w-[200px] justify-between">
           <span className="flex items-center gap-2 truncate">
             <Building2 className="h-4 w-4 shrink-0" />
             <span className="truncate">{currentTenant.name}</span>
@@ -122,9 +113,7 @@ export function TenantSwitcher() {
             className="flex items-center justify-between"
           >
             <span className="truncate">{tenant.name}</span>
-            {tenant.id === currentTenant.id && (
-              <Check className="h-4 w-4 shrink-0" />
-            )}
+            {tenant.id === currentTenant.id && <Check className="h-4 w-4 shrink-0" />}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
@@ -140,4 +129,3 @@ export function TenantSwitcher() {
     </DropdownMenu>
   );
 }
-

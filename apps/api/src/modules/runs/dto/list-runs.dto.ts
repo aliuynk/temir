@@ -1,5 +1,6 @@
-import { IsEnum, IsOptional, IsInt, Min, Max, IsString, IsDateString } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsEnum, IsOptional, IsInt, Min, Max, IsString, IsDateString } from 'class-validator';
+
 import { RunStatus } from '../domain/run-status';
 
 /**
@@ -91,4 +92,3 @@ export interface RunSummaryDto {
     message?: string;
   } | null;
 }
-

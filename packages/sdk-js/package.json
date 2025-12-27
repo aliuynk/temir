@@ -1,5 +1,5 @@
 {
-  "name": "@ac/sdk-js",
+  "name": "@temir/sdk-js",
   "version": "0.1.0",
   "private": true,
   "type": "module",

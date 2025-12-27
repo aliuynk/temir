@@ -33,5 +33,3 @@ export {
   usePrimarySlackInstallation,
   useInvalidateSlackQueries,
 } from './hooks';
-
-

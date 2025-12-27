@@ -30,7 +30,7 @@ Response:
 ```json
 {
   "connectSessionId": "cs_...",
-  "authorizeUrl": "https://api.agentcommons.io/v1/connectors/ga4/oauth/authorize?cs=cs_..."
+  "authorizeUrl": "https://api.temir.ai/v1/connectors/ga4/oauth/authorize?cs=cs_..."
 }
 ```
 
@@ -84,20 +84,20 @@ The connect session payload is the minimum context required to complete OAuth sa
 
 ```ts
 type ConnectSession = {
-  connectSessionId: string;      // cs_*
+  connectSessionId: string; // cs_*
   tenantId: string;
-  connector: string;             // 'ga4'
+  connector: string; // 'ga4'
   surface: 'console' | 'slack' | 'hosted' | 'embed';
 
   // When known (console/slack):
   actorId?: string;
 
   // When hosted/embed:
-  hostedSessionId?: string;      // browser cookie-bound session id
-  hostedSubdomain?: string;      // optional: for return routing
+  hostedSessionId?: string; // browser cookie-bound session id
+  hostedSubdomain?: string; // optional: for return routing
 
   // Optional resumption info:
-  returnTo?: string;             // validated allow-list
+  returnTo?: string; // validated allow-list
   slack?: {
     teamId: string;
     channelId?: string;
@@ -106,8 +106,8 @@ type ConnectSession = {
     triggerId?: string;
   };
 
-  issuedAt: string;              // ISO
-  expiresAt: string;             // ISO (short TTL: ~10 minutes)
+  issuedAt: string; // ISO
+  expiresAt: string; // ISO (short TTL: ~10 minutes)
   nonce: string;
 };
 ```
@@ -133,10 +133,10 @@ type ConnectSession = {
 
 ### 3.2 Flow
 
-1) Console calls:
+1. Console calls:
    - `POST /v1/connectors/ga4/connect-sessions` (Clerk auth, tenant guard)
-2) Console redirects the browser to `authorizeUrl`
-3) Callback stores grant and redirects back to Console wizard.
+2. Console redirects the browser to `authorizeUrl`
+3. Callback stores grant and redirects back to Console wizard.
 
 ### 3.3 Scope escalation
 
@@ -150,12 +150,12 @@ Slack users are not necessarily Clerk users, so Slack uses **Slack request authe
 
 ### 4.1 Flow (connect)
 
-1) User triggers `/ga4` (or button).
-2) API checks if grant exists for `(tenantId, actorId, connector)`.
-3) If missing → respond with an ephemeral message containing a button:
+1. User triggers `/ga4` (or button).
+2. API checks if grant exists for `(tenantId, actorId, connector)`.
+3. If missing → respond with an ephemeral message containing a button:
    - `Connect GA4` → points to `authorizeUrl` for a newly created connect session.
-4) User completes Google consent in browser.
-5) Callback stores the grant and then:
+4. User completes Google consent in browser.
+5. Callback stores the grant and then:
    - posts a DM / ephemeral “Connected” message
    - optionally opens the modal wizard via `trigger_id` (if still valid) or instructs user to re-run the command.
 
@@ -183,13 +183,13 @@ Hosted/Embed users are not Clerk users and may not have any identity before OAut
 
 ### 5.2 Flow
 
-1) User opens hosted app `/{subdomain}`.
-2) UI calls `GET /v1/hosted-apps/:subdomain` (public) to get manifest.
-3) UI checks if grant exists for `(tenantId, hostedSessionId, connector)`:
+1. User opens hosted app `/{subdomain}`.
+2. UI calls `GET /v1/hosted-apps/:subdomain` (public) to get manifest.
+3. UI checks if grant exists for `(tenantId, hostedSessionId, connector)`:
    - If grant missing → show “Connect GA4”.
-4) Clicking “Connect GA4” creates a connect session bound to `hostedSessionId` and redirects to provider.
-5) Callback stores grant under `actor_id = end_user:google:<sub>` and binds it to hosted session.
-6) Redirect back to hosted wizard; UI now uses `actor_id` implicitly via hosted session.
+4. Clicking “Connect GA4” creates a connect session bound to `hostedSessionId` and redirects to provider.
+5. Callback stores grant under `actor_id = end_user:google:<sub>` and binds it to hosted session.
+6. Redirect back to hosted wizard; UI now uses `actor_id` implicitly via hosted session.
 
 ---
 

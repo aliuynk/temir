@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { LedgerDbService } from '../../database';
+import type { LedgerDbService } from '../../database';
 
 /**
  * TenantBalanceService provides read access to a tenant's prepaid usage balance
@@ -18,10 +18,9 @@ import { LedgerDbService } from '../../database';
 @Injectable()
 export class TenantBalanceService {
   private readonly logger = new Logger(TenantBalanceService.name);
-  private readonly useMaterializedView =
-    process.env.TENANT_BALANCE_USE_MATVIEW === 'true';
+  private readonly useMaterializedView = process.env.TENANT_BALANCE_USE_MATVIEW === 'true';
 
-  constructor(private readonly ledgerDb: LedgerDbService) { }
+  constructor(private readonly ledgerDb: LedgerDbService) {}
 
   async getBalanceMinor(tenantId: string): Promise<number> {
     const accountIds = [
@@ -34,10 +33,7 @@ export class TenantBalanceService {
       if (balance !== null) {
         return balance;
       }
-      this.logger.warn(
-        { tenantId },
-        'Falling back to live ledger_entries scan for tenant balance',
-      );
+      this.logger.warn({ tenantId }, 'Falling back to live ledger_entries scan for tenant balance');
     }
 
     const result = await this.ledgerDb.query<{ balance: string | null }>(
@@ -105,10 +101,7 @@ export class TenantBalanceService {
 
       return balanceMinor;
     } catch (error) {
-      this.logger.warn(
-        { tenantId, error },
-        'Failed to read tenant balance from materialized view',
-      );
+      this.logger.warn({ tenantId, error }, 'Failed to read tenant balance from materialized view');
       return null;
     }
   }

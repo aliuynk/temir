@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-
-import type { HelperManifest, InstallPricing } from '@ac/schemas';
+import type { HelperManifest, InstallPricing } from '@temir/schemas';
 
 export interface PriceFloorPolicyConfig {
   platformMinUsd: number; // minimum price for platform-hosted runs
@@ -65,10 +64,7 @@ export class PolicyService {
     const mode = installPricing.mode ?? 'paid';
     const listPriceMinor = this.deriveListPriceMinor(input.manifestPricing);
 
-    const platformMinMinor = this.resolvePlatformMinMinor(
-      input.surface,
-      input.hostProfile ?? null,
-    );
+    const platformMinMinor = this.resolvePlatformMinMinor(input.surface, input.hostProfile ?? null);
     const enforcedMinMinor = Math.max(input.resaleMinMinor ?? 0, platformMinMinor);
 
     const defaultResult = {
@@ -112,7 +108,8 @@ export class PolicyService {
       const withinTime =
         trial.until != null ? now.getTime() <= new Date(trial.until).getTime() : true;
 
-      const eligible = withinRuns && withinCredits && withinTime && !this.disallowZeroForSurface(input.surface);
+      const eligible =
+        withinRuns && withinCredits && withinTime && !this.disallowZeroForSurface(input.surface);
 
       if (eligible) {
         return {

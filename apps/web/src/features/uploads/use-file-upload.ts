@@ -3,13 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 /**
  * Upload status.
  */
-export type UploadStatus =
-  | 'idle'
-  | 'requesting'
-  | 'uploading'
-  | 'confirming'
-  | 'ready'
-  | 'error';
+export type UploadStatus = 'idle' | 'requesting' | 'uploading' | 'confirming' | 'ready' | 'error';
 
 /**
  * Upload progress info.
@@ -248,7 +242,9 @@ export function useFileUpload(options: UseFileUploadOptions): UseFileUploadResul
 
         if (!presignResponse.ok) {
           const errorData = await presignResponse.json().catch(() => ({}));
-          throw new Error(errorData.message || `Failed to get presigned URL: ${presignResponse.status}`);
+          throw new Error(
+            errorData.message || `Failed to get presigned URL: ${presignResponse.status}`,
+          );
         }
 
         const presign: PresignResponse = await presignResponse.json();
@@ -283,7 +279,9 @@ export function useFileUpload(options: UseFileUploadOptions): UseFileUploadResul
 
         if (!confirmResponse.ok) {
           const errorData = await confirmResponse.json().catch(() => ({}));
-          throw new Error(errorData.message || `Failed to confirm upload: ${confirmResponse.status}`);
+          throw new Error(
+            errorData.message || `Failed to confirm upload: ${confirmResponse.status}`,
+          );
         }
 
         const confirmed = await confirmResponse.json();
@@ -397,7 +395,15 @@ function formatBytes(bytes: number): string {
  * Hook for multiple file uploads.
  */
 export interface UseMultiFileUploadResult {
-  uploads: Map<string, { status: UploadStatus; progress: UploadProgress | null; result: UploadResult | null; error: string | null }>;
+  uploads: Map<
+    string,
+    {
+      status: UploadStatus;
+      progress: UploadProgress | null;
+      result: UploadResult | null;
+      error: string | null;
+    }
+  >;
   uploadFiles: (files: FileList | File[]) => Promise<UploadResult[]>;
   cancelAll: () => void;
   reset: () => void;
@@ -407,7 +413,15 @@ export function useMultiFileUpload(
   options: Omit<UseFileUploadOptions, 'onProgress' | 'onComplete' | 'onError'>,
 ): UseMultiFileUploadResult {
   const [uploads, setUploads] = useState<
-    Map<string, { status: UploadStatus; progress: UploadProgress | null; result: UploadResult | null; error: string | null }>
+    Map<
+      string,
+      {
+        status: UploadStatus;
+        progress: UploadProgress | null;
+        result: UploadResult | null;
+        error: string | null;
+      }
+    >
   >(new Map());
 
   const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
@@ -428,7 +442,15 @@ export function useMultiFileUpload(
       const results: UploadResult[] = [];
 
       // Initialize state for all files
-      const initial = new Map<string, { status: UploadStatus; progress: UploadProgress | null; result: UploadResult | null; error: string | null }>();
+      const initial = new Map<
+        string,
+        {
+          status: UploadStatus;
+          progress: UploadProgress | null;
+          result: UploadResult | null;
+          error: string | null;
+        }
+      >();
       fileArray.forEach((file, index) => {
         initial.set(`${file.name}-${index}`, {
           status: 'idle',
@@ -450,8 +472,15 @@ export function useMultiFileUpload(
         const chunkResults = await Promise.all(
           chunk.map(async (file, index) => {
             const key = `${file.name}-${fileArray.indexOf(file)}`;
-            
-            const updateState = (update: Partial<{ status: UploadStatus; progress: UploadProgress | null; result: UploadResult | null; error: string | null }>) => {
+
+            const updateState = (
+              update: Partial<{
+                status: UploadStatus;
+                progress: UploadProgress | null;
+                result: UploadResult | null;
+                error: string | null;
+              }>,
+            ) => {
               setUploads((prev) => {
                 const next = new Map(prev);
                 const current = next.get(key);
@@ -464,7 +493,7 @@ export function useMultiFileUpload(
 
             try {
               updateState({ status: 'requesting' });
-              
+
               const token = await options.getAuthToken();
               const headers: HeadersInit = { 'Content-Type': 'application/json' };
               if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -487,7 +516,10 @@ export function useMultiFileUpload(
               if (!presignRes.ok) throw new Error('Failed to get presigned URL');
               const presign: PresignResponse = await presignRes.json();
 
-              updateState({ status: 'uploading', progress: { loaded: 0, total: file.size, percentage: 0 } });
+              updateState({
+                status: 'uploading',
+                progress: { loaded: 0, total: file.size, percentage: 0 },
+              });
 
               await uploadToS3(presign.presignedUrl, file, (loaded) => {
                 updateState({
@@ -542,4 +574,3 @@ export function useMultiFileUpload(
     reset,
   };
 }
-

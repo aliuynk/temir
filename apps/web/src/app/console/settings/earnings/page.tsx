@@ -1,9 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import { getBuilderOnboardingStatus } from '@temir/api-client';
 import {
   Button,
   Card,
@@ -13,12 +11,15 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@ac/ui';
-import { useAuthStore } from '@/stores';
-import { useAccountStatus, useInvalidateBuilder } from '@/features/console/hooks/use-builder';
-import { ConnectOnboarding, EarningsDashboard } from '@/features/builder';
-import { getBuilderOnboardingStatus } from '@ac/api-client';
+} from '@temir/ui';
 import { Check, DollarSign, Wallet } from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+import { ConnectOnboarding, EarningsDashboard } from '@/features/builder';
+import { useAccountStatus, useInvalidateBuilder } from '@/features/console/hooks/use-builder';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Success Banner
@@ -77,7 +78,7 @@ export default function EarningsPage() {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <DollarSign className="h-16 w-16 text-muted-foreground/50 mb-4" />
-        <h2 className="text-2xl font-bold tracking-tight">Welcome to Agent Commons</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Welcome to Temir</h2>
         <p className="text-muted-foreground mt-2">
           Please sign in and select a workspace to view earnings.
         </p>
@@ -149,4 +150,3 @@ export default function EarningsPage() {
     </div>
   );
 }
-

@@ -8,13 +8,9 @@ import {
 } from '@nestjs/common';
 import type { Kysely, Transaction } from 'kysely';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../database';
+import type { AppControlDatabase } from '../../database';
+import { CONTROL_DB_KYSELY } from '../../database';
 import { LedgerService } from '../ledger/ledger.service';
-import { RunStatus } from '../runs/domain/run-status';
-import { HelpersRepository } from '../runs/repositories/helpers.repository';
-import { RunsRepository } from '../runs/repositories/runs.repository';
-import { buildRefundReversalLedgerEntriesFromOriginal } from '../runs/run-ledger.builder';
-import { RunEventsEmitter } from '../runs/run-events.emitter';
 import { StripeProvider } from './providers/stripe.provider';
 import { PaymentsRepository } from './repositories/payments.repository';
 import type {
@@ -24,7 +20,6 @@ import type {
   CreateConnectedAccountParams,
   CreatePaymentIntentParams,
   CreateSubscriptionParams,
-  CreateTransferParams,
   OnboardingLink,
   OnboardingLinkParams,
   PaymentIntent,
@@ -33,6 +28,11 @@ import type {
   StripeCustomer,
   Subscription,
 } from './types/payment.types';
+import { RunStatus } from '../runs/domain/run-status';
+import { HelpersRepository } from '../runs/repositories/helpers.repository';
+import { RunsRepository } from '../runs/repositories/runs.repository';
+import { RunEventsEmitter } from '../runs/run-events.emitter';
+import { buildRefundReversalLedgerEntriesFromOriginal } from '../runs/run-ledger.builder';
 
 /**
  * PaymentsService
@@ -72,7 +72,11 @@ export class PaymentsService {
   /**
    * Get or create a Stripe customer for a tenant.
    */
-  async getOrCreateCustomer(tenantId: string, email?: string, name?: string): Promise<StripeCustomer> {
+  async getOrCreateCustomer(
+    tenantId: string,
+    email?: string,
+    name?: string,
+  ): Promise<StripeCustomer> {
     // Check if customer exists in our DB
     let customer = await this.repository.findCustomerByTenant(tenantId);
     if (customer) {
@@ -165,7 +169,9 @@ export class PaymentsService {
       idempotencyKey: `checkout_sub_${params.tenantId}_${params.priceId}_${Date.now()}`,
     });
 
-    this.logger.log(`Created subscription checkout ${session.sessionId} for tenant ${params.tenantId}`);
+    this.logger.log(
+      `Created subscription checkout ${session.sessionId} for tenant ${params.tenantId}`,
+    );
     return session;
   }
 
@@ -218,7 +224,10 @@ export class PaymentsService {
     );
 
     const platformFeePercent = this.stripe.getConfig().applicationFeePercent;
-    const applicationFeeMinor = this.stripe.calculateApplicationFee(run.priceMinor, platformFeePercent);
+    const applicationFeeMinor = this.stripe.calculateApplicationFee(
+      run.priceMinor,
+      platformFeePercent,
+    );
 
     const intentParams: CreatePaymentIntentParams = {
       tenantId: params.tenantId,
@@ -292,9 +301,7 @@ export class PaymentsService {
   async deductCredits(subscriptionId: string, amountMinor: number): Promise<void> {
     await this.repository.decrementSubscriptionCredits(subscriptionId, amountMinor);
 
-    this.logger.log(
-      `Deducted ${amountMinor} credits from subscription ${subscriptionId}`,
-    );
+    this.logger.log(`Deducted ${amountMinor} credits from subscription ${subscriptionId}`);
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -330,9 +337,7 @@ export class PaymentsService {
       updatedAt: new Date(),
     });
 
-    this.logger.log(
-      `Created connected account ${account.accountId} for user ${params.userId}`,
-    );
+    this.logger.log(`Created connected account ${account.accountId} for user ${params.userId}`);
 
     return account;
   }
@@ -442,13 +447,13 @@ export class PaymentsService {
     }
 
     if (run.tenantId !== params.tenantId) {
-      throw new ForbiddenException(`Run ${params.runId} does not belong to tenant ${params.tenantId}`);
+      throw new ForbiddenException(
+        `Run ${params.runId} does not belong to tenant ${params.tenantId}`,
+      );
     }
 
     if (run.status !== RunStatus.Succeeded) {
-      throw new BadRequestException(
-        `Run ${params.runId} is not refundable (status=${run.status})`,
-      );
+      throw new BadRequestException(`Run ${params.runId} is not refundable (status=${run.status})`);
     }
 
     const amount = params.amountMinor ?? run.priceMinor;
@@ -511,9 +516,7 @@ export class PaymentsService {
         idempotencyKeyPrefix: `${run.runId}:`,
       });
       if (runPostingEntries.length === 0) {
-        throw new BadRequestException(
-          `Run ${params.runId} has no ledger postings to reverse`,
-        );
+        throw new BadRequestException(`Run ${params.runId} has no ledger postings to reverse`);
       }
 
       // If the run was funded by a Stripe payment intent, issue a Stripe refund AND reverse the
@@ -561,11 +564,11 @@ export class PaymentsService {
       const reversedPaymentEntries =
         paymentPostingEntries.length > 0
           ? buildRefundReversalLedgerEntriesFromOriginal({
-            runId: run.runId,
-            refundId: refundRow.refund_id,
-            reason: params.reason ?? null,
-            originalEntries: paymentPostingEntries,
-          })
+              runId: run.runId,
+              refundId: refundRow.refund_id,
+              reason: params.reason ?? null,
+              originalEntries: paymentPostingEntries,
+            })
           : [];
 
       await this.ledger.recordPosting([...reversedRunEntries, ...reversedPaymentEntries]);

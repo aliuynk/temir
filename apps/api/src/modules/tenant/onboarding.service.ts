@@ -52,10 +52,7 @@ export class OnboardingService {
    * Get onboarding status for a user.
    * Returns their tenants and any pending invitations.
    */
-  async getOnboardingStatus(
-    userId: string,
-    userEmail?: string,
-  ): Promise<OnboardingStatusResponse> {
+  async getOnboardingStatus(userId: string, userEmail?: string): Promise<OnboardingStatusResponse> {
     const tenants = await this.userTenantsRepo.findTenantsForUser(userId);
 
     // Get pending invitations if email is provided
@@ -144,10 +141,7 @@ export class OnboardingService {
   /**
    * Get detailed tenant information.
    */
-  async getTenantDetails(
-    userId: string,
-    tenantId: string,
-  ): Promise<TenantDetailsResponse> {
+  async getTenantDetails(userId: string, tenantId: string): Promise<TenantDetailsResponse> {
     // Verify user has access
     const membership = await this.userTenantsRepo.findMembership(userId, tenantId);
     if (!membership) {
@@ -204,9 +198,7 @@ export class OnboardingService {
     // Check for existing pending invitation
     const hasPending = await this.invitationsRepo.hasPendingInvite(tenantId, dto.email);
     if (hasPending) {
-      throw new ConflictException(
-        `A pending invitation already exists for ${dto.email}`,
-      );
+      throw new ConflictException(`A pending invitation already exists for ${dto.email}`);
     }
 
     // Create the invitation
@@ -273,10 +265,7 @@ export class OnboardingService {
     }
 
     // Check if user is already a member
-    const existingMembership = await this.userTenantsRepo.findMembership(
-      userId,
-      invite.tenantId,
-    );
+    const existingMembership = await this.userTenantsRepo.findMembership(userId, invite.tenantId);
     if (existingMembership) {
       // Mark invitation as accepted but don't create duplicate membership
       await this.invitationsRepo.markAccepted(invite.inviteId, userId);

@@ -1,10 +1,8 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
-import { useEffect, useMemo, useState } from 'react';
-
-import { getCatalogHelpers, type CatalogHelper } from '@ac/api-client';
-import type { HelperManifest } from '@ac/types';
+import { getCatalogHelpers, type CatalogHelper } from '@temir/api-client';
+import type { HelperManifest } from '@temir/types';
 import {
   Alert,
   AlertDescription,
@@ -18,9 +16,10 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
-} from '@ac/ui';
+} from '@temir/ui';
 import { ArrowRight, Package, Plus, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useInstalls } from '@/features/console/hooks/use-installs';
 import { useAuthStore } from '@/stores';
@@ -40,8 +39,12 @@ interface ConsoleHelper {
 export default function ConsoleHelpersPage() {
   const { getToken } = useAuth();
   const { currentTenant } = useAuthStore();
-  const { data: installsData, isLoading: installsLoading, error: installsError } = useInstalls({ surface: 'console' });
-  
+  const {
+    data: installsData,
+    isLoading: installsLoading,
+    error: installsError,
+  } = useInstalls({ surface: 'console' });
+
   // Derive installs and mapping from query result
   const installs = installsData?.installs ?? [];
   const installMapping = useMemo(() => {
@@ -167,8 +170,8 @@ export default function ConsoleHelpersPage() {
           <Package className="h-12 w-12 text-muted-foreground mb-4" />
           <h3 className="text-lg font-semibold">No helpers installed</h3>
           <p className="text-muted-foreground mt-2 max-w-md">
-            Your workspace doesn't have any helpers installed yet.
-            Browse the marketplace to find and install helpers.
+            Your workspace doesn't have any helpers installed yet. Browse the marketplace to find
+            and install helpers.
           </p>
           <Button asChild className="mt-6">
             <Link href="/marketplace">
@@ -204,9 +207,7 @@ export default function ConsoleHelpersPage() {
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
                   <CardTitle className="text-xl">{helper.name}</CardTitle>
-                  <CardDescription className="line-clamp-2">
-                    {helper.description}
-                  </CardDescription>
+                  <CardDescription className="line-clamp-2">{helper.description}</CardDescription>
                 </div>
                 <Badge variant="outline" className="uppercase shrink-0">
                   {helper.source}
@@ -232,10 +233,7 @@ export default function ConsoleHelpersPage() {
             <CardFooter className="border-t bg-muted/50 p-4">
               <div className="flex w-full items-center justify-between">
                 <span className="text-xs text-muted-foreground">
-                  Updated{' '}
-                  {helper.updatedAt
-                    ? new Date(helper.updatedAt).toLocaleDateString()
-                    : '-'}
+                  Updated {helper.updatedAt ? new Date(helper.updatedAt).toLocaleDateString() : '-'}
                 </span>
                 <Button size="sm" variant="secondary" asChild>
                   <Link

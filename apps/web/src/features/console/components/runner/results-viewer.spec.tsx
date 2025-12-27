@@ -1,6 +1,7 @@
+import type { HelperManifest } from '@temir/types';
 import { render, screen } from '@testing-library/react';
-import type { HelperManifest } from '@ac/types';
 import { describe, expect, it } from 'vitest';
+
 import { ResultsViewer } from './results-viewer';
 
 type ManifestOutput = HelperManifest['outputs'][number];

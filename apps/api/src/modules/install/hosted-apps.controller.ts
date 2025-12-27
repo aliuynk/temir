@@ -1,4 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
+
 import { InstallService } from './install.service';
 
 @Controller('hosted-apps')

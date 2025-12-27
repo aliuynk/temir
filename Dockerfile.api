@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - API Service (NestJS)
+# Temir - API Service (NestJS)
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # Multi-stage build for the API service with:
@@ -7,8 +7,8 @@
 #   - Production optimizations
 #   - Non-root user for security
 #
-# Build: docker build -f Dockerfile.api -t ac-api .
-# Run:   docker run -p 4000:4000 ac-api
+# Build: docker build -f Dockerfile.api -t temir-api .
+# Run:   docker run -p 4000:4000 temir-api
 #
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -54,14 +54,14 @@ COPY --from=deps /repo/node_modules ./node_modules
 COPY . .
 
 # Build shared packages first (order matters)
-RUN pnpm --filter @ac/schemas build 2>/dev/null || true
-RUN pnpm --filter @ac/types build 2>/dev/null || true
-RUN pnpm --filter @ac/config build 2>/dev/null || true
-RUN pnpm --filter @ac/temporal-contracts build 2>/dev/null || true
-RUN pnpm --filter @ac/receipt build 2>/dev/null || true
+RUN pnpm --filter @temir/schemas build 2>/dev/null || true
+RUN pnpm --filter @temir/types build 2>/dev/null || true
+RUN pnpm --filter @temir/config build 2>/dev/null || true
+RUN pnpm --filter @temir/temporal-contracts build 2>/dev/null || true
+RUN pnpm --filter @temir/receipt build 2>/dev/null || true
 
 # Build the API
-RUN pnpm --filter @ac/api build
+RUN pnpm --filter @temir/api build
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 3: Production
@@ -84,10 +84,10 @@ COPY --from=builder --chown=api:nodejs /repo/apps/api/package.json ./package.jso
 COPY --from=builder --chown=api:nodejs /repo/node_modules ./node_modules
 
 # Copy built packages (for workspace imports)
-COPY --from=builder /repo/packages/schemas/dist ./node_modules/@ac/schemas/dist
-COPY --from=builder /repo/packages/types/dist ./node_modules/@ac/types/dist
-COPY --from=builder /repo/packages/temporal-contracts/dist ./node_modules/@ac/temporal-contracts/dist
-COPY --from=builder /repo/packages/receipt/dist ./node_modules/@ac/receipt/dist
+COPY --from=builder /repo/packages/schemas/dist ./node_modules/@temir/schemas/dist
+COPY --from=builder /repo/packages/types/dist ./node_modules/@temir/types/dist
+COPY --from=builder /repo/packages/temporal-contracts/dist ./node_modules/@temir/temporal-contracts/dist
+COPY --from=builder /repo/packages/receipt/dist ./node_modules/@temir/receipt/dist
 
 # Use non-root user
 USER api

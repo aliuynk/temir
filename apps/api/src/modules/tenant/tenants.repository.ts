@@ -159,4 +159,3 @@ export class TenantsRepository {
     return this.db;
   }
 }
-

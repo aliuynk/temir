@@ -1,5 +1,5 @@
 {
-  "name": "@ac/api",
+  "name": "@temir/api",
   "version": "0.1.0",
   "private": true,
   "type": "commonjs",
@@ -13,9 +13,9 @@
     "test": "jest"
   },
   "dependencies": {
-    "@ac/schemas": "workspace:*",
-    "@ac/temporal-contracts": "workspace:*",
-    "@ac/types": "workspace:*",
+    "@temir/schemas": "workspace:*",
+    "@temir/temporal-contracts": "workspace:*",
+    "@temir/types": "workspace:*",
     "@aws-sdk/client-s3": "^3.679.0",
     "@aws-sdk/s3-request-presigner": "^3.679.0",
     "@kubernetes/client-node": "^0.21.0",

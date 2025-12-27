@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { isValidSlashCommand, normalizeSlashCommand } from '@temir/api-client';
 import {
   Button,
   Dialog,
@@ -13,10 +13,12 @@ import {
   Label,
   Switch,
   toast,
-} from '@ac/ui';
+} from '@temir/ui';
 import { Hash, Loader2 } from 'lucide-react';
-import { isValidSlashCommand, normalizeSlashCommand } from '@ac/api-client';
+import { useState, useEffect } from 'react';
+
 import { useSlackStore } from '@/stores';
+
 import { useUpdateSlackHelper, useRemoveSlackHelper } from '../hooks/use-slack';
 
 /**
@@ -107,9 +109,7 @@ export function EditHelperModal({ installationId }: EditHelperModalProps) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Edit Helper Configuration</DialogTitle>
-          <DialogDescription>
-            Update how this helper responds to Slack commands.
-          </DialogDescription>
+          <DialogDescription>Update how this helper responds to Slack commands.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
@@ -152,11 +152,7 @@ export function EditHelperModal({ installationId }: EditHelperModalProps) {
                 Use this helper for @mentions and unrecognized commands.
               </p>
             </div>
-            <Switch
-              id="edit-default"
-              checked={isDefault}
-              onCheckedChange={setIsDefault}
-            />
+            <Switch id="edit-default" checked={isDefault} onCheckedChange={setIsDefault} />
           </div>
         </div>
 
@@ -191,5 +187,3 @@ export function EditHelperModal({ installationId }: EditHelperModalProps) {
     </Dialog>
   );
 }
-
-

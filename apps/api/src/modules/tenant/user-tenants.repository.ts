@@ -1,9 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Kysely, Transaction } from 'kysely';
 
+import type { TenantSummary, UserTenantMembership } from './tenant.types';
 import type { AppControlDatabase, TenantRole } from '../../database/control-db.types';
 import { CONTROL_DB_KYSELY } from '../../database/database.constants';
-import type { TenantSummary, UserTenantMembership } from './tenant.types';
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
 
@@ -142,10 +142,7 @@ export class UserTenantsRepository {
   /**
    * Add a user to a tenant with a specific role.
    */
-  async create(
-    params: CreateMembershipParams,
-    executor?: DbOrTx,
-  ): Promise<UserTenantMembership> {
+  async create(params: CreateMembershipParams, executor?: DbOrTx): Promise<UserTenantMembership> {
     const q = (executor ?? this.db).withSchema('app_control');
     const now = new Date();
 
@@ -265,4 +262,3 @@ export class UserTenantsRepository {
     };
   }
 }
-

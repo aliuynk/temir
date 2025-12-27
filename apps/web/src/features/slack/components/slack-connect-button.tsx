@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useState } from 'react';
-import { Button } from '@ac/ui';
-import { ExternalLink, Loader2 } from 'lucide-react';
 import { useAuth } from '@clerk/nextjs';
+import { Button } from '@temir/ui';
+import { ExternalLink, Loader2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
+
 import { useAuthStore, useSlackStore } from '@/stores';
 
 /**
@@ -136,5 +137,3 @@ function SlackIcon({ className }: { className?: string }) {
 }
 
 export { SlackIcon };
-
-

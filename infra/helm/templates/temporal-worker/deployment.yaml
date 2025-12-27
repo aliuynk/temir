@@ -2,9 +2,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "agent-commons.fullname" . }}-temporal-worker
+  name: {{ include "temir.fullname" . }}-temporal-worker
   labels:
-    {{- include "agent-commons.labels" . | nindent 4 }}
+    {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: temporal-worker
 spec:
   {{- if not .Values.temporalWorker.autoscaling.enabled }}
@@ -12,21 +12,21 @@ spec:
   {{- end }}
   selector:
     matchLabels:
-      {{- include "agent-commons.selectorLabels" . | nindent 6 }}
+      {{- include "temir.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: temporal-worker
   template:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
       labels:
-        {{- include "agent-commons.labels" . | nindent 8 }}
+        {{- include "temir.labels" . | nindent 8 }}
         app.kubernetes.io/component: temporal-worker
     spec:
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "agent-commons.serviceAccountName" . }}
+      serviceAccountName: {{ include "temir.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
       # Long grace period for workflow completion
@@ -35,7 +35,7 @@ spec:
         - name: worker
           securityContext:
             {{- toYaml .Values.global.containerSecurityContext | nindent 12 }}
-          image: {{ .Values.temporalWorker.image.repository | default (printf "%s/ac-temporal-worker" .Values.global.imageRegistry) }}:{{ .Values.temporalWorker.image.tag | default .Values.global.imageTag }}
+          image: {{ .Values.temporalWorker.image.repository | default (printf "%s/temir-temporal-worker" .Values.global.imageRegistry) }}:{{ .Values.temporalWorker.image.tag | default .Values.global.imageTag }}
           imagePullPolicy: {{ .Values.temporalWorker.image.pullPolicy | default .Values.global.imagePullPolicy }}
           resources:
             {{- toYaml .Values.temporalWorker.resources | nindent 12 }}
@@ -48,16 +48,16 @@ spec:
             - name: TEMPORAL_NAMESPACE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ include "agent-commons.fullname" . }}-config
+                  name: {{ include "temir.fullname" . }}-config
                   key: TEMPORAL_NAMESPACE
             - name: TEMPORAL_TASK_QUEUE
               valueFrom:
                 configMapKeyRef:
-                  name: {{ include "agent-commons.fullname" . }}-config
+                  name: {{ include "temir.fullname" . }}-config
                   key: TEMPORAL_TASK_QUEUE
             # API URL for activities
             - name: RUNS_API_BASE_URL
-              value: "http://{{ include "agent-commons.fullname" . }}-api:{{ .Values.api.service.port }}"
+              value: "http://{{ include "temir.fullname" . }}-api:{{ .Values.api.service.port }}"
           envFrom:
             {{- range .Values.temporalWorker.envFromSecrets }}
             - secretRef:

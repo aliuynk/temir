@@ -30,12 +30,7 @@ export interface RunCompleteSseEvent {
 /**
  * Connection state for SSE.
  */
-export type SseConnectionState =
-  | 'disconnected'
-  | 'connecting'
-  | 'connected'
-  | 'error'
-  | 'closed';
+export type SseConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error' | 'closed';
 
 /**
  * Options for useRunSse hook.
@@ -336,13 +331,7 @@ export interface UseTenantRunSseOptions {
 }
 
 export function useTenantRunSse(options: UseTenantRunSseOptions) {
-  const {
-    apiBaseUrl,
-    tenantId,
-    getAuthToken,
-    onStatus,
-    onError,
-  } = options;
+  const { apiBaseUrl, tenantId, getAuthToken, onStatus, onError } = options;
 
   const [connectionState, setConnectionState] = useState<SseConnectionState>('disconnected');
   const [events, setEvents] = useState<RunStatusSseEvent[]>([]);
@@ -425,4 +414,3 @@ export function useTenantRunSse(options: UseTenantRunSseOptions) {
     reconnect: connect,
   };
 }
-

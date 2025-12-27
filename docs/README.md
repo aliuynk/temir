@@ -1,17 +1,17 @@
-## Agent Commons Docs
+## Temir Docs
 
 This directory contains the core engineering and product documentation for the platform. Documents are either **Active** (kept up to date) or **Archived** (historical reference only).
 
 ### Quick Links
 
-| Document                                            | Description                                             |
-| --------------------------------------------------- | ------------------------------------------------------- |
-| [Implementation Status](./implementation-status.md) | **Start here** — What's built, in progress, and planned |
-| [Roadmap](./roadmap.md)                             | High-level feature roadmap                              |
-| [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan |
-| [Technical Deep-Dive](./technical-deep-dive.md)     | **Architecture analysis** — Critical systems deep-dive  |
-| [Builder Runtime Config](./builder-runtime-configuration.md) | **Builder guide** — L1 webhook configuration           |
-| [README.md](../README.md)                           | Full project specification                              |
+| Document                                                                | Description                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------------------- |
+| [Implementation Status](./implementation-status.md)                     | **Start here** — What's built, in progress, and planned |
+| [Roadmap](./roadmap.md)                                                 | High-level feature roadmap                              |
+| [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan                  |
+| [Technical Deep-Dive](./technical-deep-dive.md)                         | **Architecture analysis** — Critical systems deep-dive  |
+| [Builder Runtime Config](./builder-runtime-configuration.md)            | **Builder guide** — L1 webhook configuration            |
+| [README.md](../README.md)                                               | Full project specification                              |
 
 ---
 

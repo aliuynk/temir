@@ -1,7 +1,9 @@
-import { Logger, Module, Provider } from '@nestjs/common';
+import type { Provider } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 
 import { InMemoryRunEventBus } from './in-memory-event-bus';
-import { RedisEventBusConfig, RedisRunEventBus } from './redis-event-bus';
+import type { RedisEventBusConfig } from './redis-event-bus';
+import { RedisRunEventBus } from './redis-event-bus';
 import { RUN_EVENT_BUS } from './run-event-bus.interface';
 
 /**
@@ -95,12 +97,3 @@ export class EventBusModule {
     return 'auto';
   }
 }
-
-
-
-
-
-
-
-
-

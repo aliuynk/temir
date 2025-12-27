@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@clerk/nextjs';
-import { useAuthStore } from '@/stores';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getHostingBalance,
   getHostingUsage,
@@ -8,8 +7,10 @@ import {
   createHostingCheckout,
   getHostingSpend,
   type CreateHostingCheckoutRequest,
-} from '@ac/api-client';
-import { toast } from '@ac/ui';
+} from '@temir/api-client';
+import { toast } from '@temir/ui';
+
+import { useAuthStore } from '@/stores';
 
 // Query keys for caching and invalidation
 export const hostingQueryKeys = {
@@ -156,5 +157,3 @@ export function useHasHostingCredits(requiredMinor: number = 100) {
     enforcementEnabled: balance?.enforcementEnabled ?? false,
   };
 }
-
-

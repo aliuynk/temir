@@ -4,10 +4,10 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ac-runner-default-deny
-  namespace: ac-runners
+  name: temir-runner-default-deny
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   podSelector: {}
@@ -20,15 +20,15 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ac-runner-egress
-  namespace: ac-runners
+  name: temir-runner-egress
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: ac-runner
+      app.kubernetes.io/name: temir-runner
   policyTypes:
     - Egress
   egress:
@@ -43,11 +43,11 @@ spec:
         - protocol: TCP
           port: 53
 
-    # Allow Tool Proxy access (ac-system namespace)
+    # Allow Tool Proxy access (temir-system namespace)
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ac-system
+              kubernetes.io/metadata.name: temir-system
           podSelector:
             matchLabels:
               app.kubernetes.io/name: tool-proxy
@@ -59,10 +59,10 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ac-system
+              kubernetes.io/metadata.name: temir-system
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: ac-api
+              app.kubernetes.io/name: temir-api
       ports:
         - protocol: TCP
           port: 4000
@@ -72,59 +72,57 @@ spec:
 apiVersion: v1
 kind: ResourceQuota
 metadata:
-  name: ac-runner-quota
-  namespace: ac-runners
+  name: temir-runner-quota
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   hard:
     # Limit total concurrent jobs
-    count/jobs.batch: "100"
+    count/jobs.batch: '100'
     # Limit total pods
-    pods: "100"
+    pods: '100'
     # Limit CPU (sum of all containers)
-    requests.cpu: "100"
-    limits.cpu: "200"
+    requests.cpu: '100'
+    limits.cpu: '200'
     # Limit memory
-    requests.memory: "100Gi"
-    limits.memory: "200Gi"
+    requests.memory: '100Gi'
+    limits.memory: '200Gi'
     # Limit GPU (if available)
-    requests.nvidia.com/gpu: "10"
-    limits.nvidia.com/gpu: "10"
+    requests.nvidia.com/gpu: '10'
+    limits.nvidia.com/gpu: '10'
 
 ---
 # Limit Range for individual pods
 apiVersion: v1
 kind: LimitRange
 metadata:
-  name: ac-runner-limits
-  namespace: ac-runners
+  name: temir-runner-limits
+  namespace: temir-runners
   labels:
-    app.kubernetes.io/name: agent-commons
+    app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
 spec:
   limits:
     - type: Container
       # Default limits (applied if not specified)
       default:
-        cpu: "1"
-        memory: "1Gi"
+        cpu: '1'
+        memory: '1Gi'
       # Default requests (applied if not specified)
       defaultRequest:
-        cpu: "250m"
-        memory: "256Mi"
+        cpu: '250m'
+        memory: '256Mi'
       # Maximum allowed
       max:
-        cpu: "8"
-        memory: "32Gi"
+        cpu: '8'
+        memory: '32Gi'
       # Minimum allowed
       min:
-        cpu: "100m"
-        memory: "128Mi"
+        cpu: '100m'
+        memory: '128Mi'
     - type: Pod
       max:
-        cpu: "16"
-        memory: "64Gi"
-
-
+        cpu: '16'
+        memory: '64Gi'

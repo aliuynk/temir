@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-  InternalServerErrorException,
-} from '@nestjs/common';
+import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 /**
@@ -75,7 +70,9 @@ export class ContainerRegistryService {
   constructor(private readonly config: ConfigService) {
     this.ghcrToken = this.config.get('GHCR_TOKEN');
     this.ecrToken = this.config.get('ECR_TOKEN');
-    this.allowedRegistries = (this.config.get('ALLOWED_REGISTRIES') ?? 'ghcr.io,docker.io').split(',');
+    this.allowedRegistries = (this.config.get('ALLOWED_REGISTRIES') ?? 'ghcr.io,docker.io').split(
+      ',',
+    );
     this.allowPublicImages = this.config.get('ALLOW_PUBLIC_IMAGES') !== 'false';
 
     this.logger.log({
@@ -96,7 +93,7 @@ export class ContainerRegistryService {
     // Handle digest format: image@sha256:...
     let digest: string | undefined;
     let imageWithoutDigest = image;
-    
+
     if (image.includes('@sha256:')) {
       const splitResult = image.split('@');
       imageWithoutDigest = splitResult[0] ?? image;
@@ -112,7 +109,7 @@ export class ContainerRegistryService {
     const parts = imageWithoutDigest.split('/');
     const firstPart = parts[0] ?? '';
     const secondPart = parts[1] ?? '';
-    
+
     if (parts.length === 1) {
       // Simple image name: nginx -> docker.io/library/nginx
       repository = `library/${firstPart}`;
@@ -156,8 +153,8 @@ export class ContainerRegistryService {
       const ref = this.parseImageReference(image);
 
       // Check registry is allowed
-      const isAllowed = this.allowedRegistries.some((allowed) =>
-        ref.registry.includes(allowed) || allowed === '*',
+      const isAllowed = this.allowedRegistries.some(
+        (allowed) => ref.registry.includes(allowed) || allowed === '*',
       );
 
       if (!isAllowed) {
@@ -224,7 +221,10 @@ export class ContainerRegistryService {
           return this.checkDockerHubImage(ref);
         default:
           // For custom registries, assume exists
-          this.logger.warn({ msg: 'Unknown registry type, skipping existence check', registry: ref.registry });
+          this.logger.warn({
+            msg: 'Unknown registry type, skipping existence check',
+            registry: ref.registry,
+          });
           return true;
       }
     } catch (error) {
@@ -326,7 +326,7 @@ export class ContainerRegistryService {
    * Generate a recommended image name for a helper.
    */
   generateImageName(helperId: string, version: string, builderTenantId: string): string {
-    const baseRegistry = this.config.get('CONTAINER_REGISTRY_URL') ?? 'ghcr.io/agent-commons';
+    const baseRegistry = this.config.get('CONTAINER_REGISTRY_URL') ?? 'ghcr.io/temir';
     const sanitizedId = helperId.toLowerCase().replace(/[^a-z0-9-]/g, '-');
     return `${baseRegistry}/${builderTenantId}/${sanitizedId}:${version}`;
   }
@@ -349,5 +349,3 @@ export class ContainerRegistryService {
     }
   }
 }
-
-

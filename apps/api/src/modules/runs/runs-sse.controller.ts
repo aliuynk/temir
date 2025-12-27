@@ -13,15 +13,9 @@ import {
 import type { Request, Response } from 'express';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import {
-  TenantGuard,
-  TenantContext,
-  TenantParam,
-  type TenantContextPayload,
-} from '../tenant';
-
-import { RunEventsEmitter, RunStatusEvent } from './run-events.emitter';
+import { TenantGuard, TenantContext, TenantParam, type TenantContextPayload } from '../tenant';
 import { RunsRepository } from './repositories/runs.repository';
+import { RunEventsEmitter, type RunStatusEvent } from './run-events.emitter';
 
 /**
  * SSE controller for real-time run status updates.
@@ -116,14 +110,10 @@ export class RunsSseController {
     }
 
     if (run.tenantId !== ctx.tenantId) {
-      throw new ForbiddenException(
-        `Run ${runId} does not belong to tenant ${ctx.tenantId}`,
-      );
+      throw new ForbiddenException(`Run ${runId} does not belong to tenant ${ctx.tenantId}`);
     }
 
-    this.logger.log(
-      `SSE subscription started for run ${runId} by user ${ctx.userId}`,
-    );
+    this.logger.log(`SSE subscription started for run ${runId} by user ${ctx.userId}`);
 
     // Set up SSE response
     this.setupSseResponse(res);
@@ -198,9 +188,7 @@ export class RunsSseController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    this.logger.log(
-      `SSE subscription started for tenant ${ctx.tenantId} by user ${ctx.userId}`,
-    );
+    this.logger.log(`SSE subscription started for tenant ${ctx.tenantId} by user ${ctx.userId}`);
 
     // Set up SSE response
     this.setupSseResponse(res);
@@ -219,13 +207,10 @@ export class RunsSseController {
     }, RunsSseController.HEARTBEAT_INTERVAL_MS);
 
     // Subscribe to tenant events
-    const unsubscribe = this.eventsEmitter.subscribeToTenant(
-      ctx.tenantId,
-      (event) => {
-        if (res.writableEnded) return;
-        this.sendEvent(res, 'status', event);
-      },
-    );
+    const unsubscribe = this.eventsEmitter.subscribeToTenant(ctx.tenantId, (event) => {
+      if (res.writableEnded) return;
+      this.sendEvent(res, 'status', event);
+    });
 
     // Handle client disconnect
     req.on('close', () => {
@@ -278,11 +263,7 @@ export class RunsSseController {
   /**
    * Clean up resources on disconnect.
    */
-  private cleanup(
-    res: Response,
-    heartbeatInterval: NodeJS.Timeout,
-    unsubscribe: () => void,
-  ): void {
+  private cleanup(res: Response, heartbeatInterval: NodeJS.Timeout, unsubscribe: () => void): void {
     clearInterval(heartbeatInterval);
     unsubscribe();
 
@@ -291,4 +272,3 @@ export class RunsSseController {
     }
   }
 }
-

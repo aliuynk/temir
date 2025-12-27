@@ -1,7 +1,7 @@
 import { createHmac } from 'crypto';
 
-import type { DispatchTarget, RunWorkflowDispatchResult } from '@ac/temporal-contracts';
-import { runWorkflowDispatchResultSchema } from '@ac/temporal-contracts';
+import type { DispatchTarget, RunWorkflowDispatchResult } from '@temir/temporal-contracts';
+import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
 import { withRun } from '../observability/logger';
@@ -47,7 +47,7 @@ export interface L1WebhookDispatchInput {
 
 /**
  * External webhook response structure.
- * 
+ *
  * Webhooks should return JSON matching this structure.
  * The system is lenient and will adapt to common variations.
  */
@@ -95,7 +95,7 @@ async function registerReceipt(
     runId,
     hostId: 'l1-webhook-dispatcher',
     json: {
-      schema: 'ac.receipt.v1',
+      schema: 'temir.receipt.v1',
       run_id: runId,
       helper: { id: helperId, version: helperVersion },
       tenant_id: tenantId,
@@ -138,7 +138,7 @@ async function registerReceipt(
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'x-ac-internal-token': INTERNAL_TOKEN,
+    'x-temir-internal-token': INTERNAL_TOKEN,
   };
 
   const response = await withTraceContext(traceContext, async () => {
@@ -155,7 +155,7 @@ async function registerReceipt(
     throw new Error(`Receipt registration failed: ${response.status} - ${text}`);
   }
 
-  const result = await response.json() as { receiptId?: string };
+  const result = (await response.json()) as { receiptId?: string };
   return { receiptId: result.receiptId ?? `rcpt_${runId}` };
 }
 
@@ -164,7 +164,7 @@ async function registerReceipt(
  */
 function sanitizeInputsForReceipt(inputs: Record<string, unknown>): Record<string, unknown> {
   const sanitized: Record<string, unknown> = {};
-  
+
   for (const [key, value] of Object.entries(inputs)) {
     // Redact file presigned URLs
     if (typeof value === 'object' && value !== null && 'presigned_url' in value) {
@@ -176,7 +176,7 @@ function sanitizeInputsForReceipt(inputs: Record<string, unknown>): Record<strin
       sanitized[key] = value;
     }
   }
-  
+
   return sanitized;
 }
 
@@ -186,7 +186,7 @@ function sanitizeInputsForReceipt(inputs: Record<string, unknown>): Record<strin
 function extractSystemFromUrl(url: string): string {
   try {
     const hostname = new URL(url).hostname.toLowerCase();
-    
+
     if (hostname.includes('n8n')) return 'n8n';
     if (hostname.includes('make.com') || hostname.includes('integromat')) return 'make';
     if (hostname.includes('zapier')) return 'zapier';
@@ -194,7 +194,7 @@ function extractSystemFromUrl(url: string): string {
     if (hostname.includes('huggingface')) return 'huggingface';
     if (hostname.includes('anthropic')) return 'anthropic';
     if (hostname.includes('cohere')) return 'cohere';
-    
+
     return 'external_webhook';
   } catch {
     return 'external_webhook';
@@ -224,18 +224,18 @@ function normalizeResponse(raw: WebhookResponse): {
   if (raw.status === 'error' || raw.status === 'failed') {
     status = 'error';
   }
-  
+
   // Extract execution ID (common in n8n responses)
   const executionId = raw.executionId ?? raw.execution_id;
-  
+
   // Extract outputs
   const outputs = raw.outputs ?? {};
-  
+
   // If there's a summary but no outputs, put it in outputs
   if (raw.summary && Object.keys(outputs).length === 0) {
     outputs.summary = raw.summary;
   }
-  
+
   // Extract error
   let error: { reason: string; message: string } | undefined;
   if (status === 'error' && raw.error) {
@@ -244,13 +244,13 @@ function normalizeResponse(raw: WebhookResponse): {
       message: raw.error.message ?? 'External webhook returned error',
     };
   }
-  
+
   return { status, outputs, executionId, error };
 }
 
 /**
  * Dispatch a run to an L1 external webhook.
- * 
+ *
  * This activity:
  * 1. Builds the request payload
  * 2. Signs the request with HMAC if configured
@@ -287,7 +287,7 @@ export async function dispatchL1Webhook(
   // Set up abort controller and heartbeat
   const controller = new AbortController();
   let heartbeatCount = 0;
-  
+
   const heartbeatInterval = setInterval(() => {
     heartbeatCount += 1;
     try {
@@ -334,18 +334,18 @@ export async function dispatchL1Webhook(
     // Build headers
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'X-AC-Run-Id': input.runId,
-      'X-AC-Install-Id': input.installId,
-      'X-AC-Helper-Id': input.helperId,
-      'X-AC-Run-Token': input.runToken,
-      'X-AC-Deadline': new Date(Date.now() + timeoutMs).toISOString(),
+      'X-Temir-Run-Id': input.runId,
+      'X-Temir-Install-Id': input.installId,
+      'X-Temir-Helper-Id': input.helperId,
+      'X-Temir-Run-Token': input.runToken,
+      'X-Temir-Deadline': new Date(Date.now() + timeoutMs).toISOString(),
       'Idempotency-Key': `${input.runId}-${Date.now()}`,
       ...customHeaders,
     };
 
     // Sign with HMAC if secret is provided
     if (hmacSecret) {
-      headers['X-AC-Signature'] = signRequest(bodyString, hmacSecret);
+      headers['X-Temir-Signature'] = signRequest(bodyString, hmacSecret);
     }
 
     log.debug({ url: webhookUrl, headers: Object.keys(headers) }, 'Sending L1 webhook request');
@@ -419,7 +419,7 @@ export async function dispatchL1Webhook(
 
     // Register receipt
     log.info({ durationMs, executionId: normalized.executionId }, 'Registering L1 webhook receipt');
-    
+
     let receiptId: string | undefined;
     try {
       const receiptResult = await registerReceipt(

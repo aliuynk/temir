@@ -9,7 +9,7 @@ services:
         paths:
           - /v1
         strip_path: false
-  
+
   # Slack event endpoints need special handling for signature verification
   # They must receive the raw body without any transformation
   - name: slack-events
@@ -33,7 +33,7 @@ services:
         strip_path: false
         methods:
           - POST
-  
+
   - name: slack-proxy
     url: http://slack-proxy:4101/
     routes:
@@ -48,7 +48,7 @@ plugins:
     config:
       minute: 1200
       policy: local
-  
+
   # Higher rate limit for Slack events (Slack sends bursts of events)
   - name: rate-limiting
     service: slack-events

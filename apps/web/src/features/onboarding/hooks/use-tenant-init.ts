@@ -1,14 +1,9 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
+import { getOnboardingStatus, listTenants, type OnboardingStatusResponse } from '@temir/api-client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-
-import {
-  getOnboardingStatus,
-  listTenants,
-  type OnboardingStatusResponse,
-} from '@ac/api-client';
 
 import { useTenant } from '@/hooks/use-tenant';
 import { makeTenantUrl } from '@/lib/tenant-utils';
@@ -307,4 +302,3 @@ export function useNeedsOnboarding(): boolean | null {
   if (loading) return null;
   return needsOnboarding;
 }
-

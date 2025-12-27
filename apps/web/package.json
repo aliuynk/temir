@@ -1,5 +1,5 @@
 {
-  "name": "@ac/web",
+  "name": "@temir/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,14 +7,14 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "lint": "next lint",
+    "lint": "eslint src --ext .ts,.tsx,.js,.jsx",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:watch": "vitest --watch"
   },
   "dependencies": {
-    "@ac/api-client": "workspace:*",
-    "@ac/ui": "workspace:*",
+    "@temir/api-client": "workspace:*",
+    "@temir/ui": "workspace:*",
     "@clerk/nextjs": "^6.35.2",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-slot": "^1.0.2",

@@ -1,16 +1,19 @@
 'use client';
 
 import { useAuth } from '@clerk/nextjs';
+import { Alert, AlertDescription, AlertTitle } from '@temir/ui';
+import { TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useCallback } from 'react';
-
-import { Alert, AlertDescription, AlertTitle } from '@ac/ui';
-import { TriangleAlert } from 'lucide-react';
 
 import { serializeManifestInputs } from '@/features/manifest-form';
 import { formatPriceLabel, useRunEngine } from '@/features/run-engine';
 import { useCurrentTenantId } from '@/stores/auth-store';
 
+import { EventsTimeline } from './events-timeline';
+import { ManifestForm } from './manifest-form';
+import { ResultsViewer } from './results-viewer';
+import { RunStatus } from './run-status';
 import {
   createRun,
   getRun,
@@ -19,10 +22,6 @@ import {
   type RunSourceDto,
 } from '../../api';
 import type { ConsoleHelper } from '../../data/helpers';
-import { EventsTimeline } from './events-timeline';
-import { ManifestForm } from './manifest-form';
-import { ResultsViewer } from './results-viewer';
-import { RunStatus } from './run-status';
 
 interface HelperRunnerProps {
   helper: ConsoleHelper;
@@ -46,16 +45,15 @@ export default function HelperRunner({ helper }: HelperRunnerProps) {
       <Alert variant="destructive">
         <TriangleAlert className="h-4 w-4" />
         <AlertTitle>No workspace selected</AlertTitle>
-        <AlertDescription>
-          Please select or create a workspace to run helpers.
-        </AlertDescription>
+        <AlertDescription>Please select or create a workspace to run helpers.</AlertDescription>
       </Alert>
     );
   }
 
   const buildPayload = useMemo(
-    () => (values: Record<string, unknown>): CreateRunPayload =>
-      buildCreateRunPayload(helper, values, tenantId),
+    () =>
+      (values: Record<string, unknown>): CreateRunPayload =>
+        buildCreateRunPayload(helper, values, tenantId),
     [helper, tenantId],
   );
 
@@ -88,11 +86,7 @@ export default function HelperRunner({ helper }: HelperRunnerProps) {
 
       <div className="space-y-6">
         {result && (
-          <RunStatus
-            run={result.run}
-            receipt={result.receipt ?? undefined}
-            error={error}
-          />
+          <RunStatus run={result.run} receipt={result.receipt ?? undefined} error={error} />
         )}
 
         <div className="rounded-lg border bg-card shadow-sm">
@@ -120,8 +114,8 @@ function buildCreateRunPayload(
       : helper.manifest.pricing?.model === 'hybrid'
         ? helper.manifest.pricing.base_minor + helper.manifest.pricing.per_run_minor
         : helper.manifest.pricing?.model === 'credit_bucket'
-      ? helper.manifest.pricing.package_minor
-      : 0;
+          ? helper.manifest.pricing.package_minor
+          : 0;
   return {
     tenantId,
     installId: helper.installId,

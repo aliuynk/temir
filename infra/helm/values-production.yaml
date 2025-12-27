@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Production Environment Values
+# Temir - Production Environment Values
 # ═══════════════════════════════════════════════════════════════════════════════
 
 global:
@@ -98,24 +98,24 @@ ingress:
   enabled: true
   className: nginx
   annotations:
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
-    nginx.ingress.kubernetes.io/proxy-buffer-size: "8k"
+    nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+    nginx.ingress.kubernetes.io/proxy-body-size: '100m'
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '600'
+    nginx.ingress.kubernetes.io/proxy-buffer-size: '8k'
     cert-manager.io/cluster-issuer: letsencrypt-prod
   tls:
     enabled: true
-    secretName: ac-production-tls
+    secretName: temir-production-tls
   hosts:
     api:
-      host: api.yourdomain.com
+      host: api.temir.ai
       paths:
         - path: /
           pathType: Prefix
           service: api
     web:
-      host: app.yourdomain.com
+      host: console.temir.ai
       paths:
         - path: /
           pathType: Prefix
@@ -126,7 +126,7 @@ configMap:
     TEMPORAL_NAMESPACE: production
     TEMPORAL_TASK_QUEUE: runs.production
     LOG_LEVEL: info
-    OTEL_ENABLED: "true"
+    OTEL_ENABLED: 'true'
 
 networkPolicies:
   enabled: true
@@ -140,4 +140,3 @@ monitoring:
   serviceMonitor:
     enabled: true
     interval: 15s
-

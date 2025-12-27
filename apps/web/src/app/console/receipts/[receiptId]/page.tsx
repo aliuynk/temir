@@ -1,10 +1,7 @@
 'use client';
 
-import { useParams } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
-import Link from 'next/link';
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -16,9 +13,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@ac/ui';
-import { useAuthStore } from '@/stores';
-import { useReceipt } from '@/features/console/hooks/use-receipts';
+} from '@temir/ui';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -31,7 +26,12 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { useState } from 'react';
+
+import { useReceipt } from '@/features/console/hooks/use-receipts';
+import { useAuthStore } from '@/stores';
 
 const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 const normalizedApiBaseUrl = rawApiBaseUrl.replace(/\/$/, '');
@@ -209,7 +209,7 @@ export default function ReceiptDetailPage() {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <FileText className="h-16 w-16 text-muted-foreground/50 mb-4" />
-        <h2 className="text-2xl font-bold tracking-tight">Welcome to Agent Commons</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Welcome to Temir</h2>
         <p className="text-muted-foreground mt-2">
           Please sign in and select a workspace to view this receipt.
         </p>
@@ -234,7 +234,9 @@ export default function ReceiptDetailPage() {
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <XCircle className="h-16 w-16 text-destructive/50 mb-4" />
         <h2 className="text-2xl font-bold tracking-tight">Receipt Not Found</h2>
-        <p className="text-muted-foreground mt-2">{error?.message || 'This receipt does not exist.'}</p>
+        <p className="text-muted-foreground mt-2">
+          {error?.message || 'This receipt does not exist.'}
+        </p>
         <Button asChild className="mt-6">
           <Link href="/console/receipts">
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -314,9 +316,7 @@ export default function ReceiptDetailPage() {
           </CardHeader>
           <CardContent>
             <p className="text-sm">
-              {receipt.createdAt
-                ? new Date(receipt.createdAt).toLocaleString()
-                : '--'}
+              {receipt.createdAt ? new Date(receipt.createdAt).toLocaleString() : '--'}
             </p>
           </CardContent>
         </Card>

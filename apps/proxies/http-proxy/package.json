@@ -1,5 +1,5 @@
 {
-  "name": "@ac/http-proxy",
+  "name": "@temir/http-proxy",
   "version": "0.1.0",
   "private": true,
   "type": "module",

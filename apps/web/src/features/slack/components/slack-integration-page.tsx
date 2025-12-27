@@ -1,6 +1,5 @@
 'use client';
 
-import { Suspense } from 'react';
 import {
   Alert,
   AlertDescription,
@@ -11,17 +10,18 @@ import {
   CardHeader,
   CardTitle,
   PageHeader,
-  Skeleton,
-} from '@ac/ui';
+} from '@temir/ui';
 import { AlertCircle, CheckCircle2, Hash, MessageSquare, Zap } from 'lucide-react';
+import { Suspense } from 'react';
 
 import { useSlackStore } from '@/stores';
-import { useSlackInstallations } from '../hooks/use-slack';
-import { SlackConnectButton, SlackIcon } from './slack-connect-button';
-import { InstallationCard, InstallationCardSkeleton } from './installation-card';
-import { DisconnectDialog } from './disconnect-dialog';
+
 import { AddHelperModal } from './add-helper-modal';
+import { DisconnectDialog } from './disconnect-dialog';
+import { InstallationCard, InstallationCardSkeleton } from './installation-card';
 import { OAuthCallbackHandler } from './oauth-callback-handler';
+import { SlackConnectButton, SlackIcon } from './slack-connect-button';
+import { useSlackInstallations } from '../hooks/use-slack';
 
 /**
  * Slack Integration Page
@@ -56,8 +56,8 @@ export function SlackIntegrationPage() {
             <CheckCircle2 className="h-4 w-4 text-green-500" />
             <AlertTitle className="text-green-600">Connected!</AlertTitle>
             <AlertDescription className="text-green-600/80">
-              Successfully connected to <strong>{oauth.successTeam}</strong>.
-              Configure helpers below to get started.
+              Successfully connected to <strong>{oauth.successTeam}</strong>. Configure helpers
+              below to get started.
             </AlertDescription>
           </Alert>
         )}
@@ -84,16 +84,12 @@ export function SlackIntegrationPage() {
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Error</AlertTitle>
-            <AlertDescription>
-              Failed to load Slack installations: {error.message}
-            </AlertDescription>
+            <AlertDescription>Failed to load Slack installations: {error.message}</AlertDescription>
           </Alert>
         )}
 
         {/* Empty State */}
-        {!isLoading && !error && !hasInstallations && (
-          <EmptyState />
-        )}
+        {!isLoading && !error && !hasInstallations && <EmptyState />}
 
         {/* Installations List */}
         {!isLoading && !error && hasInstallations && (
@@ -134,8 +130,8 @@ function EmptyState() {
         </div>
         <h3 className="text-xl font-semibold mb-2">Connect Slack</h3>
         <p className="text-muted-foreground text-center max-w-md mb-6">
-          Enable your team to run AI helpers directly from Slack using slash commands
-          and @mentions. Results are delivered right in your channels.
+          Enable your team to run AI helpers directly from Slack using slash commands and @mentions.
+          Results are delivered right in your channels.
         </p>
         <SlackConnectButton size="lg" />
 
@@ -201,8 +197,8 @@ function FeatureOverview() {
             Slash Commands
           </h4>
           <p className="text-xs text-muted-foreground">
-            Type <code className="px-1 py-0.5 rounded bg-muted">/your-command</code> followed
-            by your input. The helper will process it and respond in the channel.
+            Type <code className="px-1 py-0.5 rounded bg-muted">/your-command</code> followed by
+            your input. The helper will process it and respond in the channel.
           </p>
         </div>
         <div className="space-y-2">
@@ -211,8 +207,8 @@ function FeatureOverview() {
             @Mentions
           </h4>
           <p className="text-xs text-muted-foreground">
-            Mention the bot like <code className="px-1 py-0.5 rounded bg-muted">@AgentCommons</code> in
-            any channel or thread to trigger the default helper.
+            Mention the bot like <code className="px-1 py-0.5 rounded bg-muted">@Temir</code> in any
+            channel or thread to trigger the default helper.
           </p>
         </div>
         <div className="space-y-2">
@@ -228,5 +224,3 @@ function FeatureOverview() {
     </Card>
   );
 }
-
-

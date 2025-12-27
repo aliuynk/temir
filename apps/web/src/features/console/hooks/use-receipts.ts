@@ -6,16 +6,16 @@
 
 import { useAuth } from '@clerk/nextjs';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-
-import { queryKeys } from '@/lib/query-client';
-import { useAuthStore } from '@/stores';
 import {
   getReceipt,
   listReceipts,
   type ListReceiptsParams,
   type ReceiptResponse,
   type ReceiptListItem as ApiReceiptListItem,
-} from '@ac/api-client';
+} from '@temir/api-client';
+
+import { queryKeys } from '@/lib/query-client';
+import { useAuthStore } from '@/stores';
 
 // ============================================================================
 // Types
@@ -87,9 +87,9 @@ export function useReceipts(params: UseReceiptsParams = {}, options: UseReceipts
 
   const queryParams: ListReceiptsParams | null = tenantId
     ? {
-      tenantId,
-      ...params,
-    }
+        tenantId,
+        ...params,
+      }
     : null;
 
   return useQuery<ReceiptsListResult, Error>({

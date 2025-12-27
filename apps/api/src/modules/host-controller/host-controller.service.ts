@@ -1,16 +1,10 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-  OnModuleDestroy,
-  BadRequestException,
-  Optional,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { createHash } from 'crypto';
 
-import { RESOURCE_PROFILES, type HostProfile, type HostJobSpec } from '@ac/schemas';
+import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { RESOURCE_PROFILES, type HostProfile, type HostJobSpec } from '@temir/schemas';
 
 import type {
   HostControllerConfig,
@@ -86,7 +80,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       this.configService.get('HOST_CONTROLLER_CLEANUP_SWEEP_INTERVAL_MS') ?? 60_000,
     );
     if (!this.config.dryRun && k8sAvailable && sweepIntervalMs > 0) {
-      const batchSize = Number(this.configService.get('HOST_CONTROLLER_CLEANUP_SWEEP_BATCH_SIZE') ?? 25);
+      const batchSize = Number(
+        this.configService.get('HOST_CONTROLLER_CLEANUP_SWEEP_BATCH_SIZE') ?? 25,
+      );
 
       this.cleanupSweepTimer = setInterval(() => {
         this.sweepPendingCleanup(batchSize).catch((error) => {
@@ -174,17 +170,25 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
 
     // Defensive idempotency: refuse to reuse an existing job ID with a mismatched spec.
     const mismatches: Record<string, { existing: unknown; requested: unknown }> = {};
-    if (job.run_id !== spec.runId) mismatches.run_id = { existing: job.run_id, requested: spec.runId };
-    if (job.tenant_id && job.tenant_id !== spec.tenantId) mismatches.tenant_id = { existing: job.tenant_id, requested: spec.tenantId };
+    if (job.run_id !== spec.runId)
+      mismatches.run_id = { existing: job.run_id, requested: spec.runId };
+    if (job.tenant_id && job.tenant_id !== spec.tenantId)
+      mismatches.tenant_id = { existing: job.tenant_id, requested: spec.tenantId };
     if (job.builder_tenant_id && job.builder_tenant_id !== spec.builderTenantId) {
-      mismatches.builder_tenant_id = { existing: job.builder_tenant_id, requested: spec.builderTenantId };
+      mismatches.builder_tenant_id = {
+        existing: job.builder_tenant_id,
+        requested: spec.builderTenantId,
+      };
     }
-    if (job.helper_id && job.helper_id !== spec.helperId) mismatches.helper_id = { existing: job.helper_id, requested: spec.helperId };
+    if (job.helper_id && job.helper_id !== spec.helperId)
+      mismatches.helper_id = { existing: job.helper_id, requested: spec.helperId };
     if (job.helper_version && job.helper_version !== spec.helperVersion) {
       mismatches.helper_version = { existing: job.helper_version, requested: spec.helperVersion };
     }
-    if (job.profile && job.profile !== spec.profile) mismatches.profile = { existing: job.profile, requested: spec.profile };
-    if (job.image && job.image !== spec.image) mismatches.image = { existing: job.image, requested: spec.image };
+    if (job.profile && job.profile !== spec.profile)
+      mismatches.profile = { existing: job.profile, requested: spec.profile };
+    if (job.image && job.image !== spec.image)
+      mismatches.image = { existing: job.image, requested: spec.image };
 
     if (Object.keys(mismatches).length > 0) {
       throw new BadRequestException({
@@ -202,8 +206,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         namespace: job.k8s_namespace ?? this.config.namespace,
         createdAt: job.created_at.toISOString(),
         labels: {
-          'ac.run-id': spec.runId,
-          'ac.helper-id': spec.helperId,
+          'temir.run-id': spec.runId,
+          'temir.helper-id': spec.helperId,
         },
       };
 
@@ -432,8 +436,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       }
 
       const artifactKey =
-        job.outputs_artifact_key
-        ?? StorageService.generateOutputKey(
+        job.outputs_artifact_key ??
+        StorageService.generateOutputKey(
           job.tenant_id ?? 'unknown',
           job.run_id,
           '__structured__',
@@ -491,9 +495,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     };
 
     const retryable =
-      error.reason === 'timeout'
-      || error.reason === 'host_controller_timeout'
-      || error.reason === 'artifact_upload_failed';
+      error.reason === 'timeout' ||
+      error.reason === 'host_controller_timeout' ||
+      error.reason === 'artifact_upload_failed';
 
     const updated = await this.hostJobs.update(jobId, {
       status: 'failed',
@@ -527,7 +531,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
   /**
    * List jobs matching a filter.
    */
-  async listJobs(filter: JobFilter): Promise<Array<{ jobId: string; runId: string; status: string }>> {
+  async listJobs(
+    filter: JobFilter,
+  ): Promise<Array<{ jobId: string; runId: string; status: string }>> {
     const rows = await this.hostJobs.list({
       tenantId: filter.tenantId,
       helperId: filter.helperId,
@@ -554,23 +560,26 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
 
     // Fast path: already persisted.
     if (
-      job.status === 'succeeded'
-      && job.outputs
-      && job.outputs_artifact_signature_jws
-      && job.outputs_artifact_sha256
+      job.status === 'succeeded' &&
+      job.outputs &&
+      job.outputs_artifact_signature_jws &&
+      job.outputs_artifact_sha256
     ) {
       await this.tryCleanup(job);
       return this.toCompletionResult(job);
     }
 
     const profile =
-      (job.profile as HostProfile | null)
-      ?? ((status.labels?.['ac.profile'] as HostProfile | undefined) ?? null);
+      (job.profile as HostProfile | null) ??
+      (status.labels?.['temir.profile'] as HostProfile | undefined) ??
+      null;
     if (!profile || !RESOURCE_PROFILES[profile]) {
       throw new BadRequestException(`Job ${jobId} is missing a valid profile`);
     }
 
-    const startedAt = status.startTime ? new Date(status.startTime) : (job.started_at ?? job.created_at);
+    const startedAt = status.startTime
+      ? new Date(status.startTime)
+      : (job.started_at ?? job.created_at);
     const completedAt = status.completionTime ? new Date(status.completionTime) : new Date();
     const durationMs = Math.max(0, completedAt.getTime() - startedAt.getTime());
     const platformCostMinor = this.computePlatformCost(profile, durationMs);
@@ -601,13 +610,14 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     let outputs: Record<string, unknown>;
     try {
       outputs =
-        (job.outputs && typeof job.outputs === 'object' && !Array.isArray(job.outputs))
+        job.outputs && typeof job.outputs === 'object' && !Array.isArray(job.outputs)
           ? (job.outputs as Record<string, unknown>)
           : await this.getJobOutputs(jobId);
     } catch (error) {
       const code = getExceptionCode(error);
       const message = getExceptionMessage(error);
-      const reason = code === 'RUNNER_OUTPUTS_MISSING' ? 'runner_outputs_missing' : 'host_controller_error';
+      const reason =
+        code === 'RUNNER_OUTPUTS_MISSING' ? 'runner_outputs_missing' : 'host_controller_error';
       const retryable = reason !== 'runner_outputs_missing';
 
       await this.hostJobs.update(jobId, {
@@ -630,8 +640,13 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     }
 
     const artifactKey =
-      job.outputs_artifact_key
-      ?? StorageService.generateOutputKey(job.tenant_id ?? 'unknown', runId, '__structured__', 'outputs.json');
+      job.outputs_artifact_key ??
+      StorageService.generateOutputKey(
+        job.tenant_id ?? 'unknown',
+        runId,
+        '__structured__',
+        'outputs.json',
+      );
 
     let artifact: {
       bucket: string;
@@ -643,11 +658,15 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     };
     try {
       artifact =
-        job.outputs_artifact_signature_jws && job.outputs_artifact_sha256 && job.outputs_artifact_size_bytes != null
+        job.outputs_artifact_signature_jws &&
+        job.outputs_artifact_sha256 &&
+        job.outputs_artifact_size_bytes != null
           ? {
               bucket: job.outputs_artifact_bucket ?? this.storage.bucket,
               key: artifactKey,
-              contentType: job.outputs_artifact_content_type ?? HostControllerService.OUTPUT_ARTIFACT_CONTENT_TYPE,
+              contentType:
+                job.outputs_artifact_content_type ??
+                HostControllerService.OUTPUT_ARTIFACT_CONTENT_TYPE,
               sizeBytes: Number(job.outputs_artifact_size_bytes),
               sha256: job.outputs_artifact_sha256,
               signature: {
@@ -665,7 +684,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     } catch (error) {
       const code = getExceptionCode(error);
       const message = getExceptionMessage(error);
-      const reason = code === 'OUTPUT_ARTIFACT_TOO_LARGE' ? 'outputs_too_large' : 'artifact_persist_failed';
+      const reason =
+        code === 'OUTPUT_ARTIFACT_TOO_LARGE' ? 'outputs_too_large' : 'artifact_persist_failed';
       const retryable = reason === 'artifact_persist_failed';
 
       await this.hostJobs.update(jobId, {
@@ -734,22 +754,24 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       return this.toCompletionResult(job);
     }
 
-    const startedAt = status.startTime ? new Date(status.startTime) : (job.started_at ?? job.created_at);
+    const startedAt = status.startTime
+      ? new Date(status.startTime)
+      : (job.started_at ?? job.created_at);
     const completedAt = status.completionTime ? new Date(status.completionTime) : new Date();
     const durationMs = Math.max(0, completedAt.getTime() - startedAt.getTime());
 
     const profile =
-      (job.profile as HostProfile | null)
-      ?? ((status.labels?.['ac.profile'] as HostProfile | undefined) ?? null);
-    const platformCostMinor = profile && RESOURCE_PROFILES[profile]
-      ? this.computePlatformCost(profile, durationMs)
-      : 0;
+      (job.profile as HostProfile | null) ??
+      (status.labels?.['temir.profile'] as HostProfile | undefined) ??
+      null;
+    const platformCostMinor =
+      profile && RESOURCE_PROFILES[profile] ? this.computePlatformCost(profile, durationMs) : 0;
 
     const message = status.terminationMessage ?? 'Job failed without an error message';
     const retryable =
-      message.toLowerCase().includes('deadline')
-      || message.toLowerCase().includes('timeout')
-      || message.toLowerCase().includes('temporarily');
+      message.toLowerCase().includes('deadline') ||
+      message.toLowerCase().includes('timeout') ||
+      message.toLowerCase().includes('temporarily');
 
     const errorDetails = {
       reason: status.terminationMessage ? 'execution_error' : 'unknown_error',
@@ -843,14 +865,16 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     }
 
     const errorDetails = (job.error_details as any) ?? null;
-    const reason = typeof errorDetails?.reason === 'string' ? errorDetails.reason : 'execution_error';
+    const reason =
+      typeof errorDetails?.reason === 'string' ? errorDetails.reason : 'execution_error';
     const message =
       typeof errorDetails?.message === 'string'
         ? errorDetails.message
         : (job.error_message ?? 'Job failed');
-    const exitCode = typeof errorDetails?.exitCode === 'number'
-      ? errorDetails.exitCode
-      : (job.exit_code ?? undefined);
+    const exitCode =
+      typeof errorDetails?.exitCode === 'number'
+        ? errorDetails.exitCode
+        : (job.exit_code ?? undefined);
     const retryable = typeof errorDetails?.retryable === 'boolean' ? errorDetails.retryable : false;
 
     return {
@@ -875,7 +899,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     sha256: string;
     signature: { alg: string; kid: string; jws: string };
   }> {
-    const maxBytes = Number(this.configService.get('HOST_CONTROLLER_OUTPUTS_ARTIFACT_MAX_BYTES') ?? 262_144);
+    const maxBytes = Number(
+      this.configService.get('HOST_CONTROLLER_OUTPUTS_ARTIFACT_MAX_BYTES') ?? 262_144,
+    );
     const contentType = HostControllerService.OUTPUT_ARTIFACT_CONTENT_TYPE;
 
     const json = JSON.stringify(args.outputs);
@@ -892,7 +918,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     await this.storage.uploadBuffer(args.artifactKey, buffer, contentType);
 
     const manifestPayload = {
-      schema: 'ac.output_artifact.v1',
+      schema: 'temir.output_artifact.v1',
       run_id: args.runId,
       job_id: args.jobId,
       bucket: this.storage.bucket,
@@ -943,8 +969,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         createdAt: now,
         uid: undefined,
         labels: {
-          'ac.run-id': spec.runId,
-          'ac.helper-id': spec.helperId,
+          'temir.run-id': spec.runId,
+          'temir.helper-id': spec.helperId,
         },
       };
     }
@@ -971,8 +997,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       createdAt: result.createdAt,
       uid: result.uid,
       labels: {
-        'ac.run-id': spec.runId,
-        'ac.helper-id': spec.helperId,
+        'temir.run-id': spec.runId,
+        'temir.helper-id': spec.helperId,
       },
     };
   }
@@ -1031,7 +1057,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     const config = RESOURCE_PROFILES[profile];
     if (!config) {
       this.logger.warn({ msg: 'Unknown profile, using default cost', profile });
-      return Math.ceil(durationMs / 1000 * 0.01); // $0.01/sec default
+      return Math.ceil((durationMs / 1000) * 0.01); // $0.01/sec default
     }
 
     const durationSeconds = Math.ceil(durationMs / 1000);
@@ -1056,9 +1082,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     const config = RESOURCE_PROFILES[profile];
     if (!config) return 100; // $1.00 default estimate
 
-    const durationSeconds = maxDurationMs
-      ? Math.ceil(maxDurationMs / 1000)
-      : config.timeoutSeconds;
+    const durationSeconds = maxDurationMs ? Math.ceil(maxDurationMs / 1000) : config.timeoutSeconds;
 
     return Math.ceil(durationSeconds * config.costPerSecondMinor);
   }
@@ -1079,12 +1103,12 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
 
   private loadConfig(): HostControllerConfig {
     return {
-      namespace: this.configService.get('K8S_RUNNER_NAMESPACE') ?? 'ac-runners',
-      registryUrl: this.configService.get('CONTAINER_REGISTRY_URL') ?? 'ghcr.io/agent-commons',
-      serviceAccount: this.configService.get('K8S_RUNNER_SERVICE_ACCOUNT') ?? 'ac-runner',
+      namespace: this.configService.get('K8S_RUNNER_NAMESPACE') ?? 'temir-runners',
+      registryUrl: this.configService.get('CONTAINER_REGISTRY_URL') ?? 'ghcr.io/temir',
+      serviceAccount: this.configService.get('K8S_RUNNER_SERVICE_ACCOUNT') ?? 'temir-runner',
       toolProxyUrl:
         this.configService.get('TOOL_PROXY_URL') ??
-        'http://tool-proxy.ac-system.svc.cluster.local:8080',
+        'http://tool-proxy.temir-system.svc.cluster.local:8080',
       apiBaseUrl: this.configService.get('API_BASE_URL') ?? 'http://localhost:4000',
       resourceProfiles: RESOURCE_PROFILES,
       maxConcurrentJobs: Number(this.configService.get('MAX_CONCURRENT_JOBS') ?? 100),
@@ -1111,7 +1135,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException({
         code: 'RUNNER_OUTPUTS_MISSING',
         message:
-          'Runner did not emit outputs. L2 containers must log outputs using AC_OUTPUTS_JSON or AC_OUTPUTS_BEGIN/END markers.',
+          'Runner did not emit outputs. L2 containers must log outputs using TEMIR_OUTPUTS_JSON or TEMIR_OUTPUTS_BEGIN/END markers.',
       });
     }
 
@@ -1121,8 +1145,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
   private parseOutputsFromLogs(logs: string): Record<string, unknown> | null {
     if (!logs) return null;
 
-    // 1) Base64 payload: AC_OUTPUTS_JSON=<base64>
-    const b64Match = logs.match(/AC_OUTPUTS_JSON=([A-Za-z0-9+/=]+)/);
+    // 1) Base64 payload: TEMIR_OUTPUTS_JSON=<base64>
+    const b64Match = logs.match(/TEMIR_OUTPUTS_JSON=([A-Za-z0-9+/=]+)/);
     if (b64Match?.[1]) {
       try {
         const decoded = Buffer.from(b64Match[1], 'base64').toString('utf8');
@@ -1136,12 +1160,12 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 2) Marker block:
-    // AC_OUTPUTS_BEGIN\n{...}\nAC_OUTPUTS_END
-    const begin = logs.lastIndexOf('AC_OUTPUTS_BEGIN');
+    // TEMIR_OUTPUTS_BEGIN\n{...}\nTEMIR_OUTPUTS_END
+    const begin = logs.lastIndexOf('TEMIR_OUTPUTS_BEGIN');
     if (begin >= 0) {
-      const end = logs.indexOf('AC_OUTPUTS_END', begin);
+      const end = logs.indexOf('TEMIR_OUTPUTS_END', begin);
       if (end > begin) {
-        const payload = logs.slice(begin + 'AC_OUTPUTS_BEGIN'.length, end).trim();
+        const payload = logs.slice(begin + 'TEMIR_OUTPUTS_BEGIN'.length, end).trim();
         try {
           const parsed = JSON.parse(payload) as unknown;
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -1170,5 +1194,4 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
 
     return null;
   }
-
 }

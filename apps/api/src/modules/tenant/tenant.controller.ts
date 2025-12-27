@@ -1,26 +1,12 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { IsEnum, IsString, MaxLength } from 'class-validator';
 
-import type { TenantRole } from '../../database/control-db.types';
-import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
-import {
-  RequiresTenantAction,
-  TenantContext,
-  TenantParam,
-  UserId,
-} from './tenant.decorators';
+import { RequiresTenantAction, TenantContext, TenantParam, UserId } from './tenant.decorators';
 import { TenantGuard } from './tenant.guard';
 import { TenantService } from './tenant.service';
 import type { TenantContextPayload, TenantSummary, UserTenantMembership } from './tenant.types';
+import type { TenantRole } from '../../database/control-db.types';
+import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 
 /**
  * DTO for adding a member to a tenant.
@@ -94,12 +80,7 @@ export class TenantController {
     @Body() dto: AddMemberDto,
     @TenantContext() ctx: TenantContextPayload,
   ): Promise<UserTenantMembership> {
-    return this.tenantService.addMember(
-      ctx.userId,
-      tenantId,
-      dto.userId,
-      dto.role,
-    );
+    return this.tenantService.addMember(ctx.userId, tenantId, dto.userId, dto.role);
   }
 
   /**
@@ -116,12 +97,7 @@ export class TenantController {
     @Body() dto: UpdateMemberRoleDto,
     @TenantContext() ctx: TenantContextPayload,
   ): Promise<UserTenantMembership> {
-    return this.tenantService.updateMemberRole(
-      ctx.userId,
-      tenantId,
-      targetUserId,
-      dto.role,
-    );
+    return this.tenantService.updateMemberRole(ctx.userId, tenantId, targetUserId, dto.role);
   }
 
   /**
@@ -141,4 +117,3 @@ export class TenantController {
     return { success: true };
   }
 }
-

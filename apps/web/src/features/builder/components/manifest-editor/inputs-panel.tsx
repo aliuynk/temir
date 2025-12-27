@@ -1,12 +1,9 @@
 'use client';
 
-import { useCallback } from 'react';
-import {
-  Button,
-  EmptyState,
-} from '@ac/ui';
+import type { HelperManifestInput } from '@temir/api-client';
+import { Button, EmptyState } from '@temir/ui';
 import { Plus, GripVertical } from 'lucide-react';
-import type { HelperManifestInput } from '@ac/api-client';
+import { useCallback } from 'react';
 
 import { InputFieldEditor } from './input-field-editor';
 
@@ -39,14 +36,14 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
       newInputs[index] = field;
       onChange(newInputs);
     },
-    [inputs, onChange]
+    [inputs, onChange],
   );
 
   const removeInput = useCallback(
     (index: number) => {
       onChange(inputs.filter((_, i) => i !== index));
     },
-    [inputs, onChange]
+    [inputs, onChange],
   );
 
   const moveInput = useCallback(
@@ -59,7 +56,7 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
       newInputs.splice(toIndex, 0, moved);
       onChange(newInputs);
     },
-    [inputs, onChange]
+    [inputs, onChange],
   );
 
   return (
@@ -94,9 +91,7 @@ export function InputsPanel({ inputs, onChange }: InputsPanelProps) {
               onUpdate={updateInput}
               onRemove={removeInput}
               onMoveUp={index > 0 ? () => moveInput(index, index - 1) : undefined}
-              onMoveDown={
-                index < inputs.length - 1 ? () => moveInput(index, index + 1) : undefined
-              }
+              onMoveDown={index < inputs.length - 1 ? () => moveInput(index, index + 1) : undefined}
             />
           ))}
         </div>

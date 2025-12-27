@@ -72,7 +72,15 @@ export const ROLE_PERMISSIONS: Record<TenantRole, TenantAction[]> = {
   viewer: ['read'],
   member: ['read', 'run'],
   admin: ['read', 'run', 'manage_installs', 'manage_members', 'manage_integrations'],
-  owner: ['read', 'run', 'manage_installs', 'manage_members', 'manage_integrations', 'manage_billing', 'delete_tenant'],
+  owner: [
+    'read',
+    'run',
+    'manage_installs',
+    'manage_members',
+    'manage_integrations',
+    'manage_billing',
+    'delete_tenant',
+  ],
 };
 
 /**
@@ -81,4 +89,3 @@ export const ROLE_PERMISSIONS: Record<TenantRole, TenantAction[]> = {
 export function canPerformAction(role: TenantRole, action: TenantAction): boolean {
   return ROLE_PERMISSIONS[role].includes(action);
 }
-

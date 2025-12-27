@@ -1,8 +1,8 @@
 import { Body, Controller, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
-import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { InstallService } from './install.service';
+import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 
 export class CreateHostedInstallDto {
   @IsString()

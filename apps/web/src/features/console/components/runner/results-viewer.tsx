@@ -1,5 +1,5 @@
-import type { HelperManifest } from '@ac/types';
-import { Badge, Card, CardContent, CardHeader, CardTitle } from '@ac/ui';
+import type { HelperManifest } from '@temir/types';
+import { Badge, Card, CardContent, CardHeader, CardTitle } from '@temir/ui';
 import { FileJson, FileText, Hash, Link as LinkIcon } from 'lucide-react';
 
 type ManifestOutput = HelperManifest['outputs'][number];
@@ -159,7 +159,12 @@ function safeStringify(value: unknown): string {
 
 function extractUrl(value: unknown): string | null {
   if (typeof value === 'string') return value;
-  if (value && typeof value === 'object' && 'url' in value && typeof (value as { url: unknown }).url === 'string') {
+  if (
+    value &&
+    typeof value === 'object' &&
+    'url' in value &&
+    typeof (value as { url: unknown }).url === 'string'
+  ) {
     return (value as { url: string }).url;
   }
   return null;

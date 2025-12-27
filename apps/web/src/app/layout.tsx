@@ -1,7 +1,8 @@
-import { Providers } from '@/components/providers';
-import { cn } from '@ac/ui';
+import { cn } from '@temir/ui';
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
+
+import { Providers } from '@/components/providers';
 import './globals.css';
 
 const inter = Inter({
@@ -18,16 +19,17 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Agent Commons',
-    template: '%s | Agent Commons',
+    default: 'Temir',
+    template: '%s | Temir',
   },
-  description: 'The App Store for AI Helpers. Discover, run, and build AI helpers that work across Slack, Notion, and the Web.',
+  description:
+    'The ironclad infrastructure for AI agents. Discover, run, and build AI helpers that work across Slack, Notion, and the Web.',
   keywords: ['AI', 'helpers', 'automation', 'agents', 'marketplace', 'Slack', 'Notion'],
-  authors: [{ name: 'Agent Commons' }],
+  authors: [{ name: 'Temir' }],
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    siteName: 'Agent Commons',
+    siteName: 'Temir',
   },
   twitter: {
     card: 'summary_large_image',
@@ -59,7 +61,7 @@ export default function RootLayout({
         className={cn(
           inter.variable,
           jetbrainsMono.variable,
-          'min-h-screen bg-background font-sans antialiased'
+          'min-h-screen bg-background font-sans antialiased',
         )}
       >
         <Providers>{children}</Providers>

@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Agent Commons - Local Development Infrastructure
+# Temir - Local Development Infrastructure
 # ═══════════════════════════════════════════════════════════════════════════════
 #
 # This Docker Compose file provides infrastructure for LOCAL DEVELOPMENT:
@@ -25,17 +25,17 @@ services:
   # ─────────────────────────────────────────────────────────────────────────────
   postgres-control:
     image: postgres:16-alpine
-    container_name: ac-postgres-control
+    container_name: temir-postgres-control
     environment:
-      POSTGRES_USER: ac_control_user
-      POSTGRES_PASSWORD: ac_control_pass
-      POSTGRES_DB: ac_control
+      POSTGRES_USER: temir_control_user
+      POSTGRES_PASSWORD: temir_control_pass
+      POSTGRES_DB: temir_control
     ports:
       - '5432:5432'
     volumes:
       - pgdata-control:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ac_control_user -d ac_control']
+      test: ['CMD-SHELL', 'pg_isready -U temir_control_user -d temir_control']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -46,17 +46,17 @@ services:
   # ─────────────────────────────────────────────────────────────────────────────
   postgres-ledger:
     image: postgres:16-alpine
-    container_name: ac-postgres-ledger
+    container_name: temir-postgres-ledger
     environment:
-      POSTGRES_USER: ac_ledger_user
-      POSTGRES_PASSWORD: ac_ledger_pass
-      POSTGRES_DB: ac_ledger
+      POSTGRES_USER: temir_ledger_user
+      POSTGRES_PASSWORD: temir_ledger_pass
+      POSTGRES_DB: temir_ledger
     ports:
       - '5433:5432'
     volumes:
       - pgdata-ledger:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ac_ledger_user -d ac_ledger']
+      test: ['CMD-SHELL', 'pg_isready -U temir_ledger_user -d temir_ledger']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -67,12 +67,12 @@ services:
   # ─────────────────────────────────────────────────────────────────────────────
   temporal:
     image: temporalio/auto-setup:1.23.0
-    container_name: ac-temporal
+    container_name: temir-temporal
     environment:
       - DB=postgresql
       - DB_PORT=5432
-      - POSTGRES_USER=ac_control_user
-      - POSTGRES_PWD=ac_control_pass
+      - POSTGRES_USER=temir_control_user
+      - POSTGRES_PWD=temir_control_pass
       - POSTGRES_SEEDS=postgres-control
     depends_on:
       postgres-control:
@@ -86,7 +86,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────────
   temporal-ui:
     image: temporalio/ui:2.22.0
-    container_name: ac-temporal-ui
+    container_name: temir-temporal-ui
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_CORS_ORIGINS=http://localhost:3000
@@ -101,7 +101,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────────
   minio:
     image: minio/minio:latest
-    container_name: ac-minio
+    container_name: temir-minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -123,7 +123,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────────
   n8n-mock:
     image: node:20-alpine
-    container_name: ac-n8n-mock
+    container_name: temir-n8n-mock
     working_dir: /app
     command: ['node', 'apps/n8n-mock/server.mjs']
     ports:
@@ -139,7 +139,7 @@ services:
   # ─────────────────────────────────────────────────────────────────────────────
   kong:
     image: kong:3.6.1
-    container_name: ac-kong
+    container_name: temir-kong
     environment:
       KONG_DATABASE: 'off'
       KONG_DECLARATIVE_CONFIG: /kong/kong.yaml
@@ -166,7 +166,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    container_name: ac-api
+    container_name: temir-api
     environment:
       - PORT=4000
       - NODE_ENV=development
@@ -176,16 +176,16 @@ services:
       - TEMPORAL_NAMESPACE=default
       - TEMPORAL_TASK_QUEUE=runs.default
       # Control Database
-      - CONTROL_DB_URL=postgres://ac_control_user:ac_control_pass@postgres-control:5432/ac_control
+      - CONTROL_DB_URL=postgres://temir_control_user:temir_control_pass@postgres-control:5432/temir_control
       - CONTROL_DB_POOL_MAX=10
       - CONTROL_DB_SSL=false
       # Ledger Database
-      - LEDGER_DB_URL=postgres://ac_ledger_user:ac_ledger_pass@postgres-ledger:5432/ac_ledger
+      - LEDGER_DB_URL=postgres://temir_ledger_user:temir_ledger_pass@postgres-ledger:5432/temir_ledger
       - LEDGER_DB_POOL_MAX=10
       - LEDGER_DB_SSL=false
       # S3
       - S3_ENDPOINT=http://minio:9000
-      - S3_BUCKET=ac-uploads
+      - S3_BUCKET=temir-uploads
       - S3_ACCESS_KEY_ID=minioadmin
       - S3_SECRET_ACCESS_KEY=minioadmin
       - S3_FORCE_PATH_STYLE=true
@@ -209,7 +209,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.slack-proxy
-    container_name: ac-slack-proxy
+    container_name: temir-slack-proxy
     environment:
       - PORT=4101
       - RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
@@ -227,7 +227,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.http-proxy
-    container_name: ac-http-proxy
+    container_name: temir-http-proxy
     environment:
       - PORT=4102
       - RUN_TOKEN_JWKS_URL=http://api:4000/v1/internal/keys/jwks
@@ -248,7 +248,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.host-agent
-    container_name: ac-host-agent
+    container_name: temir-host-agent
     environment:
       - HOST_AGENT_ID=host-local
       - API_BASE_URL=http://api:4000/v1
@@ -269,8 +269,8 @@ services:
 
 volumes:
   pgdata-control:
-    name: ac-pgdata-control
+    name: temir-pgdata-control
   pgdata-ledger:
-    name: ac-pgdata-ledger
+    name: temir-pgdata-ledger
   minio-data:
-    name: ac-minio-data
+    name: temir-minio-data

@@ -4,31 +4,17 @@
     "jsx": "preserve",
     "baseUrl": ".",
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@ac/ui": [
-        "../../packages/ui/src/index.tsx"
-      ],
-      "@ac/*": [
-        "../../packages/*/src"
-      ]
+      "@/*": ["./src/*"],
+      "@temir/ui": ["../../packages/ui/src/index.tsx"],
+      "@temir/*": ["../../packages/*/src"]
     },
     "plugins": [
       {
         "name": "next"
       }
     ],
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
-  "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules"]
 }

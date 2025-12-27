@@ -4,7 +4,7 @@
  * Types for Kubernetes job orchestration and native container execution.
  */
 
-import type { HostProfile, HostJobSpec, HostJobStatus, ResourceConfig } from '@ac/schemas';
+import type { HostProfile, HostJobSpec, HostJobStatus, ResourceConfig } from '@temir/schemas';
 
 /**
  * Kubernetes job metadata returned by the controller.
@@ -172,13 +172,30 @@ export interface NetworkPolicyConfig {
  */
 export type JobEvent =
   | { type: 'created'; jobId: string; runId: string; timestamp: string }
-  | { type: 'scheduled'; jobId: string; runId: string; podName: string; nodeName: string; timestamp: string }
+  | {
+      type: 'scheduled';
+      jobId: string;
+      runId: string;
+      podName: string;
+      nodeName: string;
+      timestamp: string;
+    }
   | { type: 'started'; jobId: string; runId: string; timestamp: string }
-  | { type: 'completed'; jobId: string; runId: string; result: JobCompletionResult; timestamp: string }
-  | { type: 'failed'; jobId: string; runId: string; error: { reason: string; message: string }; timestamp: string }
+  | {
+      type: 'completed';
+      jobId: string;
+      runId: string;
+      result: JobCompletionResult;
+      timestamp: string;
+    }
+  | {
+      type: 'failed';
+      jobId: string;
+      runId: string;
+      error: { reason: string; message: string };
+      timestamp: string;
+    }
   | { type: 'cancelled'; jobId: string; runId: string; timestamp: string }
   | { type: 'timeout'; jobId: string; runId: string; durationMs: number; timestamp: string };
 
 export { HostProfile, HostJobSpec, HostJobStatus, ResourceConfig };
-
-

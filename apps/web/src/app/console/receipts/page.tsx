@@ -1,8 +1,6 @@
 'use client';
 
-import { useState } from 'react';
 import { useAuth } from '@clerk/nextjs';
-import Link from 'next/link';
 import {
   Badge,
   Button,
@@ -14,10 +12,7 @@ import {
   PageHeader,
   DataTable,
   type ColumnDef,
-} from '@ac/ui';
-import { useAuthStore } from '@/stores';
-import { useReceipts } from '@/features/console/hooks/use-receipts';
-import { useTenantBalance } from '@/features/console/hooks/use-billing';
+} from '@temir/ui';
 import {
   ArrowUpRight,
   Download,
@@ -26,9 +21,14 @@ import {
   XCircle,
   Calendar,
   Filter,
-  Loader2,
 } from 'lucide-react';
+import Link from 'next/link';
+import { useState } from 'react';
+
+import { useTenantBalance } from '@/features/console/hooks/use-billing';
+import { useReceipts } from '@/features/console/hooks/use-receipts';
 import type { ReceiptListRow } from '@/features/console/hooks/use-receipts';
+import { useAuthStore } from '@/stores';
 
 const ITEMS_PER_PAGE = 20;
 
@@ -169,7 +169,7 @@ export default function ConsoleReceiptsPage() {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <FileText className="h-16 w-16 text-muted-foreground/50 mb-4" />
-        <h2 className="text-2xl font-bold tracking-tight">Welcome to Agent Commons</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Welcome to Temir</h2>
         <p className="text-muted-foreground mt-2">
           Please sign in and select a workspace to view your receipts.
         </p>
@@ -215,9 +215,7 @@ export default function ConsoleReceiptsPage() {
             <CardDescription>This Page Total</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold font-mono">
-              USD {(totalAmount / 100).toFixed(2)}
-            </div>
+            <div className="text-2xl font-bold font-mono">USD {(totalAmount / 100).toFixed(2)}</div>
           </CardContent>
         </Card>
 
@@ -260,11 +258,7 @@ export default function ConsoleReceiptsPage() {
               <XCircle className="h-12 w-12 text-destructive mb-4" />
               <h3 className="text-lg font-semibold">Failed to load receipts</h3>
               <p className="text-muted-foreground mt-1">{receiptsError.message}</p>
-              <Button
-                variant="outline"
-                className="mt-4"
-                onClick={() => window.location.reload()}
-              >
+              <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>
                 Retry
               </Button>
             </div>

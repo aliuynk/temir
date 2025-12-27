@@ -1,14 +1,10 @@
 import { ClerkProvider } from '@clerk/nextjs';
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 interface AuthProviderProps {
-    children: ReactNode;
+  children: ReactNode;
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-    return (
-        <ClerkProvider>
-            {children}
-        </ClerkProvider>
-    );
+  return <ClerkProvider>{children}</ClerkProvider>;
 }

@@ -1,5 +1,5 @@
 {
-  "name": "@ac/api-client",
+  "name": "@temir/api-client",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,8 +9,8 @@
     "generate": "orval"
   },
   "dependencies": {
-    "@ac/schemas": "workspace:*",
-    "@ac/types": "workspace:*",
+    "@temir/schemas": "workspace:*",
+    "@temir/types": "workspace:*",
     "zod": "^3.23.8"
   },
   "devDependencies": {

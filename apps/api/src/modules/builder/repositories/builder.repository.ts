@@ -1,8 +1,8 @@
 import { Inject, Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import type { Kysely, Transaction } from 'kysely';
-import { randomUUID } from 'crypto';
 
-import { AppControlDatabase, CONTROL_DB_KYSELY } from '../../../database';
+import type { AppControlDatabase } from '../../../database';
+import { CONTROL_DB_KYSELY } from '../../../database';
 
 /**
  * BuilderRepository handles all database operations for helper creation and management.
@@ -137,16 +137,10 @@ export class BuilderRepository {
     const q = (executor ?? this.db).withSchema('app_control');
 
     // Delete versions first (cascade)
-    await q
-      .deleteFrom('helper_versions')
-      .where('helper_id', '=', helperId)
-      .execute();
+    await q.deleteFrom('helper_versions').where('helper_id', '=', helperId).execute();
 
     // Delete helper
-    await q
-      .deleteFrom('helpers')
-      .where('helper_id', '=', helperId)
-      .execute();
+    await q.deleteFrom('helpers').where('helper_id', '=', helperId).execute();
   }
 
   // ============================================================================
@@ -325,5 +319,3 @@ export class BuilderRepository {
     return this.db.transaction().execute(handler);
   }
 }
-
-
