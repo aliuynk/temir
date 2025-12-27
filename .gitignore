@@ -57,6 +57,8 @@ openapi/generated/
 # Go
 **/bin/
 **/vendor/
+apps/host-agent/host-agent
+apps/host-agent/host-agent.exe
 
 # Terraform
 .terraform/
