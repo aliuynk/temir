@@ -254,6 +254,18 @@ importers:
         specifier: ^6.19.8
         version: 6.22.0
 
+  apps/proxies/mcp-gateway:
+    dependencies:
+      '@fastify/rate-limit':
+        specifier: ^10.1.0
+        version: 10.3.0
+      fastify:
+        specifier: ^5.0.0
+        version: 5.6.1
+      undici:
+        specifier: ^6.19.8
+        version: 6.22.0
+
   apps/proxies/slack-proxy:
     dependencies:
       '@fastify/rate-limit':

@@ -1,0 +1,61 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Temir - MCP Gateway (Future Surface)
+# ═══════════════════════════════════════════════════════════════════════════════
+#
+# This service is a future-facing gateway that will expose Temir helpers as MCP tools.
+# Today it is scaffolding: health + placeholder endpoints + deployment wiring.
+#
+# Build: docker build -f Dockerfile.mcp-gateway -t temir-mcp-gateway .
+# Run:   docker run -p 4103:4103 temir-mcp-gateway
+#
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 1: Dependencies
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS deps
+
+WORKDIR /app
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
+
+# Copy package files
+COPY apps/proxies/mcp-gateway/package.json ./
+
+# Install production dependencies only
+RUN pnpm install --prod --ignore-scripts
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 2: Production
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+# Security: Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 proxy
+
+# Set production environment
+ENV NODE_ENV=production
+ENV PORT=4103
+
+# Copy dependencies and source
+COPY --from=deps /app/node_modules ./node_modules
+COPY apps/proxies/mcp-gateway/src ./src
+COPY apps/proxies/mcp-gateway/package.json ./package.json
+
+# Use non-root user
+USER proxy
+
+# Expose port
+EXPOSE 4103
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:4103/health || exit 1
+
+# Start
+CMD ["node", "src/index.js"]
+

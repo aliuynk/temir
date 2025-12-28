@@ -29,6 +29,19 @@ export interface HelperVersionsTable {
   created_at: Date;
 }
 
+export interface AppsTable {
+  app_id: string;
+  owner_tenant_id: string | null;
+  created_at: Date;
+}
+
+export interface AppVersionsTable {
+  app_id: string;
+  version: string;
+  manifest: unknown;
+  created_at: Date;
+}
+
 export interface InstallsTable {
   install_id: string;
   tenant_id: string;
@@ -69,11 +82,41 @@ export interface RunsTable {
   currency: string;
   inputs: unknown;
   platform_cost_minor: number;
+  integration_key_id: string | null;
   error: unknown | null;
   policy_snapshot: unknown | null;
   outputs: unknown;
   receipt_id: string | null;
   host_id: string | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+
+export interface IntegrationKeysTable {
+  integration_key_id: string;
+  tenant_id: string;
+  name: string;
+  token_hash: string;
+  token_prefix: string;
+  actor_id: string;
+  allowed_helper_ids: string[];
+  daily_budget_minor: number | null;
+  currency: string;
+  status: 'active' | 'revoked';
+  created_by_user_id: string;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+  revoked_at: Date | null;
+  last_used_at: Date | null;
+  expires_at: Date | null;
+  metadata: ColumnType<unknown, unknown | undefined, unknown>;
+}
+
+export interface IntegrationKeyDailyUsageTable {
+  integration_key_id: string;
+  day: ColumnType<string, string, string>;
+  spent_minor: number;
+  currency: string;
   created_at: ColumnType<Date, Date | undefined, never>;
   updated_at: ColumnType<Date, Date | undefined, Date>;
 }
@@ -317,6 +360,8 @@ export interface AppControlDatabase {
   tenants: TenantsTable;
   helpers: HelpersTable;
   helper_versions: HelperVersionsTable;
+  apps: AppsTable;
+  app_versions: AppVersionsTable;
   installs: InstallsTable;
   hosted_apps: HostedAppsTable;
   runs: RunsTable;
@@ -325,6 +370,8 @@ export interface AppControlDatabase {
   refunds: RefundsTable;
   hosts: HostsTable;
   host_jobs: HostJobsTable;
+  integration_keys: IntegrationKeysTable;
+  integration_key_daily_usage: IntegrationKeyDailyUsageTable;
   user_tenants: UserTenantsTable;
   tenant_invitations: TenantInvitationsTable;
   slack_installations: SlackInstallationsTable;

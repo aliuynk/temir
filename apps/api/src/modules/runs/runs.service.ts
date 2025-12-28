@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { InstallPricingSchema, type InstallPricing } from '@temir/schemas';
 import type { Kysely, Transaction } from 'kysely';
+import { sql } from 'kysely';
 
 import type { AppControlDatabase } from '../../database';
 import { CONTROL_DB_KYSELY } from '../../database';
@@ -37,6 +38,12 @@ import {
 import { RunTokenService } from './run-token.service';
 import { TemporalClient } from './temporal.client';
 
+export interface IntegrationKeyRunContext {
+  integrationKeyId: string;
+  dailyBudgetMinor: number | null;
+  currency: string;
+}
+
 @Injectable()
 export class RunsService {
   private readonly logger = new Logger(RunsService.name);
@@ -57,11 +64,17 @@ export class RunsService {
     private readonly dispatchRouter: DispatchRouterService,
   ) {}
 
-  async createRun(dto: CreateRunDto) {
+  async createRun(dto: CreateRunDto, options?: { integrationKey?: IntegrationKeyRunContext }) {
+    const integrationKey = options?.integrationKey ?? null;
     const install = await this.installsRepository.findById(dto.installId);
     if (install.helper_id !== dto.helperId) {
       throw new NotFoundException(
         `Install ${dto.installId} does not point to helper ${dto.helperId} (found ${install.helper_id})`,
+      );
+    }
+    if (install.tenant_id !== dto.tenantId) {
+      throw new ForbiddenException(
+        `Install ${dto.installId} does not belong to tenant ${dto.tenantId} (found ${install.tenant_id})`,
       );
     }
 
@@ -127,6 +140,11 @@ export class RunsService {
         `Currency mismatch: manifest=${manifestCurrency}, install=${installCurrency}, run=${currency}`,
       );
     }
+    if (integrationKey && integrationKey.currency.toUpperCase() !== currency) {
+      throw new BadRequestException(
+        `Currency mismatch: integration_key=${integrationKey.currency}, run=${currency}`,
+      );
+    }
     const inputs = dto.inputs ?? {};
     const now = new Date();
     const policySnapshotBase = {
@@ -172,6 +190,7 @@ export class RunsService {
       status: RunStatus.Pending,
       priceMinor: chargedPriceMinor,
       currency,
+      integrationKeyId: integrationKey?.integrationKeyId ?? null,
       inputs,
       policySnapshot,
       createdAt: now,
@@ -180,6 +199,15 @@ export class RunsService {
     const run = await this.controlDb
       .transaction()
       .execute(async (tx: Transaction<AppControlDatabase>) => {
+        if (integrationKey) {
+          await this.reserveIntegrationKeyBudget(tx, {
+            integrationKeyId: integrationKey.integrationKeyId,
+            dailyBudgetMinor: integrationKey.dailyBudgetMinor,
+            currency,
+            amountMinor: chargedPriceMinor,
+            now,
+          });
+        }
         if (pricingDecision.trialApplied) {
           await this.installsRepository.incrementTrialUsage(
             install.install_id,
@@ -287,6 +315,64 @@ export class RunsService {
     this.logger.log(`Run ${runId} persisted with status pending`);
 
     return this.presentRun(run);
+  }
+
+  private async reserveIntegrationKeyBudget(
+    tx: Transaction<AppControlDatabase>,
+    input: {
+      integrationKeyId: string;
+      dailyBudgetMinor: number | null;
+      currency: string;
+      amountMinor: number;
+      now: Date;
+    },
+  ): Promise<void> {
+    const q = tx.withSchema('app_control');
+    const day = input.now.toISOString().slice(0, 10);
+
+    // Ensure usage row exists for the day.
+    await q
+      .insertInto('integration_key_daily_usage')
+      .values({
+        integration_key_id: input.integrationKeyId,
+        day,
+        spent_minor: 0,
+        currency: input.currency,
+      })
+      .onConflict((oc) => oc.columns(['integration_key_id', 'day']).doNothing())
+      .execute();
+
+    // Track spend and enforce optional daily budget.
+    if (input.amountMinor > 0) {
+      const update = q
+        .updateTable('integration_key_daily_usage')
+        .set({
+          spent_minor: sql<number>`spent_minor + ${input.amountMinor}`,
+          currency: input.currency,
+        })
+        .where('integration_key_id', '=', input.integrationKeyId)
+        .where('day', '=', day);
+
+      const res =
+        input.dailyBudgetMinor == null
+          ? await update.executeTakeFirst()
+          : await update
+              .where(
+                sql<boolean>`spent_minor + ${input.amountMinor} <= ${input.dailyBudgetMinor}`,
+              )
+              .executeTakeFirst();
+
+      const updated = Number(res?.numUpdatedRows ?? 0);
+      if (updated !== 1) {
+        throw new BadRequestException('integration_key_daily_budget_exceeded');
+      }
+    }
+
+    await q
+      .updateTable('integration_keys')
+      .set({ last_used_at: input.now })
+      .where('integration_key_id', '=', input.integrationKeyId)
+      .executeTakeFirst();
   }
 
   async getRun(runId: string) {

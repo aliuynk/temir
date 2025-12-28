@@ -11,6 +11,7 @@ export interface Run {
   priceMinor: number;
   currency: string;
   platformCostMinor: number;
+  integrationKeyId: string | null;
   inputs: Record<string, unknown>;
   policySnapshot: Record<string, unknown> | null;
   error: Record<string, unknown> | null;

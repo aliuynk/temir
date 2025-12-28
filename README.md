@@ -95,9 +95,10 @@ Host Operator (Platform or Partner): Operates runtime capacity; provides keys to
 
 Helper Page: See what it does, price, sample receipt, permissions. Click Add to Slack or Create Hosted App.
 
-Slack: Approve standard permissions (read file, post message, write draft bill).
+Slack: Approve standard permissions (commands, post messages, etc.).
 
-Run in Slack: Post a PDF in #finance, type /invoice.
+Run in Slack: Type `/temir` → pick a helper → enter small inputs → run.
+If the helper needs a file upload or a complex flow, Temir routes you to the Console (“continue in browser”).
 
 Result: Bot replies “Draft bill created” + View Receipt link.
 
@@ -112,7 +113,7 @@ Builder Console: For creators—define inputs/outputs, permissions, price, tests
 4.1) Another Experience Narrative
 Buyer Journey
 Browse marketplace → open helper detail → see sample receipt → Add to Slack.
-In Slack: upload a file or type a command → bot posts result + View Receipt.
+In Slack: run `/temir` → pick helper → fill inputs → bot posts result + Console links (run + receipt).
 Optionally: Hosted App at yourbrand.temir.ai (auto‑generated form) or Embed via <script>.
 Builder Journey
 New Helper → Source: External Workflow (n8n) → paste webhook URL + secret.
@@ -770,7 +771,8 @@ Picker Registry: Versioned catalog of dynamic input pickers (GA4 properties, met
 
 16. Execution Flow (step‑by‑step)
     Slack run
-    User uploads a file or types /invoice.
+    User runs `/temir` → picks a helper → enters small inputs → run starts.
+    If the helper requires file upload or a complex wizard, Temir routes to the Console (“continue in browser”).
 
 Slack event → Gateway → Control Plane checks install & policy.
 
@@ -782,7 +784,7 @@ Helper calls Tool Proxies (Slack/Xero); proxies verify token/policy and emit min
 
 Host produces Receipt JSON, signs it (KMS/HSM), uploads to S3; Receipt Service renders PDF.
 
-Host posts result + View Receipt link to Slack.
+Temir posts result + Console links (run + receipt) back to Slack.
 
 Ledger books charge + royalty splits; payouts scheduled.
 

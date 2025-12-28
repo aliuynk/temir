@@ -114,17 +114,22 @@ API exchanges code for tokens, stores installation, redirects to Console.
 POST /v1/slack/commands
 Content-Type: application/x-www-form-urlencoded
 
-team_id=T123&channel_id=C456&user_id=U789&command=/summarize&text=hello
+team_id=T123&channel_id=C456&user_id=U789&command=/temir&text=
 ```
 
 Flow:
 
 1. Verify signature via `x-slack-signature` header
 2. Find installation for team
-3. Find helper by command or default
-4. Trigger run via RunsService
-5. Return immediate acknowledgment
-6. Post result asynchronously via response_url
+3. Open the Temir modal wizard (`views.open`)
+4. User selects a helper configured for this workspace
+5. Temir renders the helper’s `manifest.inputs[]` as Slack modal blocks (one block per input)
+6. On submit, Temir parses + validates inputs (Zod) and creates a run (runs remain atomic; see `docs/interactive-wizards.md`)
+7. Temir posts:
+   - an ephemeral “running” acknowledgement
+   - an in-channel completion message with outputs + Console links (run + receipt)
+
+**Legacy note:** per-helper slash commands are still supported for now, but `/temir` is the primary scalable entrypoint (Slack does not support dynamically creating slash commands per helper).
 
 ### Events API
 
@@ -159,7 +164,11 @@ Content-Type: application/x-www-form-urlencoded
 payload={"type":"block_actions","user":{"id":"U789"},...}
 ```
 
-Handles button clicks, modal submissions, and other interactive elements.
+Handles:
+
+- `view_submission` for modal step transitions and final submit
+- `block_suggestion` for `external_select` option loading (large enums / picker-backed fields)
+- `block_actions` for button clicks and other interactive elements
 
 ## Per‑User OAuth Connectors (e.g., GA4)
 

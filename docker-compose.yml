@@ -242,6 +242,26 @@ services:
     restart: unless-stopped
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # MCP Gateway (Future Surface)
+  # ─────────────────────────────────────────────────────────────────────────────
+  mcp-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp-gateway
+    container_name: temir-mcp-gateway
+    environment:
+      - PORT=4103
+      - TEMIR_API_BASE_URL=http://api:4000
+      - MCP_SHARED_SECRET=
+      - RATE_LIMIT_MAX=120
+      - RATE_LIMIT_WINDOW_SECONDS=60
+    ports:
+      - '4103:4103'
+    profiles:
+      - services
+    restart: unless-stopped
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Host Agent (Go)
   # ─────────────────────────────────────────────────────────────────────────────
   host-agent:

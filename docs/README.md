@@ -9,6 +9,7 @@ This directory contains the core engineering and product documentation for the p
 | [Implementation Status](./implementation-status.md)                     | **Start here** — What's built, in progress, and planned |
 | [Roadmap](./roadmap.md)                                                 | High-level feature roadmap                              |
 | [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan                  |
+| [Engineering Plan 2026 H2](./engineering-implementation-plan-2026H2.md) | Declarative Apps layer execution plan                   |
 | [Technical Deep-Dive](./technical-deep-dive.md)                         | **Architecture analysis** — Critical systems deep-dive  |
 | [Builder Runtime Config](./builder-runtime-configuration.md)            | **Builder guide** — L1 webhook configuration            |
 | [README.md](../README.md)                                               | Full project specification                              |
@@ -20,6 +21,7 @@ This directory contains the core engineering and product documentation for the p
 - **Implementation Status** (`implementation-status.md`) — Single source of truth for what's built
 - **Roadmap** (`roadmap.md`) — High-level feature roadmap
 - **Engineering Implementation Plan** (`engineering-implementation-plan-2026H1.md`) — Phased execution plan for the next 6 months
+- **Engineering Implementation Plan (H2)** (`engineering-implementation-plan-2026H2.md`) — Declarative Apps layer execution plan
 - **Product principles** (`product-principles.md`) — Scope guardrails and design principles
 - **Data contracts** (`data-contracts.md`) — Zod schemas for manifest, receipt, run-token, ledger
 
@@ -32,12 +34,16 @@ This directory contains the core engineering and product documentation for the p
 
 ### Active — Features
 
+- **Declarative Apps** (`declarative-apps.md`) — Platform-rendered apps (`temir.app.v1`) as a packaging layer above helpers
 - **Builder Runtime Configuration** (`builder-runtime-configuration.md`) — L1 webhook configuration, execution levels
 - **Slack Integration** (`slack-integration.md`) — OAuth, commands, events, bot responses
+- **MCP Gateway** (`mcp-gateway.md`) — Future surface: expose installed helpers as MCP tools for external AI clients
 - **Connectors & Grants** (`connectors-and-grants.md`) — Per-user OAuth2, connector grants, Tool Proxy resolution
 - **OAuth2 Surface Flows** (`oauth2-surface-flows.md`) — Console/Slack/Hosted OAuth2 end-to-end flows
 - **Interactive Wizards** (`interactive-wizards.md`) — Multi-step inputs/outputs without interactive runs
 - **Picker Registry** (`picker-registry.md`) — Tiered openness for dynamic connector pickers (platform, private declarative, reviewed community)
+- **Sub-Runs** (`sub-runs.md`) — Dynamic delegation (helper/app starts additional runs safely)
+- **Approvals** (`approvals.md`) — Human-in-the-loop pattern (propose → approve → execute)
 - **SSE Run Events** (`sse-run-events.md`) — Real-time status updates via Server-Sent Events
 - **File Uploads** (`file-uploads.md`) — Presigned URLs, S3 storage, integrity hashes
 - **Payments** (`payments.md`) — Stripe integration, checkout, webhooks, Connect

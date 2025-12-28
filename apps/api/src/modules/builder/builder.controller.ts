@@ -16,6 +16,7 @@ import {
   PublishVersionDto,
   ValidateManifestDto,
 } from './dto/builder.dto';
+import { CreateAppDto, CreateAppVersionDto, PublishAppVersionDto, UpdateAppDto } from './dto/apps.dto';
 import type {
   CreateHelperResponse,
   HelperDetail,
@@ -24,6 +25,14 @@ import type {
   ManifestValidationResult,
   PublishResponse,
 } from './dto/builder.dto';
+import type {
+  AppDetail,
+  AppSummary,
+  AppVersionSummary,
+  CreateAppResponse,
+  PublishAppResponse,
+} from './dto/apps.dto';
+import { ValidateAppManifestDto } from './dto/apps.dto';
 
 /**
  * BuilderController exposes REST endpoints for helper creation and management.
@@ -213,5 +222,130 @@ export class BuilderController {
   @Post('validate')
   validateManifest(@Body() dto: ValidateManifestDto): ManifestValidationResult {
     return this.builder.validateManifest(dto.manifest);
+  }
+
+  // ============================================================================
+  // Declarative App Endpoints
+  // ============================================================================
+
+  /**
+   * Create a new declarative app.
+   *
+   * Creates both the app record and an initial version.
+   */
+  @Post('apps')
+  async createApp(
+    @Body() dto: CreateAppDto,
+    @TenantContext() ctx: TenantContextPayload,
+  ): Promise<CreateAppResponse> {
+    dto.tenantId = ctx.tenantId;
+    return this.builder.createApp(dto, ctx.userId);
+  }
+
+  /**
+   * List all declarative apps owned by the current tenant.
+   */
+  @Get('apps')
+  @TenantParam('tenantId')
+  async listApps(@TenantId() tenantId: string): Promise<AppSummary[]> {
+    return this.builder.listAppsByTenant(tenantId);
+  }
+
+  /**
+   * Get detailed information about a specific app.
+   */
+  @Get('apps/:appId')
+  @TenantParam('tenantId')
+  async getApp(@Param('appId') appId: string, @TenantId() tenantId: string): Promise<AppDetail> {
+    return this.builder.getApp(appId, tenantId);
+  }
+
+  /**
+   * Update an app's latest manifest (in-place).
+   *
+   * Note: v1 treats versions as immutable; this endpoint exists primarily for early iteration
+   * and will later be constrained to draft versions only.
+   */
+  @Patch('apps/:appId')
+  @TenantParam('tenantId')
+  async updateApp(
+    @Param('appId') appId: string,
+    @TenantId() tenantId: string,
+    @Body() dto: UpdateAppDto,
+  ): Promise<AppVersionSummary> {
+    return this.builder.updateApp(appId, tenantId, dto);
+  }
+
+  /**
+   * Delete an app and all its versions.
+   */
+  @Delete('apps/:appId')
+  @TenantParam('tenantId')
+  async deleteApp(
+    @Param('appId') appId: string,
+    @TenantId() tenantId: string,
+  ): Promise<{ success: boolean }> {
+    await this.builder.deleteApp(appId, tenantId);
+    return { success: true };
+  }
+
+  /**
+   * Create a new version of an app.
+   */
+  @Post('apps/:appId/versions')
+  @TenantParam('tenantId')
+  async createAppVersion(
+    @Param('appId') appId: string,
+    @TenantId() tenantId: string,
+    @Body() dto: CreateAppVersionDto,
+  ): Promise<AppVersionSummary> {
+    return this.builder.createAppVersion(appId, tenantId, dto);
+  }
+
+  /**
+   * List all versions of an app.
+   */
+  @Get('apps/:appId/versions')
+  @TenantParam('tenantId')
+  async listAppVersions(
+    @Param('appId') appId: string,
+    @TenantId() tenantId: string,
+  ): Promise<AppVersionSummary[]> {
+    return this.builder.listAppVersions(appId, tenantId);
+  }
+
+  /**
+   * Get a specific version of an app.
+   */
+  @Get('apps/:appId/versions/:version')
+  @TenantParam('tenantId')
+  async getAppVersion(
+    @Param('appId') appId: string,
+    @Param('version') version: string,
+    @TenantId() tenantId: string,
+  ): Promise<AppVersionSummary> {
+    return this.builder.getAppVersion(appId, version, tenantId);
+  }
+
+  /**
+   * Publish an app version.
+   */
+  @Post('apps/:appId/versions/:version/publish')
+  @TenantParam('tenantId')
+  async publishAppVersion(
+    @Param('appId') appId: string,
+    @Param('version') version: string,
+    @TenantId() tenantId: string,
+    @Body() _dto: PublishAppVersionDto,
+  ): Promise<PublishAppResponse> {
+    return this.builder.publishAppVersion(appId, version, tenantId);
+  }
+
+  /**
+   * Validate an app manifest without creating an app.
+   */
+  @Post('apps/validate')
+  validateAppManifest(@Body() dto: ValidateAppManifestDto): ManifestValidationResult {
+    return this.builder.validateAppManifest(dto.manifest);
   }
 }

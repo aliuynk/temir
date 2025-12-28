@@ -183,7 +183,7 @@ export interface SlackFile {
  * @see https://api.slack.com/reference/interaction-payloads
  */
 export interface SlackInteractionPayload {
-  type: 'block_actions' | 'view_submission' | 'shortcut' | 'message_action';
+  type: 'block_actions' | 'view_submission' | 'block_suggestion' | 'shortcut' | 'message_action';
   user: {
     id: string;
     username: string;
@@ -200,6 +200,10 @@ export interface SlackInteractionPayload {
   };
   trigger_id: string;
   response_url?: string;
+  // Used by block_suggestion payloads (external_select)
+  action_id?: string;
+  block_id?: string;
+  value?: string;
   actions?: SlackAction[];
   view?: SlackView;
   message?: SlackMessage;
@@ -217,21 +221,28 @@ export interface SlackAction {
     text: { type: string; text: string };
     value: string;
   };
+  selected_options?: Array<{
+    text: { type: string; text: string };
+    value: string;
+  }>;
 }
 
 /**
  * Slack view (modal) structure.
  */
-export interface SlackView {
-  id: string;
-  team_id: string;
+export interface SlackViewDefinition {
   type: 'modal' | 'home';
-  title: { type: 'plain_text'; text: string };
+  title?: { type: 'plain_text'; text: string };
   submit?: { type: 'plain_text'; text: string };
   close?: { type: 'plain_text'; text: string };
   blocks: SlackBlock[];
   private_metadata?: string;
   callback_id?: string;
+}
+
+export interface SlackView extends SlackViewDefinition {
+  id: string;
+  team_id: string;
   state?: {
     values: Record<string, Record<string, SlackInputValue>>;
   };
@@ -267,6 +278,12 @@ export interface SlackBlock {
   elements?: SlackBlockElement[] | SlackContextElement[];
   accessory?: SlackBlockElement;
   fields?: Array<{ type: 'plain_text' | 'mrkdwn'; text: string }>;
+  // Input blocks (modals)
+  label?: SlackTextObject;
+  element?: SlackBlockElement;
+  optional?: boolean;
+  hint?: SlackTextObject;
+  dispatch_action?: boolean;
 }
 
 /**
@@ -279,10 +296,13 @@ export interface SlackBlockElement {
   value?: string;
   url?: string;
   style?: 'primary' | 'danger';
-  options?: Array<{
-    text: { type: 'plain_text'; text: string };
-    value: string;
-  }>;
+  placeholder?: SlackTextObject;
+  multiline?: boolean;
+  initial_value?: string;
+  min_query_length?: number;
+  options?: SlackSelectOption[];
+  initial_option?: SlackSelectOption;
+  initial_options?: SlackSelectOption[];
 }
 
 /**
@@ -332,6 +352,33 @@ export interface SlackResponsePayload {
   blocks?: SlackBlock[];
   attachments?: SlackAttachment[];
 }
+
+export interface SlackViewResponseClear {
+  response_action: 'clear';
+}
+
+export interface SlackViewResponseErrors {
+  response_action: 'errors';
+  errors: Record<string, string>;
+}
+
+export interface SlackViewResponseUpdate {
+  response_action: 'update' | 'push';
+  view: SlackViewDefinition;
+}
+
+export type SlackViewResponse = SlackViewResponseClear | SlackViewResponseErrors | SlackViewResponseUpdate;
+
+export interface SlackSelectOption {
+  text: { type: 'plain_text'; text: string; emoji?: boolean };
+  value: string;
+}
+
+export interface SlackBlockSuggestionResponse {
+  options: SlackSelectOption[];
+}
+
+export type SlackInteractionResponse = SlackResponsePayload | SlackViewResponse | SlackBlockSuggestionResponse;
 
 /**
  * Slack attachment (legacy but still useful).

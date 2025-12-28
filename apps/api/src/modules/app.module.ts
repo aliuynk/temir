@@ -10,6 +10,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { InstallModule } from './install/install.module';
+import { IntegrationKeysModule } from './integration-keys';
 import { LedgerModule } from './ledger/ledger.module';
 import { correlationProps, genRequestId } from './observability/correlation';
 import { PaymentsModule } from './payments/payments.module';
@@ -37,6 +38,7 @@ import { UploadsModule } from './uploads';
     DatabaseModule,
     AuthModule,
     TenantModule,
+    IntegrationKeysModule,
     HealthModule,
     IdentityModule,
     CatalogModule,

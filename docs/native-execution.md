@@ -11,6 +11,7 @@ This document describes the architecture for native/containerized helper executi
 ## Table of Contents
 
 1. [Executive Summary](#1-executive-summary)
+   - [DePIN / Compute Marketplace (Deferred)](#11-depin--compute-marketplace-deferred)
 2. [Execution Levels](#2-execution-levels)
 3. [Architecture Overview](#3-architecture-overview)
 4. [Host Controller Service](#4-host-controller-service)
@@ -37,6 +38,33 @@ Temir supports multiple execution modes for helpers:
 **Target State**: L3 attestation + multi-host routing + E2E hardening
 
 ---
+
+## 1.1 DePIN / Compute Marketplace (Deferred)
+
+This is the “Temir becomes a network of compute nodes” idea:
+
+- A user (or company) installs a Temir host agent on their own machine(s).
+- Those machines can execute helpers under Temir policy and produce receipts.
+- In the far future, a marketplace could allow renting spare capacity (e.g., GPUs).
+
+**This is explicitly deferred.** It is high leverage, but it is also high risk (abuse, fraud, reliability, and payout complexity).
+
+### What we do first (practical path)
+
+1. **Private BYOH** (one tenant runs on their own hosts)
+2. **Partner hosts** (known operators with contracts/SLOs)
+3. **Trusted execution (L3)** (attestation + verifiable host identity)
+4. Only then consider an “open” marketplace model
+
+### Prerequisites before any “open marketplace”
+
+- Receipts are end-to-end verifiable and stable (no signature ambiguity).
+- Refunds/reversals are deterministic and auditable.
+- Host reputation exists (uptime, latency, failure rate, policy violations).
+- Abuse controls exist (rate limits, quotas, egress restrictions, fraud detection).
+- Legal/compliance is ready for payouts and cross-border tax handling.
+
+Until those exist, we treat “DePIN compute marketplace” as a north-star concept only.
 
 ## 2. Execution Levels
 

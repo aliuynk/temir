@@ -77,6 +77,8 @@ By end of H1 2026:
 - Add next surface(s) only after trust + billing correctness is stable:
   - Notion surface (if prioritized) or Hosted/Embed hardening depending on roadmap.
 
+**H2 follow-on:** The platform-rendered declarative Apps layer is a major expansion and is intentionally deferred until the above foundations are stable. See `docs/engineering-implementation-plan-2026H2.md`.
+
 ---
 
 ## 3) Quality Gates (non-negotiable)

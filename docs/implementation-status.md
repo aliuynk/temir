@@ -195,18 +195,20 @@ DELETE /v1/installs/:installId?tenantId=xxx         # Delete install
 
 ### Event Handling
 
-| Event Type       | Endpoint                      | Handler        |
-| ---------------- | ----------------------------- | -------------- |
-| URL Verification | `POST /v1/slack/events`       | Echo challenge |
-| Slash Commands   | `POST /v1/slack/commands`     | Trigger runs   |
-| App Mentions     | `POST /v1/slack/events`       | Trigger runs   |
-| Direct Messages  | `POST /v1/slack/events`       | Trigger runs   |
-| Button Clicks    | `POST /v1/slack/interactions` | Handle actions |
+| Event Type           | Endpoint                      | Handler                                 |
+| -------------------- | ----------------------------- | --------------------------------------- |
+| URL Verification     | `POST /v1/slack/events`       | Echo challenge                          |
+| Slash Commands       | `POST /v1/slack/commands`     | `/temir` wizard + legacy direct trigger |
+| App Mentions         | `POST /v1/slack/events`       | Trigger runs (default helper)           |
+| Direct Messages      | `POST /v1/slack/events`       | Trigger runs (default helper)           |
+| Modal Submissions    | `POST /v1/slack/interactions` | Wizard submit → validate → create run   |
+| Select Suggestions   | `POST /v1/slack/interactions` | `external_select` option loading        |
+| Button Clicks        | `POST /v1/slack/interactions` | Handle actions                          |
 
 ### Alignment with Spec
 
 ✅ **README §5.1**: "Slack: OAuth install; commands/actions; result messages include View Receipt"  
-✅ **README §4.1**: "In Slack: upload a file or type a command → bot posts result + View Receipt"  
+✅ **README §4.1**: "In Slack: run `/temir` → pick helper → fill inputs → bot posts result + Console links"  
 ✅ **Roadmap §2**: "Complete Slack integration as the first external surface"
 
 ---

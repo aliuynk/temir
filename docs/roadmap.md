@@ -51,6 +51,10 @@ This document captures the current platform roadmap derived from the product spe
 - ✅ Harden Temporal workflows with retry policies and heartbeats
 - 🔄 Harden Console Runner as the primary builder surface: reliable runs, rich events/receipts, and usable run history.
 - 🔄 Implement cancellation and refund flows in the run lifecycle, including status transitions and UI affordances in Console and Slack.
+- 🔄 Add an MCP Gateway surface so MCP-capable AI clients can invoke installed helpers with the same receipts, billing, and guardrails.
+- 🔄 Consider a “Temir AI” Slack app (chat-first assistant) that uses the MCP Gateway to select/run installed helpers for users.
+- 🔄 Add “sub-runs” (parent/child runs) so helpers/apps can safely delegate work to other helpers without breaking atomic receipts.
+- 🔄 Add a standard approvals flow (propose → approve → execute) for high-risk actions without pausing runs mid-flight.
 
 ## 3. Receipts, Ledger, and Payments
 
@@ -87,3 +91,10 @@ This document captures the current platform roadmap derived from the product spe
 - Standardize metrics, tracing, and logs across API, Temporal, host agent, proxies, and web, using OpenTelemetry and structured logging.
 - Strengthen CI/CD with schema verification, test enforcement, and artifact publishing for all core services.
 - Improve local and staging environments so engineers can reliably exercise complete vertical slices (including Slack, receipts, and ledger).
+
+## 8. Declarative Apps Layer (Platform‑Rendered Apps)
+
+- Define the declarative App contract (`temir.app.v1`) and build a platform-rendered runtime so Temir can serve Shopify/Slack-style “apps” without allowing arbitrary builder UI code. See `docs/declarative-apps.md`.
+- Implement app publishing (versions, validation, promotion gates) as a first-class builder workflow aligned with helper publishing (draft → publish → deprecate → rollback).
+- Add tenant installs for apps (version pinning, entitlements, per-install config) and connect app actions to helper installs/runs with consistent receipts and billing.
+- Extend surfaces incrementally: Console apps first, then Hosted/Embed, then Slack (only after the Console runtime is stable and observable).

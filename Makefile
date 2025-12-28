@@ -157,7 +157,11 @@ docker-build-http-proxy:
 	@echo "🐳 Building HTTP Proxy image..."
 	@docker build -f Dockerfile.http-proxy -t temir-http-proxy:local .
 
-docker-build-all: docker-build-api docker-build-web docker-build-worker docker-build-host-agent docker-build-slack-proxy docker-build-http-proxy
+docker-build-mcp-gateway:
+	@echo "🐳 Building MCP Gateway image..."
+	@docker build -f Dockerfile.mcp-gateway -t temir-mcp-gateway:local .
+
+docker-build-all: docker-build-api docker-build-web docker-build-worker docker-build-host-agent docker-build-slack-proxy docker-build-http-proxy docker-build-mcp-gateway
 	@echo "✅ All images built successfully."
 
 # ─────────────────────────────────────────────────────────────────────────────

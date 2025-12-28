@@ -25,6 +25,7 @@ export interface CreateRunRecord {
   priceMinor: number;
   currency: string;
   platformCostMinor?: number;
+  integrationKeyId?: string | null;
   inputs: Record<string, unknown>;
   policySnapshot: Record<string, unknown> | null;
   createdAt: Date;
@@ -61,6 +62,7 @@ export class RunsRepository {
         price_minor: record.priceMinor,
         currency: record.currency,
         platform_cost_minor: record.platformCostMinor ?? 0,
+        integration_key_id: record.integrationKeyId ?? null,
         inputs: record.inputs,
         policy_snapshot: record.policySnapshot ?? null,
         outputs: '{}',
@@ -453,6 +455,7 @@ export class RunsRepository {
       status: row.status,
       priceMinor: row.price_minor,
       currency: row.currency,
+      integrationKeyId: row.integration_key_id ?? null,
       inputs: (row.inputs as Record<string, unknown>) ?? {},
       policySnapshot: (row.policy_snapshot as Record<string, unknown>) ?? null,
       error: (row.error as Record<string, unknown>) ?? null,

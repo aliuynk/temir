@@ -7,6 +7,7 @@ import type {
   SlackEventWrapper,
   SlackUrlVerification,
   SlackInteractionPayload,
+  SlackInteractionResponse,
   SlackResponsePayload,
 } from './slack.types';
 
@@ -89,7 +90,7 @@ export class SlackEventsController {
   @HttpCode(HttpStatus.OK)
   async handleInteraction(
     @Body() body: { payload: string } | SlackInteractionPayload,
-  ): Promise<SlackResponsePayload | string> {
+  ): Promise<SlackInteractionResponse | string> {
     // Parse payload if it's a string (URL-encoded form submission)
     const payload: SlackInteractionPayload =
       typeof (body as { payload?: string }).payload === 'string'
