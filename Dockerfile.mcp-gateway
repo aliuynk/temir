@@ -15,19 +15,44 @@
 # ─────────────────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS deps
 
-WORKDIR /app
+WORKDIR /repo
 
 # Install pnpm
 RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
 
-# Copy package files
-COPY apps/proxies/mcp-gateway/package.json ./
+# Copy workspace configuration files
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* turbo.json ./
+COPY .npmrc* ./
 
-# Install production dependencies only
-RUN pnpm install --prod --ignore-scripts
+# Copy package files for workspace resolution
+COPY apps/proxies/mcp-gateway/package.json apps/proxies/mcp-gateway/
+COPY packages/protocol/package.json packages/protocol/
+
+# Install dependencies (workspace-aware)
+RUN pnpm install --frozen-lockfile
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 2: Production
+# ─────────────────────────────────────────────────────────────────────────────
+FROM node:20-alpine AS builder
+
+WORKDIR /repo
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
+
+# Copy dependencies
+COPY --from=deps /repo/node_modules ./node_modules
+
+# Copy source code
+COPY . .
+
+# Build protocol + gateway
+RUN pnpm --filter @temir/protocol build
+RUN pnpm --filter @temir/mcp-gateway build
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 3: Production
 # ─────────────────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS runner
 
@@ -41,10 +66,13 @@ RUN addgroup --system --gid 1001 nodejs && \
 ENV NODE_ENV=production
 ENV PORT=4103
 
-# Copy dependencies and source
-COPY --from=deps /app/node_modules ./node_modules
-COPY apps/proxies/mcp-gateway/src ./src
-COPY apps/proxies/mcp-gateway/package.json ./package.json
+# Copy built application
+COPY --from=builder --chown=proxy:nodejs /repo/apps/proxies/mcp-gateway/dist ./dist
+COPY --from=builder --chown=proxy:nodejs /repo/apps/proxies/mcp-gateway/package.json ./package.json
+COPY --from=builder /repo/node_modules ./node_modules
+
+# Copy built protocol package for workspace resolution
+COPY --from=builder /repo/packages/protocol/dist ./node_modules/@temir/protocol/dist
 
 # Use non-root user
 USER proxy
@@ -57,5 +85,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://localhost:4103/health || exit 1
 
 # Start
-CMD ["node", "src/index.js"]
-
+CMD ["node", "dist/index.js"]

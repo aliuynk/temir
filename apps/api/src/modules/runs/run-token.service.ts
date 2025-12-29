@@ -37,7 +37,7 @@ export interface MintRunTokenResult {
 export class RunTokenService {
   private readonly logger = new Logger(RunTokenService.name);
   private readonly issuer: string;
-  private readonly audiences: string[];
+  private readonly audiences: Array<'hosts' | 'proxies'>;
   private readonly ttlSeconds: number;
   private readonly defaultMaxDurationMs: number;
   private readonly defaultMaxModelTokens: number;

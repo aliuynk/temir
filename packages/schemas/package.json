@@ -11,7 +11,8 @@
     "export:json-schema": "tsx scripts/export-json-schema.ts"
   },
   "dependencies": {
-    "zod": "^3.23.8"
+    "zod": "^3.23.8",
+    "@temir/protocol": "workspace:*"
   },
   "devDependencies": {
     "tsup": "^8.3.0",

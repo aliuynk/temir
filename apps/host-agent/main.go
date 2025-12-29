@@ -1,31 +1,26 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
-	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"os"
 	"strconv"
 	"sync"
 	"time"
 
 	"github.com/Kayrakan/temir/apps/host-agent/pkg/api"
+	"github.com/Kayrakan/temir/apps/host-agent/pkg/driver"
+	"github.com/Kayrakan/temir/apps/host-agent/pkg/protocol"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"strings"
 )
 
 var (
@@ -38,50 +33,31 @@ var (
 			Name: "temir_host_runs_started_total",
 			Help: "Runs received by the host agent",
 		},
-		[]string{"helper_id", "source", "surface", "host_id"},
+		[]string{"helper_id", "source", "surface", "host_id", "driver"},
 	)
 	runsSucceeded = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "temir_host_runs_succeeded_total",
 			Help: "Runs that completed successfully at the host agent",
 		},
-		[]string{"helper_id", "source", "surface", "host_id"},
+		[]string{"helper_id", "source", "surface", "host_id", "driver"},
 	)
 	runsFailed = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "temir_host_runs_failed_total",
 			Help: "Runs that failed at the host agent",
 		},
-		[]string{"helper_id", "source", "surface", "host_id", "reason"},
+		[]string{"helper_id", "source", "surface", "host_id", "reason", "driver"},
 	)
-	n8nLatencyMs = prometheus.NewHistogramVec(
+	executionLatencyMs = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "temir_host_integration_latency_ms",
-			Help:    "Latency to invoke upstream integrations from the host agent",
+			Name:    "temir_host_execution_latency_ms",
+			Help:    "Latency of run execution by the driver",
 			Buckets: prometheus.ExponentialBuckets(10, 2, 10),
 		},
-		[]string{"source"},
+		[]string{"driver"},
 	)
 )
-
-type RunTokenClaims struct {
-	HelperID          string                 `json:"helper_id"`
-	Version           string                 `json:"version"`
-	InstallID         string                 `json:"install_id"`
-	TenantID          string                 `json:"tenant_id"`
-	Surface           string                 `json:"surface"`
-	AllowConnectors   []string               `json:"allow_connectors"`
-	AllowDomains      []string               `json:"allow_domains"`
-	DataClasses       []string               `json:"data_classes"`
-	MaxBudgetMinor    int64                  `json:"max_budget_minor"`
-	Currency          string                 `json:"currency"`
-	MaxDurationMs     int64                  `json:"max_duration_ms"`
-	MaxModelTokens    int64                  `json:"max_model_tokens"`
-	RateLimitStrategy string                 `json:"rate_limit_strategy"`
-	Sandbox           bool                   `json:"sandbox"`
-	UserContext       map[string]interface{} `json:"user_context,omitempty"`
-	jwt.RegisteredClaims
-}
 
 type jwk struct {
 	Kty string `json:"kty"`
@@ -165,37 +141,34 @@ func writeError(
 	})
 }
 
-// isDomainAllowed verifies the provided host against the allow_domains list
-// using exact or suffix match. For long-term safety, hosts must be explicitly
-// declared in helper manifests and propagated via Run Token claims.
-func isDomainAllowed(host string, allowDomains []string) bool {
-	if host == "" {
-		return false
-	}
-	host = strings.ToLower(host)
-	for _, allowed := range allowDomains {
-		allowed = strings.ToLower(allowed)
-		if host == allowed {
-			return true
-		}
-		if strings.HasPrefix(host, ".") {
-			// avoid malformed
-			continue
-		}
-		if strings.HasSuffix(host, "."+allowed) {
-			return true
-		}
-	}
-	return false
-}
-
 func main() {
-	prometheus.MustRegister(runsStarted, runsSucceeded, runsFailed, n8nLatencyMs)
+	prometheus.MustRegister(runsStarted, runsSucceeded, runsFailed, executionLatencyMs)
 
 	jwksURL := envOrDefault("RUN_TOKEN_JWKS_URL", "http://localhost:4000/v1/internal/keys/jwks")
 	jwksCacheTTL := time.Duration(mustParseInt(envOrDefault("RUN_TOKEN_JWKS_CACHE_TTL_SECONDS", "300"))) * time.Second
 	internalToken := envOrDefault("INTERNAL_API_TOKEN", "dev-internal-token")
 	jwks := newJwksCache(jwksURL, internalToken, jwksCacheTTL)
+
+	// Initialize Driver
+	driverName := envOrDefault("EXECUTION_DRIVER", "n8n")
+	var execDriver driver.Driver
+	var err error
+
+	switch driverName {
+	case "docker":
+		execDriver, err = driver.NewDockerDriver()
+		if err != nil {
+			logger.Error("Failed to initialize docker driver", "err", err)
+			os.Exit(1)
+		}
+	case "n8n":
+		execDriver = driver.NewN8nDriver()
+	default:
+		logger.Error("Unknown execution driver", "driver", driverName)
+		os.Exit(1)
+	}
+	
+	logger.Info("Initialized execution driver", "driver", execDriver.Name())
 
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
@@ -203,7 +176,7 @@ func main() {
 	r.Use(requestLogger())
 
 	r.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+		c.JSON(http.StatusOK, gin.H{"status": "ok", "driver": execDriver.Name()})
 	})
 
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
@@ -230,10 +203,10 @@ func main() {
 		hostID := envOrDefault("HOST_AGENT_ID", "host-local")
 		apiBase := envOrDefault("API_BASE_URL", "http://localhost:4000")
 
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
-		defer cancel()
+		verifyCtx, verifyCancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+		defer verifyCancel()
 
-		claims, err := verifyRunToken(ctx, jwks, req.RunToken, *req.RunId, hostID)
+		claims, err := verifyRunToken(verifyCtx, jwks, req.RunToken, *req.RunId, hostID)
 		if err != nil {
 			logger.Warn("Run token verification failed",
 				"run_id", ptrOrEmpty(req.RunId),
@@ -261,12 +234,12 @@ func main() {
 			return
 		}
 
-			if claims.MaxBudgetMinor > 0 && int64(req.PriceMinor) > claims.MaxBudgetMinor {
-				writeError(
-					c,
-					http.StatusForbidden,
-					"budget_exceeded",
-					fmt.Sprintf("Requested price %d exceeds max budget %d", req.PriceMinor, claims.MaxBudgetMinor),
+		if claims.MaxBudgetMinor > 0 && int64(req.PriceMinor) > claims.MaxBudgetMinor {
+			writeError(
+				c,
+				http.StatusForbidden,
+				"budget_exceeded",
+				fmt.Sprintf("Requested price %d exceeds max budget %d", req.PriceMinor, claims.MaxBudgetMinor),
 				false,
 				nil,
 			)
@@ -275,29 +248,40 @@ func main() {
 
 		runLogger := logger.With(
 			"run_id", ptrOrEmpty(req.RunId),
-				"install_id", req.InstallId,
-				"helper_id", req.HelperId,
-				"helper_version", req.HelperVersion,
-				"source", req.Source,
-				"surface", stringPtr(req.Surface),
-				"host_id", hostID,
-			)
+			"install_id", req.InstallId,
+			"helper_id", req.HelperId,
+			"helper_version", req.HelperVersion,
+			"source", req.Source,
+			"surface", stringPtr(req.Surface),
+			"host_id", hostID,
+			"driver", execDriver.Name(),
+		)
 
 		runLogger.Info("Received run request")
-		runsStarted.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID).Inc()
+		runsStarted.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID, execDriver.Name()).Inc()
 
 		start := time.Now()
-		outputs, invocationErr := invokeN8n(req, claims, hostID)
+
+		runCtx := c.Request.Context()
+		var runCancel context.CancelFunc
+		if claims.MaxDurationMs > 0 {
+			runCtx, runCancel = context.WithTimeout(runCtx, time.Duration(claims.MaxDurationMs)*time.Millisecond)
+			defer runCancel()
+		}
+
+		// DRIVER EXECUTION
+		outputs, invocationErr := execDriver.Execute(runCtx, req, claims)
+		
 		latencyMs := float64(time.Since(start).Milliseconds())
-		n8nLatencyMs.WithLabelValues(string(req.Source)).Observe(latencyMs)
+		executionLatencyMs.WithLabelValues(execDriver.Name()).Observe(latencyMs)
 
 		if invocationErr != nil {
-			runLogger.Warn("n8n invocation failed", "err", invocationErr)
-			runsFailed.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID, "n8n_error").Inc()
+			runLogger.Warn("Driver execution failed", "err", invocationErr)
+			runsFailed.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID, "driver_error", execDriver.Name()).Inc()
 			writeError(
 				c,
 				http.StatusBadGateway,
-				"n8n_error",
+				"driver_error",
 				invocationErr.Error(),
 				true,
 				nil,
@@ -305,11 +289,11 @@ func main() {
 			return
 		}
 
-		receiptPayload := buildReceiptPayload(req, outputs, hostID, time.Since(start))
+		receiptPayload := buildReceiptPayload(req, outputs, hostID, time.Since(start), execDriver.Name())
 		receiptID, receiptErr := registerReceipt(apiBase, receiptPayload)
 		if receiptErr != nil {
 			runLogger.Error("Failed to register receipt", "err", receiptErr)
-			runsFailed.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID, "receipt_registration_failed").Inc()
+			runsFailed.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID, "receipt_registration_failed", execDriver.Name()).Inc()
 			writeError(
 				c,
 				http.StatusInternalServerError,
@@ -321,7 +305,7 @@ func main() {
 			return
 		}
 
-		runsSucceeded.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID).Inc()
+		runsSucceeded.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID, execDriver.Name()).Inc()
 
 		c.JSON(http.StatusOK, api.RunResponse{
 			Status:    ptr("ok"),
@@ -349,10 +333,10 @@ func main() {
 	}
 }
 
-func verifyRunToken(ctx context.Context, cache *jwksCache, tokenString string, runID string, hostID string) (*RunTokenClaims, error) {
+func verifyRunToken(ctx context.Context, cache *jwksCache, tokenString string, runID string, hostID string) (*protocol.RunTokenClaims, error) {
 	expectedIssuer := envOrDefault("RUN_TOKEN_ISSUER", "temir.control-plane")
 
-	claims := &RunTokenClaims{}
+	claims := &protocol.RunTokenClaims{}
 	parsed, err := jwt.ParseWithClaims(
 		tokenString,
 		claims,
@@ -394,82 +378,6 @@ func verifyRunToken(ctx context.Context, cache *jwksCache, tokenString string, r
 	return claims, nil
 }
 
-type n8nResponse struct {
-	Status      string                 `json:"status"`
-	Outputs     map[string]interface{} `json:"outputs"`
-	ExecutionID string                 `json:"execution_id"`
-	Summary     string                 `json:"summary"`
-}
-
-func invokeN8n(req api.RunRequest, claims *RunTokenClaims, hostID string) (map[string]interface{}, error) {
-	webhookURL := envOrDefault("N8N_WEBHOOK_URL", "http://localhost:5679/webhook/run")
-	signatureSecret := envOrDefault("N8N_HMAC_SECRET", "dev-n8n-hmac-secret")
-	maxDuration := time.Duration(claims.MaxDurationMs) * time.Millisecond
-	if maxDuration <= 0 {
-		maxDuration = 30 * time.Second
-	}
-
-	parsedWebhook, err := url.Parse(webhookURL)
-	if err != nil || parsedWebhook.Host == "" {
-		return nil, fmt.Errorf("invalid N8N_WEBHOOK_URL: %s", webhookURL)
-	}
-
-	// Enforce domain allow-list from Run Token to prevent arbitrary egress.
-	if len(claims.AllowDomains) > 0 && !isDomainAllowed(parsedWebhook.Hostname(), claims.AllowDomains) {
-		return nil, fmt.Errorf("webhook domain %s not allowed by run token", parsedWebhook.Hostname())
-	}
-
-	// Map API request to n8n payload
-	payload := map[string]interface{}{
-		"helper": map[string]string{
-			"id":      req.HelperId,
-			"version": req.HelperVersion,
-		},
-		"run_id":     *req.RunId,
-		"install_id": req.InstallId,
-		"inputs":     req.Inputs,
-		"metadata":   req.Metadata,
-	}
-
-	body, _ := json.Marshal(payload)
-	httpReq, err := http.NewRequest(http.MethodPost, webhookURL, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("content-type", "application/json")
-	httpReq.Header.Set("x-temir-run-id", ptrOrEmpty(req.RunId))
-	httpReq.Header.Set("x-temir-install-id", req.InstallId)
-	httpReq.Header.Set("x-temir-run-token", req.RunToken)
-	httpReq.Header.Set("idempotency-key", uuid.NewString())
-	deadline := time.Now().Add(maxDuration).UTC().Format(time.RFC3339)
-	httpReq.Header.Set("x-temir-deadline", deadline)
-
-	if signatureSecret != "" {
-		mac := hmac.New(sha256.New, []byte(signatureSecret))
-		mac.Write(body)
-		signature := hex.EncodeToString(mac.Sum(nil))
-		httpReq.Header.Set("x-temir-signature", fmt.Sprintf("sha256=%s", signature))
-	}
-
-	client := &http.Client{Timeout: maxDuration}
-	resp, err := client.Do(httpReq)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("n8n responded with %d", resp.StatusCode)
-	}
-
-	var parsed n8nResponse
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
-		return nil, err
-	}
-
-	return parsed.Outputs, nil
-}
-
 func registerReceipt(apiBase string, payload api.ReceiptRegistrationRequest) (string, error) {
 	client, err := api.NewClientWithResponses(apiBase)
 	if err != nil {
@@ -502,6 +410,7 @@ func buildReceiptPayload(
 	outputs map[string]interface{},
 	hostID string,
 	duration time.Duration,
+	driverName string,
 ) api.ReceiptRegistrationRequest {
 	start := time.Now().Add(-duration)
 	inputs := req.Inputs
@@ -525,10 +434,10 @@ func buildReceiptPayload(
 		"inputs": inputs,
 		"steps": []map[string]interface{}{
 			{
-				"name":        "external_flow",
-				"system":      "n8n",
+				"name":        "driver_execution",
+				"system":      driverName,
 				"duration_ms": duration.Milliseconds(),
-				"summary":     "n8n workflow execution",
+				"summary":     fmt.Sprintf("Executed by %s", driverName),
 			},
 		},
 		"result": map[string]interface{}{
@@ -541,7 +450,7 @@ func buildReceiptPayload(
 		},
 		"host": map[string]string{
 			"id":      hostID,
-			"runtime": "host-agent-go",
+			"runtime": "host-agent-go@" + driverName,
 		},
 	}
 
