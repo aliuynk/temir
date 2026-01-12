@@ -52,6 +52,11 @@ api:
 
   replicaCount: 2
 
+  # Dedicated service account for API (needed for runner job creation RBAC)
+  serviceAccount:
+    create: false
+    name: ''
+
   image:
     repository: '' # Uses global.imageRegistry/temir-api
     tag: '' # Uses global.imageTag
@@ -103,7 +108,6 @@ api:
   env:
     NODE_ENV: production
     PORT: '4000'
-    LOG_LEVEL: info
 
   # Environment variables from secrets
   envFromSecrets:
@@ -127,6 +131,8 @@ api:
               matchLabels:
                 app.kubernetes.io/component: api
             topologyKey: kubernetes.io/hostname
+  # Topology spread (preferred for small clusters)
+  topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Web Application (Next.js)
@@ -193,6 +199,7 @@ web:
               matchLabels:
                 app.kubernetes.io/component: web
             topologyKey: kubernetes.io/hostname
+  topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Temporal Worker
@@ -243,12 +250,13 @@ temporalWorker:
               matchLabels:
                 app.kubernetes.io/component: temporal-worker
             topologyKey: kubernetes.io/hostname
+  topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Host Agent (Go)
 # ─────────────────────────────────────────────────────────────────────────────
 hostAgent:
-  enabled: true
+  enabled: false
   name: host-agent
 
   replicaCount: 1
@@ -280,6 +288,7 @@ hostAgent:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Slack Proxy
@@ -317,6 +326,7 @@ slackProxy:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
 # HTTP Proxy
@@ -354,6 +364,7 @@ httpProxy:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Ingress Configuration
@@ -432,12 +443,17 @@ secrets:
     # - SLACK_SIGNING_SECRET
     # - S3_ACCESS_KEY_ID
     # - S3_SECRET_ACCESS_KEY
+    # - REDIS_URL
 
   # Web app secrets
   web:
     name: temir-web-secrets
     # Keys expected:
+    # - CLERK_SECRET_KEY
+    # - NEXT_PUBLIC_API_BASE_URL
+    # - NEXT_PUBLIC_ROOT_DOMAIN
     # - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+    # - NEXT_PUBLIC_SENTRY_DSN
 
   # Temporal worker secrets
   temporalWorker:
@@ -471,8 +487,10 @@ configMap:
     TEMPORAL_TASK_QUEUE: runs.default
     RUN_TOKEN_ISSUER: temir.control-plane
     RUN_TOKEN_TTL_SECONDS: '300'
+    LOG_LEVEL: info
     OTEL_ENABLED: 'false'
     OTEL_SERVICE_NAMESPACE: temir
+    EVENT_BUS_MODE: auto
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Network Policies
@@ -482,6 +500,8 @@ networkPolicies:
 
   # Default deny all ingress/egress (except DNS)
   defaultDeny: true
+  # Allow all external egress via a global policy (prefer per-component egress rules instead)
+  allowExternalEgress: false
 
   # Allow specific traffic patterns
   rules:
@@ -499,7 +519,7 @@ networkPolicies:
                 matchLabels:
                   app.kubernetes.io/component: host-agent
       egress:
-        - to: [] # Allow all egress (databases, Temporal, Stripe, etc.)
+        - {} # Allow all egress (databases, Temporal, Stripe, etc.)
 
     # Web only talks to API
     web:
@@ -516,12 +536,12 @@ networkPolicies:
             - podSelector:
                 matchLabels:
                   app.kubernetes.io/component: api
-        - to: [] # Also needs Temporal server
+        - {} # Also needs Temporal server
 
     # Proxies can reach external services
     proxy:
       egress:
-        - to: [] # Allow egress to Slack, HTTP services
+        - {} # Allow egress to Slack, HTTP services
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Pod Disruption Budget
@@ -560,3 +580,29 @@ runners:
   enabled: true
   namespace: temir-runners
   serviceAccountName: temir-runner
+  # Namespace pod security labels (apply at namespace level)
+  podSecurityLabels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  # Runner quota defaults (override per environment)
+  resourceQuota:
+    jobs: "100"
+    pods: "100"
+    requestsCpu: "100"
+    limitsCpu: "200"
+    requestsMemory: "100Gi"
+    limitsMemory: "200Gi"
+    requestsGpu: "10"
+    limitsGpu: "10"
+  limitRange:
+    containerDefaultCpu: "1"
+    containerDefaultMemory: "1Gi"
+    containerDefaultRequestCpu: "250m"
+    containerDefaultRequestMemory: "256Mi"
+    containerMaxCpu: "8"
+    containerMaxMemory: "32Gi"
+    containerMinCpu: "100m"
+    containerMinMemory: "128Mi"
+    podMaxCpu: "16"
+    podMaxMemory: "64Gi"

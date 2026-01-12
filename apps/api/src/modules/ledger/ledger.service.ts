@@ -4,7 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { LedgerEntry } from '@temir/schemas';
 import { LedgerPostingSchema } from '@temir/schemas';
 
-import type { LedgerDbService } from '../../database';
+import { LedgerDbService } from '../../database';
 
 type LedgerEntryInput = Omit<LedgerEntry, 'entry_id' | 'ts'> & {
   entry_id?: string;

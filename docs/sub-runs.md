@@ -123,11 +123,10 @@ We should build this in safe increments:
 1. **Run grouping in UI** (even before automatic delegation)
    - Let users group and view related runs (manual “next actions” already aligns with `docs/interactive-wizards.md`).
 
-2. **Controlled sub-runs from Apps layer**
-   - Platform-rendered apps orchestrate multi-run flows with explicit mappings.
-   - This is deterministic, reviewable, and testable (`docs/declarative-apps.md`).
+2. **Controlled sub-runs from first-party surfaces**
+   - Console/Hosted/Slack orchestrate multi-run flows via explicit “next action” buttons and run-group linking.
+   - This stays deterministic, reviewable, and testable without introducing a separate Apps layer.
 
 3. **Limited “agent-driven delegation”**
    - Allow a helper to request a sub-run, but only within strict allow-lists and budgets.
    - Do not allow unbounded catalog search.
-

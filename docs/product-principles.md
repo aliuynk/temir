@@ -20,7 +20,7 @@ This document records a few explicit decisions about what Temir is **and is not*
   - A helper is a product, not a single UI.
   - The same helper should be usable from Slack, hosted apps, embedded widgets, and direct API calls, with consistent receipts and billing.
   - New surfaces (e.g. a Console Runner) plug into the same run/receipt/ledger pipeline.
-  - **Apps layer is declarative**: platform-rendered apps orchestrate helper runs; we do not execute arbitrary builder UI code in the control plane. See `docs/declarative-apps.md`.
+  - **No Apps layer**: Temir surfaces render helpers directly (inputs → run → outputs + receipt). If a team needs complex dashboards or custom UI, they build it externally and call the Temir API.
   - **Interactivity is pre-run, not mid-run**: OAuth consent, pickers, and confirmations happen in surface-native wizards (Console stepper, Slack modals, Hosted stepper). A run is created only when inputs are fully resolved. See `docs/interactive-wizards.md`.
 
 - **Monetization**

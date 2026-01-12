@@ -644,7 +644,8 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: temir-api-secrets
-  namespace: temir-system
+  # Create Secrets in the same namespace as the Helm release (e.g. temir-production / temir-staging).
+  namespace: temir-production
 type: Opaque
 stringData:
   RUN_TOKEN_PRIVATE_KEY: |
@@ -655,26 +656,20 @@ stringData:
   INTERNAL_API_TOKEN: ...
 ```
 
-### Docker Secrets (Compose)
+### Kubernetes Secrets (Helm workflow)
 
-For Docker Compose production deployments:
+The Temir Helm chart references Secrets by **name** (via `envFrom.secretRef`). Create/update them in the
+target namespace before deploying.
 
-```yaml
-# docker-compose.prod.yml
-services:
-  api:
-    secrets:
-      - run_token_key
-      - stripe_key
+Recommended (repeatable, MVP-friendly):
 
-secrets:
-  run_token_key:
-    file: ./secrets/run_token_private_key.pem
-  stripe_key:
-    file: ./secrets/stripe_secret_key.txt
-```
+- Use `scripts/deploy/apply-k8s-secrets.sh` with a git-ignored secrets directory (see `scripts/deploy/README.md`).
 
-### Infisical (Recommended for Hetzner)
+Production-grade GitOps alternative:
+
+- Use FluxCD + SOPS (age) so secrets are encrypted in Git (see `docs/deployment/gitops-flux-sops.md`).
+
+### Infisical (Optional)
 
 Open-source secrets manager that can run self-hosted:
 
@@ -683,8 +678,8 @@ Open-source secrets manager that can run self-hosted:
 curl -1sLf 'https://dl.cloudsmith.io/public/infisical/infisical-cli/setup.deb.sh' | sudo -E bash
 sudo apt-get install infisical
 
-# Inject secrets into environment
-infisical run --env=production -- docker compose up -d
+# Use Infisical to inject env vars for local tooling, or to drive your secret creation workflow.
+# For production GitOps, prefer FluxCD + SOPS (age).
 ```
 
 ### GitHub Actions

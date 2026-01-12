@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { RESOURCE_PROFILES, type HostProfile, type HostJobSpec } from '@temir/schemas';
@@ -223,6 +223,34 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         },
       };
     }
+
+    // Idempotency: if K8s metadata already exists, avoid recreating resources on Temporal retries.
+    // (We will reconcile status via getJobStatus polling.)
+    if (job.k8s_job_name || job.k8s_job_uid || job.k8s_namespace) {
+      const k8sMetadata: K8sJobMetadata = {
+        jobName: job.k8s_job_name ?? jobId,
+        namespace: job.k8s_namespace ?? this.config.namespace,
+        createdAt: job.created_at.toISOString(),
+        labels: {
+          'temir.run-id': spec.runId,
+          'temir.helper-id': spec.helperId,
+        },
+      };
+
+      return {
+        jobId,
+        runId: spec.runId,
+        k8sMetadata,
+        status: {
+          phase: job.status === 'running' ? 'running' : 'pending',
+          jobId,
+          runId: spec.runId,
+          startedAt: job.started_at?.toISOString(),
+        },
+      };
+    }
+
+    await this.assertRunnerCapacityOrThrow();
 
     // Create the job in Kubernetes (or simulate in dry-run mode).
     const k8sMetadata = await this.applyK8sJob(jobId, spec);
@@ -982,25 +1010,63 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // Create run token secret
-    await this.k8sClient.createRunTokenSecret(spec.runId, spec.runToken);
+    try {
+      // Create run token secret
+      await this.k8sClient.createRunTokenSecret(spec.runId, spec.runToken);
 
-    // Create inputs ConfigMap
-    await this.k8sClient.createInputsConfigMap(spec.runId, spec.inputs);
+      // Create inputs ConfigMap
+      await this.k8sClient.createInputsConfigMap(spec.runId, spec.inputs);
 
-    // Create the K8s job
-    const result = await this.k8sClient.createJob(jobId, spec);
+      // Create the K8s job
+      const result = await this.k8sClient.createJob(jobId, spec);
 
-    return {
-      jobName: result.jobName,
-      namespace: result.namespace,
-      createdAt: result.createdAt,
-      uid: result.uid,
-      labels: {
-        'temir.run-id': spec.runId,
-        'temir.helper-id': spec.helperId,
+      return {
+        jobName: result.jobName,
+        namespace: result.namespace,
+        createdAt: result.createdAt,
+        uid: result.uid,
+        labels: {
+          'temir.run-id': spec.runId,
+          'temir.helper-id': spec.helperId,
+        },
+      };
+    } catch (error) {
+      // Best-effort cleanup when job creation fails (e.g., capacity/quota issues).
+      // Prevent leaking per-run secrets/configmaps when Temporal retries.
+      try {
+        await this.k8sClient.cleanupRunResources(spec.runId);
+      } catch (cleanupError) {
+        this.logger.warn({
+          msg: 'Failed to cleanup run resources after job creation failure',
+          runId: spec.runId,
+          cleanupError,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async assertRunnerCapacityOrThrow(): Promise<void> {
+    if (this.config.dryRun) return;
+    if (!this.k8sClient?.isAvailable()) return;
+
+    // Allow disabling capacity checks (not recommended for production).
+    if (!Number.isFinite(this.config.maxConcurrentJobs) || this.config.maxConcurrentJobs <= 0) {
+      return;
+    }
+
+    const counts = await this.k8sClient.getRunnerPodCounts();
+    if (counts.active < this.config.maxConcurrentJobs) return;
+
+    throw new HttpException(
+      {
+        code: 'RUNNER_CAPACITY_EXCEEDED',
+        message: 'Runner capacity exceeded; retry later',
+        maxConcurrentJobs: this.config.maxConcurrentJobs,
+        runnerPods: counts,
       },
-    };
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 
   /**
@@ -1107,8 +1173,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       registryUrl: this.configService.get('CONTAINER_REGISTRY_URL') ?? 'ghcr.io/temir',
       serviceAccount: this.configService.get('K8S_RUNNER_SERVICE_ACCOUNT') ?? 'temir-runner',
       toolProxyUrl:
-        this.configService.get('TOOL_PROXY_URL') ??
-        'http://tool-proxy.temir-system.svc.cluster.local:8080',
+        this.configService.get('TOOL_PROXY_URL') ?? 'http://localhost:4102/invoke',
       apiBaseUrl: this.configService.get('API_BASE_URL') ?? 'http://localhost:4000',
       resourceProfiles: RESOURCE_PROFILES,
       maxConcurrentJobs: Number(this.configService.get('MAX_CONCURRENT_JOBS') ?? 100),

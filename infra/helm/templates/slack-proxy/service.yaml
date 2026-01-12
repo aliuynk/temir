@@ -6,7 +6,6 @@ metadata:
   labels:
     {{- include "temir.labels" . | nindent 4 }}
     app.kubernetes.io/component: slack-proxy
-    app.kubernetes.io/name: tool-proxy
 spec:
   type: {{ .Values.slackProxy.service.type }}
   ports:
@@ -18,4 +17,3 @@ spec:
     {{- include "temir.selectorLabels" . | nindent 4 }}
     app.kubernetes.io/component: slack-proxy
 {{- end }}
-

@@ -204,7 +204,7 @@ import { useFileUpload } from '@/features/uploads';
 
 function FileInput() {
   const { status, progress, upload, result, error } = useFileUpload({
-    apiBaseUrl: process.env.NEXT_PUBLIC_API_URL!,
+    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
     tenantId: 'tenant_xxx',
     getAuthToken: () => clerk.session?.getToken(),
     maxSizeBytes: 100 * 1024 * 1024, // 100 MB
@@ -238,7 +238,7 @@ import { useMultiFileUpload } from '@/features/uploads';
 
 function MultiFileInput() {
   const { uploads, uploadFiles, cancelAll } = useMultiFileUpload({
-    apiBaseUrl: process.env.NEXT_PUBLIC_API_URL!,
+    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
     tenantId: 'tenant_xxx',
     getAuthToken: () => clerk.session?.getToken(),
   });

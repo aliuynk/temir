@@ -138,7 +138,7 @@ const DEFAULT_MAX_SIZE = 100 * 1024 * 1024;
  * @example
  * ```tsx
  * const { status, progress, upload, result } = useFileUpload({
- *   apiBaseUrl: process.env.NEXT_PUBLIC_API_URL!,
+ *   apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
  *   tenantId: 'tenant_xxx',
  *   getAuthToken: () => clerk.session?.getToken(),
  *   onComplete: (result) => {

@@ -48,7 +48,7 @@ export function SlackConnectButton({
       }
 
       // Build the OAuth URL with authentication
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
       const oauthUrl = new URL(`${apiUrl}/v1/slack/oauth/authorize`);
 
       // Open in current window - the OAuth flow will redirect back
@@ -72,7 +72,7 @@ export function SlackConnectButton({
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
-          'X-Tenant-Id': currentTenant.id,
+          'X-Temir-Tenant-Id': currentTenant.id,
         },
         redirect: 'manual', // Don't follow redirects automatically
       });

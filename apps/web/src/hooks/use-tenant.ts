@@ -9,7 +9,7 @@ export function useTenant() {
 
   useEffect(() => {
     // Try to get from cookie first (set by middleware)
-    const match = document.cookie.match(new RegExp('(^| )x-tenant-id=([^;]+)'));
+    const match = document.cookie.match(new RegExp('(^| )x-temir-tenant-id=([^;]+)'));
     if (match?.[2]) {
       setTenantId(match[2]);
       return;

@@ -25,30 +25,6 @@ Describes what a helper is allowed to do, the surfaces it runs on, and how it sh
 | `host_requirements`                | Required host trust level (`L1` signed receipts → `L3` platform-hosted) plus region/runtime hints and optional host `profile` (e.g., `container_small`, `container_medium`).                     |
 | `receipt.redact[]`                 | List of manifest paths to omit from receipts.                                                                                                                                                    |
 
-## App Manifest — `temir.app.v1`
-
-Declarative, platform-rendered “apps” that orchestrate helper runs. Apps are a **packaging layer above helpers**, not a replacement for them.
-
-Key principles:
-
-- Apps own UI/UX (pages, navigation, actions) but **runs remain atomic**.
-- Apps consume **pickers** for pre-run dynamic inputs; helpers receive resolved IDs/values.
-- Apps do not embed secrets; connector grants and secrets are resolved server-side.
-
-| Field                | Description                                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `name`               | Stable app slug (`[a-z0-9-]`, 2–64 chars). Used as the app ID.                                                      |
-| `version`            | Semantic app version (semver).                                                                                      |
-| `description`        | Short description (≤2k chars).                                                                                      |
-| `owner_account_id`   | Ledger owner for app-level monetization (e.g., subscription).                                                       |
-| `surfaces`           | One or more of `console`, `slack`, `hosted`, `embed`, `api`, `notion`.                                              |
-| `navigation.pages[]` | Platform-rendered pages (e.g., dashboards, runs list).                                                              |
-| `actions[]`          | App actions that map UI interactions → helper runs (helper id/version, input mapping, optional result page).        |
-| `inputs[]`           | Optional app-level inputs (typed) that actions can map into helper inputs. Enum inputs may be picker-backed.        |
-| `pricing`            | Optional app-level pricing intent (`free` or `subscription`). Enforcement is a later phase.                         |
-
-See `docs/declarative-apps.md` for the full Apps layer spec and rationale.
-
 ## Receipt — `temir.receipt.v1`
 
 Immutable, signed evidence for every run.

@@ -171,7 +171,7 @@ import { useRunSse } from '@/features/run-engine';
 
 function RunStatus({ runId, tenantId }) {
   const { connectionState, latestEvent, isComplete, finalStatus } = useRunSse({
-    apiBaseUrl: process.env.NEXT_PUBLIC_API_URL!,
+    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
     runId,
     tenantId,
     getAuthToken: () => clerk.session?.getToken(),
@@ -202,7 +202,7 @@ import { useTenantRunSse } from '@/features/run-engine';
 
 function Dashboard({ tenantId }) {
   const { connectionState, events } = useTenantRunSse({
-    apiBaseUrl: process.env.NEXT_PUBLIC_API_URL!,
+    apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
     tenantId,
     getAuthToken: () => clerk.session?.getToken(),
     onStatus: (event) => {

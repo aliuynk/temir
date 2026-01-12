@@ -152,17 +152,17 @@ Append-only double-entry financial ledger:
 
 | Table                 | Description                     |
 | --------------------- | ------------------------------- |
-| `ledger_accounts`     | Chart of accounts               |
-| `ledger_entries`      | Transaction entries (immutable) |
-| `ledger_audit_log`    | Audit trail                     |
-| `balance_checkpoints` | Periodic snapshots              |
+| `app_ledger.ledger_accounts`     | Chart of accounts               |
+| `app_ledger.ledger_entries`      | Transaction entries (immutable) |
+| `app_ledger.ledger_audit_log`    | Audit trail                     |
+| `app_ledger.balance_checkpoints` | Periodic snapshots              |
 
 Views:
 
-- `ledger_account_balances` (materialized) - Pre-aggregated balances
-- `vw_tenant_balances` - User credit balances
-- `vw_hosting_balances` - Builder hosting credits
-- `vw_publisher_earnings` - Publisher pending earnings
+- `app_ledger.ledger_account_balances` (materialized) - Pre-aggregated balances
+- `app_ledger.vw_tenant_balances` - User credit balances
+- `app_ledger.vw_hosting_balances` - Builder hosting credits
+- `app_ledger.vw_publisher_earnings` - Publisher pending earnings
 
 ---
 
@@ -194,6 +194,7 @@ const helper = await this.db
 - **Raw SQL only** - No ORM to prevent accidental mutations
 - Access via `LedgerDbService`
 - All operations in transactions with idempotency keys
+- All runtime queries must be schema-qualified to `app_ledger.*`
 
 ```typescript
 // Inject ledger service

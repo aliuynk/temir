@@ -5,7 +5,7 @@ import {
     MinorCurrencySchema,
     MoneyValueSchema,
     NonEmptyStringSchema,
-} from '../manifest/index.js';
+} from '../manifest/index';
 
 /**
  * Receipt verification status.

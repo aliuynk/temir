@@ -19,7 +19,7 @@ export default clerkMiddleware(async (auth, req) => {
 
   const requestHeaders = new Headers(req.headers);
   if (tenantId) {
-    requestHeaders.set('x-tenant-id', tenantId);
+    requestHeaders.set('x-temir-tenant-id', tenantId);
   }
 
   const response = NextResponse.next({
@@ -29,7 +29,7 @@ export default clerkMiddleware(async (auth, req) => {
   });
 
   if (tenantId) {
-    response.cookies.set('x-tenant-id', tenantId);
+    response.cookies.set('x-temir-tenant-id', tenantId);
   }
 
   return response;

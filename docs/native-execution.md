@@ -403,13 +403,16 @@ spec:
                   name: 'run-${runId}-token'
                   key: token
             - name: TEMIR_TOOL_PROXY_URL
-              value: 'http://http-proxy.temir-system.svc.cluster.local:4102/invoke'
+              # Cross-namespace DNS: runner pods live in `temir-runners`, proxies live in the platform namespace.
+              # In Helm deployments this is injected by the control-plane when creating the Job.
+              value: 'http://temir-platform-http-proxy.<platform-namespace>.svc.cluster.local:80/invoke'
           volumeMounts:
             - name: inputs
               mountPath: /temir/inputs
               readOnly: true
             - name: outputs
               mountPath: /temir/outputs
+            # Optional secrets bundle (only when the run specifies `spec.secrets`)
             - name: secrets
               mountPath: /temir/secrets
               readOnly: true
@@ -419,6 +422,7 @@ spec:
             name: 'run-${runId}-inputs'
         - name: outputs
           emptyDir: {}
+        # Optional secrets bundle (only when the run specifies `spec.secrets`)
         - name: secrets
           secret:
             secretName: 'run-${runId}-secrets'
@@ -492,17 +496,27 @@ spec:
       ports:
         - protocol: UDP
           port: 53
-    # Allow Tool Proxies only
+    # Allow HTTP proxy (tool egress) and API (result reporting) in the platform namespace
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: temir-system
+              kubernetes.io/metadata.name: <platform-namespace>
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: tool-proxy
+              app.kubernetes.io/component: http-proxy
       ports:
         - protocol: TCP
-          port: 8080
+          port: 80
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: <platform-namespace>
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: api
+      ports:
+        - protocol: TCP
+          port: 80
 ```
 
 ---

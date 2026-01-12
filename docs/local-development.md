@@ -387,6 +387,61 @@ For the initial Console/n8n vertical slice, these are optional.
 
 ---
 
+## Local Kubernetes (k3d + Helm) (Optional, recommended for infra/Helm work)
+
+Use this when you want to **reproduce the same Helm install/upgrade loop** you’ll use in production and validate:
+
+- Ingress wiring (`ingress.className: nginx`)
+- Nodepool isolation: runner Jobs cannot starve platform pods
+- Secrets layout + `envFrom.secretRef` wiring
+
+This is intentionally separate from the daily “hybrid” loop because it’s slower and more operationally heavy.
+
+### One-time init
+
+```bash
+make k8-local-init
+```
+
+Fill required local secrets in:
+
+- `.tmp/secrets/k8s/local/temir-api-secrets.env` (`CLERK_ISSUER_URL`)
+- `.tmp/secrets/k8s/local/temir-web-secrets.env` (`CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`)
+
+Add local ingress hosts to `/etc/hosts` (as printed by the script).
+
+### Bring up local dependencies + seed data
+
+When running the worker in Kubernetes, the demo manifests must not use `localhost` webhook URLs.
+Use the k8s-local seed:
+
+```bash
+make infra-up
+make migrate
+make seed-console-k8-local
+make seed-hosted
+```
+
+### Create/start cluster + deploy chart
+
+```bash
+make k8-local-up
+make k8-local-deploy
+```
+
+Verify:
+
+```bash
+make k8-local-status
+```
+
+### Important Next.js nuance (build-time env)
+
+The web image bakes `NEXT_PUBLIC_*` into the client bundle at **build time** (`Dockerfile.web`).
+`make k8-local-deploy` builds the web image using `.tmp/secrets/k8s/local/temir-web-secrets.env` to keep this consistent.
+
+---
+
 ## Teardown
 
 When you’re done with a dev session:
@@ -399,6 +454,12 @@ docker compose down
 ```
 
 If you want to keep Postgres state between sessions, avoid `make migrate_clean` or deleting `pgdata` volume.
+
+If you used the local k3d cluster:
+
+```bash
+make k8-local-down
+```
 
 ---
 

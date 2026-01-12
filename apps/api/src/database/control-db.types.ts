@@ -29,19 +29,6 @@ export interface HelperVersionsTable {
   created_at: Date;
 }
 
-export interface AppsTable {
-  app_id: string;
-  owner_tenant_id: string | null;
-  created_at: Date;
-}
-
-export interface AppVersionsTable {
-  app_id: string;
-  version: string;
-  manifest: unknown;
-  created_at: Date;
-}
-
 export interface InstallsTable {
   install_id: string;
   tenant_id: string;
@@ -360,8 +347,6 @@ export interface AppControlDatabase {
   tenants: TenantsTable;
   helpers: HelpersTable;
   helper_versions: HelperVersionsTable;
-  apps: AppsTable;
-  app_versions: AppVersionsTable;
   installs: InstallsTable;
   hosted_apps: HostedAppsTable;
   runs: RunsTable;

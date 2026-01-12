@@ -901,68 +901,50 @@ DB_PASSWORD=xxx
 ## 7. Infrastructure & Deployment
 
 **Status:** ✅ Complete  
-**Location:** `infra/`, `docker-compose.prod.yml`
+**Location:** `infra/`, `docs/deployment/hetzner-k3s-2x-cpx32.md`
 
 ### Deployment Strategy
 
 Temir is designed for **Hetzner Cloud** or **Hetzner Dedicated Servers**:
 
-| Option        | Use Case                 | Stack            |
-| ------------- | ------------------------ | ---------------- |
-| Single Server | Dev, Staging, Small Prod | Docker Compose   |
-| Multi-Node    | Production               | K3s (Kubernetes) |
+| Option     | Use Case            | Stack                          |
+| ---------- | ------------------- | ------------------------------ |
+| Local Dev  | Engineering         | Docker Compose (local only)    |
+| Production | MVP + scale-up path | K3s (Kubernetes) + Helm chart  |
 
 ### Directory Structure
 
 ```
 infra/
-├── helm/                            # Helm chart for K8s
+├── helm/                            # Helm chart (source of truth)
 │   ├── Chart.yaml
-│   └── values.yaml
-├── k8s/                             # Raw K8s manifests
-│   ├── api-deployment.yaml
-│   └── runners/                     # Runner namespace
-│       ├── namespace.yaml
-│       ├── network-policy.yaml
-│       ├── priority-classes.yaml
-│       └── rbac.yaml
-└── README.md                        # Deployment guide
+│   ├── values.yaml
+│   ├── values-staging.yaml
+│   ├── values-production.yaml
+│   └── templates/
+└── k8s/
+    └── runners/                     # Legacy/reference manifests (Helm is source of truth)
+        ├── namespace.yaml
+        ├── network-policy.yaml
+        ├── priority-classes.yaml
+        └── rbac.yaml
 ```
 
-### Docker Compose (Single Server)
+Note: the `docker-compose.prod.yml` and `Caddyfile.example` production path is **not used** in the current deployment model.
+Use the Helm/K3s deployment flow in `infra/` and `docs/deployment/hetzner-k3s-2x-cpx32.md`.
 
-| Service            | Port    | Description              |
-| ------------------ | ------- | ------------------------ |
-| Caddy              | 80, 443 | Reverse proxy + auto SSL |
-| API                | 4000    | NestJS REST API          |
-| Web                | 3000    | Next.js Frontend         |
-| Temporal           | 7233    | Workflow orchestration   |
-| Postgres (Control) | 5432    | Operational database     |
-| Postgres (Ledger)  | 5433    | Financial ledger         |
+### K3s Cluster (MVP Production)
 
-**Usage:**
+| Component   | Spec  | Count |
+| ---------- | ----- | ----- |
+| System node | CPX32 | 1     |
+| Runner node | CPX32 | 1     |
 
-```bash
-# Configure environment
-cp env.production.example .env
-cp Caddyfile.example Caddyfile
+Managed dependencies (outside the cluster):
 
-# Start services
-docker compose -f docker-compose.prod.yml up -d
-
-# Run migrations
-make migrate
-```
-
-### K3s Cluster (Production)
-
-| Component        | Spec                | Count |
-| ---------------- | ------------------- | ----- |
-| Control Plane    | CX21 (2 vCPU, 4GB)  | 3     |
-| Worker Nodes     | CX41 (4 vCPU, 16GB) | 3     |
-| Database Servers | CX51 (8 vCPU, 32GB) | 2     |
-
-**Cost Estimate:** ~€146/month for full production cluster
+- Supabase Pro (Postgres)
+- Temporal Cloud
+- Upstash Redis
 
 ---
 

@@ -4,7 +4,13 @@ import { withSentryConfig } from '@sentry/nextjs';
 const nextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
-  transpilePackages: ['@temir/api-client', '@temir/types', '@temir/schemas', '@temir/ui'],
+  transpilePackages: [
+    '@temir/api-client',
+    '@temir/types',
+    '@temir/schemas',
+    '@temir/protocol',
+    '@temir/ui',
+  ],
   // Standalone output for Docker/K8s deployments
   // Creates a self-contained build with all dependencies
   output: 'standalone',

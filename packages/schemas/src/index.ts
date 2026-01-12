@@ -1,2 +1,2 @@
 export * from '@temir/protocol';
-export * from './form-utils.js';
+export * from './form-utils';

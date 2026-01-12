@@ -59,6 +59,8 @@ spec:
             - name: RUNS_API_BASE_URL
               value: "http://{{ include "temir.fullname" . }}-api:{{ .Values.api.service.port }}"
           envFrom:
+            - configMapRef:
+                name: {{ include "temir.fullname" . }}-config
             {{- range .Values.temporalWorker.envFromSecrets }}
             - secretRef:
                 name: {{ . }}
@@ -77,9 +79,12 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with .Values.temporalWorker.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.temporalWorker.tolerations }}
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 {{- end }}
-

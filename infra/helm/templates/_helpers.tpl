@@ -67,6 +67,17 @@ Create the name of the service account to use
 {{- end }}
 
 {{/*
+Create the name of the API service account to use
+*/}}
+{{- define "temir.apiServiceAccountName" -}}
+{{- if .Values.api.serviceAccount.create }}
+{{- default (printf "%s-api" (include "temir.fullname" .)) .Values.api.serviceAccount.name }}
+{{- else }}
+{{- default (include "temir.serviceAccountName" .) .Values.api.serviceAccount.name }}
+{{- end }}
+{{- end }}
+
+{{/*
 Get the image repository for a service
 */}}
 {{- define "temir.image" -}}

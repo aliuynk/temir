@@ -83,7 +83,6 @@ roleRef:
   name: temir-host-controller-role
 subjects:
   - kind: ServiceAccount
-    name: {{ include "temir.serviceAccountName" . }}
+    name: {{ include "temir.apiServiceAccountName" . }}
     namespace: {{ .Release.Namespace | quote }}
 {{- end }}
-

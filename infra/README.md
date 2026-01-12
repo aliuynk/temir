@@ -16,6 +16,24 @@ Temir is deployed on **Kubernetes (K3s)** running on **Hetzner Cloud** or **Hetz
 - **Cloud-agnostic**: No vendor lock-in, runs on any K8s cluster
 - **Cost-efficient**: Hetzner offers exceptional value
 
+### MVP Topology (2× CPX32)
+
+For MVP, we run a single K3s cluster with:
+
+- **System node**: platform services (API, Web, Temporal worker, proxies, ingress)
+- **Runner node**: tainted node for L2 Kubernetes Jobs only
+
+This isolates platform workloads from per-run jobs. It is **not HA**; upgrading to HA is covered below.
+
+NetworkPolicy resources are defined in the Helm chart. K3s default flannel does not enforce them;
+plan to enable a policy-capable CNI (Cilium/Calico) as you move beyond MVP.
+
+Managed dependencies:
+
+- **Supabase Pro** for Postgres (control + ledger)
+- **Temporal Cloud**
+- **Upstash Redis** for live updates
+
 ---
 
 ## Directory Structure
@@ -102,6 +120,17 @@ helm upgrade --install temir-platform ./infra/helm \
   --atomic
 ```
 
+### Node Labels / Taints (Required)
+
+```bash
+# System node (platform workloads)
+kubectl label node <system-node> temir.nodepool=system
+
+# Runner node (jobs only)
+kubectl label node <runner-node> temir.nodepool=runners
+kubectl taint node <runner-node> temir.nodepool=runners:NoSchedule
+```
+
 ---
 
 ## Cluster Setup (K3s on Hetzner)
@@ -109,6 +138,8 @@ helm upgrade --install temir-platform ./infra/helm \
 ### Recommended Architecture
 
 ```
+
+Note: the diagram above represents the **target HA architecture**. MVP uses 2 nodes as described in the topology section.
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                              Hetzner Cloud                                   │
 │                                                                              │
@@ -228,7 +259,8 @@ kubectl create secret generic temir-external-secrets -n $NAMESPACE \
   --from-literal=SLACK_CLIENT_SECRET="xxx" \
   --from-literal=SLACK_SIGNING_SECRET="xxx" \
   --from-literal=S3_ACCESS_KEY_ID="xxx" \
-  --from-literal=S3_SECRET_ACCESS_KEY="xxx"
+  --from-literal=S3_SECRET_ACCESS_KEY="xxx" \
+  --from-literal=REDIS_URL="rediss://default:xxx@xxx.upstash.io:6379"
 
 # Web Secrets
 kubectl create secret generic temir-web-secrets -n $NAMESPACE \
@@ -236,15 +268,14 @@ kubectl create secret generic temir-web-secrets -n $NAMESPACE \
 
 # Temporal Worker Secrets
 kubectl create secret generic temir-temporal-worker-secrets -n $NAMESPACE \
-  --from-literal=TEMPORAL_ADDRESS="temporal:7233"
-
-# Host Agent Secrets
-kubectl create secret generic temir-host-agent-secrets -n $NAMESPACE \
-  --from-literal=INTERNAL_API_TOKEN="your-internal-token"
+  --from-literal=TEMPORAL_ADDRESS="namespace.account.tmprl.cloud:7233"
 
 # Proxy Secrets
 kubectl create secret generic temir-proxy-secrets -n $NAMESPACE \
   --from-literal=INTERNAL_API_TOKEN="your-internal-token"
+
+Note: Host agent is disabled by default in Helm. Only create host-agent secrets if you explicitly
+enable BYOH/legacy host-agent deployment.
 ```
 
 ### Using Sealed Secrets (Recommended)
@@ -259,6 +290,15 @@ helm install sealed-secrets sealed-secrets/sealed-secrets -n kube-system
 # Seal a secret
 kubeseal --format yaml < secret.yaml > sealed-secret.yaml
 ```
+
+### FluxCD + SOPS (Preferred for production GitOps)
+
+If you want true GitOps (cluster continuously reconciles from Git) with encrypted secrets, prefer:
+
+- **FluxCD** for reconciliation
+- **SOPS (age)** for encrypting `Secret` manifests in Git
+
+See `docs/deployment/gitops-flux-sops.md`.
 
 ---
 
@@ -287,57 +327,55 @@ Set in values:
 ```yaml
 monitoring:
   serviceMonitor:
-    enabled: true
+    enabled: false
 ```
 
 ---
 
 ## Scaling Guidelines
 
+For MVP (2× CPX32) we run **one system node**, so scaling primarily protects against **pod-level failures**
+and provides **headroom** (not node failure HA).
+
 ### API Service
 
-- **Baseline**: 3 replicas
-- **Scale trigger**: CPU > 70%
-- **Max replicas**: 20
+- **MVP baseline**: 1 replica (HPA 1→2)
+- **Scale trigger**: CPU > 70% (and/or request latency/error rate via custom metrics later)
+- **HA baseline (future)**: 2–3 replicas across ≥2 system nodes
 
 ### Temporal Worker
 
-- **Baseline**: 5 replicas
-- **Scale trigger**: CPU > 60%
-- **Max replicas**: 50
+- **MVP baseline**: 1 replica (HPA 1→3)
+- **Scale trigger**: CPU > 60% (plus workflow/task queue latency signals)
 - **Note**: Slow scale-down to avoid killing active workflows
+- **HA baseline (future)**: 2+ replicas across ≥2 system nodes
 
 ### Web
 
-- **Baseline**: 3 replicas
+- **MVP baseline**: 1 replica (HPA 1→2)
 - **Scale trigger**: CPU > 70%
-- **Max replicas**: 15
+- **HA baseline (future)**: 2+ replicas across ≥2 system nodes
 
 ---
 
 ## Cost Estimate (Hetzner Cloud)
 
-### Staging (~€50/month)
+### MVP Production (2× CPX32)
 
-| Resource      | Spec | Qty | Cost   |
-| ------------- | ---- | --- | ------ |
-| Control Plane | CX21 | 1   | €4.35  |
-| Workers       | CX31 | 2   | €15.30 |
-| Database      | CX41 | 1   | €14.76 |
-| Load Balancer | LB11 | 1   | €5.47  |
-| Storage Box   | BX10 | 1   | €3.81  |
+> Note: Hetzner pricing is region-dependent and changes over time. Treat these as ranges.
 
-### Production (~€200/month)
+| Resource                     | Spec  | Qty | Est. monthly |
+| ---------------------------- | ----- | --- | ------------ |
+| System node (K3s server)     | CPX32 | 1   | €11–€26      |
+| Runner node (K3s agent)      | CPX32 | 1   | €11–€26      |
+| Load Balancer (recommended)  | LB11  | 1   | ~€5–€6       |
+| Storage Box (optional)       | BX10+ | 1   | ~€4–€10      |
 
-| Resource           | Spec | Qty | Cost   |
-| ------------------ | ---- | --- | ------ |
-| Control Plane      | CX21 | 3   | €13.05 |
-| Workers            | CX41 | 4   | €59.04 |
-| Database (Control) | CX51 | 1   | €35.70 |
-| Database (Ledger)  | CX51 | 1   | €35.70 |
-| Load Balancer      | LB21 | 1   | €10.93 |
-| Storage Box        | BX20 | 1   | €7.01  |
-| Floating IPs       | IPv4 | 2   | €7.14  |
+Managed services (non-Hetzner, varies by plan/usage):
+
+- **Supabase Pro** (Postgres)
+- **Temporal Cloud**
+- **Upstash Redis**
 
 ---
 

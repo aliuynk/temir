@@ -152,8 +152,9 @@ export interface SlackAvailableHelper {
 export async function getSlackOAuthUrl(token: string): Promise<string> {
   // The actual endpoint redirects, so we need to use a different approach
   // We'll construct the URL client-side based on environment config
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-  return `${apiUrl}/v1/slack/oauth/authorize`;
+  const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
+  const apiBaseUrl = rawApiBaseUrl.replace(/\/$/, '').replace(/\/v1$/, '');
+  return `${apiBaseUrl}/v1/slack/oauth/authorize`;
 }
 
 /**

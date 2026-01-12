@@ -77,7 +77,7 @@ By end of H1 2026:
 - Add next surface(s) only after trust + billing correctness is stable:
   - Notion surface (if prioritized) or Hosted/Embed hardening depending on roadmap.
 
-**H2 follow-on:** The platform-rendered declarative Apps layer is a major expansion and is intentionally deferred until the above foundations are stable. See `docs/engineering-implementation-plan-2026H2.md`.
+**H2 follow-on:** We are intentionally staying helper-first and are not pursuing a separate Apps layer. If teams need custom dashboards or bespoke UX, they should build an external UI and call the Temir API.
 
 ---
 

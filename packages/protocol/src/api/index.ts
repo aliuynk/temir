@@ -6,7 +6,7 @@ import {
   NonEmptyStringSchema,
   type HelperManifest,
   HelperManifestSchema,
-} from '../manifest/index.js';
+} from '../manifest/index';
 
 /**
  * Run status values (API surface).

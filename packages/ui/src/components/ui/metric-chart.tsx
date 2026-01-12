@@ -73,6 +73,8 @@ function MetricChart({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(300);
   const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null);
+  // Must be called before any early returns to keep hook order stable
+  const gradientId = React.useId();
 
   // Responsive width
   React.useEffect(() => {
@@ -133,9 +135,6 @@ function MetricChart({
     firstPoint && lastPoint
       ? `${linePath} L ${lastPoint.x},${padding.top + chartHeight} L ${firstPoint.x},${padding.top + chartHeight} Z`
       : '';
-
-  // Generate gradient ID unique to this instance
-  const gradientId = React.useId();
 
   return (
     <div

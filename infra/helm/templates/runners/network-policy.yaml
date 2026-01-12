@@ -52,6 +52,10 @@ spec:
               app.kubernetes.io/component: http-proxy
       ports:
         - protocol: TCP
+          port: {{ .Values.httpProxy.service.port }}
+        # Some CNIs enforce NetworkPolicy after Service DNAT, where the destination
+        # port is the Pod targetPort. Allow both for compatibility.
+        - protocol: TCP
           port: {{ .Values.httpProxy.service.targetPort }}
 
     # Allow access to API server (if the runner needs to report results)
@@ -64,6 +68,10 @@ spec:
               {{- include "temir.selectorLabels" . | nindent 14 }}
               app.kubernetes.io/component: api
       ports:
+        - protocol: TCP
+          port: {{ .Values.api.service.port }}
+        # Some CNIs enforce NetworkPolicy after Service DNAT, where the destination
+        # port is the Pod targetPort. Allow both for compatibility.
         - protocol: TCP
           port: {{ .Values.api.service.targetPort }}
 
@@ -78,14 +86,14 @@ metadata:
     app.kubernetes.io/component: runners
 spec:
   hard:
-    count/jobs.batch: "100"
-    pods: "100"
-    requests.cpu: "100"
-    limits.cpu: "200"
-    requests.memory: "100Gi"
-    limits.memory: "200Gi"
-    requests.nvidia.com/gpu: "10"
-    limits.nvidia.com/gpu: "10"
+    count/jobs.batch: {{ .Values.runners.resourceQuota.jobs | quote }}
+    pods: {{ .Values.runners.resourceQuota.pods | quote }}
+    requests.cpu: {{ .Values.runners.resourceQuota.requestsCpu | quote }}
+    limits.cpu: {{ .Values.runners.resourceQuota.limitsCpu | quote }}
+    requests.memory: {{ .Values.runners.resourceQuota.requestsMemory | quote }}
+    limits.memory: {{ .Values.runners.resourceQuota.limitsMemory | quote }}
+    requests.nvidia.com/gpu: {{ .Values.runners.resourceQuota.requestsGpu | quote }}
+    limits.nvidia.com/gpu: {{ .Values.runners.resourceQuota.limitsGpu | quote }}
 
 ---
 apiVersion: v1
@@ -100,19 +108,19 @@ spec:
   limits:
     - type: Container
       default:
-        cpu: "1"
-        memory: "1Gi"
+        cpu: {{ .Values.runners.limitRange.containerDefaultCpu | quote }}
+        memory: {{ .Values.runners.limitRange.containerDefaultMemory | quote }}
       defaultRequest:
-        cpu: "250m"
-        memory: "256Mi"
+        cpu: {{ .Values.runners.limitRange.containerDefaultRequestCpu | quote }}
+        memory: {{ .Values.runners.limitRange.containerDefaultRequestMemory | quote }}
       max:
-        cpu: "8"
-        memory: "32Gi"
+        cpu: {{ .Values.runners.limitRange.containerMaxCpu | quote }}
+        memory: {{ .Values.runners.limitRange.containerMaxMemory | quote }}
       min:
-        cpu: "100m"
-        memory: "128Mi"
+        cpu: {{ .Values.runners.limitRange.containerMinCpu | quote }}
+        memory: {{ .Values.runners.limitRange.containerMinMemory | quote }}
     - type: Pod
       max:
-        cpu: "16"
-        memory: "64Gi"
+        cpu: {{ .Values.runners.limitRange.podMaxCpu | quote }}
+        memory: {{ .Values.runners.limitRange.podMaxMemory | quote }}
 {{- end }}

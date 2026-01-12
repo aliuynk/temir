@@ -92,9 +92,4 @@ This document captures the current platform roadmap derived from the product spe
 - Strengthen CI/CD with schema verification, test enforcement, and artifact publishing for all core services.
 - Improve local and staging environments so engineers can reliably exercise complete vertical slices (including Slack, receipts, and ledger).
 
-## 8. Declarative Apps Layer (Platform‑Rendered Apps)
-
-- Define the declarative App contract (`temir.app.v1`) and build a platform-rendered runtime so Temir can serve Shopify/Slack-style “apps” without allowing arbitrary builder UI code. See `docs/declarative-apps.md`.
-- Implement app publishing (versions, validation, promotion gates) as a first-class builder workflow aligned with helper publishing (draft → publish → deprecate → rollback).
-- Add tenant installs for apps (version pinning, entitlements, per-install config) and connect app actions to helper installs/runs with consistent receipts and billing.
-- Extend surfaces incrementally: Console apps first, then Hosted/Embed, then Slack (only after the Console runtime is stable and observable).
+ 

@@ -22,6 +22,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  ModeToggle,
   Separator,
   Sidebar,
   SidebarContent,
@@ -442,6 +443,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
 
           {/* Search / Command Palette Trigger */}
           <div className="ml-auto flex items-center gap-2">
+            <ModeToggle />
             <Button
               variant="outline"
               className="relative h-9 w-9 p-0 xl:h-10 xl:w-60 xl:justify-start xl:px-3 xl:py-2"

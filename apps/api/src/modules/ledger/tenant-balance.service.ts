@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import type { LedgerDbService } from '../../database';
+import { LedgerDbService } from '../../database';
 
 /**
  * TenantBalanceService provides read access to a tenant's prepaid usage balance

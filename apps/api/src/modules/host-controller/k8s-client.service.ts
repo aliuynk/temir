@@ -41,6 +41,15 @@ export interface K8sJobStatus {
   terminationMessage?: string;
 }
 
+export interface RunnerPodCounts {
+  active: number;
+  pending: number;
+  running: number;
+  unknown: number;
+  succeeded: number;
+  failed: number;
+}
+
 /**
  * K8sClientService provides low-level Kubernetes API access.
  *
@@ -117,6 +126,62 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
    */
   isAvailable(): boolean {
     return this.enabled && !!this.batchApi;
+  }
+
+  /**
+   * Count runner pods in the runner namespace.
+   *
+   * Used for capacity/backpressure in the HostController. We count Pods (not Jobs)
+   * because scheduling capacity is ultimately enforced at the Pod level.
+   */
+  async getRunnerPodCounts(): Promise<RunnerPodCounts> {
+    this.assertAvailable();
+
+    const labelSelector = 'app.kubernetes.io/name=temir-runner';
+
+    const response = await this.coreApi.listNamespacedPod(
+      this.namespace,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      labelSelector,
+    );
+
+    const counts: RunnerPodCounts = {
+      active: 0,
+      pending: 0,
+      running: 0,
+      unknown: 0,
+      succeeded: 0,
+      failed: 0,
+    };
+
+    for (const pod of response.body.items) {
+      const phase = pod.status?.phase ?? 'Unknown';
+      switch (phase) {
+        case 'Pending':
+          counts.pending += 1;
+          counts.active += 1;
+          break;
+        case 'Running':
+          counts.running += 1;
+          counts.active += 1;
+          break;
+        case 'Succeeded':
+          counts.succeeded += 1;
+          break;
+        case 'Failed':
+          counts.failed += 1;
+          break;
+        default:
+          counts.unknown += 1;
+          counts.active += 1;
+          break;
+      }
+    }
+
+    return counts;
   }
 
   /**
@@ -504,8 +569,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       {
         name: 'TEMIR_TOOL_PROXY_URL',
         value:
-          this.config.get('TOOL_PROXY_URL') ??
-          'http://tool-proxy.temir-system.svc.cluster.local:8080',
+          this.config.get('TOOL_PROXY_URL') ?? 'http://localhost:4102/invoke',
       },
       { name: 'TEMIR_INPUTS', value: JSON.stringify(spec.inputs) },
       {

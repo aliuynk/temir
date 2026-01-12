@@ -187,7 +187,7 @@ export interface UseBillingOptions {
 // ============================================================================
 
 const getApiBaseUrl = () => {
-  return process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+  return process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
 };
 
 // ============================================================================

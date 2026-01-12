@@ -9,9 +9,9 @@ This directory contains the core engineering and product documentation for the p
 | [Implementation Status](./implementation-status.md)                     | **Start here** — What's built, in progress, and planned |
 | [Roadmap](./roadmap.md)                                                 | High-level feature roadmap                              |
 | [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan                  |
-| [Engineering Plan 2026 H2](./engineering-implementation-plan-2026H2.md) | Declarative Apps layer execution plan                   |
 | [Technical Deep-Dive](./technical-deep-dive.md)                         | **Architecture analysis** — Critical systems deep-dive  |
 | [Builder Runtime Config](./builder-runtime-configuration.md)            | **Builder guide** — L1 webhook configuration            |
+| [Deployment (Hetzner K3s)](./deployment/hetzner-k3s-2x-cpx32.md)        | First production deployment guide (2-node start)        |
 | [README.md](../README.md)                                               | Full project specification                              |
 
 ---
@@ -21,7 +21,6 @@ This directory contains the core engineering and product documentation for the p
 - **Implementation Status** (`implementation-status.md`) — Single source of truth for what's built
 - **Roadmap** (`roadmap.md`) — High-level feature roadmap
 - **Engineering Implementation Plan** (`engineering-implementation-plan-2026H1.md`) — Phased execution plan for the next 6 months
-- **Engineering Implementation Plan (H2)** (`engineering-implementation-plan-2026H2.md`) — Declarative Apps layer execution plan
 - **Product principles** (`product-principles.md`) — Scope guardrails and design principles
 - **Data contracts** (`data-contracts.md`) — Zod schemas for manifest, receipt, run-token, ledger
 
@@ -34,7 +33,6 @@ This directory contains the core engineering and product documentation for the p
 
 ### Active — Features
 
-- **Declarative Apps** (`declarative-apps.md`) — Platform-rendered apps (`temir.app.v1`) as a packaging layer above helpers
 - **Builder Runtime Configuration** (`builder-runtime-configuration.md`) — L1 webhook configuration, execution levels
 - **Slack Integration** (`slack-integration.md`) — OAuth, commands, events, bot responses
 - **MCP Gateway** (`mcp-gateway.md`) — Future surface: expose installed helpers as MCP tools for external AI clients
@@ -56,6 +54,7 @@ This directory contains the core engineering and product documentation for the p
 
 - **Local development** (`local-development.md`) — Setup, Docker, running services
 - **Environment Configuration** (`environment-configuration.md`) — Complete env var reference for all services
+- **Deployment (Hetzner K3s)** (`deployment/hetzner-k3s-2x-cpx32.md`) — 2× CPX32, K3s, CI/CD wiring
 - **Testing guide** (`testing.md`) — Unit, integration, E2E testing patterns
 
 ---

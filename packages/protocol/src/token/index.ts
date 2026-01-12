@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CurrencyCodeSchema, NonEmptyStringSchema } from '../manifest/index.js';
+import { CurrencyCodeSchema, NonEmptyStringSchema } from '../manifest/index';
 
 const RunTokenAudienceSchema = z.union([
     z.enum(['hosts', 'proxies']),

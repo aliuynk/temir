@@ -19,11 +19,12 @@ SHELL := /bin/bash
 	test test-web test-api test-e2e \
 	ci clean \
 	infra-up infra-down infra-logs infra-reset \
+	k8-local-init k8-local-up k8-local-down k8-local-destroy k8-local-deploy k8-local-status k8-local-raise \
 	docker-build docker-build-api docker-build-web docker-build-all \
 	migrate migrate-control migrate-ledger \
 	migrate-info migrate-info-control migrate-info-ledger \
 	migrate-clean db-reset \
-	seed-console seed-hosted \
+	seed-console seed-console-k8-local seed-hosted \
 	generate temporal-search-attrs export-schemas
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -128,6 +129,41 @@ infra-services:
 infra-gateway:
 	@echo "🐳 Starting infrastructure with gateway..."
 	@docker compose --profile gateway up -d
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Local Kubernetes (k3d + Helm) - Production Install Rehearsal
+# ─────────────────────────────────────────────────────────────────────────────
+# This is NOT the default day-to-day dev loop. Use it to validate:
+# - Helm rendering & upgrades
+# - Ingress wiring
+# - Runner isolation (taints/nodeSelectors) so Jobs cannot starve the platform
+
+k8-local-init:
+	@bash scripts/deploy/k8-local-init.sh
+
+k8-local-up:
+	@bash scripts/deploy/k8-local-up.sh
+
+k8-local-down:
+	@bash scripts/deploy/k8-local-down.sh
+
+k8-local-destroy:
+	@echo "⚠️  This will DELETE the local k3d cluster (all in-cluster state)."
+	@read -p "Type 'destroy' to confirm: " CONFIRM && \
+	if [ "$$CONFIRM" = "destroy" ]; then \
+		bash scripts/deploy/k8-local-down.sh --destroy; \
+	else \
+		echo "Aborted."; \
+	fi
+
+k8-local-deploy:
+	@bash scripts/deploy/k8-local-deploy.sh
+
+k8-local-status:
+	@bash scripts/deploy/k8-local-status.sh
+
+k8-local-raise: infra-up migrate seed-console-k8-local seed-hosted k8-local-init k8-local-up k8-local-deploy
+	@echo "✅ Local K8s environment raised."
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Docker Build
@@ -283,6 +319,10 @@ seed-console:
 	@echo "🌱 Seeding console demo data..."
 	@docker exec -i temir-postgres-control psql -U temir_control_user -d temir_control < db/seeds/console-demo.sql
 
+seed-console-k8-local:
+	@echo "🌱 Seeding console demo data (k8s-local URLs)..."
+	@docker exec -i temir-postgres-control psql -U temir_control_user -d temir_control < db/seeds/console-demo.k8s-local.sql
+
 seed-hosted:
 	@echo "🌱 Seeding hosted demo data..."
 	@docker exec -i temir-postgres-control psql -U temir_control_user -d temir_control < db/seeds/hosted-demo.sql
@@ -329,11 +369,21 @@ help:
 	@echo "  make infra-reset    Delete all data and volumes"
 	@echo "  make infra-services Start with containerized services"
 	@echo ""
+	@echo "Local Kubernetes (k3d + Helm):"
+	@echo "  make k8-local-init    Generate local values + secret templates"
+	@echo "  make k8-local-up      Create/start cluster + install ingress-nginx"
+	@echo "  make k8-local-deploy  Build+import images, apply secrets, helm upgrade"
+	@echo "  make k8-local-status  Show cluster/namespaces status"
+	@echo "  make k8-local-down    Stop the k3d cluster (non-destructive)"
+	@echo "  make k8-local-destroy Delete the k3d cluster (destructive)"
+	@echo "  make k8-local-raise   One-shot: infra + migrate + seed + k8s deploy"
+	@echo ""
 	@echo "Database:"
 	@echo "  make migrate        Run migrations on both databases"
 	@echo "  make migrate-info   Show migration status"
 	@echo "  make db-reset       Clean, migrate, and seed"
 	@echo "  make seed-console   Seed console demo data"
+	@echo "  make seed-console-k8-local Seed console data for local K8s"
 	@echo ""
 	@echo "Docker:"
 	@echo "  make docker-build-all  Build all Docker images"

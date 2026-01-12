@@ -68,9 +68,17 @@ jobs:
     name: Build ${{ matrix.service }}
     runs-on: ubuntu-latest
     needs: [setup]
+    environment: ${{ needs.setup.outputs.environment }}
     permissions:
       contents: read
       packages: write
+    env:
+      # Next.js public envs are baked into the web client bundle at build time.
+      # Store these as GitHub Environment Variables (not secrets).
+      NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL }}
+      NEXT_PUBLIC_ROOT_DOMAIN: ${{ vars.NEXT_PUBLIC_ROOT_DOMAIN }}
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
     strategy:
       matrix:
         include:
@@ -83,11 +91,11 @@ jobs:
           - service: temporal-worker
             dockerfile: Dockerfile.temporal-worker
             context: .
-          - service: host-agent
-            dockerfile: Dockerfile.host-agent
-            context: .
           - service: slack-proxy
             dockerfile: Dockerfile.slack-proxy
+            context: .
+          - service: http-proxy
+            dockerfile: Dockerfile.http-proxy
             context: .
     steps:
       - name: Checkout
@@ -113,6 +121,13 @@ jobs:
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=${{ needs.setup.outputs.environment }}
 
+      - name: Validate web build-time public env
+        if: matrix.service == 'web'
+        run: |
+          : "${NEXT_PUBLIC_API_BASE_URL:?Missing GitHub Environment Variable NEXT_PUBLIC_API_BASE_URL}"
+          : "${NEXT_PUBLIC_ROOT_DOMAIN:?Missing GitHub Environment Variable NEXT_PUBLIC_ROOT_DOMAIN}"
+          : "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:?Missing GitHub Environment Variable NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}"
+
       - name: Build and push
         uses: docker/build-push-action@v5
         with:
@@ -123,6 +138,11 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ env.NEXT_PUBLIC_API_BASE_URL }}
+            NEXT_PUBLIC_ROOT_DOMAIN=${{ env.NEXT_PUBLIC_ROOT_DOMAIN }}
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ env.NEXT_PUBLIC_SENTRY_DSN }}
           platforms: linux/amd64
 
   # ─────────────────────────────────────────────────────────────────────────────

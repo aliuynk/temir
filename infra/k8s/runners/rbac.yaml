@@ -49,45 +49,44 @@ subjects:
     namespace: temir-runners
 
 ---
-# ClusterRole for Host Controller (manages jobs in temir-runners namespace)
+# Permissions for the Host Controller (API) to create/monitor Jobs in the runner namespace.
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
-  name: temir-host-controller
+  name: temir-host-controller-role
+  namespace: temir-runners
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: host-controller
 rules:
-  # Job management
   - apiGroups: ['batch']
     resources: ['jobs']
     verbs: ['create', 'get', 'list', 'watch', 'delete']
-  # Pod monitoring
   - apiGroups: ['']
     resources: ['pods', 'pods/log']
     verbs: ['get', 'list', 'watch']
-  # Secret and ConfigMap management for run data
   - apiGroups: ['']
     resources: ['secrets', 'configmaps']
-    verbs: ['create', 'get', 'delete']
-  # Events for job monitoring
+    verbs: ['create', 'get', 'delete', 'update', 'patch']
   - apiGroups: ['']
     resources: ['events']
     verbs: ['get', 'list', 'watch']
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
   name: temir-host-controller-binding
+  namespace: temir-runners
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: host-controller
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: temir-host-controller
+  kind: Role
+  name: temir-host-controller-role
 subjects:
   - kind: ServiceAccount
     name: temir-api
-    namespace: temir-system
+    # Namespace of the platform Helm release (adjust for staging/production).
+    namespace: temir-production

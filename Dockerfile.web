@@ -45,6 +45,18 @@ WORKDIR /repo
 # Install pnpm
 RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
 
+# Build-time public configuration (baked into the Next.js client bundle).
+# These are NOT secrets.
+ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_ROOT_DOMAIN
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+ARG NEXT_PUBLIC_SENTRY_DSN
+
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_ROOT_DOMAIN=$NEXT_PUBLIC_ROOT_DOMAIN
+ENV NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
+
 # Copy dependencies from deps stage
 COPY --from=deps /repo/node_modules ./node_modules
 
@@ -97,4 +109,3 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
 
 # Start the application
 CMD ["node", "apps/web/server.js"]
-

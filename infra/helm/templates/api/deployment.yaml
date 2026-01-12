@@ -26,7 +26,7 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "temir.serviceAccountName" . }}
+      serviceAccountName: {{ include "temir.apiServiceAccountName" . }}
       securityContext:
         {{- toYaml .Values.global.podSecurityContext | nindent 8 }}
       containers:
@@ -80,6 +80,8 @@ spec:
                   name: {{ include "temir.fullname" . }}-config
                   key: RUN_TOKEN_ISSUER
           envFrom:
+            - configMapRef:
+                name: {{ include "temir.fullname" . }}-config
             {{- range .Values.api.envFromSecrets }}
             - secretRef:
                 name: {{ . }}
@@ -96,6 +98,10 @@ spec:
       {{- end }}
       {{- with .Values.api.affinity }}
       affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.api.topologySpreadConstraints }}
+      topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       {{- with .Values.api.tolerations }}
