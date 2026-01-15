@@ -1,4 +1,4 @@
-# Deployment: Single-Node CPX42 (K3s)
+# Deployment: Single-Node (K3s)
 
 **Status**: Active  
 **Owner**: Platform / Infrastructure
@@ -7,13 +7,13 @@
 
 ## Overview
 
-Deploy Temir on a **single Hetzner CPX42** (8 vCPU, 32GB RAM, x86_64) with **K3s orchestrating all workloads**. This is the recommended MVP deployment for cost efficiency with a clean path to scale.
+Deploy Temir on a **single node** (current recommendation: Hetzner **CPX42**, 8 vCPU, 32GB RAM, x86_64) with **K3s orchestrating all workloads**. This is the recommended MVP deployment for cost efficiency with a clean path to scale.
 
 ### Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                    Single CPX42 Server (K3s)                            │
+│                    Single Node Server (K3s)                             │
 │                                                                         │
 │  ┌───────────────────────────────────────────────────────────────────┐  │
 │  │              temir-production namespace                            │  │
@@ -37,9 +37,9 @@ Deploy Temir on a **single Hetzner CPX42** (8 vCPU, 32GB RAM, x86_64) with **K3s
 
 ---
 
-## 1. Provision Hetzner Server
+## 1. Provision Server
 
-Create a **CPX42** (x86_64) with Ubuntu 24.04 LTS:
+Create an **x86_64** server with Ubuntu 24.04 LTS (current recommendation: **CPX42**):
 
 ```bash
 # Via Hetzner Cloud Console or CLI
@@ -196,7 +196,7 @@ cd /path/to/temir
 helm upgrade --install temir-platform ./infra/helm \
   --namespace temir-production \
   --create-namespace \
-  --values ./infra/helm/values-option5-mvp.yaml \
+  --values ./infra/helm/values-single-node.yaml \
   --set global.imageTag=$(git rev-parse HEAD) \
   --wait \
   --timeout 10m
@@ -204,7 +204,7 @@ helm upgrade --install temir-platform ./infra/helm \
 
 > [!NOTE]
 > If you deploy via GitHub Actions, set the GitHub Environment Variable
-> `HELM_VALUES_FILE=values-option5-mvp.yaml` for the **production** environment.
+> `HELM_VALUES_FILE=values-single-node.yaml` for the **production** environment.
 > This keeps the workflow aligned with single-node MVP until you move to runner separation.
 
 Verify:
@@ -220,7 +220,7 @@ kubectl get ingress -n temir-production
 ## 7. NetworkPolicy Note
 
 > [!NOTE]
-> NetworkPolicy enforcement depends on your CNI/policy controller. Default K3s + Flannel does **not** enforce NetworkPolicies. If you choose not to install a policy-capable CNI (e.g., Cilium/Calico), the policies are harmless but you lose isolation. For troubleshooting only, you can set `networkPolicies.enabled=false` in `values-option5-mvp.yaml`.
+> NetworkPolicy enforcement depends on your CNI/policy controller. Default K3s + Flannel does **not** enforce NetworkPolicies. If you choose not to install a policy-capable CNI (e.g., Cilium/Calico), the policies are harmless but you lose isolation. For troubleshooting only, you can set `networkPolicies.enabled=false` in `values-single-node.yaml`.
 
 ---
 
@@ -287,6 +287,6 @@ kubectl describe certificate -n temir-production
 
 ## Related Documentation
 
-- [2-Node Production Deployment](./hetzner-k3s-2x-cpx32.md)
+- [2-Node Production Deployment](./hetzner-k3s-two-node.md)
 - [Infrastructure Overview](../infra/README.md)
 - [Environment Configuration](../environment-configuration.md)

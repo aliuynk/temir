@@ -1,8 +1,9 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Temir - Option 5 MVP (Single-Node CPX42)
+# Temir - Single-Node (MVP)
 # ═══════════════════════════════════════════════════════════════════════════════
 #
-# Optimized for single CPX42 (8 vCPU, 32GB RAM) deployment.
+# Optimized for a single-node (x86_64) deployment.
+# Current recommendation: Hetzner CPX42 (8 vCPU, 32GB RAM).
 # All workloads run on the same node without nodeSelector constraints.
 #
 # Architecture:
@@ -14,7 +15,7 @@
 #   helm upgrade --install temir-platform ./infra/helm \
 #     --namespace temir-production \
 #     --create-namespace \
-#     --values ./infra/helm/values-option5-mvp.yaml \
+#     --values ./infra/helm/values-single-node.yaml \
 #     --set global.imageTag=$(git rev-parse HEAD)
 #
 # Scaling:

@@ -20,18 +20,18 @@ Temir is deployed on **Kubernetes (K3s)** running on **Hetzner Cloud** or **Hetz
 
 | Option | Topology | Cost | Use Case |
 |--------|----------|------|----------|
-| [**Single-Node CPX42**](../docs/deployment/single-node-cpx42.md) | 1× CPX42, K3s single-node | ~€95/mo | Fastest MVP, easy start |
-| [**2× CPX32**](../docs/deployment/hetzner-k3s-2x-cpx32.md) | System + Runner nodes | ~€110/mo | Runner isolation |
+| [**Single-Node**](../docs/deployment/single-node.md) | Single node (current recommendation: CPX42), K3s | ~€95/mo | Fastest MVP, easy start |
+| [**Two-Node (Runner Separation)**](../docs/deployment/hetzner-k3s-two-node.md) | System + Runner nodes (current recommendation: 2× CPX32) | ~€110/mo | Runner isolation |
 | **HA (Future)** | 3+ nodes | ~€200+/mo | High availability |
 
-### Single-Node CPX42 (Recommended Start)
+### Single-Node (Recommended Start)
 
-Single CPX42 running all workloads:
+Single node running all workloads (current recommendation: CPX42):
 
 - **Platform services**: API, Web, Temporal Worker, Proxies (temir-production namespace)
 - **Runner jobs**: L2/L3 Jobs (temir-runners namespace)
 
-Use `values-option5-mvp.yaml` for this topology. No node taints/tolerations needed; runner jobs schedule without nodeSelector/tolerations in this mode.
+Use `values-single-node.yaml` for this topology. No node taints/tolerations needed; runner jobs schedule without nodeSelector/tolerations in this mode.
 
 ### 2-Node Topology (Runner Separation)
 
@@ -66,7 +66,7 @@ infra/
 │   ├── values.yaml                    # Default values
 │   ├── values-staging.yaml            # Staging overrides
 │   ├── values-production.yaml         # Production overrides
-│   ├── values-option5-mvp.yaml         # Option 5 single-node MVP overrides
+│   ├── values-single-node.yaml         # Single-node MVP overrides
 │   └── templates/
 │       ├── _helpers.tpl               # Template helpers
 │       ├── configmap.yaml             # Shared configuration

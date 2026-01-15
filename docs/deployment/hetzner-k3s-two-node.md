@@ -1,16 +1,16 @@
-# Deployment: Hetzner K3s on 2× CPX32
+# Deployment: Hetzner K3s (Two-Node Runner Separation)
 
 **Status**: MVP Production Design  
 **Owner**: Platform / Infrastructure
 
 > [!TIP]
-> For the simplest MVP, consider starting with [Single-Node CPX42](./single-node-cpx42.md) (1× CPX42). The 2-node setup below is recommended when you need runner isolation or plan to scale beyond single-node capacity.
+> For the simplest MVP, consider starting with [Single-Node](./single-node.md) (single node, current recommendation: 1× CPX42). The 2-node setup below is recommended when you need runner isolation or plan to scale beyond single-node capacity.
 
 ---
 
 ## Goals
 
-- Run Temir on a **2-node Hetzner Cloud** cluster (**2× CPX32**, x86_64) with **Kubernetes from day 1**
+- Run Temir on a **two-node Hetzner Cloud** cluster (current recommendation: **2× CPX32**, x86_64) with **Kubernetes from day 1**
 - Keep costs minimal while preserving a clean path to scale (more nodes, dedicated DB, managed services)
 - Split responsibilities:
   - **System node**: K3s server + platform services
@@ -28,7 +28,7 @@
 
 ---
 
-## 0) Target Topology (MVP, 2× CPX32)
+## 0) Target Topology (MVP, Two-Node)
 
 **Cluster:** single K3s cluster
 

@@ -11,7 +11,7 @@ This directory contains the core engineering and product documentation for the p
 | [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan                  |
 | [Technical Deep-Dive](./technical-deep-dive.md)                         | **Architecture analysis** — Critical systems deep-dive  |
 | [Builder Runtime Config](./builder-runtime-configuration.md)            | **Builder guide** — L1 webhook configuration            |
-| [Deployment (Hetzner K3s)](./deployment/hetzner-k3s-2x-cpx32.md)        | First production deployment guide (2-node start)        |
+| [Deployment (Hetzner K3s)](./deployment/hetzner-k3s-two-node.md)       | First production deployment guide (two-node start)      |
 | [README.md](../README.md)                                               | Full project specification                              |
 
 ---
@@ -54,7 +54,7 @@ This directory contains the core engineering and product documentation for the p
 
 - **Local development** (`local-development.md`) — Setup, Docker, running services
 - **Environment Configuration** (`environment-configuration.md`) — Complete env var reference for all services
-- **Deployment (Hetzner K3s)** (`deployment/hetzner-k3s-2x-cpx32.md`) — 2× CPX32, K3s, CI/CD wiring
+- **Deployment (Hetzner K3s)** (`deployment/hetzner-k3s-two-node.md`) — Two-node runner separation, K3s, CI/CD wiring
 - **Testing guide** (`testing.md`) — Unit, integration, E2E testing patterns
 
 ---

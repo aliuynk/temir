@@ -901,7 +901,7 @@ DB_PASSWORD=xxx
 ## 7. Infrastructure & Deployment
 
 **Status:** ✅ Complete  
-**Location:** `infra/`, `docs/deployment/hetzner-k3s-2x-cpx32.md`
+**Location:** `infra/`, `docs/deployment/single-node.md`, `docs/deployment/hetzner-k3s-two-node.md`
 
 ### Deployment Strategy
 
@@ -921,6 +921,7 @@ infra/
 │   ├── values.yaml
 │   ├── values-staging.yaml
 │   ├── values-production.yaml
+│   ├── values-single-node.yaml
 │   └── templates/
 └── k8s/
     └── runners/                     # Legacy/reference manifests (Helm is source of truth)
@@ -931,14 +932,15 @@ infra/
 ```
 
 Note: the `docker-compose.prod.yml` and `Caddyfile.example` production path is **not used** in the current deployment model.
-Use the Helm/K3s deployment flow in `infra/` and `docs/deployment/hetzner-k3s-2x-cpx32.md`.
+Use the Helm/K3s deployment flow in `infra/` with either `docs/deployment/single-node.md` (MVP start) or
+`docs/deployment/hetzner-k3s-two-node.md` (runner separation).
 
 ### K3s Cluster (MVP Production)
 
-| Component   | Spec  | Count |
-| ---------- | ----- | ----- |
-| System node | CPX32 | 1     |
-| Runner node | CPX32 | 1     |
+| Component   | Spec (current recommendation) | Count |
+| ---------- | ------------------------------ | ----- |
+| System node | CPX32                          | 1     |
+| Runner node | CPX32                          | 1     |
 
 Managed dependencies (outside the cluster):
 
