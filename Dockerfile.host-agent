@@ -31,8 +31,9 @@ RUN go mod download
 # Copy source code
 COPY apps/host-agent/. .
 
-# Build with optimizations
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+# Build for target architecture (defaults to amd64 if not specified via --build-arg)
+ARG TARGETARCH=amd64
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
     -ldflags="-w -s" \
     -o /bin/host-agent
 

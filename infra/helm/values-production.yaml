@@ -130,6 +130,11 @@ httpProxy:
   nodeSelector:
     temir.nodepool: system
 
+mcpGateway:
+  replicaCount: 1
+  nodeSelector:
+    temir.nodepool: system
+
 ingress:
   enabled: true
   className: nginx
@@ -194,6 +199,9 @@ networkPolicies:
             - podSelector:
                 matchLabels:
                   app.kubernetes.io/component: slack-proxy
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: mcp-gateway
       egress:
         - {}
     web:
@@ -236,6 +244,17 @@ networkPolicies:
                   app.kubernetes.io/name: temir-runner
       egress:
         - {}
+    mcpGateway:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: api
 
 podDisruptionBudget:
   enabled: true
@@ -246,6 +265,12 @@ monitoring:
     enabled: false
     interval: 15s
 runners:
+  nodeSelector:
+    temir.nodepool: runners
+  tolerations:
+    - key: temir.nodepool
+      value: runners
+      effect: NoSchedule
   resourceQuota:
     jobs: "20"
     pods: "20"

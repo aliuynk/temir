@@ -555,6 +555,12 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     const cleanupTtl = Number(this.config.get('JOB_CLEANUP_TTL_SECONDS') ?? 300);
     const runtimeClassName = this.config.get<string>('K8S_RUNNER_RUNTIME_CLASS') ?? undefined;
     const imagePullSecretsRaw = this.config.get<string>('K8S_RUNNER_IMAGE_PULL_SECRETS') ?? '';
+    const runnerNodeSelector = this.parseNodeSelector(
+      this.config.get<string>('K8S_RUNNER_NODE_SELECTOR'),
+    );
+    const runnerTolerations = this.parseTolerations(
+      this.config.get<string>('K8S_RUNNER_TOLERATIONS'),
+    );
     const imagePullSecrets = imagePullSecretsRaw
       .split(',')
       .map((s: string) => s.trim())
@@ -683,19 +689,10 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
               runAsNonRoot: true,
               runAsUser: 1000,
               fsGroup: 1000,
+              seccompProfile: { type: 'RuntimeDefault' },
             },
-            // Toleration for runner nodes
-            tolerations: [
-              {
-                key: 'temir.nodepool',
-                value: 'runners',
-                effect: 'NoSchedule',
-              },
-            ],
-            // Node selector for runner nodes
-            nodeSelector: {
-              'temir.nodepool': 'runners',
-            },
+            ...(runnerTolerations?.length ? { tolerations: runnerTolerations } : {}),
+            ...(runnerNodeSelector ? { nodeSelector: runnerNodeSelector } : {}),
             containers: [
               {
                 name: 'runner',
@@ -730,6 +727,53 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     if (!this.isAvailable()) {
       throw new Error('K8s client is not available. Enable it with K8S_ENABLED=true');
     }
+  }
+
+  private parseNodeSelector(raw?: string): Record<string, string> | undefined {
+    if (!raw) return undefined;
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const entries = Object.entries(parsed).filter(([, value]) => value != null);
+          return entries.length ? Object.fromEntries(entries) : undefined;
+        }
+      } catch {
+        // Fall through to key=value parsing
+      }
+    }
+
+    const entries = trimmed
+      .split(',')
+      .map((pair) => pair.trim())
+      .filter(Boolean)
+      .map((pair) => pair.split('='))
+      .filter(([key, value]) => key && value)
+      .map(([key, value]) => [key.trim(), value.trim()]);
+
+    return entries.length ? Object.fromEntries(entries) : undefined;
+  }
+
+  private parseTolerations(raw?: string): k8s.V1Toleration[] | undefined {
+    if (!raw) return undefined;
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed as k8s.V1Toleration[];
+        }
+      } catch {
+        return undefined;
+      }
+    }
+
+    return undefined;
   }
 
   /**

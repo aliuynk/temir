@@ -3,6 +3,9 @@
 **Status**: MVP Production Design  
 **Owner**: Platform / Infrastructure
 
+> [!TIP]
+> For the simplest MVP, consider starting with [Single-Node CPX42](./single-node-cpx42.md) (1× CPX42). The 2-node setup below is recommended when you need runner isolation or plan to scale beyond single-node capacity.
+
 ---
 
 ## Goals
@@ -47,7 +50,7 @@
 **Key safety property**
 
 - Platform pods use `nodeSelector: temir.nodepool=system` (values files).
-- Runner jobs are created with `nodeSelector: temir.nodepool=runners` + toleration for the runner taint (implemented in `apps/api/.../k8s-client.service.ts`).
+- Runner jobs are scheduled via Helm values (`runners.nodeSelector` + `runners.tolerations`) injected into the API, so Jobs land only on runner nodes.
 - Runner namespace has `ResourceQuota` + `LimitRange` to enforce ceilings even if the application misbehaves.
 
 This is **not HA**: if `temir-system-1` is down, the public platform is down. The runner node protects platform stability, not availability.
@@ -211,11 +214,10 @@ helm upgrade --install cert-manager jetstack/cert-manager \
 
 Create `ClusterIssuer` resources for Let’s Encrypt (staging + prod) that match your ingress annotations.
 
-### NetworkPolicy enforcement (optional for MVP)
+### NetworkPolicy enforcement
 
-The Helm chart defines NetworkPolicies, but K3s default flannel does **not** enforce them.
-For MVP you can proceed without policy enforcement; plan to add a policy-capable CNI (Cilium/Calico)
-when you move beyond MVP.
+The Helm chart defines NetworkPolicies. Enforcement depends on your cluster's CNI/policy controller.
+Validate that policies are active; if they are not enforced, you lose isolation between platform and runners.
 
 ---
 

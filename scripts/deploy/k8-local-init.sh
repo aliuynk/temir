@@ -194,6 +194,12 @@ configMap:
     EVENT_BUS_MODE: auto
 
 runners:
+  nodeSelector:
+    temir.nodepool: runners
+  tolerations:
+    - key: temir.nodepool
+      value: runners
+      effect: NoSchedule
   resourceQuota:
     jobs: "${K8_LOCAL_RUNNER_QUOTA_JOBS}"
     pods: "${K8_LOCAL_RUNNER_QUOTA_PODS}"

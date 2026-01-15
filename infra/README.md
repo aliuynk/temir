@@ -16,19 +16,40 @@ Temir is deployed on **Kubernetes (K3s)** running on **Hetzner Cloud** or **Hetz
 - **Cloud-agnostic**: No vendor lock-in, runs on any K8s cluster
 - **Cost-efficient**: Hetzner offers exceptional value
 
-### MVP Topology (2× CPX32)
+### Deployment Options
 
-For MVP, we run a single K3s cluster with:
+| Option | Topology | Cost | Use Case |
+|--------|----------|------|----------|
+| [**Single-Node CPX42**](../docs/deployment/single-node-cpx42.md) | 1× CPX42, K3s single-node | ~€95/mo | Fastest MVP, easy start |
+| [**2× CPX32**](../docs/deployment/hetzner-k3s-2x-cpx32.md) | System + Runner nodes | ~€110/mo | Runner isolation |
+| **HA (Future)** | 3+ nodes | ~€200+/mo | High availability |
+
+### Single-Node CPX42 (Recommended Start)
+
+Single CPX42 running all workloads:
+
+- **Platform services**: API, Web, Temporal Worker, Proxies (temir-production namespace)
+- **Runner jobs**: L2/L3 Jobs (temir-runners namespace)
+
+Use `values-option5-mvp.yaml` for this topology. No node taints/tolerations needed; runner jobs schedule without nodeSelector/tolerations in this mode.
+
+### 2-Node Topology (Runner Separation)
+
+For production with runner isolation:
 
 - **System node**: platform services (API, Web, Temporal worker, proxies, ingress)
 - **Runner node**: tainted node for L2 Kubernetes Jobs only
 
+Use `values-production.yaml` for this topology (it sets runner nodeSelector/tolerations for Job placement).
+
 This isolates platform workloads from per-run jobs. It is **not HA**; upgrading to HA is covered below.
 
-NetworkPolicy resources are defined in the Helm chart. K3s default flannel does not enforce them;
-plan to enable a policy-capable CNI (Cilium/Calico) as you move beyond MVP.
+### NetworkPolicy Note
 
-Managed dependencies:
+NetworkPolicy resources are defined in the Helm chart. Enforcement depends on your cluster's CNI/policy controller.
+The single-node and production values include the required ingress/egress rules for API, web, proxies, and runners.
+
+### Managed Dependencies
 
 - **Supabase Pro** for Postgres (control + ledger)
 - **Temporal Cloud**
@@ -45,6 +66,7 @@ infra/
 │   ├── values.yaml                    # Default values
 │   ├── values-staging.yaml            # Staging overrides
 │   ├── values-production.yaml         # Production overrides
+│   ├── values-option5-mvp.yaml         # Option 5 single-node MVP overrides
 │   └── templates/
 │       ├── _helpers.tpl               # Template helpers
 │       ├── configmap.yaml             # Shared configuration
@@ -70,6 +92,9 @@ infra/
 │       │   ├── deployment.yaml
 │       │   └── service.yaml
 │       ├── slack-proxy/               # Slack egress proxy
+│       │   ├── deployment.yaml
+│       │   └── service.yaml
+│       ├── mcp-gateway/               # MCP gateway
 │       │   ├── deployment.yaml
 │       │   └── service.yaml
 │       └── http-proxy/                # HTTP egress proxy

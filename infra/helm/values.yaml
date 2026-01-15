@@ -367,6 +367,44 @@ httpProxy:
   topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
+# MCP Gateway (Model Context Protocol surface)
+# ─────────────────────────────────────────────────────────────────────────────
+mcpGateway:
+  enabled: true
+  name: mcp-gateway
+
+  replicaCount: 1
+
+  image:
+    repository: ''
+    tag: ''
+    pullPolicy: ''
+
+  service:
+    type: ClusterIP
+    port: 80
+    targetPort: 4103
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+
+  env:
+    PORT: '4103'
+
+  envFromSecrets:
+    - temir-mcp-gateway-secrets
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Ingress Configuration
 # ─────────────────────────────────────────────────────────────────────────────
 ingress:
@@ -477,6 +515,12 @@ secrets:
     # - RUN_TOKEN_JWKS_URL
     # - INTERNAL_API_TOKEN
 
+  # MCP Gateway secrets
+  mcpGateway:
+    name: temir-mcp-gateway-secrets
+    # Keys expected:
+    # - MCP_SHARED_SECRET (optional)
+
 # ─────────────────────────────────────────────────────────────────────────────
 # ConfigMap Configuration
 # ─────────────────────────────────────────────────────────────────────────────
@@ -509,6 +553,15 @@ networkPolicies:
     api:
       ingress:
         - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: temir-runners
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: temir-runner
             - podSelector:
                 matchLabels:
                   app.kubernetes.io/component: web
@@ -517,12 +570,26 @@ networkPolicies:
                   app.kubernetes.io/component: temporal-worker
             - podSelector:
                 matchLabels:
+                  app.kubernetes.io/component: http-proxy
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: slack-proxy
+            - podSelector:
+                matchLabels:
                   app.kubernetes.io/component: host-agent
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: mcp-gateway
       egress:
         - {} # Allow all egress (databases, Temporal, Stripe, etc.)
 
     # Web only talks to API
     web:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
       egress:
         - to:
             - podSelector:
@@ -538,10 +605,47 @@ networkPolicies:
                   app.kubernetes.io/component: api
         - {} # Also needs Temporal server
 
+    # MCP gateway forwards to API
+    mcpGateway:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: ingress-nginx
+      egress:
+        - to:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/component: api
+
     # Proxies can reach external services
     proxy:
       egress:
         - {} # Allow egress to Slack, HTTP services
+
+    httpProxy:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: temir-runners
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: temir-runner
+      egress:
+        - {}
+
+    slackProxy:
+      ingress:
+        - from:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: temir-runners
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: temir-runner
+      egress:
+        - {}
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Pod Disruption Budget
@@ -580,6 +684,9 @@ runners:
   enabled: true
   namespace: temir-runners
   serviceAccountName: temir-runner
+  # Runner job scheduling (injected into API env for Job creation)
+  nodeSelector: {}
+  tolerations: []
   # Namespace pod security labels (apply at namespace level)
   podSecurityLabels:
     pod-security.kubernetes.io/enforce: restricted

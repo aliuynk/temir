@@ -4,6 +4,7 @@
 {{- $proxyRule := (get $rules "proxy") -}}
 {{- $httpRule := (get $rules "httpProxy") | default $proxyRule -}}
 {{- $slackRule := (get $rules "slackProxy") | default $proxyRule -}}
+{{- $mcpRule := (get $rules "mcpGateway") -}}
 
 {{- if .Values.networkPolicies.defaultDeny }}
 ---
@@ -140,6 +141,37 @@ spec:
     matchLabels:
       {{- include "temir.selectorLabels" $root | nindent 6 }}
       app.kubernetes.io/component: temporal-worker
+  policyTypes:
+    {{- if .ingress }}
+    - Ingress
+    {{- end }}
+    {{- if .egress }}
+    - Egress
+    {{- end }}
+  {{- if .ingress }}
+  ingress:
+    {{- toYaml .ingress | nindent 4 }}
+  {{- end }}
+  {{- if .egress }}
+  egress:
+    {{- toYaml .egress | nindent 4 }}
+  {{- end }}
+{{- end }}
+
+{{- with $mcpRule }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "temir.fullname" $root }}-mcp-gateway
+  labels:
+    {{- include "temir.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: mcp-gateway
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "temir.selectorLabels" $root | nindent 6 }}
+      app.kubernetes.io/component: mcp-gateway
   policyTypes:
     {{- if .ingress }}
     - Ingress

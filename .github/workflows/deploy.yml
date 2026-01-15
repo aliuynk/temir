@@ -97,6 +97,9 @@ jobs:
           - service: http-proxy
             dockerfile: Dockerfile.http-proxy
             context: .
+          - service: mcp-gateway
+            dockerfile: Dockerfile.mcp-gateway
+            context: .
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -218,11 +221,25 @@ jobs:
         run: |
           kubectl create namespace temir-${{ needs.setup.outputs.environment }} --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: Resolve Helm values file
+        id: values
+        run: |
+          VALUES_FILE="${{ vars.HELM_VALUES_FILE }}"
+          if [ -z "$VALUES_FILE" ]; then
+            VALUES_FILE="values-${{ needs.setup.outputs.environment }}.yaml"
+          fi
+          if [ ! -f "./infra/helm/${VALUES_FILE}" ]; then
+            echo "Values file not found: ./infra/helm/${VALUES_FILE}"
+            exit 1
+          fi
+          echo "file=$VALUES_FILE" >> $GITHUB_OUTPUT
+          echo "Using values file: $VALUES_FILE"
+
       - name: Deploy with Helm
         run: |
           helm upgrade --install temir-platform ./infra/helm \
             --namespace temir-${{ needs.setup.outputs.environment }} \
-            --values ./infra/helm/values-${{ needs.setup.outputs.environment }}.yaml \
+            --values ./infra/helm/${{ steps.values.outputs.file }} \
             --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
             --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }} \
             --wait \
@@ -235,6 +252,11 @@ jobs:
           kubectl rollout status deployment/temir-platform-api -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
           kubectl rollout status deployment/temir-platform-web -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
           kubectl rollout status deployment/temir-platform-temporal-worker -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
+          if kubectl get deployment/temir-platform-mcp-gateway -n temir-${{ needs.setup.outputs.environment }} >/dev/null 2>&1; then
+            kubectl rollout status deployment/temir-platform-mcp-gateway -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
+          else
+            echo "mcp-gateway not deployed; skipping rollout check"
+          fi
 
       - name: Get deployment status
         if: always()

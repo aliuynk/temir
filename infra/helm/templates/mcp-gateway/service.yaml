@@ -1,0 +1,19 @@
+{{- if .Values.mcpGateway.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "temir.fullname" . }}-mcp-gateway
+  labels:
+    {{- include "temir.labels" . | nindent 4 }}
+    app.kubernetes.io/component: mcp-gateway
+spec:
+  type: {{ .Values.mcpGateway.service.type }}
+  ports:
+    - port: {{ .Values.mcpGateway.service.port }}
+      targetPort: {{ .Values.mcpGateway.service.targetPort }}
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "temir.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: mcp-gateway
+{{- end }}

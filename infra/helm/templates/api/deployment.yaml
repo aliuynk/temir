@@ -59,9 +59,13 @@ spec:
               value: {{ .Values.runners.namespace | quote }}
             - name: K8S_RUNNER_SERVICE_ACCOUNT
               value: {{ .Values.runners.serviceAccountName | quote }}
+            - name: K8S_RUNNER_NODE_SELECTOR
+              value: {{ .Values.runners.nodeSelector | toJson | quote }}
+            - name: K8S_RUNNER_TOLERATIONS
+              value: {{ .Values.runners.tolerations | toJson | quote }}
             {{- if .Values.httpProxy.enabled }}
             - name: TOOL_PROXY_URL
-              value: "http://{{ include \"temir.fullname\" . }}-http-proxy.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.httpProxy.service.port }}/invoke"
+              value: "http://{{ include "temir.fullname" . }}-http-proxy.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.httpProxy.service.port }}/invoke"
             {{- end }}
             # Inject shared config
             - name: TEMPORAL_NAMESPACE

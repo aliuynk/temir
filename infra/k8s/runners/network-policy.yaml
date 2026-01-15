@@ -1,6 +1,6 @@
 # Network Policies for Runner Jobs
 # Restricts egress to platform services only (DNS + http-proxy + API)
-# Note: NetworkPolicy requires an enforcing CNI (K3s default flannel does not enforce policies).
+# Note: NetworkPolicy enforcement depends on the cluster CNI/policy controller.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -60,6 +60,23 @@ spec:
         # port is the Pod targetPort. Allow both for compatibility.
         - protocol: TCP
           port: 4102
+
+    # Allow Slack proxy access (platform namespace)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              # Namespace of the platform Helm release (adjust for staging/production).
+              kubernetes.io/metadata.name: temir-production
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: slack-proxy
+      ports:
+        - protocol: TCP
+          port: 80
+        # Some CNIs enforce NetworkPolicy after Service DNAT, where the destination
+        # port is the Pod targetPort. Allow both for compatibility.
+        - protocol: TCP
+          port: 4101
 
     # Allow access to API server for reporting results
     - to:
