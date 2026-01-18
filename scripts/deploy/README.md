@@ -21,6 +21,7 @@ Notes for production:
 - **Supabase**: include `CONTROL_DB_URL` and `LEDGER_DB_URL` with `sslmode=require`.
 - **Temporal Cloud**: include `TEMPORAL_ADDRESS` in `temir-temporal-worker-secrets`.
 - **Upstash**: include `REDIS_URL` in `temir-external-secrets`.
+- **MCP gateway**: define `temir-mcp-gateway-secrets` (can be empty; `MCP_SHARED_SECRET` optional).
 
 ## Local K3s (k3d) + Helm workflow
 

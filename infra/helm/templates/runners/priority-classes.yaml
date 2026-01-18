@@ -1,9 +1,10 @@
 {{- if .Values.runners.enabled }}
+{{- $priorityClassPrefix := printf "temir-%s" (.Values.global.environment | default "default") -}}
 ---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: temir-runner-high
+  name: {{ printf "%s-runner-high" $priorityClassPrefix }}
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
@@ -15,7 +16,7 @@ description: "High priority for premium helper runs"
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: temir-runner-standard
+  name: {{ printf "%s-runner-standard" $priorityClassPrefix }}
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
@@ -27,7 +28,7 @@ description: "Standard priority for regular helper runs"
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: temir-runner-low
+  name: {{ printf "%s-runner-low" $priorityClassPrefix }}
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners

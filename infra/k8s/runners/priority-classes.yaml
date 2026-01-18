@@ -1,10 +1,17 @@
 # Priority Classes for Runner Jobs
 # Different profiles get different scheduling priorities
+#
+# Note: Helm is the source of truth. The Helm chart renders these as:
+#   - temir-<environment>-runner-high
+#   - temir-<environment>-runner-standard
+#   - temir-<environment>-runner-low
+#
+# This file is legacy/reference only.
 ---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: temir-runner-high
+  name: temir-production-runner-high
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
@@ -16,7 +23,7 @@ description: 'High priority for premium helper runs'
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: temir-runner-standard
+  name: temir-production-runner-standard
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners
@@ -28,7 +35,7 @@ description: 'Standard priority for regular helper runs'
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
-  name: temir-runner-low
+  name: temir-production-runner-low
   labels:
     app.kubernetes.io/name: temir
     app.kubernetes.io/component: runners

@@ -893,7 +893,7 @@ DB_PASSWORD=xxx
 
 **Environments:**
 
-- `staging` (auto-deploy on push to main)
+- `staging` (manual workflow dispatch)
 - `production` (manual workflow dispatch)
 
 ---
@@ -921,7 +921,6 @@ infra/
 │   ├── values.yaml
 │   ├── values-staging.yaml
 │   ├── values-production.yaml
-│   ├── values-single-node.yaml
 │   └── templates/
 └── k8s/
     └── runners/                     # Legacy/reference manifests (Helm is source of truth)

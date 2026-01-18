@@ -1,21 +1,49 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # Temir - Production Environment Values
 # ═══════════════════════════════════════════════════════════════════════════════
+#
+# Production values are intentionally named by environment (not topology).
+# Start with a single-node (x86_64) K3s cluster (recommended: Hetzner CPX42),
+# then evolve the cluster (add dedicated runner node, HA control plane) by
+# updating this file — without changing the filename.
+#
+# Current baseline (single-node production):
+#   - Platform services in `temir-production`
+#   - Runner jobs in `temir-runners`
+#   - No nodeSelector/tolerations (single-node)
+#
+# Usage:
+#   helm upgrade --install temir-platform ./infra/helm \
+#     --namespace temir-production \
+#     --create-namespace \
+#     --values ./infra/helm/values-production.yaml \
+#     --set global.imageTag=$(git rev-parse HEAD)
+#
+# Scaling:
+#   When adding a dedicated runner node:
+#     - label system node:  temir.nodepool=system
+#     - label+taint runner: temir.nodepool=runners + NoSchedule
+#     - set `api/web/temporalWorker/*.nodeSelector` to system
+#     - set `runners.nodeSelector` + `runners.tolerations` to runners
+#
+# See docs/deployment/hetzner-k3s-two-node.md for the full procedure.
+#
+# ═══════════════════════════════════════════════════════════════════════════════
 
 global:
   environment: production
-  # Override imageTag in CI/CD with specific SHA
 
-# Full production configuration
+# ─────────────────────────────────────────────────────────────────────────────
+# API Service
+# ─────────────────────────────────────────────────────────────────────────────
 api:
   replicaCount: 1
   serviceAccount:
     create: true
     name: temir-api
   env:
-    # Runner backpressure: keep this aligned with `runners.resourceQuota.pods`/`jobs`.
-    # For 1× CPX32 runner node, 20 is a safe MVP ceiling.
-    MAX_CONCURRENT_JOBS: '20'
+    # Runner backpressure: conservative limit for single-node
+    MAX_CONCURRENT_JOBS: '15'
     JOB_CLEANUP_TTL_SECONDS: '600'
   autoscaling:
     enabled: true
@@ -25,30 +53,18 @@ api:
     targetMemoryUtilizationPercentage: 80
   resources:
     requests:
-      cpu: 500m
-      memory: 1Gi
+      cpu: 250m
+      memory: 512Mi
     limits:
-      cpu: 2000m
-      memory: 4Gi
-  affinity:
-    podAntiAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          podAffinityTerm:
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/component: api
-            topologyKey: kubernetes.io/hostname
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app.kubernetes.io/component: api
-  nodeSelector:
-    temir.nodepool: system
+      cpu: 1500m
+      memory: 3Gi
+  # No nodeSelector for single-node deployment
+  nodeSelector: {}
+  tolerations: []
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Web Application
+# ─────────────────────────────────────────────────────────────────────────────
 web:
   replicaCount: 1
   autoscaling:
@@ -58,83 +74,62 @@ web:
     targetCPUUtilizationPercentage: 70
   resources:
     requests:
-      cpu: 200m
-      memory: 512Mi
+      cpu: 100m
+      memory: 256Mi
     limits:
-      cpu: 1000m
-      memory: 2Gi
-  affinity:
-    podAntiAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          podAffinityTerm:
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/component: web
-            topologyKey: kubernetes.io/hostname
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app.kubernetes.io/component: web
-  nodeSelector:
-    temir.nodepool: system
+      cpu: 500m
+      memory: 1Gi
+  nodeSelector: {}
+  tolerations: []
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Temporal Worker
+# ─────────────────────────────────────────────────────────────────────────────
 temporalWorker:
   replicaCount: 1
   autoscaling:
     enabled: true
     minReplicas: 1
-    maxReplicas: 3
+    maxReplicas: 2
     targetCPUUtilizationPercentage: 60
   resources:
     requests:
-      cpu: 500m
-      memory: 1Gi
+      cpu: 250m
+      memory: 512Mi
     limits:
-      cpu: 2000m
-      memory: 4Gi
-  # Longer grace period for production workflows
+      cpu: 1500m
+      memory: 3Gi
   terminationGracePeriodSeconds: 600
-  affinity:
-    podAntiAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          podAffinityTerm:
-            labelSelector:
-              matchLabels:
-                app.kubernetes.io/component: temporal-worker
-            topologyKey: kubernetes.io/hostname
-  topologySpreadConstraints:
-    - maxSkew: 1
-      topologyKey: kubernetes.io/hostname
-      whenUnsatisfiable: ScheduleAnyway
-      labelSelector:
-        matchLabels:
-          app.kubernetes.io/component: temporal-worker
-  nodeSelector:
-    temir.nodepool: system
+  nodeSelector: {}
+  tolerations: []
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Host Agent (disabled by default)
+# ─────────────────────────────────────────────────────────────────────────────
 hostAgent:
   enabled: false
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Proxy Services
+# ─────────────────────────────────────────────────────────────────────────────
 slackProxy:
   replicaCount: 1
-  nodeSelector:
-    temir.nodepool: system
+  nodeSelector: {}
+  tolerations: []
 
 httpProxy:
   replicaCount: 1
-  nodeSelector:
-    temir.nodepool: system
+  nodeSelector: {}
+  tolerations: []
 
 mcpGateway:
   replicaCount: 1
-  nodeSelector:
-    temir.nodepool: system
+  nodeSelector: {}
+  tolerations: []
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Ingress Configuration
+# ─────────────────────────────────────────────────────────────────────────────
 ingress:
   enabled: true
   className: nginx
@@ -162,14 +157,23 @@ ingress:
           pathType: Prefix
           service: web
 
+# ─────────────────────────────────────────────────────────────────────────────
+# ConfigMap
+# ─────────────────────────────────────────────────────────────────────────────
 configMap:
   data:
     TEMPORAL_NAMESPACE: production
     TEMPORAL_TASK_QUEUE: runs.production
     LOG_LEVEL: info
-    OTEL_ENABLED: 'true'
+    OTEL_ENABLED: 'false'
     EVENT_BUS_MODE: redis
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Network Policies (enforced by your cluster's CNI/policy controller)
+# ─────────────────────────────────────────────────────────────────────────────
+# Note: NetworkPolicy enforcement depends on your CNI/policy controller.
+# Default K3s + Flannel does not enforce policies; if you want enforcement,
+# install a policy-capable CNI (e.g., Cilium/Calico) and keep these rules aligned.
 networkPolicies:
   enabled: true
   defaultDeny: true
@@ -256,38 +260,52 @@ networkPolicies:
                 matchLabels:
                   app.kubernetes.io/component: api
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Pod Disruption Budget
+# ─────────────────────────────────────────────────────────────────────────────
 podDisruptionBudget:
   enabled: true
   minAvailable: 1
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Monitoring
+# ─────────────────────────────────────────────────────────────────────────────
 monitoring:
   serviceMonitor:
     enabled: false
     interval: 15s
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Runner Configuration (temir-runners namespace)
+# ─────────────────────────────────────────────────────────────────────────────
+# Reduced quotas for single-node deployment where runners share resources
+# with platform services.
 runners:
-  nodeSelector:
-    temir.nodepool: runners
-  tolerations:
-    - key: temir.nodepool
-      value: runners
-      effect: NoSchedule
+  enabled: true
+  namespace: temir-runners
+  serviceAccountName: temir-runner
+  # No nodeSelector/tolerations for single-node deployment
+  nodeSelector: {}
+  tolerations: []
+  # Resource quotas - conservative for single node
   resourceQuota:
-    jobs: "20"
-    pods: "20"
-    requestsCpu: "3.5"
-    limitsCpu: "4"
-    requestsMemory: "7Gi"
-    limitsMemory: "7.5Gi"
-    requestsGpu: "0"
-    limitsGpu: "0"
+    jobs: '15'
+    pods: '15'
+    requestsCpu: '3'
+    limitsCpu: '4'
+    requestsMemory: '6Gi'
+    limitsMemory: '8Gi'
+    requestsGpu: '0'
+    limitsGpu: '0'
+  # Limit ranges - prevent any single job from consuming too much
   limitRange:
-    containerDefaultCpu: "500m"
-    containerDefaultMemory: "512Mi"
-    containerDefaultRequestCpu: "250m"
-    containerDefaultRequestMemory: "256Mi"
-    containerMaxCpu: "2"
-    containerMaxMemory: "2Gi"
-    containerMinCpu: "100m"
-    containerMinMemory: "128Mi"
-    podMaxCpu: "4"
-    podMaxMemory: "4Gi"
+    containerDefaultCpu: '500m'
+    containerDefaultMemory: '512Mi'
+    containerDefaultRequestCpu: '250m'
+    containerDefaultRequestMemory: '256Mi'
+    containerMaxCpu: '2'
+    containerMaxMemory: '2Gi'
+    containerMinCpu: '100m'
+    containerMinMemory: '128Mi'
+    podMaxCpu: '4'
+    podMaxMemory: '4Gi'

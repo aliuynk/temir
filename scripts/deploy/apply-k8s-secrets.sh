@@ -97,6 +97,7 @@ DEFAULT_SECRETS=(
   temir-temporal-worker-secrets
   temir-host-agent-secrets
   temir-proxy-secrets
+  temir-mcp-gateway-secrets
 )
 
 SECRETS=()

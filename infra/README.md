@@ -31,7 +31,7 @@ Single node running all workloads (current recommendation: CPX42):
 - **Platform services**: API, Web, Temporal Worker, Proxies (temir-production namespace)
 - **Runner jobs**: L2/L3 Jobs (temir-runners namespace)
 
-Use `values-single-node.yaml` for this topology. No node taints/tolerations needed; runner jobs schedule without nodeSelector/tolerations in this mode.
+Use `values-production.yaml` for this topology. No node taints/tolerations needed; runner jobs schedule without nodeSelector/tolerations in this mode.
 
 ### 2-Node Topology (Runner Separation)
 
@@ -40,7 +40,12 @@ For production with runner isolation:
 - **System node**: platform services (API, Web, Temporal worker, proxies, ingress)
 - **Runner node**: tainted node for L2 Kubernetes Jobs only
 
-Use `values-production.yaml` for this topology (it sets runner nodeSelector/tolerations for Job placement).
+When you add a dedicated runner node, update `values-production.yaml` to:
+
+- Pin platform pods to the system node (`nodeSelector: temir.nodepool=system`)
+- Pin runner jobs to the runner node (`runners.nodeSelector` + `runners.tolerations`)
+
+See `docs/deployment/hetzner-k3s-two-node.md` for the full procedure.
 
 This isolates platform workloads from per-run jobs. It is **not HA**; upgrading to HA is covered below.
 
@@ -66,7 +71,6 @@ infra/
 │   ├── values.yaml                    # Default values
 │   ├── values-staging.yaml            # Staging overrides
 │   ├── values-production.yaml         # Production overrides
-│   ├── values-single-node.yaml         # Single-node MVP overrides
 │   └── templates/
 │       ├── _helpers.tpl               # Template helpers
 │       ├── configmap.yaml             # Shared configuration

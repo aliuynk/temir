@@ -1,4 +1,4 @@
-# Deployment: Single-Node (K3s)
+# Deployment: Production (Single Node K3s + GitHub Actions)
 
 **Status**: Active  
 **Owner**: Platform / Infrastructure
@@ -37,9 +37,22 @@ Deploy Temir on a **single node** (current recommendation: Hetzner **CPX42**, 8 
 
 ---
 
-## 1. Provision Server
+## 1) Provision Server (Hetzner)
 
-Create an **x86_64** server with Ubuntu 24.04 LTS (current recommendation: **CPX42**):
+Recommended baseline for first production:
+
+- Server type: **CPX42** (x86_64, 8 vCPU, 32GB RAM)
+- OS image: **Ubuntu 24.04 LTS**
+- Volumes: **none** (Temir uses managed Postgres/Redis/Temporal)
+- Placement group: **Spread** (optional, future-proof for multi-node)
+- Labels (optional): `project=temir`, `env=production`
+
+Private network (optional, recommended for future multi-node):
+
+- Create a network like `10.10.0.0/16` and attach the server.
+- Avoid `10.42.0.0/16` and `10.43.0.0/16` (K3s defaults for Pod/Service CIDRs).
+
+If you prefer CLI:
 
 ```bash
 # Via Hetzner Cloud Console or CLI
@@ -51,13 +64,62 @@ hcloud server create \
   --ssh-key your-key
 ```
 
-### Firewall Rules
+### Firewall (Hetzner Cloud Firewall)
 
-Allow: `22/tcp` (SSH), `80/tcp`, `443/tcp`, `6443/tcp` (K8s API from your IP only)
+Inbound allow:
+
+- TCP `22` (SSH)
+- TCP `80` (HTTP)
+- TCP `443` (HTTPS)
+
+Inbound deny: everything else.
+
+Do **not** expose the Kubernetes API (`6443/tcp`) publicly. This guide uses:
+
+- a GitHub Actions self-hosted runner on the node for CD
+- SSH port-forwarding for kubectl access
 
 ---
 
-## 2. Install K3s
+## 2) Bootstrap the OS (security baseline)
+
+SSH as `root` for initial provisioning, then create a non-root admin user for day-to-day ops:
+
+```bash
+apt-get update && apt-get -y upgrade
+
+adduser temir
+usermod -aG sudo temir
+
+mkdir -p /home/temir/.ssh
+cp /root/.ssh/authorized_keys /home/temir/.ssh/
+chown -R temir:temir /home/temir/.ssh
+chmod 700 /home/temir/.ssh
+chmod 600 /home/temir/.ssh/authorized_keys
+```
+
+Harden SSH (recommended):
+
+- Ensure `PasswordAuthentication no`
+- Ensure `PermitRootLogin no`
+- Restart SSH: `sudo systemctl restart ssh`
+
+Optional but recommended security baseline:
+
+```bash
+sudo apt-get install -y unattended-upgrades fail2ban
+sudo systemctl enable --now unattended-upgrades fail2ban
+```
+
+From this point on:
+
+```bash
+ssh temir@<server-ip>
+```
+
+---
+
+## 3) Install K3s
 
 SSH into the server and install K3s (disable Traefik, we use ingress-nginx):
 
@@ -65,24 +127,50 @@ SSH into the server and install K3s (disable Traefik, we use ingress-nginx):
 curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --disable traefik" sh -
 ```
 
-Get kubeconfig:
+Verify on the server:
+
+```bash
+sudo k3s kubectl get nodes
+```
+
+### kubectl access from your laptop (without exposing `6443`)
+
+1. Copy kubeconfig from the server:
 
 ```bash
 sudo cat /etc/rancher/k3s/k3s.yaml
-# Copy to local machine, replace 127.0.0.1 with server public IP
 ```
 
-Verify:
+Save it locally as e.g. `~/.kube/temir-k3s.yaml` (do **not** commit it).
+
+2. Start an SSH tunnel (keep this terminal open):
 
 ```bash
+ssh -L 6443:127.0.0.1:6443 temir@<server-ip>
+```
+
+3. In another terminal, use kubectl via the tunnel:
+
+```bash
+export KUBECONFIG="$HOME/.kube/temir-k3s.yaml"
 kubectl get nodes
-# NAME         STATUS   ROLES                  AGE   VERSION
-# temir-mvp    Ready    control-plane,master   1m    v1.29.x
 ```
 
 ---
 
-## 3. Install Cluster Add-ons
+## 4) Install Cluster Add-ons
+
+These steps assume you have `kubectl` and `helm` available on your laptop (recommended) and an SSH tunnel running (see previous section).
+
+> [!NOTE]
+> If you deploy via GitHub Actions, Helm is installed automatically inside the workflow runner (`.github/workflows/deploy.yml`).
+> You still need Helm somewhere to install cluster add-ons (this section) unless you choose to apply raw manifests instead.
+
+On macOS:
+
+```bash
+brew install kubectl helm
+```
 
 ### Ingress-Nginx
 
@@ -129,7 +217,7 @@ EOF
 
 ---
 
-## 4. Configure DNS
+## 5) Configure DNS
 
 Point your domains to the server's public IP:
 
@@ -138,76 +226,174 @@ Point your domains to the server's public IP:
 
 ---
 
-## 5. Create Kubernetes Secrets
+## 6) GitHub Actions CD (recommended)
+
+Temir is designed to deploy via GitHub Actions:
+
+- Builds/pushes images to GHCR (`ghcr.io`)
+- Runs Flyway migrations against managed Postgres
+- Deploys Helm to your K3s cluster
+
+Production deployments use a **self-hosted runner on the cluster node** so you don’t need to expose the Kubernetes API publicly or store kubeconfig in GitHub.
+
+### 6.1 GitHub Environments
+
+Create a GitHub Environment named `production`:
+
+- Repo → **Settings** → **Environments** → **New environment**
+
+Add **Environment variables** (non-secret):
+
+- `NEXT_PUBLIC_API_BASE_URL` = `https://api.temir.ai`
+- `NEXT_PUBLIC_ROOT_DOMAIN` = `temir.ai`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` = `pk_live_...`
+- `NEXT_PUBLIC_SENTRY_DSN` = `...` (optional)
+- `API_URL` = `https://api.temir.ai` (used for post-deploy health checks)
+- `WEB_URL` = `https://console.temir.ai` (used for post-deploy health checks)
+
+Add **Environment secrets**:
+
+- `CONTROL_DB_URL`
+- `LEDGER_DB_URL`
+- `SLACK_WEBHOOK_URL` (optional)
+
+Optional (recommended): configure protection rules for `production` (required reviewers).
+
+### 6.2 Self-hosted runner (production)
+
+The workflow `.github/workflows/deploy.yml` deploys `production` using a self-hosted runner labeled `temir-k3s`.
+
+1) Create a dedicated runner user:
 
 ```bash
-NAMESPACE=temir-production
-kubectl create namespace $NAMESPACE
+sudo adduser --disabled-password --gecos "" gha-runner
+```
 
-# Database secrets
-kubectl -n $NAMESPACE create secret generic temir-database-secrets \
-  --from-literal=CONTROL_DB_URL='postgres://...' \
-  --from-literal=LEDGER_DB_URL='postgres://...'
+2) In GitHub:
 
-# API secrets
-kubectl -n $NAMESPACE create secret generic temir-api-secrets \
-  --from-literal=RUN_TOKEN_PRIVATE_KEY="$(cat run-token.pem)" \
-  --from-literal=INTERNAL_API_TOKEN='your-internal-token' \
-  --from-literal=CLERK_SECRET_KEY='sk_live_xxx'
+- Repo → **Settings** → **Actions** → **Runners** → **New self-hosted runner**
+- Choose **Linux** / **x64**
+- Follow the exact commands GitHub provides (they include a short-lived registration token)
+- Add the label `temir-k3s` during runner configuration
 
-# External service secrets
-kubectl -n $NAMESPACE create secret generic temir-external-secrets \
-  --from-literal=STRIPE_SECRET_KEY='sk_live_xxx' \
-  --from-literal=STRIPE_WEBHOOK_SECRET='whsec_xxx' \
-  --from-literal=SLACK_CLIENT_SECRET='xxx' \
-  --from-literal=SLACK_SIGNING_SECRET='xxx' \
-  --from-literal=S3_ACCESS_KEY_ID='xxx' \
-  --from-literal=S3_SECRET_ACCESS_KEY='xxx' \
-  --from-literal=REDIS_URL='rediss://default:xxx@xxx.upstash.io:6379'
+3) Configure kubectl for the runner user (local-only kubeconfig):
 
-# Web secrets (server + public)
-kubectl -n $NAMESPACE create secret generic temir-web-secrets \
-  --from-literal=NEXT_PUBLIC_ROOT_DOMAIN='temir.ai' \
-  --from-literal=NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY='pk_live_xxx' \
-  --from-literal=NEXT_PUBLIC_SENTRY_DSN='' \
-  --from-literal=CLERK_SECRET_KEY='sk_live_xxx'
-# Root domain should be the apex (e.g. temir.ai), not console.temir.ai
+```bash
+sudo mkdir -p /home/gha-runner/.kube
+sudo cp /etc/rancher/k3s/k3s.yaml /home/gha-runner/.kube/config
+sudo chown -R gha-runner:gha-runner /home/gha-runner/.kube
+sudo chmod 600 /home/gha-runner/.kube/config
+```
 
-# Temporal worker secrets
-kubectl -n $NAMESPACE create secret generic temir-temporal-worker-secrets \
-  --from-literal=TEMPORAL_ADDRESS='namespace.account.tmprl.cloud:7233'
+> [!NOTE]
+> Staging is optional. If you create a separate staging cluster, `deploy-staging` can run on GitHub-hosted runners using a `KUBECONFIG` environment secret (base64).
 
-# Proxy secrets
-kubectl -n $NAMESPACE create secret generic temir-proxy-secrets \
-  --from-literal=INTERNAL_API_TOKEN='your-internal-token'
+---
 
-# MCP Gateway secrets (optional)
-kubectl -n $NAMESPACE create secret generic temir-mcp-gateway-secrets \
-  --from-literal=MCP_SHARED_SECRET=''
+## 7) Create Kubernetes Secrets
+
+Temir’s Helm chart expects these secret names (see `infra/helm/values.yaml`):
+
+- `temir-database-secrets`
+- `temir-api-secrets`
+- `temir-external-secrets`
+- `temir-web-secrets`
+- `temir-temporal-worker-secrets`
+- `temir-proxy-secrets`
+- `temir-mcp-gateway-secrets` (can be empty)
+
+Recommended: apply secrets from env-files (repeatable, scriptable) using:
+
+- `scripts/deploy/apply-k8s-secrets.sh`
+
+This assumes you have kubectl access (SSH tunnel from the K3s section).
+
+### 7.1 Generate signing keys (required for production)
+
+```bash
+mkdir -p "$HOME/.temir/secrets/production"
+
+openssl genpkey -algorithm ED25519 -out "$HOME/.temir/secrets/production/run-token-private.pem"
+openssl genpkey -algorithm ED25519 -out "$HOME/.temir/secrets/production/receipt-signing-private.pem"
+chmod 600 "$HOME/.temir/secrets/production/"*.pem
+```
+
+### 7.2 Create secret definition files
+
+Create files like:
+
+- `$HOME/.temir/secrets/production/temir-api-secrets.env`
+- `$HOME/.temir/secrets/production/temir-api-secrets.files`
+- `$HOME/.temir/secrets/production/temir-database-secrets.env`
+- ...
+
+Example: `$HOME/.temir/secrets/production/temir-api-secrets.files`
+
+```text
+RUN_TOKEN_PRIVATE_KEY=run-token-private.pem
+RECEIPT_SIGNING_PRIVATE_KEY=receipt-signing-private.pem
+```
+
+Minimum required keys for **production** (Temir will refuse to start without them):
+
+- `RUN_TOKEN_PRIVATE_KEY` (file-backed)
+- `RECEIPT_SIGNING_PRIVATE_KEY` (file-backed, recommended; will fall back to run-token key if omitted)
+- `INTEGRATION_KEY_PEPPER` (must not be `dev-integration-key-pepper`)
+
+Use `env.production.example` and `docs/environment-configuration.md` to build the `.env` files with the required keys.
+
+### 7.3 Apply secrets to the cluster
+
+```bash
+./scripts/deploy/apply-k8s-secrets.sh \
+  --namespace temir-production \
+  --secrets-dir "$HOME/.temir/secrets/production" \
+  --skip-missing
+```
+
+> [!NOTE]
+> `--skip-missing` is recommended because host-agent is disabled by default and you may not define its secret files.
+
+### 7.4 GHCR image pull secret (if your images are private)
+
+If the `ghcr.io/<owner>/temir-*` packages are private, create a pull secret and reference it from `infra/helm/values-production.yaml`.
+
+1) Create a GitHub token with `read:packages` (fine-grained token recommended).
+
+2) Create the Kubernetes secret:
+
+```bash
+kubectl -n temir-production create secret docker-registry ghcr-pull-secret \
+  --docker-server=ghcr.io \
+  --docker-username=<github-username> \
+  --docker-password=<github-token>
+```
+
+3) In `infra/helm/values-production.yaml`, set:
+
+```yaml
+global:
+  imagePullSecrets:
+    - name: ghcr-pull-secret
 ```
 
 ---
 
-## 6. Deploy with Helm
+## 8) Deploy to production (GitHub Actions)
 
-```bash
-cd /path/to/temir
+The recommended flow is to deploy via GitHub Actions:
 
-helm upgrade --install temir-platform ./infra/helm \
-  --namespace temir-production \
-  --create-namespace \
-  --values ./infra/helm/values-single-node.yaml \
-  --set global.imageTag=$(git rev-parse HEAD) \
-  --wait \
-  --timeout 10m
-```
+- GitHub → **Actions** → **Deploy** → **Run workflow**
+- Select `environment: production`
+- Run
 
-> [!NOTE]
-> If you deploy via GitHub Actions, set the GitHub Environment Variable
-> `HELM_VALUES_FILE=values-single-node.yaml` for the **production** environment.
-> This keeps the workflow aligned with single-node MVP until you move to runner separation.
+This runs:
 
-Verify:
+- Image build + push (GHCR)
+- DB migrations (Flyway)
+- Helm deploy to `temir-production`
+
+### 8.1 Verify
 
 ```bash
 kubectl get pods -n temir-production
@@ -215,16 +401,33 @@ kubectl get pods -n temir-runners
 kubectl get ingress -n temir-production
 ```
 
+### 8.2 Break-glass manual Helm deploy (optional)
+
+If you need to deploy without GitHub Actions (debugging or emergency), you can run Helm manually.
+Use the same image tag GitHub built (the commit SHA) and the registry owner of your repo:
+
+```bash
+helm upgrade --install temir-platform ./infra/helm \
+  --namespace temir-production \
+  --create-namespace \
+  --values ./infra/helm/values-production.yaml \
+  --set global.imageTag=<git-sha> \
+  --set global.imageRegistry=ghcr.io/<github-owner> \
+  --wait \
+  --timeout 10m \
+  --atomic
+```
+
 ---
 
-## 7. NetworkPolicy Note
+## 9) NetworkPolicy Note
 
 > [!NOTE]
-> NetworkPolicy enforcement depends on your CNI/policy controller. Default K3s + Flannel does **not** enforce NetworkPolicies. If you choose not to install a policy-capable CNI (e.g., Cilium/Calico), the policies are harmless but you lose isolation. For troubleshooting only, you can set `networkPolicies.enabled=false` in `values-single-node.yaml`.
+> NetworkPolicy enforcement depends on your CNI/policy controller. Default K3s + Flannel does **not** enforce NetworkPolicies. If you choose not to install a policy-capable CNI (e.g., Cilium/Calico), the policies are harmless but you lose isolation. For troubleshooting only, you can set `networkPolicies.enabled=false` in `values-production.yaml`.
 
 ---
 
-## 8. Scaling Path
+## 10) Scaling Path
 
 ### Phase 2: Add Runner Node (2-node)
 
@@ -236,8 +439,40 @@ When runner load increases:
    kubectl label node runner-1 temir.nodepool=runners
    kubectl taint node runner-1 temir.nodepool=runners:NoSchedule
    ```
-3. Switch to `values-production.yaml` (includes runner nodeSelector/tolerations)
-4. Redeploy
+3. Label the system node:
+   ```bash
+   kubectl label node <system-node-name> temir.nodepool=system
+   ```
+4. Update `infra/helm/values-production.yaml` to pin workloads:
+   ```yaml
+   api:
+     nodeSelector:
+       temir.nodepool: system
+   web:
+     nodeSelector:
+       temir.nodepool: system
+   temporalWorker:
+     nodeSelector:
+       temir.nodepool: system
+   slackProxy:
+     nodeSelector:
+       temir.nodepool: system
+   httpProxy:
+     nodeSelector:
+       temir.nodepool: system
+   mcpGateway:
+     nodeSelector:
+       temir.nodepool: system
+   runners:
+     nodeSelector:
+       temir.nodepool: runners
+     tolerations:
+       - key: temir.nodepool
+         value: runners
+         effect: NoSchedule
+   ```
+   Reference: `docs/deployment/values-production.two-node.yaml`
+5. Redeploy
 
 ### Phase 3: HA Control Plane (3+ nodes)
 
@@ -288,5 +523,6 @@ kubectl describe certificate -n temir-production
 ## Related Documentation
 
 - [2-Node Production Deployment](./hetzner-k3s-two-node.md)
+- [GitHub Actions CD](./github-actions.md)
 - [Infrastructure Overview](../infra/README.md)
 - [Environment Configuration](../environment-configuration.md)

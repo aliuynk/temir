@@ -53,6 +53,11 @@
 - Runner jobs are scheduled via Helm values (`runners.nodeSelector` + `runners.tolerations`) injected into the API, so Jobs land only on runner nodes.
 - Runner namespace has `ResourceQuota` + `LimitRange` to enforce ceilings even if the application misbehaves.
 
+**Helm values**
+
+- Start from `infra/helm/values-production.yaml`.
+- Apply the runner-separation scheduling settings shown in `docs/deployment/values-production.two-node.yaml`.
+
 This is **not HA**: if `temir-system-1` is down, the public platform is down. The runner node protects platform stability, not availability.
 
 ## 1) Provision Hetzner infrastructure
@@ -308,9 +313,15 @@ If you prefer a repeatable flow, use:
 
 The pipeline in `.github/workflows/deploy.yml` requires these GitHub secrets:
 
-- `KUBECONFIG` (base64-encoded kubeconfig)
 - `CONTROL_DB_URL`
 - `LEDGER_DB_URL`
+
+For **staging** (optional), the `deploy-staging` job runs on GitHub-hosted runners and expects:
+
+- `KUBECONFIG` (base64-encoded kubeconfig)
+
+For **production**, the `deploy-production` job runs on a self-hosted runner labeled `temir-k3s`
+on the cluster node and uses the local kubeconfig at `$HOME/.kube/config`.
 
 It also expects these GitHub **Environment Variables** (staging + production) for the **web build**:
 
@@ -321,9 +332,11 @@ It also expects these GitHub **Environment Variables** (staging + production) fo
 
 It deploys:
 
-- Namespace: `temir-staging` (default on `main` pushes) or `temir-production` (manual dispatch)
+- Namespace: `temir-staging` or `temir-production` (manual workflow dispatch)
 - Helm release: `temir-platform`
 - Chart: `infra/helm`
+
+See `docs/deployment/github-actions.md` for the operational guide.
 
 Production-grade alternative (recommended long-term):
 
