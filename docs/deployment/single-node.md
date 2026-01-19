@@ -119,7 +119,7 @@ ssh temir@<server-ip>
 
 ---
 
-## 3) Install K3s
+## 3) Install K3s (server-only)
 
 SSH into the server and install K3s (disable Traefik, we use ingress-nginx):
 
@@ -127,49 +127,46 @@ SSH into the server and install K3s (disable Traefik, we use ingress-nginx):
 curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --disable traefik" sh -
 ```
 
-Verify on the server:
+Verify:
 
 ```bash
 sudo k3s kubectl get nodes
 ```
 
-### kubectl access from your laptop (without exposing `6443`)
-
-1. Copy kubeconfig from the server:
+Create a kubeconfig for your server user (so you can run `kubectl`/`helm` without root):
 
 ```bash
-sudo cat /etc/rancher/k3s/k3s.yaml
+mkdir -p "$HOME/.kube"
+sudo cp /etc/rancher/k3s/k3s.yaml "$HOME/.kube/config"
+sudo chown -R "$USER":"$USER" "$HOME/.kube"
+chmod 600 "$HOME/.kube/config"
 ```
 
-Save it locally as e.g. `~/.kube/temir-k3s.yaml` (do **not** commit it).
-
-2. Start an SSH tunnel (keep this terminal open):
+Test:
 
 ```bash
-ssh -L 6443:127.0.0.1:6443 temir@<server-ip>
-```
-
-3. In another terminal, use kubectl via the tunnel:
-
-```bash
-export KUBECONFIG="$HOME/.kube/temir-k3s.yaml"
+export KUBECONFIG="$HOME/.kube/config"
 kubectl get nodes
 ```
 
 ---
 
-## 4) Install Cluster Add-ons
+## 4) Install Cluster Add-ons (server-only)
 
-These steps assume you have `kubectl` and `helm` available on your laptop (recommended) and an SSH tunnel running (see previous section).
-
-> [!NOTE]
-> If you deploy via GitHub Actions, Helm is installed automatically inside the workflow runner (`.github/workflows/deploy.yml`).
-> You still need Helm somewhere to install cluster add-ons (this section) unless you choose to apply raw manifests instead.
-
-On macOS:
+Install Helm 4 on the server (recommended, official method):
 
 ```bash
-brew install kubectl helm
+curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4
+chmod 700 get_helm.sh
+./get_helm.sh
+```
+
+Best practice: download the script, read it, then run it (avoid `curl | bash`).
+
+Verify:
+
+```bash
+helm version
 ```
 
 ### Ingress-Nginx
@@ -219,10 +216,45 @@ EOF
 
 ## 5) Configure DNS
 
-Point your domains to the server's public IP:
+You must create DNS records at your **domain registrar / DNS provider** (e.g. Cloudflare, Namecheap, GoDaddy).
 
-- `api.temir.ai` → Server IP
-- `console.temir.ai` → Server IP
+### Required records (production)
+
+Create **A records** pointing to your server’s public IPv4:
+
+- `api.temir.ai` → `<server-public-ip>`
+- `console.temir.ai` → `<server-public-ip>`
+
+If you have IPv6 on the server, also create **AAAA records** (optional but recommended):
+
+- `api.temir.ai` → `<server-public-ipv6>`
+- `console.temir.ai` → `<server-public-ipv6>`
+
+### Apex / root domain (`temir.ai`)
+
+Temir’s web app serves the **marketplace on the root path** and the **console under `/console`**.
+We expose them on separate hosts for clarity:
+
+- `temir.ai` and `www.temir.ai` → Marketplace (web service)
+- `console.temir.ai` → Console (same web service, `/console` routes)
+
+Create DNS records accordingly:
+
+- `temir.ai` → `<server-public-ip>` (A record)
+- `www.temir.ai` → `temir.ai` (CNAME) or the same server IP (A record)
+- `console.temir.ai` → `<server-public-ip>` (A record)
+
+### Verify DNS
+
+From any machine:
+
+```bash
+dig +short api.temir.ai
+dig +short console.temir.ai
+dig +short temir.ai
+```
+
+Only proceed once DNS resolves to your server IP.
 
 ---
 
@@ -263,20 +295,20 @@ Optional (recommended): configure protection rules for `production` (required re
 
 The workflow `.github/workflows/deploy.yml` deploys `production` using a self-hosted runner labeled `temir-k3s`.
 
-1) Create a dedicated runner user:
+1. Create a dedicated runner user:
 
 ```bash
 sudo adduser --disabled-password --gecos "" gha-runner
 ```
 
-2) In GitHub:
+2. In GitHub:
 
 - Repo → **Settings** → **Actions** → **Runners** → **New self-hosted runner**
 - Choose **Linux** / **x64**
 - Follow the exact commands GitHub provides (they include a short-lived registration token)
 - Add the label `temir-k3s` during runner configuration
 
-3) Configure kubectl for the runner user (local-only kubeconfig):
+3. Configure kubectl for the runner user (local-only kubeconfig):
 
 ```bash
 sudo mkdir -p /home/gha-runner/.kube
@@ -358,9 +390,9 @@ Use `env.production.example` and `docs/environment-configuration.md` to build th
 
 If the `ghcr.io/<owner>/temir-*` packages are private, create a pull secret and reference it from `infra/helm/values-production.yaml`.
 
-1) Create a GitHub token with `read:packages` (fine-grained token recommended).
+1. Create a GitHub token with `read:packages` (fine-grained token recommended).
 
-2) Create the Kubernetes secret:
+2. Create the Kubernetes secret:
 
 ```bash
 kubectl -n temir-production create secret docker-registry ghcr-pull-secret \
@@ -369,7 +401,7 @@ kubectl -n temir-production create secret docker-registry ghcr-pull-secret \
   --docker-password=<github-token>
 ```
 
-3) In `infra/helm/values-production.yaml`, set:
+3. In `infra/helm/values-production.yaml`, set:
 
 ```yaml
 global:
@@ -485,13 +517,13 @@ When runner load increases:
 
 ## Cost Estimate (MVP)
 
-| Resource | Monthly |
-|----------|---------|
-| Hetzner CPX42 | ~€35 |
-| Supabase Pro | ~$25 |
-| Temporal Cloud | ~$25 |
-| Upstash Redis | ~$10 |
-| **Total** | **~€95–110/mo** |
+| Resource       | Monthly         |
+| -------------- | --------------- |
+| Hetzner CPX42  | ~€35            |
+| Supabase Pro   | ~$25            |
+| Temporal Cloud | ~$25            |
+| Upstash Redis  | ~$10            |
+| **Total**      | **~€95–110/mo** |
 
 ---
 

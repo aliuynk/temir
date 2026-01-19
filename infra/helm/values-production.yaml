@@ -156,6 +156,18 @@ ingress:
         - path: /
           pathType: Prefix
           service: web
+    root:
+      host: temir.ai
+      paths:
+        - path: /
+          pathType: Prefix
+          service: web
+    www:
+      host: www.temir.ai
+      paths:
+        - path: /
+          pathType: Prefix
+          service: web
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ConfigMap
