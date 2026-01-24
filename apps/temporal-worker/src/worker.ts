@@ -13,7 +13,23 @@ async function run() {
   Runtime.install({ logger: temporalLogger });
 
   const address = process.env.TEMPORAL_ADDRESS || 'localhost:7233';
-  const connection = await NativeConnection.connect({ address });
+  const apiKey = process.env.TEMPORAL_API_KEY;
+  const tlsCertPem = process.env.TEMPORAL_TLS_CERT;
+  const tlsKeyPem = process.env.TEMPORAL_TLS_KEY;
+  const isCloudAddress = address.includes('.tmprl.cloud');
+
+  const tls =
+    tlsCertPem && tlsKeyPem
+      ? { clientCertPair: { crt: Buffer.from(tlsCertPem), key: Buffer.from(tlsKeyPem) } }
+      : apiKey || isCloudAddress
+        ? true
+        : undefined;
+
+  const connection = await NativeConnection.connect({
+    address,
+    tls,
+    apiKey,
+  });
 
   const worker = await Worker.create({
     connection,

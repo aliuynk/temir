@@ -77,7 +77,7 @@ Inbound deny: everything else.
 Do **not** expose the Kubernetes API (`6443/tcp`) publicly. This guide uses:
 
 - a GitHub Actions self-hosted runner on the node for CD
-- SSH port-forwarding for kubectl access
+- server-local `kubectl` access via a user kubeconfig (no public `6443`)
 
 ---
 
@@ -278,7 +278,7 @@ Add **Environment variables** (non-secret):
 
 - `NEXT_PUBLIC_API_BASE_URL` = `https://api.temir.ai`
 - `NEXT_PUBLIC_ROOT_DOMAIN` = `temir.ai`
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` = `pk_live_...`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` = `pk_test_cG93ZXJmdWwtbHlueC01Ny5jbGVyay5hY2NvdW50cy5kZXYk`
 - `NEXT_PUBLIC_SENTRY_DSN` = `...` (optional)
 - `API_URL` = `https://api.temir.ai` (used for post-deploy health checks)
 - `WEB_URL` = `https://console.temir.ai` (used for post-deploy health checks)
@@ -301,20 +301,76 @@ The workflow `.github/workflows/deploy.yml` deploys `production` using a self-ho
 sudo adduser --disabled-password --gecos "" gha-runner
 ```
 
-2. In GitHub:
+2. Install + configure the runner (as the `gha-runner` user, not root):
+
+```bash
+sudo -iu gha-runner
+mkdir -p ~/actions-runner && cd ~/actions-runner
+```
+
+Then in GitHub:
 
 - Repo → **Settings** → **Actions** → **Runners** → **New self-hosted runner**
 - Choose **Linux** / **x64**
 - Follow the exact commands GitHub provides (they include a short-lived registration token)
 - Add the label `temir-k3s` during runner configuration
 
-3. Configure kubectl for the runner user (local-only kubeconfig):
+When done, exit back to your admin user:
+
+```bash
+exit
+```
+
+3. Configure kubectl for the runner user (local-only kubeconfig). Run this as your admin user (`temir`) because `gha-runner` intentionally has no `sudo`:
 
 ```bash
 sudo mkdir -p /home/gha-runner/.kube
 sudo cp /etc/rancher/k3s/k3s.yaml /home/gha-runner/.kube/config
 sudo chown -R gha-runner:gha-runner /home/gha-runner/.kube
 sudo chmod 600 /home/gha-runner/.kube/config
+```
+
+4. Start the runner as a service (recommended, survives SSH disconnects + reboots):
+
+```bash
+sudo -i
+cd /home/gha-runner/actions-runner
+
+# NOTE: `svc.sh` may default the service user to the sudo-invoking user.
+# We want the service to run as `gha-runner` for isolation.
+./svc.sh install || true
+./svc.sh start || true
+exit
+```
+
+Verify the service is running **as `gha-runner`**:
+
+```bash
+sudo systemctl list-units --type=service | grep actions.runner
+sudo systemctl cat actions.runner.<owner>-<repo>.<runner-name>.service | grep -E "^(User|WorkingDirectory|ExecStart)="
+```
+
+If you see `Permission denied` trying to `cd /home/gha-runner` as `temir`, that’s expected: the runner user’s home is private. Use `sudo -iu gha-runner` (to become the runner user) or `sudo -i` (to become root).
+
+If the service fails with `status=200/CHDIR` / `Permission denied`, it’s almost always because the systemd unit is trying to run the runner as the wrong user (e.g. `temir`). Fix it by forcing `User=gha-runner`:
+
+```bash
+sudo -i
+service="actions.runner.<owner>-<repo>.<runner-name>.service"
+
+mkdir -p "/etc/systemd/system/${service}.d"
+cat >"/etc/systemd/system/${service}.d/override.conf" <<'EOF'
+[Service]
+User=gha-runner
+Group=gha-runner
+WorkingDirectory=/home/gha-runner/actions-runner
+EOF
+
+chown -R gha-runner:gha-runner /home/gha-runner/actions-runner
+systemctl daemon-reload
+systemctl restart "$service"
+systemctl status "$service" -l --no-pager
+exit
 ```
 
 > [!NOTE]
@@ -338,7 +394,7 @@ Recommended: apply secrets from env-files (repeatable, scriptable) using:
 
 - `scripts/deploy/apply-k8s-secrets.sh`
 
-This assumes you have kubectl access (SSH tunnel from the K3s section).
+This assumes you have `kubectl` access on the server (see the K3s section).
 
 ### 7.1 Generate signing keys (required for production)
 
@@ -373,6 +429,34 @@ Minimum required keys for **production** (Temir will refuse to start without the
 - `INTEGRATION_KEY_PEPPER` (must not be `dev-integration-key-pepper`)
 
 Use `env.production.example` and `docs/environment-configuration.md` to build the `.env` files with the required keys.
+
+### 7.2.1 Temporal Cloud (required)
+
+Temporal Cloud will give you values like:
+
+- `TEMPORAL_ADDRESS`
+- `TEMPORAL_NAMESPACE`
+- `TEMPORAL_API_KEY`
+
+Temir needs `TEMPORAL_ADDRESS` and `TEMPORAL_API_KEY` at runtime (API + temporal-worker). Put them in:
+
+- `$HOME/.temir/secrets/production/temir-temporal-worker-secrets.env`
+
+Example:
+
+```text
+TEMPORAL_ADDRESS=<namespace>.<account>.tmprl.cloud:7233
+TEMPORAL_API_KEY=<temporal-cloud-api-key>
+```
+
+Non-secret settings are kept in Helm values (`infra/helm/values-production.yaml`):
+
+- `configMap.data.TEMPORAL_NAMESPACE` must match your Temporal Cloud namespace (recommended: `production`)
+- `configMap.data.TEMPORAL_TASK_QUEUE` must match your worker queue (recommended: `runs.production`)
+
+> [!NOTE]
+> Temporal Cloud onboarding also suggests running a sample client/worker (`npm run client`, etc). That is for their tutorial
+> project and is not required for Temir. Temir’s `temporal-worker` Deployment is the worker.
 
 ### 7.3 Apply secrets to the cluster
 

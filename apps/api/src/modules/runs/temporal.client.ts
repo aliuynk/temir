@@ -8,7 +8,34 @@ import {
   RUN_WORKFLOW_TYPE,
   runWorkflowInputSchema,
 } from '@temir/temporal-contracts';
-import { Connection, WorkflowClient, WorkflowIdReusePolicy } from '@temporalio/client';
+import { Connection, type ConnectionOptions, WorkflowClient, WorkflowIdReusePolicy } from '@temporalio/client';
+
+function buildTemporalConnectionOptions(config: ConfigService): ConnectionOptions {
+  const address = config.get<string>('TEMPORAL_ADDRESS') ?? 'localhost:7233';
+  const apiKey = config.get<string>('TEMPORAL_API_KEY') ?? undefined;
+  const tlsCertPem = config.get<string>('TEMPORAL_TLS_CERT') ?? undefined;
+  const tlsKeyPem = config.get<string>('TEMPORAL_TLS_KEY') ?? undefined;
+
+  const isCloudAddress = address.includes('.tmprl.cloud');
+
+  let tls: ConnectionOptions['tls'] | undefined;
+  if (tlsCertPem && tlsKeyPem) {
+    tls = {
+      clientCertPair: {
+        crt: Buffer.from(tlsCertPem),
+        key: Buffer.from(tlsKeyPem),
+      },
+    };
+  } else if (apiKey || isCloudAddress) {
+    // Temporal Cloud requires TLS. If using API keys, gRPC also requires a secure channel.
+    tls = true;
+  }
+
+  const options: ConnectionOptions = { address };
+  if (tls !== undefined) options.tls = tls;
+  if (apiKey) options.apiKey = apiKey;
+  return options;
+}
 
 @Injectable()
 export class TemporalClient implements OnModuleDestroy {
@@ -20,14 +47,18 @@ export class TemporalClient implements OnModuleDestroy {
 
   constructor(private readonly config: ConfigService) {
     const address = this.config.get<string>('TEMPORAL_ADDRESS') ?? 'localhost:7233';
+    const apiKeyConfigured = Boolean(this.config.get<string>('TEMPORAL_API_KEY'));
+    const mtlsConfigured = Boolean(
+      this.config.get<string>('TEMPORAL_TLS_CERT') && this.config.get<string>('TEMPORAL_TLS_KEY'),
+    );
     this.namespace = this.config.get<string>('TEMPORAL_NAMESPACE') ?? 'default';
     this.taskQueue = this.config.get<string>('TEMPORAL_TASK_QUEUE') ?? RUNS_TASK_QUEUE;
 
     this.logger.log(
-      `Initializing Temporal connection (namespace=${this.namespace}, address=${address}, taskQueue=${this.taskQueue})`,
+      `Initializing Temporal connection (namespace=${this.namespace}, address=${address}, taskQueue=${this.taskQueue}, auth=${mtlsConfigured ? 'mTLS' : apiKeyConfigured ? 'apiKey' : 'none'}, tls=${mtlsConfigured || apiKeyConfigured || address.includes('.tmprl.cloud') ? 'enabled' : 'disabled'})`,
     );
 
-    this.connectionPromise = Connection.connect({ address });
+    this.connectionPromise = Connection.connect(buildTemporalConnectionOptions(this.config));
     this.workflowClientPromise = this.connectionPromise.then(
       (connection) => new WorkflowClient({ connection, namespace: this.namespace }),
     );

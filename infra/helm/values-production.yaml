@@ -176,7 +176,7 @@ ingress:
 # ─────────────────────────────────────────────────────────────────────────────
 configMap:
   data:
-    TEMPORAL_NAMESPACE: production
+    TEMPORAL_NAMESPACE: quickstart-production.jpuyp
     TEMPORAL_TASK_QUEUE: runs.production
     RUN_TOKEN_ISSUER: temir.control-plane
     LOG_LEVEL: info
