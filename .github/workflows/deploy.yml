@@ -126,7 +126,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.service }}
           tags: |
-            type=sha,format=long,prefix=
+            type=sha,prefix=
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=${{ needs.setup.outputs.environment }}
 
@@ -155,7 +155,7 @@ jobs:
           platforms: linux/amd64
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # Run Database Migrations
+  # Run Database Migrations (production)
   # ─────────────────────────────────────────────────────────────────────────────
   migrate-production:
     name: Run Migrations (production)
@@ -167,21 +167,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Flyway (no sudo)
+      - name: Setup Flyway
         run: |
-          set -euo pipefail
-          FLYWAY_VERSION="11.20.2"
-          FLYWAY_HOME="$RUNNER_TEMP/flyway-${FLYWAY_VERSION}"
-          curl -fsSL "https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline/${FLYWAY_VERSION}/flyway-commandline-${FLYWAY_VERSION}-linux-x64.tar.gz" | tar xz -C "$RUNNER_TEMP"
-          echo "$FLYWAY_HOME" >> "$GITHUB_PATH"
-          "$FLYWAY_HOME/flyway" -v
+          FLYWAY_VERSION=10.10.0
+          curl -sSL https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline-${FLYWAY_VERSION}-linux-x64.tar.gz | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flyway-${FLYWAY_VERSION}" >> $GITHUB_PATH
 
       - name: Run Control DB migrations
         run: |
-          set -euo pipefail
           DB_URL="${{ secrets.CONTROL_DB_URL }}"
-          : "${DB_URL:?Missing CONTROL_DB_URL GitHub Environment Secret}"
-
           if [[ "$DB_URL" != jdbc:* ]]; then
             if [[ "$DB_URL" == postgres://* ]]; then
               DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
@@ -189,29 +183,11 @@ jobs:
               DB_URL="jdbc:${DB_URL}"
             fi
           fi
-
-          # Supabase requires TLS. Ensure sslmode is set (works for non-Supabase too).
-          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
-            if [[ "$DB_URL" == *"?"* ]]; then
-              DB_URL="${DB_URL}&sslmode=require"
-            else
-              DB_URL="${DB_URL}?sslmode=require"
-            fi
-          fi
-
-          flyway \
-            -url="$DB_URL" \
-            -locations="filesystem:db/migrations/control" \
-            -baselineOnMigrate=true \
-            -connectRetries=10 \
-            migrate
+          flyway             -url="$DB_URL"             -locations="filesystem:db/migrations/control"             -baselineOnMigrate=true             -connectRetries=10             migrate
 
       - name: Run Ledger DB migrations
         run: |
-          set -euo pipefail
           DB_URL="${{ secrets.LEDGER_DB_URL }}"
-          : "${DB_URL:?Missing LEDGER_DB_URL GitHub Environment Secret}"
-
           if [[ "$DB_URL" != jdbc:* ]]; then
             if [[ "$DB_URL" == postgres://* ]]; then
               DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
@@ -219,22 +195,11 @@ jobs:
               DB_URL="jdbc:${DB_URL}"
             fi
           fi
+          flyway             -url="$DB_URL"             -locations="filesystem:db/migrations/ledger"             -baselineOnMigrate=true             -connectRetries=10             migrate
 
-          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
-            if [[ "$DB_URL" == *"?"* ]]; then
-              DB_URL="${DB_URL}&sslmode=require"
-            else
-              DB_URL="${DB_URL}?sslmode=require"
-            fi
-          fi
-
-          flyway \
-            -url="$DB_URL" \
-            -locations="filesystem:db/migrations/ledger" \
-            -baselineOnMigrate=true \
-            -connectRetries=10 \
-            migrate
-
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Run Database Migrations (staging)
+  # ─────────────────────────────────────────────────────────────────────────────
   migrate-staging:
     name: Run Migrations (staging)
     runs-on: ubuntu-latest
@@ -247,19 +212,13 @@ jobs:
 
       - name: Setup Flyway
         run: |
-          set -euo pipefail
-          FLYWAY_VERSION="11.20.2"
-          FLYWAY_HOME="$RUNNER_TEMP/flyway-${FLYWAY_VERSION}"
-          curl -fsSL "https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline/${FLYWAY_VERSION}/flyway-commandline-${FLYWAY_VERSION}-linux-x64.tar.gz" | tar xz -C "$RUNNER_TEMP"
-          echo "$FLYWAY_HOME" >> "$GITHUB_PATH"
-          "$FLYWAY_HOME/flyway" -v
+          FLYWAY_VERSION=10.10.0
+          curl -sSL https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline-${FLYWAY_VERSION}-linux-x64.tar.gz | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flyway-${FLYWAY_VERSION}" >> $GITHUB_PATH
 
       - name: Run Control DB migrations
         run: |
-          set -euo pipefail
           DB_URL="${{ secrets.CONTROL_DB_URL }}"
-          : "${DB_URL:?Missing CONTROL_DB_URL GitHub Environment Secret}"
-
           if [[ "$DB_URL" != jdbc:* ]]; then
             if [[ "$DB_URL" == postgres://* ]]; then
               DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
@@ -267,28 +226,11 @@ jobs:
               DB_URL="jdbc:${DB_URL}"
             fi
           fi
-
-          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
-            if [[ "$DB_URL" == *"?"* ]]; then
-              DB_URL="${DB_URL}&sslmode=require"
-            else
-              DB_URL="${DB_URL}?sslmode=require"
-            fi
-          fi
-
-          flyway \
-            -url="$DB_URL" \
-            -locations="filesystem:db/migrations/control" \
-            -baselineOnMigrate=true \
-            -connectRetries=10 \
-            migrate
+          flyway             -url="$DB_URL"             -locations="filesystem:db/migrations/control"             -baselineOnMigrate=true             -connectRetries=10             migrate
 
       - name: Run Ledger DB migrations
         run: |
-          set -euo pipefail
           DB_URL="${{ secrets.LEDGER_DB_URL }}"
-          : "${DB_URL:?Missing LEDGER_DB_URL GitHub Environment Secret}"
-
           if [[ "$DB_URL" != jdbc:* ]]; then
             if [[ "$DB_URL" == postgres://* ]]; then
               DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
@@ -296,21 +238,7 @@ jobs:
               DB_URL="jdbc:${DB_URL}"
             fi
           fi
-
-          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
-            if [[ "$DB_URL" == *"?"* ]]; then
-              DB_URL="${DB_URL}&sslmode=require"
-            else
-              DB_URL="${DB_URL}?sslmode=require"
-            fi
-          fi
-
-          flyway \
-            -url="$DB_URL" \
-            -locations="filesystem:db/migrations/ledger" \
-            -baselineOnMigrate=true \
-            -connectRetries=10 \
-            migrate
+          flyway             -url="$DB_URL"             -locations="filesystem:db/migrations/ledger"             -baselineOnMigrate=true             -connectRetries=10             migrate
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Deploy to Kubernetes (production)
@@ -325,10 +253,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify required tooling (self-hosted)
-        run: |
-          helm version
-          kubectl version --client=true
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: '3.14.0'
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.29.0'
 
       - name: Verify cluster connection
         run: |
@@ -360,14 +293,7 @@ jobs:
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install temir-platform ./infra/helm \
-            --namespace temir-${{ needs.setup.outputs.environment }} \
-            --values ./infra/helm/${{ steps.values.outputs.file }} \
-            --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
-            --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }} \
-            --wait \
-            --timeout 10m \
-            --atomic
+          helm upgrade --install temir-platform ./infra/helm             --namespace temir-${{ needs.setup.outputs.environment }}             --values ./infra/helm/${{ steps.values.outputs.file }}             --set global.imageTag=${{ needs.setup.outputs.image_tag }}             --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }}             --wait             --timeout 10m             --atomic
 
       - name: Verify deployment
         run: |
@@ -393,6 +319,9 @@ jobs:
           echo "=== Ingress ==="
           kubectl get ingress -n temir-${{ needs.setup.outputs.environment }}
 
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Deploy to Kubernetes (staging)
+  # ─────────────────────────────────────────────────────────────────────────────
   deploy-staging:
     name: Deploy (staging)
     runs-on: ubuntu-latest
@@ -444,14 +373,7 @@ jobs:
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install temir-platform ./infra/helm \
-            --namespace temir-${{ needs.setup.outputs.environment }} \
-            --values ./infra/helm/${{ steps.values.outputs.file }} \
-            --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
-            --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }} \
-            --wait \
-            --timeout 10m \
-            --atomic
+          helm upgrade --install temir-platform ./infra/helm             --namespace temir-${{ needs.setup.outputs.environment }}             --values ./infra/helm/${{ steps.values.outputs.file }}             --set global.imageTag=${{ needs.setup.outputs.image_tag }}             --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }}             --wait             --timeout 10m             --atomic
 
       - name: Verify deployment
         run: |
@@ -486,8 +408,6 @@ jobs:
     needs: [setup, deploy-production, deploy-staging]
     if: always()
     environment: ${{ needs.setup.outputs.environment }}
-    env:
-      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
       - name: Ensure deployment succeeded
         run: |
@@ -529,7 +449,7 @@ jobs:
           exit 1
 
       - name: Notify Slack on success
-        if: success() && env.SLACK_WEBHOOK_URL != ''
+        if: success()
         uses: slackapi/slack-github-action@v1.26.0
         with:
           payload: |
@@ -540,14 +460,20 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": ":white_check_mark: *Deployment Successful*\n*Environment:* `${{ needs.setup.outputs.environment }}`\n*Version:* `${{ needs.setup.outputs.short_sha }}`\n*Deployed by:* ${{ github.actor }}\n*Commit:* <${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|${{ needs.setup.outputs.short_sha }}>"
+                    "text": ":white_check_mark: *Deployment Successful*
+*Environment:* `${{ needs.setup.outputs.environment }}`
+*Version:* `${{ needs.setup.outputs.short_sha }}`
+*Deployed by:* ${{ github.actor }}
+*Commit:* <${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|${{ needs.setup.outputs.short_sha }}>"
                   }
                 }
               ]
             }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
       - name: Notify Slack on failure
-        if: failure() && env.SLACK_WEBHOOK_URL != ''
+        if: failure()
         uses: slackapi/slack-github-action@v1.26.0
         with:
           payload: |
@@ -558,8 +484,14 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": ":x: *Deployment Failed*\n*Environment:* `${{ needs.setup.outputs.environment }}`\n*Version:* `${{ needs.setup.outputs.short_sha }}`\n*By:* ${{ github.actor }}\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Logs>"
+                    "text": ":x: *Deployment Failed*
+*Environment:* `${{ needs.setup.outputs.environment }}`
+*Version:* `${{ needs.setup.outputs.short_sha }}`
+*By:* ${{ github.actor }}
+<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Logs>"
                   }
                 }
               ]
             }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

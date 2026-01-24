@@ -66,6 +66,9 @@ COPY --from=deps /repo/packages ./packages
 # Copy source code
 COPY . .
 
+# Ensure optional public/ exists for runtime copy
+RUN mkdir -p /repo/apps/web/public
+
 # Build shared packages first
 RUN pnpm --filter @temir/protocol --if-present build
 RUN pnpm --filter @temir/schemas --if-present build
