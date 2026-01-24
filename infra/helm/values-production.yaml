@@ -176,6 +176,7 @@ configMap:
   data:
     TEMPORAL_NAMESPACE: production
     TEMPORAL_TASK_QUEUE: runs.production
+    RUN_TOKEN_ISSUER: temir.control-plane
     LOG_LEVEL: info
     OTEL_ENABLED: 'false'
     EVENT_BUS_MODE: redis
