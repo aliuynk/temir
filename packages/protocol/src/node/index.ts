@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ExecutionLevelSchema, HostProfileSchema } from '../manifest/index';
+import { ExecutionLevelSchema, HostProfileSchema } from '../manifest';
 /**
  * Node Capabilities Protocol
  * Describes what a Temir Node (Host Agent) can do.

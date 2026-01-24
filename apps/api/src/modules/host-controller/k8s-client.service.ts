@@ -738,8 +738,16 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       try {
         const parsed = JSON.parse(trimmed);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-          const entries = Object.entries(parsed).filter(([, value]) => value != null);
-          return entries.length ? Object.fromEntries(entries) : undefined;
+          const selector: Record<string, string> = {};
+          for (const [key, value] of Object.entries(parsed)) {
+            if (typeof value === 'string') {
+              const normalizedKey = key.trim();
+              const normalizedValue = value.trim();
+              if (normalizedKey && normalizedValue) selector[normalizedKey] = normalizedValue;
+            }
+          }
+
+          return Object.keys(selector).length ? selector : undefined;
         }
       } catch {
         // Fall through to key=value parsing
@@ -750,9 +758,15 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       .split(',')
       .map((pair) => pair.trim())
       .filter(Boolean)
-      .map((pair) => pair.split('='))
-      .filter(([key, value]) => key && value)
-      .map(([key, value]) => [key.trim(), value.trim()]);
+      .map((pair) => {
+        const index = pair.indexOf('=');
+        if (index === -1) return null;
+        const key = pair.slice(0, index).trim();
+        const value = pair.slice(index + 1).trim();
+        if (!key || !value) return null;
+        return [key, value] as const;
+      })
+      .filter((entry): entry is readonly [string, string] => entry !== null);
 
     return entries.length ? Object.fromEntries(entries) : undefined;
   }

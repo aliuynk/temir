@@ -27,6 +27,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* turbo.json .npmrc* ./
 # Copy all package.json files for workspace resolution
 COPY apps/temporal-worker/package.json apps/temporal-worker/
 COPY packages/temporal-contracts/package.json packages/temporal-contracts/
+COPY packages/protocol/package.json packages/protocol/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/types/package.json packages/types/
 COPY packages/config/package.json packages/config/
@@ -45,14 +46,17 @@ RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
 
 # Copy dependencies from deps stage
 COPY --from=deps /repo/node_modules ./node_modules
+COPY --from=deps /repo/apps ./apps
+COPY --from=deps /repo/packages ./packages
 
 # Copy source code
 COPY . .
 
 # Build shared packages first
-RUN pnpm --filter @temir/temporal-contracts build || true
-RUN pnpm --filter @temir/schemas build || true
-RUN pnpm --filter @temir/types build || true
+RUN pnpm --filter @temir/protocol --if-present build
+RUN pnpm --filter @temir/temporal-contracts --if-present build
+RUN pnpm --filter @temir/schemas --if-present build
+RUN pnpm --filter @temir/types --if-present build
 
 # Build the worker
 RUN pnpm --filter @temir/temporal-worker build
@@ -92,4 +96,3 @@ ENTRYPOINT ["/sbin/tini", "--"]
 
 # Start the worker
 CMD ["node", "dist/worker.js"]
-

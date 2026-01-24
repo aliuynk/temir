@@ -4,7 +4,7 @@ import {
     IsoDateTimeSchema,
     MinorCurrencySchema,
     NonEmptyStringSchema,
-} from '../manifest/index';
+} from '../manifest';
 
 /**
  * Ledger Contract

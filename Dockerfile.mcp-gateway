@@ -43,6 +43,8 @@ RUN corepack enable && corepack prepare pnpm@10.22.0 --activate
 
 # Copy dependencies
 COPY --from=deps /repo/node_modules ./node_modules
+COPY --from=deps /repo/apps ./apps
+COPY --from=deps /repo/packages ./packages
 
 # Copy source code
 COPY . .

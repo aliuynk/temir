@@ -126,7 +126,7 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.service }}
           tags: |
-            type=sha,prefix=
+            type=sha,format=long,prefix=
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=${{ needs.setup.outputs.environment }}
 
@@ -157,24 +157,31 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # Run Database Migrations
   # ─────────────────────────────────────────────────────────────────────────────
-  migrate:
-    name: Run Migrations
-    runs-on: ubuntu-latest
+  migrate-production:
+    name: Run Migrations (production)
+    runs-on: [self-hosted, temir-k3s]
     needs: [setup]
-    environment: ${{ needs.setup.outputs.environment }}
+    if: needs.setup.outputs.environment == 'production'
+    environment: production
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Flyway
+      - name: Setup Flyway (no sudo)
         run: |
-          wget -qO- https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline/10.10.0/flyway-commandline-10.10.0-linux-x64.tar.gz | tar xz
-          sudo mv flyway-10.10.0 /opt/flyway
-          sudo ln -s /opt/flyway/flyway /usr/local/bin/flyway
+          set -euo pipefail
+          FLYWAY_VERSION="11.20.2"
+          FLYWAY_HOME="$RUNNER_TEMP/flyway-${FLYWAY_VERSION}"
+          curl -fsSL "https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline/${FLYWAY_VERSION}/flyway-commandline-${FLYWAY_VERSION}-linux-x64.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          echo "$FLYWAY_HOME" >> "$GITHUB_PATH"
+          "$FLYWAY_HOME/flyway" -v
 
       - name: Run Control DB migrations
         run: |
+          set -euo pipefail
           DB_URL="${{ secrets.CONTROL_DB_URL }}"
+          : "${DB_URL:?Missing CONTROL_DB_URL GitHub Environment Secret}"
+
           if [[ "$DB_URL" != jdbc:* ]]; then
             if [[ "$DB_URL" == postgres://* ]]; then
               DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
@@ -182,6 +189,16 @@ jobs:
               DB_URL="jdbc:${DB_URL}"
             fi
           fi
+
+          # Supabase requires TLS. Ensure sslmode is set (works for non-Supabase too).
+          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
+            if [[ "$DB_URL" == *"?"* ]]; then
+              DB_URL="${DB_URL}&sslmode=require"
+            else
+              DB_URL="${DB_URL}?sslmode=require"
+            fi
+          fi
+
           flyway \
             -url="$DB_URL" \
             -locations="filesystem:db/migrations/control" \
@@ -191,7 +208,10 @@ jobs:
 
       - name: Run Ledger DB migrations
         run: |
+          set -euo pipefail
           DB_URL="${{ secrets.LEDGER_DB_URL }}"
+          : "${DB_URL:?Missing LEDGER_DB_URL GitHub Environment Secret}"
+
           if [[ "$DB_URL" != jdbc:* ]]; then
             if [[ "$DB_URL" == postgres://* ]]; then
               DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
@@ -199,6 +219,92 @@ jobs:
               DB_URL="jdbc:${DB_URL}"
             fi
           fi
+
+          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
+            if [[ "$DB_URL" == *"?"* ]]; then
+              DB_URL="${DB_URL}&sslmode=require"
+            else
+              DB_URL="${DB_URL}?sslmode=require"
+            fi
+          fi
+
+          flyway \
+            -url="$DB_URL" \
+            -locations="filesystem:db/migrations/ledger" \
+            -baselineOnMigrate=true \
+            -connectRetries=10 \
+            migrate
+
+  migrate-staging:
+    name: Run Migrations (staging)
+    runs-on: ubuntu-latest
+    needs: [setup]
+    if: needs.setup.outputs.environment != 'production'
+    environment: ${{ needs.setup.outputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flyway
+        run: |
+          set -euo pipefail
+          FLYWAY_VERSION="11.20.2"
+          FLYWAY_HOME="$RUNNER_TEMP/flyway-${FLYWAY_VERSION}"
+          curl -fsSL "https://download.red-gate.com/maven/release/com/redgate/flyway/flyway-commandline/${FLYWAY_VERSION}/flyway-commandline-${FLYWAY_VERSION}-linux-x64.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          echo "$FLYWAY_HOME" >> "$GITHUB_PATH"
+          "$FLYWAY_HOME/flyway" -v
+
+      - name: Run Control DB migrations
+        run: |
+          set -euo pipefail
+          DB_URL="${{ secrets.CONTROL_DB_URL }}"
+          : "${DB_URL:?Missing CONTROL_DB_URL GitHub Environment Secret}"
+
+          if [[ "$DB_URL" != jdbc:* ]]; then
+            if [[ "$DB_URL" == postgres://* ]]; then
+              DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
+            elif [[ "$DB_URL" == postgresql://* ]]; then
+              DB_URL="jdbc:${DB_URL}"
+            fi
+          fi
+
+          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
+            if [[ "$DB_URL" == *"?"* ]]; then
+              DB_URL="${DB_URL}&sslmode=require"
+            else
+              DB_URL="${DB_URL}?sslmode=require"
+            fi
+          fi
+
+          flyway \
+            -url="$DB_URL" \
+            -locations="filesystem:db/migrations/control" \
+            -baselineOnMigrate=true \
+            -connectRetries=10 \
+            migrate
+
+      - name: Run Ledger DB migrations
+        run: |
+          set -euo pipefail
+          DB_URL="${{ secrets.LEDGER_DB_URL }}"
+          : "${DB_URL:?Missing LEDGER_DB_URL GitHub Environment Secret}"
+
+          if [[ "$DB_URL" != jdbc:* ]]; then
+            if [[ "$DB_URL" == postgres://* ]]; then
+              DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
+            elif [[ "$DB_URL" == postgresql://* ]]; then
+              DB_URL="jdbc:${DB_URL}"
+            fi
+          fi
+
+          if [[ "$DB_URL" == *".supabase.co"* ]] && [[ "$DB_URL" != *"sslmode="* ]]; then
+            if [[ "$DB_URL" == *"?"* ]]; then
+              DB_URL="${DB_URL}&sslmode=require"
+            else
+              DB_URL="${DB_URL}?sslmode=require"
+            fi
+          fi
+
           flyway \
             -url="$DB_URL" \
             -locations="filesystem:db/migrations/ledger" \
@@ -212,7 +318,7 @@ jobs:
   deploy-production:
     name: Deploy (production)
     runs-on: [self-hosted, temir-k3s]
-    needs: [setup, migrate, build-images]
+    needs: [setup, migrate-production, build-images]
     if: needs.setup.outputs.environment == 'production'
     environment: production
     steps:
@@ -290,7 +396,7 @@ jobs:
   deploy-staging:
     name: Deploy (staging)
     runs-on: ubuntu-latest
-    needs: [setup, migrate, build-images]
+    needs: [setup, migrate-staging, build-images]
     if: needs.setup.outputs.environment != 'production'
     environment: ${{ needs.setup.outputs.environment }}
     steps:

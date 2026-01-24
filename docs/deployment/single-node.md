@@ -278,18 +278,26 @@ Add **Environment variables** (non-secret):
 
 - `NEXT_PUBLIC_API_BASE_URL` = `https://api.temir.ai`
 - `NEXT_PUBLIC_ROOT_DOMAIN` = `temir.ai`
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` = `pk_test_cG93ZXJmdWwtbHlueC01Ny5jbGVyay5hY2NvdW50cy5kZXYk`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` = `pk_live_...`
 - `NEXT_PUBLIC_SENTRY_DSN` = `...` (optional)
 - `API_URL` = `https://api.temir.ai` (used for post-deploy health checks)
 - `WEB_URL` = `https://console.temir.ai` (used for post-deploy health checks)
 
 Add **Environment secrets**:
 
-- `CONTROL_DB_URL`
-- `LEDGER_DB_URL`
+- `CONTROL_DB_URL` (Supabase Postgres connection string; include `?sslmode=require`)
+- `LEDGER_DB_URL` (Supabase Postgres connection string; include `?sslmode=require`)
 - `SLACK_WEBHOOK_URL` (optional)
 
 Optional (recommended): configure protection rules for `production` (required reviewers).
+
+> [!NOTE]
+> Supabase connection strings look like:
+> `postgresql://postgres:<password>@db.<project-ref>.supabase.co:5432/postgres?sslmode=require`
+> (URL-encode the password if it contains special characters like `@`, `:`, `/`, `#`).
+>
+> The GitHub Actions workflow runs **production migrations** on the **self-hosted runner** (your K3s node) so you’re not dependent on
+> GitHub-hosted runner IP ranges. If you enabled Supabase **Network Restrictions**, allowlist your server’s public IPv4 (and IPv6 if used).
 
 ### 6.2 Self-hosted runner (production)
 
@@ -395,6 +403,18 @@ Recommended: apply secrets from env-files (repeatable, scriptable) using:
 - `scripts/deploy/apply-k8s-secrets.sh`
 
 This assumes you have `kubectl` access on the server (see the K3s section).
+
+### 7.0 Get the repo on the server (required to run scripts)
+
+You need a working copy of the repository on the server to run `scripts/deploy/*`.
+
+As your admin user (`temir`):
+
+```bash
+cd ~
+git clone https://github.com/Kayrakan/temir.git
+cd temir
+```
 
 ### 7.1 Generate signing keys (required for production)
 

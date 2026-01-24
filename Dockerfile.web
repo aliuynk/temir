@@ -29,6 +29,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* turbo.json .npmrc* ./
 COPY apps/web/package.json apps/web/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/ui/package.json packages/ui/
+COPY packages/protocol/package.json packages/protocol/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/types/package.json packages/types/
 COPY packages/config/package.json packages/config/
@@ -59,15 +60,18 @@ ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 
 # Copy dependencies from deps stage
 COPY --from=deps /repo/node_modules ./node_modules
+COPY --from=deps /repo/apps ./apps
+COPY --from=deps /repo/packages ./packages
 
 # Copy source code
 COPY . .
 
 # Build shared packages first
-RUN pnpm --filter @temir/schemas build || true
-RUN pnpm --filter @temir/types build || true
-RUN pnpm --filter @temir/ui build || true
-RUN pnpm --filter @temir/api-client build || true
+RUN pnpm --filter @temir/protocol --if-present build
+RUN pnpm --filter @temir/schemas --if-present build
+RUN pnpm --filter @temir/types --if-present build
+RUN pnpm --filter @temir/ui --if-present build
+RUN pnpm --filter @temir/api-client --if-present build
 
 # Set Next.js to produce standalone output
 ENV NEXT_TELEMETRY_DISABLED=1

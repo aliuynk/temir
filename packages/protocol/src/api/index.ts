@@ -4,9 +4,8 @@ import {
   CurrencyCodeSchema,
   IsoDateTimeSchema,
   NonEmptyStringSchema,
-  type HelperManifest,
   HelperManifestSchema,
-} from '../manifest/index';
+} from '../manifest';
 
 /**
  * Run status values (API surface).
@@ -119,8 +118,3 @@ export const HostedAppSchema = z.object({
 });
 export type HostedApp = z.infer<typeof HostedAppSchema>;
 export type HostedAppDto = HostedApp;
-
-/**
- * Helper manifest type re-export for convenience.
- */
-export type { HelperManifest };
