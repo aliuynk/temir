@@ -29,7 +29,7 @@ COPY apps/proxies/mcp-gateway/package.json apps/proxies/mcp-gateway/
 COPY packages/protocol/package.json packages/protocol/
 
 # Install dependencies (workspace-aware)
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --prod=false
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 2: Production

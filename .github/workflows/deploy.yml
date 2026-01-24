@@ -174,32 +174,36 @@ jobs:
 
       - name: Run Control DB migrations
         run: |
+          DB_URL="${{ secrets.CONTROL_DB_URL }}"
+          if [[ "$DB_URL" != jdbc:* ]]; then
+            if [[ "$DB_URL" == postgres://* ]]; then
+              DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
+            elif [[ "$DB_URL" == postgresql://* ]]; then
+              DB_URL="jdbc:${DB_URL}"
+            fi
+          fi
           flyway \
-            -url="${{ secrets.CONTROL_DB_URL }}" \
+            -url="$DB_URL" \
             -locations="filesystem:db/migrations/control" \
             -baselineOnMigrate=true \
             -connectRetries=10 \
             migrate
-
       - name: Run Ledger DB migrations
         run: |
+          DB_URL="${{ secrets.LEDGER_DB_URL }}"
+          if [[ "$DB_URL" != jdbc:* ]]; then
+            if [[ "$DB_URL" == postgres://* ]]; then
+              DB_URL="jdbc:postgresql://${DB_URL#postgres://}"
+            elif [[ "$DB_URL" == postgresql://* ]]; then
+              DB_URL="jdbc:${DB_URL}"
+            fi
+          fi
           flyway \
-            -url="${{ secrets.LEDGER_DB_URL }}" \
+            -url="$DB_URL" \
             -locations="filesystem:db/migrations/ledger" \
             -baselineOnMigrate=true \
             -connectRetries=10 \
             migrate
-
-  # ─────────────────────────────────────────────────────────────────────────────
-  # Deploy to Kubernetes
-  # ─────────────────────────────────────────────────────────────────────────────
-  deploy-production:
-    name: Deploy (production)
-    runs-on: [self-hosted, temir-k3s]
-    needs: [setup, migrate, build-images]
-    if: needs.setup.outputs.environment == 'production'
-    environment: production
-    steps:
       - name: Checkout
         uses: actions/checkout@v4
 
