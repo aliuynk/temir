@@ -32,6 +32,8 @@
 
 global:
   environment: production
+  imagePullSecrets:
+    - name: ghcr-pull-secret
 
 # ─────────────────────────────────────────────────────────────────────────────
 # API Service
