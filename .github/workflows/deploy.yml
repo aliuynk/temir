@@ -188,6 +188,7 @@ jobs:
             -baselineOnMigrate=true \
             -connectRetries=10 \
             migrate
+
       - name: Run Ledger DB migrations
         run: |
           DB_URL="${{ secrets.LEDGER_DB_URL }}"
@@ -204,18 +205,24 @@ jobs:
             -baselineOnMigrate=true \
             -connectRetries=10 \
             migrate
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Deploy to Kubernetes (production)
+  # ─────────────────────────────────────────────────────────────────────────────
+  deploy-production:
+    name: Deploy (production)
+    runs-on: [self-hosted, temir-k3s]
+    needs: [setup, migrate, build-images]
+    if: needs.setup.outputs.environment == 'production'
+    environment: production
+    steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Helm
-        uses: azure/setup-helm@v4
-        with:
-          version: '3.14.0'
-
-      - name: Setup kubectl
-        uses: azure/setup-kubectl@v3
-        with:
-          version: 'v1.29.0'
+      - name: Verify required tooling (self-hosted)
+        run: |
+          helm version
+          kubectl version --client=true
 
       - name: Verify cluster connection
         run: |
@@ -373,6 +380,8 @@ jobs:
     needs: [setup, deploy-production, deploy-staging]
     if: always()
     environment: ${{ needs.setup.outputs.environment }}
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
       - name: Ensure deployment succeeded
         run: |
@@ -414,7 +423,7 @@ jobs:
           exit 1
 
       - name: Notify Slack on success
-        if: success()
+        if: success() && env.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.26.0
         with:
           payload: |
@@ -430,11 +439,9 @@ jobs:
                 }
               ]
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
       - name: Notify Slack on failure
-        if: failure()
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.26.0
         with:
           payload: |
@@ -450,5 +457,3 @@ jobs:
                 }
               ]
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
