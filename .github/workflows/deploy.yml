@@ -36,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: temir-deploy-${{ github.event.inputs.environment || 'staging' }}
+  group: temir-deploy-${{ github.event.inputs.environment }}
   cancel-in-progress: false
 
 jobs:
@@ -74,7 +74,7 @@ jobs:
     name: Build ${{ matrix.service }}
     runs-on: ubuntu-latest
     needs: [setup]
-    environment: ${{ needs.setup.outputs.environment }}
+    environment: ${{ github.event.inputs.environment }}
     permissions:
       contents: read
       packages: write
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [setup]
     if: needs.setup.outputs.environment != 'production'
-    environment: ${{ needs.setup.outputs.environment }}
+    environment: staging
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -327,7 +327,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [setup, migrate-staging, build-images]
     if: needs.setup.outputs.environment != 'production'
-    environment: ${{ needs.setup.outputs.environment }}
+    environment: staging
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -407,7 +407,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [setup, deploy-production, deploy-staging]
     if: always()
-    environment: ${{ needs.setup.outputs.environment }}
+    environment: ${{ github.event.inputs.environment }}
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
       - name: Ensure deployment succeeded
         run: |
@@ -449,49 +451,19 @@ jobs:
           exit 1
 
       - name: Notify Slack on success
-        if: success()
+        if: success() && env.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.26.0
         with:
           payload: |
             {
-              "text": "✅ Deployment to ${{ needs.setup.outputs.environment }} succeeded",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": ":white_check_mark: *Deployment Successful*
-*Environment:* `${{ needs.setup.outputs.environment }}`
-*Version:* `${{ needs.setup.outputs.short_sha }}`
-*Deployed by:* ${{ github.actor }}
-*Commit:* <${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|${{ needs.setup.outputs.short_sha }}>"
-                  }
-                }
-              ]
+              "text": "✅ Deployment to ${{ needs.setup.outputs.environment }} succeeded (sha: ${{ needs.setup.outputs.short_sha }})"
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
       - name: Notify Slack on failure
-        if: failure()
+        if: failure() && env.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@v1.26.0
         with:
           payload: |
             {
-              "text": "❌ Deployment to ${{ needs.setup.outputs.environment }} failed",
-              "blocks": [
-                {
-                  "type": "section",
-                  "text": {
-                    "type": "mrkdwn",
-                    "text": ":x: *Deployment Failed*
-*Environment:* `${{ needs.setup.outputs.environment }}`
-*Version:* `${{ needs.setup.outputs.short_sha }}`
-*By:* ${{ github.actor }}
-<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View Logs>"
-                  }
-                }
-              ]
+              "text": "❌ Deployment to ${{ needs.setup.outputs.environment }} failed (sha: ${{ needs.setup.outputs.short_sha }}). Logs: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             }
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
