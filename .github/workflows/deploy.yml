@@ -30,7 +30,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ github.repository_owner }}/temir
+  IMAGE_PREFIX: ${{ toLower(github.repository_owner) }}/temir
 
 permissions:
   contents: read
@@ -291,6 +291,37 @@ jobs:
             pod-security.kubernetes.io/warn=restricted \
             --overwrite
 
+      - name: Preflight (production) - validate required secrets
+        run: |
+          set -euo pipefail
+          NS="temir-${{ needs.setup.outputs.environment }}"
+
+          REQUIRED_SECRETS=(
+            ghcr-pull-secret
+            temir-api-secrets
+            temir-database-secrets
+            temir-external-secrets
+            temir-web-secrets
+            temir-temporal-worker-secrets
+            temir-proxy-secrets
+            temir-mcp-gateway-secrets
+          )
+
+          missing=()
+          for s in "${REQUIRED_SECRETS[@]}"; do
+            if ! kubectl -n "$NS" get secret "$s" >/dev/null 2>&1; then
+              missing+=("$s")
+            fi
+          done
+
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "Missing required Kubernetes secrets in namespace: $NS"
+            printf '  - %s\n' "${missing[@]}"
+            echo ""
+            echo "Create them before deploying. See docs/deployment/github-actions.md and scripts/deploy/apply-k8s-secrets.sh."
+            exit 1
+          fi
+
       - name: Resolve Helm values file
         id: values
         run: |
@@ -306,10 +337,39 @@ jobs:
           echo "Using values file: $VALUES_FILE"
 
       - name: Deploy with Helm
+        id: helm
+        continue-on-error: true
         run: |
-          helm upgrade --install temir-platform ./infra/helm             --namespace temir-${{ needs.setup.outputs.environment }}             --values ./infra/helm/${{ steps.values.outputs.file }}             --set global.imageTag=${{ needs.setup.outputs.image_tag }}             --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }}             --wait             --timeout 10m             --atomic
+          set -euo pipefail
+          NS="temir-${{ needs.setup.outputs.environment }}"
+          RELEASE="temir-platform"
+
+          atomic_flag=""
+          if helm -n "$NS" status "$RELEASE" >/dev/null 2>&1; then
+            current_status="$(helm -n "$NS" status "$RELEASE" 2>/dev/null | awk -F': ' '/^STATUS:/{print $2; exit}')"
+            if [[ "$current_status" == "deployed" ]]; then
+              atomic_flag="--atomic"
+            else
+              echo "Release exists but is not deployed (status=$current_status); running without --atomic to preserve resources for debugging if it fails."
+            fi
+          else
+            echo "First install detected; running without --atomic to preserve resources for debugging if it fails."
+          fi
+
+          helm upgrade --install "$RELEASE" ./infra/helm \
+            --namespace "$NS" \
+            --values ./infra/helm/${{ steps.values.outputs.file }} \
+            --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
+            --set global.imageRegistry=${{ env.REGISTRY }}/${{ toLower(github.repository_owner) }} \
+            --wait \
+            --timeout 20m \
+            --debug \
+            --qps 50 \
+            --burst-limit 200 \
+            $atomic_flag
 
       - name: Verify deployment
+        if: steps.helm.outcome == 'success'
         run: |
           echo "Waiting for deployments to be ready..."
           kubectl rollout status deployment/temir-platform-api -n temir-${{ needs.setup.outputs.environment }} --timeout=5m
@@ -332,6 +392,42 @@ jobs:
           echo ""
           echo "=== Ingress ==="
           kubectl get ingress -n temir-${{ needs.setup.outputs.environment }}
+
+      - name: Debug (production) - dump events and describe failing pods
+        if: steps.helm.outcome != 'success'
+        run: |
+          set -euo pipefail
+          NS="temir-${{ needs.setup.outputs.environment }}"
+
+          echo "=== Helm releases ($NS) ==="
+          helm -n "$NS" list || true
+
+          echo ""
+          echo "=== Pods ($NS) ==="
+          kubectl get pods -n "$NS" -o wide || true
+
+          echo ""
+          echo "=== Events ($NS) ==="
+          kubectl get events -n "$NS" --sort-by=.lastTimestamp || true
+
+          echo ""
+          echo "=== Describe non-ready pods ($NS) ==="
+          pods="$(kubectl get pods -n "$NS" -o jsonpath='{range .items[?(@.status.phase!="Succeeded")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)"
+          if [[ -n "$pods" ]]; then
+            while IFS= read -r p; do
+              [[ -z "$p" ]] && continue
+              ready="$(kubectl get pod -n "$NS" "$p" -o jsonpath='{range .status.containerStatuses[*]}{.ready}{" "}{end}' 2>/dev/null || true)"
+              if [[ "$ready" != *"true"* || "$ready" == *"false"* ]]; then
+                echo ""
+                echo "--- kubectl describe pod/$p ---"
+                kubectl describe pod -n "$NS" "$p" || true
+              fi
+            done <<<"$pods"
+          fi
+
+      - name: Fail job if Helm failed
+        if: steps.helm.outcome != 'success'
+        run: exit 1
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Deploy to Kubernetes (staging)
@@ -387,7 +483,17 @@ jobs:
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install temir-platform ./infra/helm             --namespace temir-${{ needs.setup.outputs.environment }}             --values ./infra/helm/${{ steps.values.outputs.file }}             --set global.imageTag=${{ needs.setup.outputs.image_tag }}             --set global.imageRegistry=${{ env.REGISTRY }}/${{ github.repository_owner }}             --wait             --timeout 10m             --atomic
+          helm upgrade --install temir-platform ./infra/helm \
+            --namespace temir-${{ needs.setup.outputs.environment }} \
+            --values ./infra/helm/${{ steps.values.outputs.file }} \
+            --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
+            --set global.imageRegistry=${{ env.REGISTRY }}/${{ toLower(github.repository_owner) }} \
+            --wait \
+            --timeout 20m \
+            --debug \
+            --qps 50 \
+            --burst-limit 200 \
+            --atomic
 
       - name: Verify deployment
         run: |
