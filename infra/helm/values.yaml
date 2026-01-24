@@ -688,6 +688,10 @@ monitoring:
 runners:
   enabled: true
   namespace: temir-runners
+  # Namespace lifecycle:
+  # - true  => chart creates/labels the runners namespace
+  # - false => namespace must exist (recommended for production; avoids Helm owning/deleting a namespace)
+  createNamespace: true
   serviceAccountName: temir-runner
   # Runner job scheduling (injected into API env for Job creation)
   nodeSelector: {}

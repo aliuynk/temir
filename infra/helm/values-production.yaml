@@ -298,6 +298,8 @@ monitoring:
 runners:
   enabled: true
   namespace: temir-runners
+  # Namespace is managed as cluster bootstrap, not by Helm.
+  createNamespace: false
   serviceAccountName: temir-runner
   # No nodeSelector/tolerations for single-node deployment
   nodeSelector: {}

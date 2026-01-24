@@ -1,4 +1,4 @@
-{{- if .Values.runners.enabled }}
+{{- if and .Values.runners.enabled .Values.runners.createNamespace }}
 apiVersion: v1
 kind: Namespace
 metadata:

@@ -281,6 +281,16 @@ jobs:
         run: |
           kubectl create namespace temir-${{ needs.setup.outputs.environment }} --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: Ensure runner namespace exists (production)
+        run: |
+          kubectl create namespace temir-runners --dry-run=client -o yaml | kubectl apply -f -
+          # Keep in sync with infra/helm/values.yaml runners.podSecurityLabels
+          kubectl label namespace temir-runners \
+            pod-security.kubernetes.io/enforce=restricted \
+            pod-security.kubernetes.io/audit=restricted \
+            pod-security.kubernetes.io/warn=restricted \
+            --overwrite
+
       - name: Resolve Helm values file
         id: values
         run: |
