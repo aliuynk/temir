@@ -15,6 +15,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 name: Deploy
+run-name: Deploy (${{ github.event.inputs.environment }})
 
 on:
   workflow_dispatch:
@@ -30,7 +31,9 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ toLower(github.repository_owner) }}/temir
+  # NOTE: We intentionally avoid using GitHub expression string functions (e.g. toLower)
+  # because support varies and failures can prevent the workflow from dispatching at all.
+  # We compute the lowercased owner in the `setup` job and pass it via outputs.
 
 permissions:
   contents: read
@@ -50,6 +53,7 @@ jobs:
       environment: ${{ steps.env.outputs.environment }}
       image_tag: ${{ steps.tag.outputs.tag }}
       short_sha: ${{ steps.tag.outputs.short_sha }}
+      image_registry: ${{ steps.registry.outputs.image_registry }}
     steps:
       - name: Determine environment
         id: env
@@ -66,6 +70,15 @@ jobs:
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           echo "tag=${{ github.sha }}" >> $GITHUB_OUTPUT
           echo "short_sha=$SHORT_SHA" >> $GITHUB_OUTPUT
+
+      - name: Compute image registry
+        id: registry
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          OWNER_LC="$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "image_registry=${{ env.REGISTRY }}/${OWNER_LC}" >> "$GITHUB_OUTPUT"
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Build & Push Container Images
@@ -124,7 +137,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-${{ matrix.service }}
+          images: ${{ needs.setup.outputs.image_registry }}/temir-${{ matrix.service }}
           tags: |
             type=sha,prefix=
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
@@ -360,7 +373,7 @@ jobs:
             --namespace "$NS" \
             --values ./infra/helm/${{ steps.values.outputs.file }} \
             --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
-            --set global.imageRegistry=${{ env.REGISTRY }}/${{ toLower(github.repository_owner) }} \
+            --set global.imageRegistry=${{ needs.setup.outputs.image_registry }} \
             --wait \
             --timeout 20m \
             --debug \
@@ -487,7 +500,7 @@ jobs:
             --namespace temir-${{ needs.setup.outputs.environment }} \
             --values ./infra/helm/${{ steps.values.outputs.file }} \
             --set global.imageTag=${{ needs.setup.outputs.image_tag }} \
-            --set global.imageRegistry=${{ env.REGISTRY }}/${{ toLower(github.repository_owner) }} \
+            --set global.imageRegistry=${{ needs.setup.outputs.image_registry }} \
             --wait \
             --timeout 20m \
             --debug \
