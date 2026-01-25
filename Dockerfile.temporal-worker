@@ -15,7 +15,12 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 1: Dependencies
 # ─────────────────────────────────────────────────────────────────────────────
-FROM node:20-alpine AS deps
+#
+# NOTE: The Temporal Node SDK uses a native core-bridge binary that expects glibc
+# (x86_64-unknown-linux-gnu). Alpine uses musl and will fail at runtime with:
+#   "Error loading shared library ld-linux-x86-64.so.2"
+# Use a glibc-based image (Debian slim) for compatibility.
+FROM node:20-bookworm-slim AS deps
 WORKDIR /repo
 
 # Install pnpm
@@ -38,7 +43,7 @@ RUN pnpm install --frozen-lockfile
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 2: Builder
 # ─────────────────────────────────────────────────────────────────────────────
-FROM node:20-alpine AS builder
+FROM node:20-bookworm-slim AS builder
 WORKDIR /repo
 
 # Install pnpm
@@ -64,15 +69,17 @@ RUN pnpm --filter @temir/temporal-worker build
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 3: Production Runner
 # ─────────────────────────────────────────────────────────────────────────────
-FROM node:20-alpine AS runner
+FROM node:20-bookworm-slim AS runner
 WORKDIR /repo
 
 # Install tini for proper signal handling (important for Temporal workers)
-RUN apk add --no-cache tini
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends tini ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
 # Security: Create non-root user
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 --ingroup nodejs worker
+RUN groupadd --system --gid 1001 nodejs && \
+    useradd --system --uid 1001 --gid 1001 --create-home --home-dir /home/worker worker
 
 # Set production environment
 ENV NODE_ENV=production
@@ -93,7 +100,7 @@ USER worker
 WORKDIR /repo/apps/temporal-worker
 
 # Use tini as init system for proper signal handling
-ENTRYPOINT ["/sbin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
 
 # Start the worker
 CMD ["node", "dist/worker.js"]
