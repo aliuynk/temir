@@ -58,26 +58,30 @@ RUN pnpm --filter @temir/mcp-gateway build
 # ─────────────────────────────────────────────────────────────────────────────
 FROM node:20-alpine AS runner
 
-WORKDIR /app
+WORKDIR /repo
 
 # Security: Create non-root user
 RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 proxy
+    adduser --system --uid 1001 --ingroup nodejs proxy
 
 # Set production environment
 ENV NODE_ENV=production
 ENV PORT=4103
 
-# Copy built application
-COPY --from=builder --chown=proxy:nodejs /repo/apps/proxies/mcp-gateway/dist ./dist
-COPY --from=builder --chown=proxy:nodejs /repo/apps/proxies/mcp-gateway/package.json ./package.json
+# Copy workspace runtime tree.
+#
+# IMPORTANT: pnpm uses per-package node_modules that symlink into the workspace root store.
+# Running the service from a flattened "/app" directory breaks those links and causes
+# "Cannot find module ..." at runtime. We keep the workspace structure in the image.
 COPY --from=builder /repo/node_modules ./node_modules
-
-# Copy built protocol package for workspace resolution
-COPY --from=builder /repo/packages/protocol/dist ./node_modules/@temir/protocol/dist
+COPY --from=builder /repo/apps/proxies/mcp-gateway ./apps/proxies/mcp-gateway
+COPY --from=builder /repo/packages/protocol ./packages/protocol
 
 # Use non-root user
 USER proxy
+
+# Run from the workspace package directory so Node resolves deps via pnpm links.
+WORKDIR /repo/apps/proxies/mcp-gateway
 
 # Expose port
 EXPOSE 4103
