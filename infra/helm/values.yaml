@@ -32,6 +32,12 @@ global:
   # Pod security context (applied to all pods)
   podSecurityContext:
     runAsNonRoot: true
+    # Explicit numeric IDs are required when `runAsNonRoot` is enabled, otherwise
+    # Kubernetes cannot verify named image users (e.g. `USER api`) are non-root.
+    runAsUser: 1001
+    runAsGroup: 1001
+    fsGroup: 1001
+    fsGroupChangePolicy: OnRootMismatch
     seccompProfile:
       type: RuntimeDefault
 
