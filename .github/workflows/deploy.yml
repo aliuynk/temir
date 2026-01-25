@@ -139,7 +139,7 @@ jobs:
         with:
           images: ${{ needs.setup.outputs.image_registry }}/temir-${{ matrix.service }}
           tags: |
-            type=sha,prefix=
+            type=raw,value=${{ needs.setup.outputs.image_tag }}
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=${{ needs.setup.outputs.environment }}
 
