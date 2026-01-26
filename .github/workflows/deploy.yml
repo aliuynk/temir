@@ -394,6 +394,36 @@ jobs:
             echo "mcp-gateway not deployed; skipping rollout check"
           fi
 
+      - name: Wait for TLS certificate (cert-manager)
+        if: steps.helm.outcome == 'success'
+        run: |
+          set -euo pipefail
+          NS="temir-${{ needs.setup.outputs.environment }}"
+
+          if ! kubectl -n "$NS" get certificate >/dev/null 2>&1; then
+            echo "cert-manager Certificate CRD not found; skipping Certificate readiness wait."
+            exit 0
+          fi
+
+          echo "=== Certificates ($NS) ==="
+          kubectl -n "$NS" get certificate -o wide || true
+
+          certs="$(kubectl -n "$NS" get certificate -l app.kubernetes.io/instance=temir-platform -o name || true)"
+          if [[ -z "$certs" ]]; then
+            echo "No Certificate resources found for this release; skipping wait."
+            exit 0
+          fi
+
+          echo "Waiting for cert-manager Certificate(s) to become Ready..."
+          if ! kubectl -n "$NS" wait --for=condition=Ready certificate -l app.kubernetes.io/instance=temir-platform --timeout=15m; then
+            echo ""
+            echo "❌ Certificate did not become Ready. Dumping cert-manager HTTP-01 resources for debugging."
+            kubectl -n "$NS" get certificaterequest,order,challenge -o wide || true
+            kubectl -n "$NS" describe certificate -l app.kubernetes.io/instance=temir-platform || true
+            kubectl -n cert-manager logs deploy/cert-manager --tail=200 || true
+            exit 1
+          fi
+
       - name: Get deployment status
         if: always()
         run: |
@@ -520,6 +550,35 @@ jobs:
             echo "mcp-gateway not deployed; skipping rollout check"
           fi
 
+      - name: Wait for TLS certificate (cert-manager)
+        run: |
+          set -euo pipefail
+          NS="temir-${{ needs.setup.outputs.environment }}"
+
+          if ! kubectl -n "$NS" get certificate >/dev/null 2>&1; then
+            echo "cert-manager Certificate CRD not found; skipping Certificate readiness wait."
+            exit 0
+          fi
+
+          echo "=== Certificates ($NS) ==="
+          kubectl -n "$NS" get certificate -o wide || true
+
+          certs="$(kubectl -n "$NS" get certificate -l app.kubernetes.io/instance=temir-platform -o name || true)"
+          if [[ -z "$certs" ]]; then
+            echo "No Certificate resources found for this release; skipping wait."
+            exit 0
+          fi
+
+          echo "Waiting for cert-manager Certificate(s) to become Ready..."
+          if ! kubectl -n "$NS" wait --for=condition=Ready certificate -l app.kubernetes.io/instance=temir-platform --timeout=15m; then
+            echo ""
+            echo "❌ Certificate did not become Ready. Dumping cert-manager HTTP-01 resources for debugging."
+            kubectl -n "$NS" get certificaterequest,order,challenge -o wide || true
+            kubectl -n "$NS" describe certificate -l app.kubernetes.io/instance=temir-platform || true
+            kubectl -n cert-manager logs deploy/cert-manager --tail=200 || true
+            exit 1
+          fi
+
       - name: Get deployment status
         if: always()
         run: |
@@ -557,7 +616,7 @@ jobs:
         run: |
           : "${API_URL:?Missing GitHub Environment Variable API_URL}"
           for i in {1..12}; do
-            if curl -sf "${API_URL}/health" > /dev/null 2>&1; then
+            if curl -fsS --max-time 10 "${API_URL}/health" > /dev/null; then
               echo "✅ API is healthy"
               exit 0
             fi
@@ -565,6 +624,8 @@ jobs:
             sleep 10
           done
           echo "❌ Health check failed after 2 minutes"
+          echo "Last curl output:"
+          curl -v --max-time 10 "${API_URL}/health" || true
           exit 1
 
       - name: Health check Web
@@ -573,7 +634,7 @@ jobs:
         run: |
           : "${WEB_URL:?Missing GitHub Environment Variable WEB_URL}"
           for i in {1..12}; do
-            if curl -sf "${WEB_URL}/api/health" > /dev/null 2>&1; then
+            if curl -fsS --max-time 10 "${WEB_URL}/api/health" > /dev/null; then
               echo "✅ Web is healthy"
               exit 0
             fi
@@ -581,6 +642,8 @@ jobs:
             sleep 10
           done
           echo "❌ Web health check failed after 2 minutes"
+          echo "Last curl output:"
+          curl -v --max-time 10 "${WEB_URL}/api/health" || true
           exit 1
 
       - name: Notify Slack on success

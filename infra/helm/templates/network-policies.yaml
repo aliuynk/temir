@@ -22,6 +22,50 @@ spec:
 {{- end }}
 
 ---
+# Allow cert-manager HTTP-01 solver pods to be reached by the ingress controller.
+# Without this, a namespace-wide default-deny policy will cause ACME propagation
+# checks to fail (typically as 502/504 from ingress-nginx), and the cluster will
+# serve the ingress-nginx default self-signed certificate.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "temir.fullname" . }}-allow-acme-http01
+  labels:
+    {{- include "temir.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: acme.cert-manager.io/http01-solver
+        operator: Exists
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+
+---
+# Same intent as above, but matches the solver pods via their canonical app label.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "temir.fullname" . }}-allow-acme-http01-app
+  labels:
+    {{- include "temir.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: cm-acme-http-solver
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
