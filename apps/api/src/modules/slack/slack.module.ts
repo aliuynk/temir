@@ -1,5 +1,5 @@
 import type { NestModule, MiddlewareConsumer } from '@nestjs/common';
-import { Module, RequestMethod } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import type { Request, Response, NextFunction } from 'express';
 
@@ -72,14 +72,8 @@ function rawBodyMiddleware(req: Request, _res: Response, next: NextFunction) {
 })
 export class SlackModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    // Apply raw body middleware to Slack event endpoints
-    // These need the raw body for signature verification
-    consumer
-      .apply(rawBodyMiddleware)
-      .forRoutes(
-        { path: 'v1/slack/commands', method: RequestMethod.POST },
-        { path: 'v1/slack/events', method: RequestMethod.POST },
-        { path: 'v1/slack/interactions', method: RequestMethod.POST },
-      );
+    // Apply raw body middleware to Slack event endpoints (signature verification).
+    // Use controller binding so global prefix changes can't desync these paths.
+    consumer.apply(rawBodyMiddleware).forRoutes(SlackEventsController);
   }
 }

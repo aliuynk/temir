@@ -22,7 +22,7 @@ import type {
  * - POST /v1/slack/events - Events API (messages, mentions, etc.)
  * - POST /v1/slack/interactions - Interactive payloads (buttons, modals)
  */
-@Controller('v1/slack')
+@Controller('slack')
 @UseGuards(SlackSignatureGuard)
 export class SlackEventsController {
   private readonly logger = new Logger(SlackEventsController.name);

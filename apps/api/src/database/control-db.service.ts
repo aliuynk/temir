@@ -1,4 +1,3 @@
-import type { OnModuleDestroy } from '@nestjs/common';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
 
@@ -7,14 +6,10 @@ import type { DbExecutor, Sql } from './db.executor';
 import { wrapPoolClient } from './db.executor';
 
 @Injectable()
-export class ControlDbService implements OnModuleDestroy, DbExecutor {
+export class ControlDbService implements DbExecutor {
   private readonly logger = new Logger(ControlDbService.name);
 
   constructor(@Inject(CONTROL_DB_POOL) private readonly pool: Pool) {}
-
-  async onModuleDestroy(): Promise<void> {
-    await this.pool.end();
-  }
 
   async query<R extends QueryResultRow = any>(
     queryText: Sql,

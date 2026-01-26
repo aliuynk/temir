@@ -63,7 +63,7 @@ class UpdateHelperDto {
  * - Configure helpers for Slack
  * - Manage slash commands and defaults
  */
-@Controller('v1/slack')
+@Controller('slack')
 @UseGuards(ClerkAuthGuard, TenantGuard)
 export class SlackManagementController {
   private readonly logger = new Logger(SlackManagementController.name);

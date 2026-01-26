@@ -202,6 +202,7 @@ function readOptionalPemFromEnvOrFile(config: ConfigService, key: string): strin
 })
 export class DatabaseModule implements OnApplicationShutdown {
   private readonly logger = new Logger(DatabaseModule.name);
+  private shutdownPromise: Promise<void> | null = null;
 
   constructor(
     @Inject(CONTROL_DB_POOL) private readonly controlPool: Pool,
@@ -209,16 +210,24 @@ export class DatabaseModule implements OnApplicationShutdown {
   ) {}
 
   async onApplicationShutdown(signal?: string): Promise<void> {
-    this.logger.log(`Shutting down database pools (signal: ${signal})`);
+    if (this.shutdownPromise) {
+      return this.shutdownPromise;
+    }
 
-    // Gracefully drain pools before shutdown
-    await Promise.all([
-      this.controlPool.end().then(() => {
-        this.logger.log('Control database pool closed');
-      }),
-      this.ledgerPool.end().then(() => {
-        this.logger.log('Ledger database pool closed');
-      }),
-    ]);
+    this.shutdownPromise = (async () => {
+      this.logger.log(`Shutting down database pools (signal: ${signal})`);
+
+      // Gracefully drain pools before shutdown
+      await Promise.allSettled([
+        this.controlPool.end().then(() => {
+          this.logger.log('Control database pool closed');
+        }),
+        this.ledgerPool.end().then(() => {
+          this.logger.log('Ledger database pool closed');
+        }),
+      ]);
+    })();
+
+    return this.shutdownPromise;
   }
 }

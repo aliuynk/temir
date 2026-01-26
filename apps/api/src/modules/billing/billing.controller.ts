@@ -37,7 +37,7 @@ import type {
  * - Spend alerts and budgets
  * - Detailed usage breakdown
  */
-@Controller('v1/billing')
+@Controller('billing')
 @UseGuards(ClerkAuthGuard, TenantGuard)
 export class BillingControllerV2 {
   constructor(private readonly billingService: BillingService) {}

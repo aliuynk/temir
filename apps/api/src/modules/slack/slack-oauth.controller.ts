@@ -24,7 +24,7 @@ import { SlackService } from './slack.service';
  * 4. We exchange code for tokens and store installation
  * 5. User is redirected to success page
  */
-@Controller('v1/slack/oauth')
+@Controller('slack/oauth')
 export class SlackOAuthController {
   private readonly logger = new Logger(SlackOAuthController.name);
   private readonly consoleUrl: string;

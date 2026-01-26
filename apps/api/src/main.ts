@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
@@ -75,7 +75,10 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
   app.use(helmet());
-  app.setGlobalPrefix('v1');
+  // Keep infrastructure health checks stable and versionless (K8s probes, LB checks, etc.).
+  app.setGlobalPrefix('v1', {
+    exclude: [{ path: 'health', method: RequestMethod.ALL }],
+  });
   app.enableCors({
     origin: createCorsOriginValidator(),
     methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
