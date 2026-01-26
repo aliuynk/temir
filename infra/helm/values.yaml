@@ -553,6 +553,12 @@ configMap:
     OTEL_ENABLED: 'false'
     OTEL_SERVICE_NAMESPACE: temir
     EVENT_BUS_MODE: auto
+    # Postgres TLS (Node pg):
+    # Keep these in ConfigMap (non-secret) so they can't be accidentally overridden by DB secrets.
+    CONTROL_DB_SSL: 'false'
+    CONTROL_DB_SSL_REJECT_UNAUTHORIZED: 'true'
+    LEDGER_DB_SSL: 'false'
+    LEDGER_DB_SSL_REJECT_UNAUTHORIZED: 'true'
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Network Policies
