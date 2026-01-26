@@ -182,6 +182,13 @@ configMap:
     LOG_LEVEL: info
     OTEL_ENABLED: 'false'
     EVENT_BUS_MODE: redis
+    # Supabase Postgres TLS:
+    # Supabase commonly presents a CA chain that Node's default trust store does not accept.
+    # Keep TLS enabled, but disable CA verification unless you provide *_DB_SSL_CA.
+    CONTROL_DB_SSL: 'true'
+    CONTROL_DB_SSL_REJECT_UNAUTHORIZED: 'false'
+    LEDGER_DB_SSL: 'true'
+    LEDGER_DB_SSL_REJECT_UNAUTHORIZED: 'false'
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Network Policies (enforced by your cluster's CNI/policy controller)

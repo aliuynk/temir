@@ -3,6 +3,7 @@ import { Global, Module, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { ControlDbService } from './control-db.service';
 import type { AppControlDatabase } from './control-db.types';
@@ -36,6 +37,20 @@ import { LedgerDbService } from './ledger-db.service';
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
+function readOptionalPemFromEnvOrFile(config: ConfigService, key: string): string | undefined {
+  const value = config.get<string>(key);
+  if (!value) return undefined;
+
+  // Allow mounting a PEM file via Kubernetes Secret/ConfigMap and pointing to it.
+  // If the value looks like an absolute path and exists, treat it as a file path.
+  if (value.startsWith('/') && existsSync(value)) {
+    return readFileSync(value, 'utf8');
+  }
+
+  // Otherwise assume the PEM content is provided inline.
+  return value;
+}
+
 @Global()
 @Module({
   providers: [
@@ -55,6 +70,7 @@ import { LedgerDbService } from './ledger-db.service';
         const sslEnabled = config.get<string>('CONTROL_DB_SSL') === 'true';
         const sslRejectUnauthorized =
           config.get<string>('CONTROL_DB_SSL_REJECT_UNAUTHORIZED') !== 'false';
+        const sslCa = readOptionalPemFromEnvOrFile(config, 'CONTROL_DB_SSL_CA');
 
         const poolConfig = {
           connectionString,
@@ -67,10 +83,7 @@ import { LedgerDbService } from './ledger-db.service';
           ssl: sslEnabled
             ? {
                 rejectUnauthorized: sslRejectUnauthorized,
-                // Add CA certificate if provided
-                ...(config.get<string>('CONTROL_DB_SSL_CA')
-                  ? { ca: config.get<string>('CONTROL_DB_SSL_CA') }
-                  : {}),
+                ...(sslCa ? { ca: sslCa } : {}),
               }
             : undefined,
           application_name: 'temir-api-control',
@@ -132,6 +145,7 @@ import { LedgerDbService } from './ledger-db.service';
         const sslEnabled = config.get<string>('LEDGER_DB_SSL') === 'true';
         const sslRejectUnauthorized =
           config.get<string>('LEDGER_DB_SSL_REJECT_UNAUTHORIZED') !== 'false';
+        const sslCa = readOptionalPemFromEnvOrFile(config, 'LEDGER_DB_SSL_CA');
 
         const poolConfig = {
           connectionString,
@@ -145,9 +159,7 @@ import { LedgerDbService } from './ledger-db.service';
           ssl: sslEnabled
             ? {
                 rejectUnauthorized: sslRejectUnauthorized,
-                ...(config.get<string>('LEDGER_DB_SSL_CA')
-                  ? { ca: config.get<string>('LEDGER_DB_SSL_CA') }
-                  : {}),
+                ...(sslCa ? { ca: sslCa } : {}),
               }
             : undefined,
           application_name: 'temir-api-ledger',

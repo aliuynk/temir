@@ -478,6 +478,13 @@ secrets:
     # Keys expected:
     # - CONTROL_DB_URL
     # - LEDGER_DB_URL
+    # Optional (TLS tuning for Node pg):
+    # - CONTROL_DB_SSL
+    # - CONTROL_DB_SSL_REJECT_UNAUTHORIZED
+    # - CONTROL_DB_SSL_CA
+    # - LEDGER_DB_SSL
+    # - LEDGER_DB_SSL_REJECT_UNAUTHORIZED
+    # - LEDGER_DB_SSL_CA
 
   # External service secrets
   external:

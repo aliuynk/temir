@@ -297,8 +297,8 @@ Create them in the target namespace:
 ```bash
 kubectl create namespace temir-staging --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n temir-staging create secret generic temir-database-secrets \
-  --from-literal=CONTROL_DB_URL='postgres://...' \
-  --from-literal=LEDGER_DB_URL='postgres://...'
+  --from-literal=CONTROL_DB_URL='postgresql://postgres.<control-project-ref>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=require' \
+  --from-literal=LEDGER_DB_URL='postgresql://postgres.<ledger-project-ref>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=require'
 ```
 
 Repeat for the other secrets based on `env.production.example` and `docs/environment-configuration.md`.

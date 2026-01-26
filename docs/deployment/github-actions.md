@@ -45,6 +45,12 @@ Create a GitHub Environment named `production` and configure:
 - `LEDGER_DB_URL`
 - `SLACK_WEBHOOK_URL` (optional)
 
+Notes for Supabase:
+
+- Prefer the **Session pooler** endpoint for the DB URLs (IPv4 + pgBouncer).
+- Include `?sslmode=require` so Flyway (JDBC) negotiates TLS.
+- The Node services (API/worker) use `*_DB_SSL*` envs to control TLS verification; see `env.production.example`.
+
 Staging is optional and typically uses a separate cluster. If you want it:
 
 - create a `staging` environment and configure the same variables/secrets

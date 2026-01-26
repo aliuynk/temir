@@ -165,7 +165,7 @@ Temir uses **two separate PostgreSQL databases** for isolation:
 | `CONTROL_DB_CONNECTION_TIMEOUT_MS`   | number  | `5000`                                                                          | Connection timeout       |
 | `CONTROL_DB_SSL`                     | boolean | `false`                                                                         | Enable SSL/TLS           |
 | `CONTROL_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true`                                                                          | Reject invalid SSL certs |
-| `CONTROL_DB_SSL_CA`                  | string  | -                                                                               | Path to CA certificate   |
+| `CONTROL_DB_SSL_CA`                  | string  | -                                                                               | CA bundle (inline PEM or file path) |
 
 #### Ledger Database (Financial Data - SEPARATE DATABASE)
 
@@ -178,7 +178,7 @@ Temir uses **two separate PostgreSQL databases** for isolation:
 | `LEDGER_DB_CONNECTION_TIMEOUT_MS`   | number  | `5000`                                                                       | Connection timeout       |
 | `LEDGER_DB_SSL`                     | boolean | `false`                                                                      | Enable SSL/TLS           |
 | `LEDGER_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true`                                                                       | Reject invalid SSL certs |
-| `LEDGER_DB_SSL_CA`                  | string  | -                                                                            | Path to CA certificate   |
+| `LEDGER_DB_SSL_CA`                  | string  | -                                                                            | CA bundle (inline PEM or file path) |
 
 **Connection String Format:**
 
@@ -204,6 +204,26 @@ CONTROL_DB_URL=postgres://user:${PASSWORD}@control-db.internal:5432/temir_contro
 LEDGER_DB_URL=postgres://user:${PASSWORD}@ledger-db.internal:5432/temir_ledger
 CONTROL_DB_SSL=true
 LEDGER_DB_SSL=true
+```
+
+**Production (Supabase):**
+
+- Prefer the **Session pooler** endpoint for application traffic (IPv4, pgBouncer).
+- Some Supabase direct DB endpoints can resolve to IPv6-only; Kubernetes pods may not have IPv6 egress
+  even when the node does (common with K3s + Flannel).
+
+```bash
+CONTROL_DB_URL=postgresql://postgres.<control-project-ref>:${CONTROL_DB_PASSWORD}@aws-1-<region>.pooler.supabase.com:5432/postgres
+LEDGER_DB_URL=postgresql://postgres.<ledger-project-ref>:${LEDGER_DB_PASSWORD}@aws-1-<region>.pooler.supabase.com:5432/postgres
+
+CONTROL_DB_SSL=true
+LEDGER_DB_SSL=true
+
+# If you see `SELF_SIGNED_CERT_IN_CHAIN` from Node, either:
+# - set *_DB_SSL_REJECT_UNAUTHORIZED=false (TLS encrypted, but CA not verified), OR
+# - provide *_DB_SSL_CA and keep *_DB_SSL_REJECT_UNAUTHORIZED=true.
+CONTROL_DB_SSL_REJECT_UNAUTHORIZED=false
+LEDGER_DB_SSL_REJECT_UNAUTHORIZED=false
 ```
 
 ---
