@@ -1,6 +1,22 @@
-const rawBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
-const baseUrl = rawBaseUrl.replace(/\/$/, '');
-const DEFAULT_BASE_URL = baseUrl.endsWith('/v1') ? baseUrl.slice(0, -3) : baseUrl;
+const FALLBACK_BASE_URL = 'http://localhost:4000';
+
+const normalizeBaseUrl = (value: string): string => {
+  const trimmed = value.replace(/\/$/, '');
+  return trimmed.endsWith('/v1') ? trimmed.slice(0, -3) : trimmed;
+};
+
+const resolveBaseUrl = (): string => {
+  const publicBaseUrl = normalizeBaseUrl(
+    process.env.NEXT_PUBLIC_API_BASE_URL || FALLBACK_BASE_URL,
+  );
+  const internalBaseUrl = normalizeBaseUrl(
+    process.env.API_INTERNAL_BASE_URL || process.env.API_BASE_URL || publicBaseUrl,
+  );
+
+  return typeof window === 'undefined' ? internalBaseUrl : publicBaseUrl;
+};
+
+const DEFAULT_BASE_URL = resolveBaseUrl();
 
 export const customFetch = async <T>(url: string, options: RequestInit): Promise<T> => {
   const finalUrl = `${DEFAULT_BASE_URL}${url}`;
