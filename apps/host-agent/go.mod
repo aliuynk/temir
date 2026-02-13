@@ -1,6 +1,6 @@
 module github.com/Kayrakan/temir/apps/host-agent
 
-go 1.22
+go 1.24.0
 
 require (
 	github.com/docker/docker v28.5.2+incompatible

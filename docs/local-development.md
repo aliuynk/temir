@@ -26,7 +26,7 @@ This gives fast iteration on product code while keeping infra close to productio
     pnpm -v   # should show 10.22.0
     ```
 
-- **Go** (>= 1.22) for local development of the host agent if desired.
+- **Go** (>= 1.24) for local development of the host agent if desired.
 
 From the repo root:
 
