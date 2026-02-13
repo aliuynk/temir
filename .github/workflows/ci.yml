@@ -15,6 +15,8 @@ env:
   NODE_VERSION: '20'
   PNPM_VERSION: '10.22.0'
   GO_VERSION: '1.24.x'
+  CI_CLERK_PUBLISHABLE_KEY: 'pk_test_ZXhhbXBsZS5hY2NvdW50cy5kZXYk'
+  CI_CLERK_SECRET_KEY: 'sk_test_ci_placeholder'
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 
@@ -124,8 +126,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: [lint, typecheck]
     env:
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci_dummy
-      CLERK_SECRET_KEY: sk_test_ci_dummy
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ env.CI_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ env.CI_CLERK_SECRET_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -347,8 +349,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: [test-api, test-web, test-packages, validate-schema, validate-api-client]
     env:
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci_dummy
-      CLERK_SECRET_KEY: sk_test_ci_dummy
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ env.CI_CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ env.CI_CLERK_SECRET_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
