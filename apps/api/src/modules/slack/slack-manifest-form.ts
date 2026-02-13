@@ -1,7 +1,12 @@
 import { createSchemaFromManifestInputs } from '@temir/schemas';
 import type { HelperManifest } from '@temir/schemas';
 
-import type { SlackBlock, SlackInputValue, SlackSelectOption, SlackTextObject } from './slack.types';
+import type {
+  SlackBlock,
+  SlackInputValue,
+  SlackSelectOption,
+  SlackTextObject,
+} from './slack.types';
 
 type ManifestInput = HelperManifest['inputs'][number];
 
@@ -107,7 +112,11 @@ export function renderSlackBlocksForManifestInputs(inputs: ManifestInput[]): {
             },
             options: [yesOption, noOption],
             initial_option:
-              typeof input.default === 'boolean' ? (input.default ? yesOption : noOption) : undefined,
+              typeof input.default === 'boolean'
+                ? input.default
+                  ? yesOption
+                  : noOption
+                : undefined,
           },
         });
         break;
@@ -117,7 +126,9 @@ export function renderSlackBlocksForManifestInputs(inputs: ManifestInput[]): {
           text: { type: 'plain_text', text: (opt.label ?? opt.value).slice(0, 75) },
           value: opt.value,
         }));
-        const initialOption = input.default ? options.find((opt) => opt.value === input.default) : undefined;
+        const initialOption = input.default
+          ? options.find((opt) => opt.value === input.default)
+          : undefined;
         const isLargeEnum = options.length > 100;
 
         blocks.push({

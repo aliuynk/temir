@@ -18,4 +18,3 @@ export interface IntegrationKeyListItemDto {
 export interface ListIntegrationKeysResponseDto {
   integrationKeys: IntegrationKeyListItemDto[];
 }
-

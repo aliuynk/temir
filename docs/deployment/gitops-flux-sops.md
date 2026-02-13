@@ -1,7 +1,7 @@
 # GitOps (FluxCD) + Secrets (SOPS) for Temir on K3s
 
 **Status**: Recommended (production-grade)  
-**Audience**: Platform / Infrastructure  
+**Audience**: Platform / Infrastructure
 
 This document describes a production-grade GitOps setup for Temir using:
 
@@ -45,9 +45,9 @@ Notes:
 
 ## Bootstrap FluxCD
 
-1) Install Flux CLI locally.
+1. Install Flux CLI locally.
 
-2) Bootstrap Flux into the cluster (choose **one**):
+2. Bootstrap Flux into the cluster (choose **one**):
 
 - Bootstrap from GitHub (typical):
   - `flux bootstrap github --owner <org> --repository <repo> --branch main --path clusters/production`
@@ -61,20 +61,20 @@ Hard requirement: Flux must be able to read the repo and reconcile manifests fro
 
 ## Configure SOPS (age) for encrypted secrets
 
-1) Create an `age` keypair (store the private key securely; treat it like root credentials).
+1. Create an `age` keypair (store the private key securely; treat it like root credentials).
 
-2) Create the Flux SOPS decryption secret in the cluster:
+2. Create the Flux SOPS decryption secret in the cluster:
 
 - Namespace: `flux-system`
 - Secret name (recommended): `sops-age`
 - Key: `age.agekey`
 
-3) Add a `.sops.yaml` to your repo (recommended) that:
+3. Add a `.sops.yaml` to your repo (recommended) that:
 
 - Encrypts only intended secret files (e.g. `*.sops.yaml`)
 - Uses the `age` public key
 
-4) Encrypt secrets:
+4. Encrypt secrets:
 
 - Create plaintext Secret YAML locally
 - Encrypt with `sops` → commit only the encrypted file (`secrets.sops.yaml`)
@@ -126,10 +126,9 @@ Image updates (choose one):
 
 With Flux+SOPS in place, restoring the cluster becomes:
 
-1) Recreate Hetzner servers + reinstall K3s
-2) Reinstall/restore Flux
-3) Flux reconciles: namespaces → chart → workloads → secrets
-4) Validate connectivity to managed services (Supabase, Temporal Cloud, Upstash)
+1. Recreate Hetzner servers + reinstall K3s
+2. Reinstall/restore Flux
+3. Flux reconciles: namespaces → chart → workloads → secrets
+4. Validate connectivity to managed services (Supabase, Temporal Cloud, Upstash)
 
 Your RTO is dominated by infra provisioning + DNS cutover; your RPO is dominated by managed DB/queue retention and your object storage policies.
-

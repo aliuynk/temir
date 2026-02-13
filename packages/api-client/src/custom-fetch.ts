@@ -6,9 +6,7 @@ const normalizeBaseUrl = (value: string): string => {
 };
 
 const resolveBaseUrl = (): string => {
-  const publicBaseUrl = normalizeBaseUrl(
-    process.env.NEXT_PUBLIC_API_BASE_URL || FALLBACK_BASE_URL,
-  );
+  const publicBaseUrl = normalizeBaseUrl(process.env.NEXT_PUBLIC_API_BASE_URL || FALLBACK_BASE_URL);
   const internalBaseUrl = normalizeBaseUrl(
     process.env.API_INTERNAL_BASE_URL || process.env.API_BASE_URL || publicBaseUrl,
   );

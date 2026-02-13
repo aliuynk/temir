@@ -1,19 +1,19 @@
 {
-    "name": "@temir/protocol",
-    "version": "0.1.0",
-    "private": true,
-    "type": "module",
-    "main": "dist/index.js",
-    "types": "dist/index.d.ts",
-    "scripts": {
-        "build": "tsup src/index.ts src/api/index.ts src/ledger/index.ts src/manifest/index.ts src/receipt/index.ts src/token/index.ts src/node/index.ts --format esm,cjs --dts",
-        "dev": "tsup src/index.ts --watch --format esm,cjs --dts"
-    },
-    "dependencies": {
-        "zod": "^3.23.8"
-    },
-    "devDependencies": {
-        "tsup": "^8.3.0",
-        "tsx": "^4.19.0"
-    }
+  "name": "@temir/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsup src/index.ts src/api/index.ts src/ledger/index.ts src/manifest/index.ts src/receipt/index.ts src/token/index.ts src/node/index.ts --format esm,cjs --dts",
+    "dev": "tsup src/index.ts --watch --format esm,cjs --dts"
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0"
+  }
 }

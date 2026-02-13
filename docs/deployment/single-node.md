@@ -38,14 +38,14 @@ This is the fastest path to a first successful production deploy. Follow it **in
 
 On the production server:
 
-1) Install K3s (single node, Traefik disabled):
+1. Install K3s (single node, Traefik disabled):
 
 ```bash
 curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --disable traefik" sh -
 sudo k3s kubectl get nodes
 ```
 
-2) Install Helm (match CI), install ingress-nginx, install cert-manager:
+2. Install Helm (match CI), install ingress-nginx, install cert-manager:
 
 ```bash
 curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
@@ -63,7 +63,7 @@ kubectl create namespace cert-manager
 helm upgrade --install cert-manager jetstack/cert-manager -n cert-manager --set crds.enabled=true
 ```
 
-3) Create a ClusterIssuer for Let’s Encrypt:
+3. Create a ClusterIssuer for Let’s Encrypt:
 
 ```bash
 kubectl apply -f - <<'EOF'
@@ -84,11 +84,11 @@ spec:
 EOF
 ```
 
-4) DNS: create A records for `api.temir.ai`, `temir.ai`, `www.temir.ai`, `console.temir.ai` → your server IPv4.
+4. DNS: create A records for `api.temir.ai`, `temir.ai`, `www.temir.ai`, `console.temir.ai` → your server IPv4.
 
-5) Install the GitHub Actions self-hosted runner on this node (label: `temir-k3s`) and give it kubeconfig at `$HOME/.kube/config`.
+5. Install the GitHub Actions self-hosted runner on this node (label: `temir-k3s`) and give it kubeconfig at `$HOME/.kube/config`.
 
-6) Create namespaces (if you are not relying on the workflow’s namespace bootstrap):
+6. Create namespaces (if you are not relying on the workflow’s namespace bootstrap):
 
 ```bash
 kubectl create namespace temir-production --dry-run=client -o yaml | kubectl apply -f -
@@ -102,7 +102,7 @@ kubectl label namespace temir-runners \
   --overwrite
 ```
 
-7) Create required Kubernetes secrets in `temir-production`:
+7. Create required Kubernetes secrets in `temir-production`:
 
 - `ghcr-pull-secret` (image pull secret for GHCR)
 - `temir-*-secrets` (runtime application config)
@@ -120,8 +120,8 @@ See [7) GitHub Actions CD](#7-github-actions-cd-environments--self-hosted-runner
 
 ### 0.3 Deploy
 
-1) Push to `main`.
-2) GitHub → Actions → Deploy → **Run workflow** → `production`.
+1. Push to `main`.
+2. GitHub → Actions → Deploy → **Run workflow** → `production`.
 
 ### 0.4 Post-deploy smoke test
 
@@ -178,7 +178,7 @@ If anything fails, jump to [12) Common failures](#12-common-failures-and-exactly
        (control + ledger DBs)        (workflow engine)
 ```
 
-### 1.2 What *must* exist for a successful deploy
+### 1.2 What _must_ exist for a successful deploy
 
 - `temir-production` namespace
 - `temir-runners` namespace (and labels; the workflow ensures this)
@@ -193,23 +193,23 @@ If anything fails, jump to [12) Common failures](#12-common-failures-and-exactly
 
 When you trigger **Actions → Deploy → Run workflow**:
 
-1) **Build images**
+1. **Build images**
    - Builds Docker images for: `api`, `web`, `temporal-worker`, `slack-proxy`, `http-proxy`, `mcp-gateway`
    - Pushes to GHCR tagged with the full commit SHA
 
-2) **Run DB migrations**
+2. **Run DB migrations**
    - Uses `scripts/ci/flyway-migrate.sh` to run `db/migrations/*` against control + ledger DBs
    - Uses GitHub Environment **secrets** `CONTROL_DB_URL` and `LEDGER_DB_URL`
 
-3) **Deploy with Helm**
+3. **Deploy with Helm**
    - Renders `infra/helm` with `infra/helm/values-production.yaml`
    - Sets `global.imageTag=<sha>` and `global.imageRegistry=ghcr.io/<owner>`
    - Waits for Deployments to become Ready
 
-4) **Wait for TLS certificate**
+4. **Wait for TLS certificate**
    - Waits for cert-manager Certificate to become `Ready=True` (Let’s Encrypt succeeds)
 
-5) **Verify**
+5. **Verify**
    - From GitHub-hosted runners (public internet):
      - `curl https://api.temir.ai/health`
      - `curl https://temir.ai/api/health`
@@ -428,6 +428,7 @@ EOF
 
 > [!TIP]
 > For first-time setup, consider also creating a **staging** issuer to avoid rate limits while debugging:
+>
 > - `https://acme-staging-v02.api.letsencrypt.org/directory`
 
 ### 5.4 metrics-server (recommended)
@@ -485,12 +486,12 @@ dig +short console.temir.ai A
 
 ### 7.1 Understand the two kinds of config (this matters)
 
-There are *two* configuration worlds:
+There are _two_ configuration worlds:
 
-1) **GitHub Environment variables/secrets** (used by CI at deploy time)
+1. **GitHub Environment variables/secrets** (used by CI at deploy time)
    - Used for: build-time public values, DB migrations, verify checks
 
-2) **Kubernetes Secrets/ConfigMaps** (used by pods at runtime)
+2. **Kubernetes Secrets/ConfigMaps** (used by pods at runtime)
    - Used for: app config, credentials, API keys, signing keys
 
 They are not automatically synced. You manage both.
@@ -605,13 +606,13 @@ Requirements:
 
 Create it in `temir-production`:
 
-1) Create a GitHub token that can pull packages (recommended approach):
+1. Create a GitHub token that can pull packages (recommended approach):
    - Use a dedicated “machine user” (or a minimal-permission personal account)
    - Create a PAT with **read access to GHCR packages**
      - Classic PAT: `read:packages` (and sometimes `repo` if packages are private and GitHub requires repo access)
      - Fine-grained PAT: grant access to this repo/org and enable package read
 
-2) Create / update the secret on the cluster:
+2. Create / update the secret on the cluster:
 
 ```bash
 kubectl -n temir-production create secret docker-registry ghcr-pull-secret \
@@ -631,7 +632,7 @@ kubectl -n temir-production get secret ghcr-pull-secret -o jsonpath='{.type}{"\n
 > [!TIP]
 > Runner jobs in `temir-runners` may also need to pull private images. If you plan to run private “helper images”:
 >
-> 1) Create the same `ghcr-pull-secret` in `temir-runners`:
+> 1. Create the same `ghcr-pull-secret` in `temir-runners`:
 >
 > ```bash
 > kubectl -n temir-runners create secret docker-registry ghcr-pull-secret \
@@ -641,10 +642,10 @@ kubectl -n temir-production get secret ghcr-pull-secret -o jsonpath='{.type}{"\n
 >   --dry-run=client -o yaml | kubectl apply -f -
 > ```
 >
-> 2) Set `K8S_RUNNER_IMAGE_PULL_SECRETS=ghcr-pull-secret` for the API (so the host-controller includes it in Job specs).
+> 2. Set `K8S_RUNNER_IMAGE_PULL_SECRETS=ghcr-pull-secret` for the API (so the host-controller includes it in Job specs).
 >    The clean way is to add it to `infra/helm/values-production.yaml` under `api.env`.
 
-### 8.2 Application runtime secrets (temir-*-secrets)
+### 8.2 Application runtime secrets (temir-\*-secrets)
 
 Your Helm chart expects these Secret names in `temir-production`:
 
@@ -770,8 +771,8 @@ If you’re unsure: start with **session pooler**.
 Our runtime does **not** depend on `sslmode` query params. Instead it uses flags:
 
 - `CONTROL_DB_SSL=true`
-- `CONTROL_DB_SSL_REJECT_UNAUTHORIZED=false` *(pragmatic)*
-- or provide `CONTROL_DB_SSL_CA` *(best practice)*
+- `CONTROL_DB_SSL_REJECT_UNAUTHORIZED=false` _(pragmatic)_
+- or provide `CONTROL_DB_SSL_CA` _(best practice)_
 
 Same for ledger:
 
@@ -900,8 +901,8 @@ helm -n "$NS" rollback temir-platform <revision-number> --wait --timeout 20m
 #### Understand `--atomic` (important)
 
 - `--atomic` means: if Helm can’t make the release healthy, it **rolls back / uninstalls** automatically.
-- Great for *upgrades* when you already have a stable production.
-- For a *first install*, `--atomic` can delete the very pods you need to debug. That’s why our workflow runs the first install **without** `--atomic` and only uses `--atomic` once the release is stable.
+- Great for _upgrades_ when you already have a stable production.
+- For a _first install_, `--atomic` can delete the very pods you need to debug. That’s why our workflow runs the first install **without** `--atomic` and only uses `--atomic` once the release is stable.
 
 #### If Helm errors with Kubernetes client rate limits
 
@@ -1069,6 +1070,7 @@ kubectl -n $NS describe pod <pod>
 ```
 
 If it says:
+
 - `not found` → wrong tag (CI didn’t push that tag)
 - `unauthorized` → missing GHCR pull secret
 
@@ -1080,19 +1082,19 @@ kubectl -n $NS get deploy temir-platform-api -o jsonpath='{.spec.template.spec.c
 
 If the error is `unauthorized`:
 
-1) Confirm the pull secret exists:
+1. Confirm the pull secret exists:
 
 ```bash
 kubectl -n $NS get secret ghcr-pull-secret
 ```
 
-2) Confirm the pod spec references it:
+2. Confirm the pod spec references it:
 
 ```bash
 kubectl -n $NS get deploy temir-platform-api -o jsonpath='{.spec.template.spec.imagePullSecrets}{"\n"}'
 ```
 
-3) Create/fix the secret (see [8) Kubernetes secrets](#8-kubernetes-secrets-runtime-config)), then restart:
+3. Create/fix the secret (see [8) Kubernetes secrets](#8-kubernetes-secrets-runtime-config)), then restart:
 
 ```bash
 kubectl -n $NS rollout restart deploy/temir-platform-api
@@ -1100,9 +1102,9 @@ kubectl -n $NS rollout restart deploy/temir-platform-api
 
 If the error is `not found`:
 
-1) Confirm you are deploying the right SHA (Actions → Deploy run → check the “Deploy with Helm” step).
-2) Confirm the image exists in GHCR for that SHA (GitHub → Packages → `temir-api` → tags).
-3) If you manually deployed, double-check:
+1. Confirm you are deploying the right SHA (Actions → Deploy run → check the “Deploy with Helm” step).
+2. Confirm the image exists in GHCR for that SHA (GitHub → Packages → `temir-api` → tags).
+3. If you manually deployed, double-check:
    - `global.imageRegistry` uses **lowercase** owner (`ghcr.io/<owner-lowercase>`)
    - `global.imageTag` equals the full commit SHA (not the short SHA)
 
@@ -1115,6 +1117,7 @@ kubectl -n $NS describe pod <pod>
 ```
 
 Common root causes:
+
 - missing Secret keys referenced by envFrom
 - `runAsNonRoot=true` + Dockerfile uses a **non-numeric** user (like `USER api`)
 
@@ -1193,6 +1196,7 @@ kubectl -n $NS exec -it <api-pod> -c api -- sh -lc 'wget -qO- http://127.0.0.1:4
 ```
 
 Code-level best practice (NestJS):
+
 - keep `/health` stable and not behind version prefixes
 
 Example: keep a stable `/health` even if you use a global `/v1` prefix.
@@ -1243,9 +1247,11 @@ The probes are defined in:
 ### 12.5 Verify Deployment fails with TLS error / self-signed cert
 
 Symptom:
+
 - `curl https://api.temir.ai/health` fails with a certificate error
 
 Meaning:
+
 - Let’s Encrypt did not issue a cert; ingress-nginx is serving its default self-signed cert.
 
 Debug:
@@ -1259,14 +1265,14 @@ kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --tail=200
 
 Step-by-step debugging (when it’s stuck or you see 502/redirect issues):
 
-1) Confirm DNS points to your ingress IP (A records):
+1. Confirm DNS points to your ingress IP (A records):
 
 ```bash
 dig +short api.temir.ai A
 kubectl -n ingress-nginx get svc ingress-nginx-controller -o wide
 ```
 
-2) Confirm HTTP (port 80) is reachable from the public internet:
+2. Confirm HTTP (port 80) is reachable from the public internet:
 
 ```bash
 curl -sv --max-time 10 http://api.temir.ai/.well-known/acme-challenge/test || true
@@ -1274,7 +1280,7 @@ curl -sv --max-time 10 http://api.temir.ai/.well-known/acme-challenge/test || tr
 
 You might get a 308 redirect to HTTPS — that is okay as long as the **solver ingress** serves the token path correctly.
 
-3) Inspect the Challenge state (this tells you what cert-manager is waiting for):
+3. Inspect the Challenge state (this tells you what cert-manager is waiting for):
 
 ```bash
 kubectl -n $NS get challenge -o wide
@@ -1289,7 +1295,7 @@ Waiting for HTTP-01 challenge propagation: wrong status code '502', expected '20
 
 then ingress-nginx is returning a 502 while trying to reach the HTTP01 solver backend.
 
-4) Check solver pods + ingresses exist:
+4. Check solver pods + ingresses exist:
 
 ```bash
 kubectl -n $NS get pods | grep cm-acme-http-solver || true
@@ -1297,7 +1303,7 @@ kubectl -n $NS get ingress | grep cm-acme-http-solver || true
 kubectl -n $NS get svc | grep cm-acme-http-solver || true
 ```
 
-5) Reproduce the HTTP-01 request from inside the cluster (best signal)
+5. Reproduce the HTTP-01 request from inside the cluster (best signal)
 
 Get a token from one Challenge:
 
@@ -1337,6 +1343,7 @@ Once the Certificate becomes Ready, ingress-nginx will stop serving the default 
 ### 12.6 HPA warnings: “no metrics returned”
 
 Meaning:
+
 - metrics-server is missing or unhealthy.
 
 ```bash
@@ -1469,21 +1476,21 @@ Confirm:
 
 The first scaling move is usually: add a dedicated node for runners.
 
-1) Add a second node and join it to K3s.
-2) Label it:
+1. Add a second node and join it to K3s.
+2. Label it:
 
 ```bash
 kubectl label node <runner-node> temir.nodepool=runners
 kubectl taint node <runner-node> temir.nodepool=runners:NoSchedule
 ```
 
-3) Label your system node:
+3. Label your system node:
 
 ```bash
 kubectl label node <system-node> temir.nodepool=system
 ```
 
-4) Set `nodeSelector` + `tolerations` in `infra/helm/values-production.yaml` to pin workloads to the correct node pools.
+4. Set `nodeSelector` + `tolerations` in `infra/helm/values-production.yaml` to pin workloads to the correct node pools.
 
 ---
 

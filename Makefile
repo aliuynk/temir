@@ -51,12 +51,14 @@ dev:
 	@pnpm dev
 
 dev-api:
+	@pnpm turbo run build --filter='./packages/*'
 	@pnpm --filter @temir/api dev
 
 dev-web:
 	@pnpm --filter @temir/web dev
 
 dev-worker:
+	@pnpm turbo run build --filter='./packages/*'
 	@pnpm --filter @temir/temporal-worker dev
 
 # ─────────────────────────────────────────────────────────────────────────────

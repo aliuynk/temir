@@ -91,5 +91,3 @@ This document captures the current platform roadmap derived from the product spe
 - Standardize metrics, tracing, and logs across API, Temporal, host agent, proxies, and web, using OpenTelemetry and structured logging.
 - Strengthen CI/CD with schema verification, test enforcement, and artifact publishing for all core services.
 - Improve local and staging environments so engineers can reliably exercise complete vertical slices (including Slack, receipts, and ledger).
-
- 

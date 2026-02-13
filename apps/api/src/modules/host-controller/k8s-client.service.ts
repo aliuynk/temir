@@ -574,8 +574,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       { name: 'TEMIR_TENANT_ID', value: spec.tenantId },
       {
         name: 'TEMIR_TOOL_PROXY_URL',
-        value:
-          this.config.get('TOOL_PROXY_URL') ?? 'http://localhost:4102/invoke',
+        value: this.config.get('TOOL_PROXY_URL') ?? 'http://localhost:4102/invoke',
       },
       { name: 'TEMIR_INPUTS', value: JSON.stringify(spec.inputs) },
       {

@@ -8,7 +8,12 @@ import {
   RUN_WORKFLOW_TYPE,
   runWorkflowInputSchema,
 } from '@temir/temporal-contracts';
-import { Connection, type ConnectionOptions, WorkflowClient, WorkflowIdReusePolicy } from '@temporalio/client';
+import {
+  Connection,
+  type ConnectionOptions,
+  WorkflowClient,
+  WorkflowIdReusePolicy,
+} from '@temporalio/client';
 
 function buildTemporalConnectionOptions(config: ConfigService): ConnectionOptions {
   const address = config.get<string>('TEMPORAL_ADDRESS') ?? 'localhost:7233';

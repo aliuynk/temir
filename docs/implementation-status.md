@@ -195,15 +195,15 @@ DELETE /v1/installs/:installId?tenantId=xxx         # Delete install
 
 ### Event Handling
 
-| Event Type           | Endpoint                      | Handler                                 |
-| -------------------- | ----------------------------- | --------------------------------------- |
-| URL Verification     | `POST /v1/slack/events`       | Echo challenge                          |
-| Slash Commands       | `POST /v1/slack/commands`     | `/temir` wizard + legacy direct trigger |
-| App Mentions         | `POST /v1/slack/events`       | Trigger runs (default helper)           |
-| Direct Messages      | `POST /v1/slack/events`       | Trigger runs (default helper)           |
-| Modal Submissions    | `POST /v1/slack/interactions` | Wizard submit → validate → create run   |
-| Select Suggestions   | `POST /v1/slack/interactions` | `external_select` option loading        |
-| Button Clicks        | `POST /v1/slack/interactions` | Handle actions                          |
+| Event Type         | Endpoint                      | Handler                                 |
+| ------------------ | ----------------------------- | --------------------------------------- |
+| URL Verification   | `POST /v1/slack/events`       | Echo challenge                          |
+| Slash Commands     | `POST /v1/slack/commands`     | `/temir` wizard + legacy direct trigger |
+| App Mentions       | `POST /v1/slack/events`       | Trigger runs (default helper)           |
+| Direct Messages    | `POST /v1/slack/events`       | Trigger runs (default helper)           |
+| Modal Submissions  | `POST /v1/slack/interactions` | Wizard submit → validate → create run   |
+| Select Suggestions | `POST /v1/slack/interactions` | `external_select` option loading        |
+| Button Clicks      | `POST /v1/slack/interactions` | Handle actions                          |
 
 ### Alignment with Spec
 
@@ -907,10 +907,10 @@ DB_PASSWORD=xxx
 
 Temir is designed for **Hetzner Cloud** or **Hetzner Dedicated Servers**:
 
-| Option     | Use Case            | Stack                          |
-| ---------- | ------------------- | ------------------------------ |
-| Local Dev  | Engineering         | Docker Compose (local only)    |
-| Production | MVP + scale-up path | K3s (Kubernetes) + Helm chart  |
+| Option     | Use Case            | Stack                         |
+| ---------- | ------------------- | ----------------------------- |
+| Local Dev  | Engineering         | Docker Compose (local only)   |
+| Production | MVP + scale-up path | K3s (Kubernetes) + Helm chart |
 
 ### Directory Structure
 
@@ -937,9 +937,9 @@ Use the Helm/K3s deployment flow in `infra/` with either `docs/deployment/single
 ### K3s Cluster (MVP Production)
 
 | Component   | Spec (current recommendation) | Count |
-| ---------- | ------------------------------ | ----- |
-| System node | CPX32                          | 1     |
-| Runner node | CPX32                          | 1     |
+| ----------- | ----------------------------- | ----- |
+| System node | CPX32                         | 1     |
+| Runner node | CPX32                         | 1     |
 
 Managed dependencies (outside the cluster):
 

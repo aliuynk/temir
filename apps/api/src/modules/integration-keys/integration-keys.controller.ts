@@ -13,7 +13,10 @@ import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { RequiresTenantAction, TenantContext, TenantParam } from '../tenant';
 import { TenantGuard } from '../tenant/tenant.guard';
 import type { TenantContextPayload } from '../tenant/tenant.types';
-import { CreateIntegrationKeyDto, type CreateIntegrationKeyResponseDto } from './dto/create-integration-key.dto';
+import {
+  CreateIntegrationKeyDto,
+  type CreateIntegrationKeyResponseDto,
+} from './dto/create-integration-key.dto';
 import type {
   IntegrationKeyListItemDto,
   ListIntegrationKeysResponseDto,

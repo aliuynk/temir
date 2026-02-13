@@ -11,7 +11,7 @@ This directory contains the core engineering and product documentation for the p
 | [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan                  |
 | [Technical Deep-Dive](./technical-deep-dive.md)                         | **Architecture analysis** — Critical systems deep-dive  |
 | [Builder Runtime Config](./builder-runtime-configuration.md)            | **Builder guide** — L1 webhook configuration            |
-| [Deployment (Hetzner K3s)](./deployment/hetzner-k3s-two-node.md)       | First production deployment guide (two-node start)      |
+| [Deployment (Hetzner K3s)](./deployment/hetzner-k3s-two-node.md)        | First production deployment guide (two-node start)      |
 | [README.md](../README.md)                                               | Full project specification                              |
 
 ---

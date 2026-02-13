@@ -156,28 +156,28 @@ Temir uses **two separate PostgreSQL databases** for isolation:
 
 #### Control Database (Operational Data)
 
-| Variable                             | Type    | Default                                                                         | Description              |
-| ------------------------------------ | ------- | ------------------------------------------------------------------------------- | ------------------------ |
-| `CONTROL_DB_URL`                     | string  | `postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control` | Connection string        |
-| `CONTROL_DB_POOL_MAX`                | number  | `20`                                                                            | Maximum pool connections |
-| `CONTROL_DB_POOL_MIN`                | number  | `2`                                                                             | Minimum pool connections |
-| `CONTROL_DB_IDLE_TIMEOUT_MS`         | number  | `10000`                                                                         | Idle connection timeout  |
-| `CONTROL_DB_CONNECTION_TIMEOUT_MS`   | number  | `5000`                                                                          | Connection timeout       |
-| `CONTROL_DB_SSL`                     | boolean | `false`                                                                         | Enable SSL/TLS           |
-| `CONTROL_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true`                                                                          | Reject invalid SSL certs |
+| Variable                             | Type    | Default                                                                         | Description                         |
+| ------------------------------------ | ------- | ------------------------------------------------------------------------------- | ----------------------------------- |
+| `CONTROL_DB_URL`                     | string  | `postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control` | Connection string                   |
+| `CONTROL_DB_POOL_MAX`                | number  | `20`                                                                            | Maximum pool connections            |
+| `CONTROL_DB_POOL_MIN`                | number  | `2`                                                                             | Minimum pool connections            |
+| `CONTROL_DB_IDLE_TIMEOUT_MS`         | number  | `10000`                                                                         | Idle connection timeout             |
+| `CONTROL_DB_CONNECTION_TIMEOUT_MS`   | number  | `5000`                                                                          | Connection timeout                  |
+| `CONTROL_DB_SSL`                     | boolean | `false`                                                                         | Enable SSL/TLS                      |
+| `CONTROL_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true`                                                                          | Reject invalid SSL certs            |
 | `CONTROL_DB_SSL_CA`                  | string  | -                                                                               | CA bundle (inline PEM or file path) |
 
 #### Ledger Database (Financial Data - SEPARATE DATABASE)
 
-| Variable                            | Type    | Default                                                                      | Description              |
-| ----------------------------------- | ------- | ---------------------------------------------------------------------------- | ------------------------ |
-| `LEDGER_DB_URL`                     | string  | `postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger` | Connection string        |
-| `LEDGER_DB_POOL_MAX`                | number  | `10`                                                                         | Maximum pool connections |
-| `LEDGER_DB_POOL_MIN`                | number  | `1`                                                                          | Minimum pool connections |
-| `LEDGER_DB_IDLE_TIMEOUT_MS`         | number  | `30000`                                                                      | Idle connection timeout  |
-| `LEDGER_DB_CONNECTION_TIMEOUT_MS`   | number  | `5000`                                                                       | Connection timeout       |
-| `LEDGER_DB_SSL`                     | boolean | `false`                                                                      | Enable SSL/TLS           |
-| `LEDGER_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true`                                                                       | Reject invalid SSL certs |
+| Variable                            | Type    | Default                                                                      | Description                         |
+| ----------------------------------- | ------- | ---------------------------------------------------------------------------- | ----------------------------------- |
+| `LEDGER_DB_URL`                     | string  | `postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger` | Connection string                   |
+| `LEDGER_DB_POOL_MAX`                | number  | `10`                                                                         | Maximum pool connections            |
+| `LEDGER_DB_POOL_MIN`                | number  | `1`                                                                          | Minimum pool connections            |
+| `LEDGER_DB_IDLE_TIMEOUT_MS`         | number  | `30000`                                                                      | Idle connection timeout             |
+| `LEDGER_DB_CONNECTION_TIMEOUT_MS`   | number  | `5000`                                                                       | Connection timeout                  |
+| `LEDGER_DB_SSL`                     | boolean | `false`                                                                      | Enable SSL/TLS                      |
+| `LEDGER_DB_SSL_REJECT_UNAUTHORIZED` | boolean | `true`                                                                       | Reject invalid SSL certs            |
 | `LEDGER_DB_SSL_CA`                  | string  | -                                                                            | CA bundle (inline PEM or file path) |
 
 **Connection String Format:**

@@ -124,4 +124,3 @@ export class IntegrationKeysService {
     return createHmac('sha256', this.pepper).update(token, 'utf8').digest('hex');
   }
 }
-

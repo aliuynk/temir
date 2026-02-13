@@ -29,4 +29,3 @@ export interface McpToolCallResponseDto {
   outputs: Record<string, unknown>;
   receiptId?: string | null;
 }
-

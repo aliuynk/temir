@@ -40,4 +40,3 @@ export interface CreateIntegrationKeyResponseDto {
   tokenPrefix: string;
   createdAt: string;
 }
-

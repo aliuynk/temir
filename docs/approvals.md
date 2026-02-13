@@ -58,6 +58,7 @@ This record must be tenant-scoped and immutable once decided.
 We will eventually want first-class tables in control DB:
 
 `approval_requests`
+
 - `approval_id`
 - `tenant_id`
 - `status` (`pending|approved|rejected|expired|cancelled`)
@@ -68,6 +69,7 @@ We will eventually want first-class tables in control DB:
 - `policy` (required roles, min approvals, etc.)
 
 `approval_actions`
+
 - append-only log of decisions (approve/reject), actor, timestamp, optional message
 
 ## 6) How execution is enforced
@@ -102,4 +104,3 @@ If external AI clients can call Temir tools (MCP gateway), approvals become mand
 - Only then can the AI execute (Run B).
 
 This is how we scale “agent actions” into real systems without losing control.
-

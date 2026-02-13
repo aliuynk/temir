@@ -33,8 +33,8 @@ We use **Vitest** and **React Testing Library** for fast, component-level testin
 We use **Jest** (standard for NestJS) for backend testing.
 
 - **Command**: `pnpm --filter @temir/api test`
-- **Watch Mode**: `pnpm --filter @temir/api test -- --watch`
-- **Coverage**: `pnpm --filter @temir/api test -- --coverage`
+- **Watch Mode**: `pnpm --filter @temir/api test:watch`
+- **Coverage**: `pnpm --filter @temir/api test:coverage`
 - **Location**: `*.spec.ts` files co-located with source files
 
 ### Test Files

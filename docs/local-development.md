@@ -85,6 +85,60 @@ This runs a Docker container to apply the SQL migrations to your local Postgres 
 
 ---
 
+## Daily Start + Pre‑Push Checklist
+
+Use this section as your repeatable workflow before every push.
+
+### 1) Raise the local stack (hybrid mode)
+
+From repo root:
+
+```bash
+pnpm turbo run build --filter='./packages/*'
+make infra-up
+make migrate
+make seed-console
+make seed-hosted
+```
+
+The package build step is required because API/worker import workspace packages from `packages/*/dist`.
+
+Then run apps in separate terminals:
+
+```bash
+make dev-api
+make dev-worker
+make dev-web
+```
+
+Quick health check:
+
+```bash
+curl http://localhost:4000/health
+```
+
+### 2) Run full pre-push gate (CI parity)
+
+From repo root:
+
+```bash
+pnpm format
+pnpm format:check
+pnpm lint
+pnpm turbo run build --filter='./packages/*'
+pnpm turbo run typecheck
+pnpm --filter @temir/api test:coverage
+pnpm --filter @temir/web test
+pnpm turbo run build test --filter='./packages/*'
+pnpm exec spectral lint openapi/openapi.yaml --ruleset .spectral.yaml --fail-severity error
+pnpm --filter @temir/api-client generate && git diff --exit-code
+(cd apps/host-agent && go mod verify && go vet ./... && go build -v -o host-agent . && go test -v -race -coverprofile=coverage.out ./...)
+```
+
+If all commands pass, push safely.
+
+---
+
 ## Normal Dev Flow (Hybrid: Infra in Docker, Apps Local)
 
 ### 1. Start infrastructure services
@@ -118,7 +172,8 @@ pnpm --filter @temir/api dev
 
 This starts the NestJS API on `http://localhost:4000` with:
 
-- `v1` prefix (`/v1/health`, `/v1/runs`, etc.)
+- `v1` prefix for API routes (`/v1/runs`, etc.)
+- Versionless health route (`/health`) for stable infra probes
 - Control DB at `postgres://temir_control_user:temir_control_pass@localhost:5432/temir_control`
 - Ledger DB at `postgres://temir_ledger_user:temir_ledger_pass@localhost:5433/temir_ledger`
 - Temporal client pointed at `localhost:7233` (Temporal container)
@@ -126,7 +181,7 @@ This starts the NestJS API on `http://localhost:4000` with:
 Health:
 
 ```bash
-curl http://localhost:4000/v1/health
+curl http://localhost:4000/health
 ```
 
 > **Note**: In hybrid mode the host agent should be configured with `API_BASE_URL=http://host.docker.internal:4000`
@@ -365,7 +420,7 @@ docker compose --profile services up -d api http-proxy slack-proxy
 Health:
 
 ```bash
-curl http://localhost:4000/v1/health
+curl http://localhost:4000/health
 ```
 
 In this mode:

@@ -1,7 +1,14 @@
 import { createHash } from 'crypto';
 
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { BadRequestException, HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { RESOURCE_PROFILES, type HostProfile, type HostJobSpec } from '@temir/schemas';
@@ -1172,8 +1179,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       namespace: this.configService.get('K8S_RUNNER_NAMESPACE') ?? 'temir-runners',
       registryUrl: this.configService.get('CONTAINER_REGISTRY_URL') ?? 'ghcr.io/temir',
       serviceAccount: this.configService.get('K8S_RUNNER_SERVICE_ACCOUNT') ?? 'temir-runner',
-      toolProxyUrl:
-        this.configService.get('TOOL_PROXY_URL') ?? 'http://localhost:4102/invoke',
+      toolProxyUrl: this.configService.get('TOOL_PROXY_URL') ?? 'http://localhost:4102/invoke',
       apiBaseUrl: this.configService.get('API_BASE_URL') ?? 'http://localhost:4000',
       resourceProfiles: RESOURCE_PROFILES,
       maxConcurrentJobs: Number(this.configService.get('MAX_CONCURRENT_JOBS') ?? 100),

@@ -44,7 +44,13 @@ describe('slack-manifest-form', () => {
 
     it('marks file inputs as unsupported', () => {
       const inputs: ManifestInput[] = [
-        { name: 'file', type: 'file', required: true, accept: ['application/pdf'], max_size_mb: 25 },
+        {
+          name: 'file',
+          type: 'file',
+          required: true,
+          accept: ['application/pdf'],
+          max_size_mb: 25,
+        },
       ];
 
       const { blocks, unsupportedInputs } = renderSlackBlocksForManifestInputs(inputs);
@@ -56,9 +62,7 @@ describe('slack-manifest-form', () => {
 
     it('uses external_select for large enums', () => {
       const options = Array.from({ length: 150 }).map((_, i) => ({ value: `opt_${i}` }));
-      const inputs: ManifestInput[] = [
-        { name: 'choice', type: 'enum', required: true, options },
-      ];
+      const inputs: ManifestInput[] = [{ name: 'choice', type: 'enum', required: true, options }];
 
       const { blocks, unsupportedInputs } = renderSlackBlocksForManifestInputs(inputs);
 

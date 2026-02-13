@@ -18,11 +18,11 @@ Temir is deployed on **Kubernetes (K3s)** running on **Hetzner Cloud** or **Hetz
 
 ### Deployment Options
 
-| Option | Topology | Cost | Use Case |
-|--------|----------|------|----------|
-| [**Single-Node**](../docs/deployment/single-node.md) | Single node (current recommendation: CPX42), K3s | ~€95/mo | Fastest MVP, easy start |
-| [**Two-Node (Runner Separation)**](../docs/deployment/hetzner-k3s-two-node.md) | System + Runner nodes (current recommendation: 2× CPX32) | ~€110/mo | Runner isolation |
-| **HA (Future)** | 3+ nodes | ~€200+/mo | High availability |
+| Option                                                                         | Topology                                                 | Cost      | Use Case                |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------- | --------- | ----------------------- |
+| [**Single-Node**](../docs/deployment/single-node.md)                           | Single node (current recommendation: CPX42), K3s         | ~€95/mo   | Fastest MVP, easy start |
+| [**Two-Node (Runner Separation)**](../docs/deployment/hetzner-k3s-two-node.md) | System + Runner nodes (current recommendation: 2× CPX32) | ~€110/mo  | Runner isolation        |
+| **HA (Future)**                                                                | 3+ nodes                                                 | ~€200+/mo | High availability       |
 
 ### Single-Node (Recommended Start)
 
@@ -393,12 +393,12 @@ and provides **headroom** (not node failure HA).
 
 > Note: Hetzner pricing is region-dependent and changes over time. Treat these as ranges.
 
-| Resource                     | Spec  | Qty | Est. monthly |
-| ---------------------------- | ----- | --- | ------------ |
-| System node (K3s server)     | CPX32 | 1   | €11–€26      |
-| Runner node (K3s agent)      | CPX32 | 1   | €11–€26      |
-| Load Balancer (recommended)  | LB11  | 1   | ~€5–€6       |
-| Storage Box (optional)       | BX10+ | 1   | ~€4–€10      |
+| Resource                    | Spec  | Qty | Est. monthly |
+| --------------------------- | ----- | --- | ------------ |
+| System node (K3s server)    | CPX32 | 1   | €11–€26      |
+| Runner node (K3s agent)     | CPX32 | 1   | €11–€26      |
+| Load Balancer (recommended) | LB11  | 1   | ~€5–€6       |
+| Storage Box (optional)      | BX10+ | 1   | ~€4–€10      |
 
 Managed services (non-Hetzner, varies by plan/usage):
 

@@ -5,16 +5,16 @@ import { z } from 'zod';
  */
 export const NonEmptyStringSchema = z.string().min(1).trim();
 export const SlugSchema = z
-    .string()
-    .regex(/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/i, 'must be 2-64 chars (letters, numbers, hyphen)');
+  .string()
+  .regex(/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/i, 'must be 2-64 chars (letters, numbers, hyphen)');
 export const IsoDateTimeSchema = z.string().datetime({ offset: true });
 export const CurrencyCodeSchema = z.string().regex(/^[A-Z]{3}$/, 'must be 3-letter ISO code');
 export const MinorCurrencySchema = z.number().int().min(0);
 export const PercentageSchema = z.number().min(0).max(100);
 
 export const MoneyValueSchema = z.object({
-    amount_minor: MinorCurrencySchema,
-    currency: CurrencyCodeSchema.default('USD'),
+  amount_minor: MinorCurrencySchema,
+  currency: CurrencyCodeSchema.default('USD'),
 });
 
 export const UrlSchema = z.string().url();
@@ -23,193 +23,193 @@ export const UrlSchema = z.string().url();
  * Helper Manifest Contract
  */
 const ManifestInputBaseSchema = z.object({
-    name: SlugSchema,
-    label: NonEmptyStringSchema.optional(),
-    description: z.string().optional(),
-    required: z.boolean().default(true),
-    ui: z
-        .object({
-            placeholder: z.string().optional(),
-            helper_text: z.string().optional(),
-        })
-        .optional(),
+  name: SlugSchema,
+  label: NonEmptyStringSchema.optional(),
+  description: z.string().optional(),
+  required: z.boolean().default(true),
+  ui: z
+    .object({
+      placeholder: z.string().optional(),
+      helper_text: z.string().optional(),
+    })
+    .optional(),
 });
 
 const ManifestStringInputSchema = ManifestInputBaseSchema.extend({
-    type: z.literal('string'),
-    multiline: z.boolean().default(false),
-    min_length: z.number().int().min(0).optional(),
-    max_length: z.number().int().positive().optional(),
-    pattern: z
-        .object({
-            regex: z.string(),
-            message: z.string().optional(),
-        })
-        .optional(),
-    default: z.string().optional(),
+  type: z.literal('string'),
+  multiline: z.boolean().default(false),
+  min_length: z.number().int().min(0).optional(),
+  max_length: z.number().int().positive().optional(),
+  pattern: z
+    .object({
+      regex: z.string(),
+      message: z.string().optional(),
+    })
+    .optional(),
+  default: z.string().optional(),
 });
 
 const ManifestEnumInputSchema = ManifestInputBaseSchema.extend({
-    type: z.literal('enum'),
-    options: z.array(z.object({ value: NonEmptyStringSchema, label: z.string().optional() })).min(1),
-    default: NonEmptyStringSchema.optional(),
+  type: z.literal('enum'),
+  options: z.array(z.object({ value: NonEmptyStringSchema, label: z.string().optional() })).min(1),
+  default: NonEmptyStringSchema.optional(),
 });
 
 const ManifestNumberInputSchema = ManifestInputBaseSchema.extend({
-    type: z.literal('number'),
-    min: z.number().optional(),
-    max: z.number().optional(),
-    step: z.number().positive().optional(),
-    default: z.number().optional(),
+  type: z.literal('number'),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  step: z.number().positive().optional(),
+  default: z.number().optional(),
 });
 
 const ManifestBooleanInputSchema = ManifestInputBaseSchema.extend({
-    type: z.literal('boolean'),
-    default: z.boolean().optional(),
+  type: z.literal('boolean'),
+  default: z.boolean().optional(),
 });
 
 const ManifestFileInputSchema = ManifestInputBaseSchema.extend({
-    type: z.literal('file'),
-    accept: z.array(z.string()).min(1),
-    max_size_mb: z.number().int().min(1).max(512).default(25),
+  type: z.literal('file'),
+  accept: z.array(z.string()).min(1),
+  max_size_mb: z.number().int().min(1).max(512).default(25),
 });
 
 const ManifestJsonInputSchema = ManifestInputBaseSchema.extend({
-    type: z.literal('json'),
-    schema_ref: UrlSchema.optional(),
+  type: z.literal('json'),
+  schema_ref: UrlSchema.optional(),
 });
 
 export const ManifestInputSchema = z.discriminatedUnion('type', [
-    ManifestStringInputSchema,
-    ManifestEnumInputSchema,
-    ManifestNumberInputSchema,
-    ManifestBooleanInputSchema,
-    ManifestFileInputSchema,
-    ManifestJsonInputSchema,
+  ManifestStringInputSchema,
+  ManifestEnumInputSchema,
+  ManifestNumberInputSchema,
+  ManifestBooleanInputSchema,
+  ManifestFileInputSchema,
+  ManifestJsonInputSchema,
 ]);
 
 const ManifestOutputBaseSchema = z.object({
-    name: SlugSchema,
-    label: z.string().optional(),
-    description: z.string().optional(),
+  name: SlugSchema,
+  label: z.string().optional(),
+  description: z.string().optional(),
 });
 
 const ManifestOutputStringSchema = ManifestOutputBaseSchema.extend({
-    type: z.literal('string'),
+  type: z.literal('string'),
 });
 
 const ManifestOutputNumberSchema = ManifestOutputBaseSchema.extend({
-    type: z.literal('number'),
+  type: z.literal('number'),
 });
 
 const ManifestOutputBooleanSchema = ManifestOutputBaseSchema.extend({
-    type: z.literal('boolean'),
+  type: z.literal('boolean'),
 });
 
 const ManifestOutputFileSchema = ManifestOutputBaseSchema.extend({
-    type: z.literal('file'),
-    mime_type: z.string().optional(),
+  type: z.literal('file'),
+  mime_type: z.string().optional(),
 });
 
 const ManifestOutputJsonSchema = ManifestOutputBaseSchema.extend({
-    type: z.literal('json'),
-    schema_ref: UrlSchema.optional(),
+  type: z.literal('json'),
+  schema_ref: UrlSchema.optional(),
 });
 
 export const ManifestOutputSchema = z.discriminatedUnion('type', [
-    ManifestOutputStringSchema,
-    ManifestOutputNumberSchema,
-    ManifestOutputBooleanSchema,
-    ManifestOutputFileSchema,
-    ManifestOutputJsonSchema,
+  ManifestOutputStringSchema,
+  ManifestOutputNumberSchema,
+  ManifestOutputBooleanSchema,
+  ManifestOutputFileSchema,
+  ManifestOutputJsonSchema,
 ]);
 
 const SlackPermissionSchema = z.object({
-    scopes: z.array(NonEmptyStringSchema).min(1),
-    bot_user: z.string().optional(),
+  scopes: z.array(NonEmptyStringSchema).min(1),
+  bot_user: z.string().optional(),
 });
 
 const NotionPermissionSchema = z.object({
-    capabilities: z.array(NonEmptyStringSchema).min(1),
+  capabilities: z.array(NonEmptyStringSchema).min(1),
 });
 
 const NetworkPermissionSchema = z.object({
-    allow_domains: z.array(NonEmptyStringSchema).min(1),
-    deny_domains: z.array(NonEmptyStringSchema).optional(),
+  allow_domains: z.array(NonEmptyStringSchema).min(1),
+  deny_domains: z.array(NonEmptyStringSchema).optional(),
 });
 
 const ConnectorPermissionSchema = z.object({
-    name: NonEmptyStringSchema,
-    scopes: z.array(NonEmptyStringSchema).default([]),
-    doc_url: UrlSchema.optional(),
+  name: NonEmptyStringSchema,
+  scopes: z.array(NonEmptyStringSchema).default([]),
+  doc_url: UrlSchema.optional(),
 });
 
 const SecretRequirementSchema = z.object({
-    name: z.string(),
-    description: z.string().optional(),
-    optional: z.boolean().default(false),
+  name: z.string(),
+  description: z.string().optional(),
+  optional: z.boolean().default(false),
 });
 
 export const ManifestPermissionsSchema = z
-    .object({
-        slack: SlackPermissionSchema.optional(),
-        notion: NotionPermissionSchema.optional(),
-        network: NetworkPermissionSchema.optional(),
-        connectors: z.array(ConnectorPermissionSchema).optional(),
-        secrets: z.array(SecretRequirementSchema).optional(),
-    })
-    .refine(
-        (val) =>
-            Boolean(
-                val.slack ||
-                val.notion ||
-                val.network ||
-                (val.connectors && val.connectors.length) ||
-                (val.secrets && val.secrets.length),
-            ),
-        { message: 'At least one permission block must be present' },
-    );
+  .object({
+    slack: SlackPermissionSchema.optional(),
+    notion: NotionPermissionSchema.optional(),
+    network: NetworkPermissionSchema.optional(),
+    connectors: z.array(ConnectorPermissionSchema).optional(),
+    secrets: z.array(SecretRequirementSchema).optional(),
+  })
+  .refine(
+    (val) =>
+      Boolean(
+        val.slack ||
+          val.notion ||
+          val.network ||
+          (val.connectors && val.connectors.length) ||
+          (val.secrets && val.secrets.length),
+      ),
+    { message: 'At least one permission block must be present' },
+  );
 
 const PerRunPricingSchema = z.object({
-    model: z.literal('per_run'),
-    amount_minor: MinorCurrencySchema.min(1),
-    currency: CurrencyCodeSchema.default('USD'),
-    platform_take_pct: PercentageSchema.default(20),
+  model: z.literal('per_run'),
+  amount_minor: MinorCurrencySchema.min(1),
+  currency: CurrencyCodeSchema.default('USD'),
+  platform_take_pct: PercentageSchema.default(20),
 });
 
 const CreditBucketPricingSchema = z.object({
-    model: z.literal('credit_bucket'),
-    package_minor: MinorCurrencySchema.min(1),
-    credits: z.number().int().min(1),
-    overage_minor: MinorCurrencySchema.optional(),
-    currency: CurrencyCodeSchema.default('USD'),
+  model: z.literal('credit_bucket'),
+  package_minor: MinorCurrencySchema.min(1),
+  credits: z.number().int().min(1),
+  overage_minor: MinorCurrencySchema.optional(),
+  currency: CurrencyCodeSchema.default('USD'),
 });
 
 const HybridPricingSchema = z.object({
-    model: z.literal('hybrid'),
-    base_minor: MinorCurrencySchema.min(0),
-    per_run_minor: MinorCurrencySchema.min(1),
-    currency: CurrencyCodeSchema.default('USD'),
+  model: z.literal('hybrid'),
+  base_minor: MinorCurrencySchema.min(0),
+  per_run_minor: MinorCurrencySchema.min(1),
+  currency: CurrencyCodeSchema.default('USD'),
 });
 
 export const ManifestPricingSchema = z.discriminatedUnion('model', [
-    PerRunPricingSchema,
-    CreditBucketPricingSchema,
-    HybridPricingSchema,
+  PerRunPricingSchema,
+  CreditBucketPricingSchema,
+  HybridPricingSchema,
 ]);
 
 export const ManifestResaleSchema = z.object({
-    allowed: z.boolean().default(true),
-    min_price_minor: MinorCurrencySchema.optional(),
-    currency: CurrencyCodeSchema.default('USD'),
-    policy_url: UrlSchema.optional(),
+  allowed: z.boolean().default(true),
+  min_price_minor: MinorCurrencySchema.optional(),
+  currency: CurrencyCodeSchema.default('USD'),
+  policy_url: UrlSchema.optional(),
 });
 
 export const ManifestDependencySchema = z.object({
-    artifact: NonEmptyStringSchema,
-    version: z.string(),
-    split_pct: PercentageSchema,
-    required: z.boolean().default(true),
+  artifact: NonEmptyStringSchema,
+  version: z.string(),
+  split_pct: PercentageSchema,
+  required: z.boolean().default(true),
 });
 
 /**
@@ -217,12 +217,12 @@ export const ManifestDependencySchema = z.object({
  * Each profile maps to specific CPU, memory, timeout, and cost configurations.
  */
 export const HostProfileSchema = z.enum([
-    'container_small', // 0.25 CPU, 256Mi, 60s timeout
-    'container_medium', // 1.0 CPU, 1Gi, 300s timeout
-    'container_large', // 4.0 CPU, 8Gi, 600s timeout
-    'job_medium', // 2.0 CPU, 4Gi, 1800s timeout (long-running)
-    'job_large', // 4.0 CPU, 16Gi, 3600s timeout (batch processing)
-    'gpu_small', // 2.0 CPU, 8Gi, 1 GPU, 600s timeout
+  'container_small', // 0.25 CPU, 256Mi, 60s timeout
+  'container_medium', // 1.0 CPU, 1Gi, 300s timeout
+  'container_large', // 4.0 CPU, 8Gi, 600s timeout
+  'job_medium', // 2.0 CPU, 4Gi, 1800s timeout (long-running)
+  'job_large', // 4.0 CPU, 16Gi, 3600s timeout (batch processing)
+  'gpu_small', // 2.0 CPU, 8Gi, 1 GPU, 600s timeout
 ]);
 
 export type HostProfile = z.infer<typeof HostProfileSchema>;
@@ -231,11 +231,11 @@ export type HostProfile = z.infer<typeof HostProfileSchema>;
  * Resource configuration for each host profile.
  */
 export const ResourceConfigSchema = z.object({
-    cpu: z.string(),
-    memory: z.string(),
-    timeoutSeconds: z.number().int().min(1),
-    costPerSecondMinor: z.number().min(0),
-    gpu: z.number().int().min(0).optional(),
+  cpu: z.string(),
+  memory: z.string(),
+  timeoutSeconds: z.number().int().min(1),
+  costPerSecondMinor: z.number().min(0),
+  gpu: z.number().int().min(0).optional(),
 });
 
 export type ResourceConfig = z.infer<typeof ResourceConfigSchema>;
@@ -244,43 +244,43 @@ export type ResourceConfig = z.infer<typeof ResourceConfigSchema>;
  * Resource profile configurations (authoritative defaults).
  */
 export const RESOURCE_PROFILES: Record<HostProfile, ResourceConfig> = {
-    container_small: {
-        cpu: '250m',
-        memory: '256Mi',
-        timeoutSeconds: 60,
-        costPerSecondMinor: 0.001,
-    },
-    container_medium: {
-        cpu: '1000m',
-        memory: '1Gi',
-        timeoutSeconds: 300,
-        costPerSecondMinor: 0.005,
-    },
-    container_large: {
-        cpu: '4000m',
-        memory: '8Gi',
-        timeoutSeconds: 600,
-        costPerSecondMinor: 0.02,
-    },
-    job_medium: {
-        cpu: '2000m',
-        memory: '4Gi',
-        timeoutSeconds: 1800,
-        costPerSecondMinor: 0.01,
-    },
-    job_large: {
-        cpu: '4000m',
-        memory: '16Gi',
-        timeoutSeconds: 3600,
-        costPerSecondMinor: 0.03,
-    },
-    gpu_small: {
-        cpu: '2000m',
-        memory: '8Gi',
-        timeoutSeconds: 600,
-        costPerSecondMinor: 0.1,
-        gpu: 1,
-    },
+  container_small: {
+    cpu: '250m',
+    memory: '256Mi',
+    timeoutSeconds: 60,
+    costPerSecondMinor: 0.001,
+  },
+  container_medium: {
+    cpu: '1000m',
+    memory: '1Gi',
+    timeoutSeconds: 300,
+    costPerSecondMinor: 0.005,
+  },
+  container_large: {
+    cpu: '4000m',
+    memory: '8Gi',
+    timeoutSeconds: 600,
+    costPerSecondMinor: 0.02,
+  },
+  job_medium: {
+    cpu: '2000m',
+    memory: '4Gi',
+    timeoutSeconds: 1800,
+    costPerSecondMinor: 0.01,
+  },
+  job_large: {
+    cpu: '4000m',
+    memory: '16Gi',
+    timeoutSeconds: 3600,
+    costPerSecondMinor: 0.03,
+  },
+  gpu_small: {
+    cpu: '2000m',
+    memory: '8Gi',
+    timeoutSeconds: 600,
+    costPerSecondMinor: 0.1,
+    gpu: 1,
+  },
 };
 
 /**
@@ -297,20 +297,20 @@ export type ExecutionLevel = z.infer<typeof ExecutionLevelSchema>;
  * Specifies the container image and runtime settings.
  */
 export const ContainerConfigSchema = z.object({
-    /** Container image URL (e.g., ghcr.io/org/helper:v1.0.0) */
-    image: z.string().min(1),
-    /** Image pull policy */
-    pull_policy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
-    /** Entry point override (optional) */
-    entrypoint: z.array(z.string()).optional(),
-    /** Command override (optional) */
-    command: z.array(z.string()).optional(),
-    /** Working directory inside container */
-    working_dir: z.string().optional(),
-    /** Environment variables to inject */
-    env: z.record(z.string()).optional(),
-    /** Secret names to inject from Vault */
-    secrets: z.array(NonEmptyStringSchema).optional(),
+  /** Container image URL (e.g., ghcr.io/org/helper:v1.0.0) */
+  image: z.string().min(1),
+  /** Image pull policy */
+  pull_policy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
+  /** Entry point override (optional) */
+  entrypoint: z.array(z.string()).optional(),
+  /** Command override (optional) */
+  command: z.array(z.string()).optional(),
+  /** Working directory inside container */
+  working_dir: z.string().optional(),
+  /** Environment variables to inject */
+  env: z.record(z.string()).optional(),
+  /** Secret names to inject from Vault */
+  secrets: z.array(NonEmptyStringSchema).optional(),
 });
 
 export type ContainerConfig = z.infer<typeof ContainerConfigSchema>;
@@ -320,14 +320,14 @@ export type ContainerConfig = z.infer<typeof ContainerConfigSchema>;
  * Specifies the external webhook endpoint.
  */
 export const WebhookConfigSchema = z.object({
-    /** Webhook URL to invoke */
-    url: z.string().url(),
-    /** HMAC secret for request signing */
-    hmac_secret_ref: NonEmptyStringSchema.optional(),
-    /** Request timeout in milliseconds */
-    timeout_ms: z.number().int().min(1000).max(300000).default(30000),
-    /** Custom headers to include */
-    headers: z.record(z.string()).optional(),
+  /** Webhook URL to invoke */
+  url: z.string().url(),
+  /** HMAC secret for request signing */
+  hmac_secret_ref: NonEmptyStringSchema.optional(),
+  /** Request timeout in milliseconds */
+  timeout_ms: z.number().int().min(1000).max(300000).default(30000),
+  /** Custom headers to include */
+  headers: z.record(z.string()).optional(),
 });
 
 export type WebhookConfig = z.infer<typeof WebhookConfigSchema>;
@@ -336,29 +336,29 @@ export type WebhookConfig = z.infer<typeof WebhookConfigSchema>;
  * Dispatch target for routing runs to different execution modes.
  */
 export const DispatchTargetSchema = z.discriminatedUnion('type', [
-    z.object({
-        type: z.literal('external_webhook'),
-        url: z.string().url(),
-        hmacSecret: z.string().optional(),
-        timeoutMs: z.number().int().min(1000).default(30000),
-        headers: z.record(z.string()).optional(),
-    }),
-    z.object({
-        type: z.literal('native_container'),
-        image: z.string().min(1),
-        profile: HostProfileSchema,
-        pullPolicy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
-        entrypoint: z.array(z.string()).optional(),
-        command: z.array(z.string()).optional(),
-        env: z.record(z.string()).optional(),
-        secrets: z.array(z.string()).optional(),
-    }),
-    z.object({
-        type: z.literal('byoh'),
-        hostId: z.string().min(1),
-        endpoint: z.string().url(),
-        publicKey: z.string().optional(),
-    }),
+  z.object({
+    type: z.literal('external_webhook'),
+    url: z.string().url(),
+    hmacSecret: z.string().optional(),
+    timeoutMs: z.number().int().min(1000).default(30000),
+    headers: z.record(z.string()).optional(),
+  }),
+  z.object({
+    type: z.literal('native_container'),
+    image: z.string().min(1),
+    profile: HostProfileSchema,
+    pullPolicy: z.enum(['Always', 'IfNotPresent', 'Never']).default('IfNotPresent'),
+    entrypoint: z.array(z.string()).optional(),
+    command: z.array(z.string()).optional(),
+    env: z.record(z.string()).optional(),
+    secrets: z.array(z.string()).optional(),
+  }),
+  z.object({
+    type: z.literal('byoh'),
+    hostId: z.string().min(1),
+    endpoint: z.string().url(),
+    publicKey: z.string().optional(),
+  }),
 ]);
 
 export type DispatchTarget = z.infer<typeof DispatchTargetSchema>;
@@ -367,63 +367,66 @@ export type DispatchTarget = z.infer<typeof DispatchTargetSchema>;
  * Host job status for platform-managed execution.
  */
 const HostJobActiveStatusSchema = z.object({
-    phase: z.enum(['pending', 'running']),
-    jobId: NonEmptyStringSchema,
-    runId: NonEmptyStringSchema,
-    startedAt: IsoDateTimeSchema.optional(),
+  phase: z.enum(['pending', 'running']),
+  jobId: NonEmptyStringSchema,
+  runId: NonEmptyStringSchema,
+  startedAt: IsoDateTimeSchema.optional(),
 });
 
 const HostJobErrorDetailSchema = z.object({
-    reason: NonEmptyStringSchema,
-    message: z.string(),
-    exitCode: z.number().int().optional(),
-    retryable: z.boolean(),
+  reason: NonEmptyStringSchema,
+  message: z.string(),
+  exitCode: z.number().int().optional(),
+  retryable: z.boolean(),
 });
 
 const HostJobResourceUsageSchema = z.object({
-    cpuSecondsUsed: z.number().min(0),
-    memoryMbSecondsUsed: z.number().min(0),
-    gpuSecondsUsed: z.number().min(0).optional(),
-    storageBytesRead: z.number().min(0).optional(),
-    storageBytesWritten: z.number().min(0).optional(),
-    networkBytesSent: z.number().min(0).optional(),
-    networkBytesReceived: z.number().min(0).optional(),
+  cpuSecondsUsed: z.number().min(0),
+  memoryMbSecondsUsed: z.number().min(0),
+  gpuSecondsUsed: z.number().min(0).optional(),
+  storageBytesRead: z.number().min(0).optional(),
+  storageBytesWritten: z.number().min(0).optional(),
+  networkBytesSent: z.number().min(0).optional(),
+  networkBytesReceived: z.number().min(0).optional(),
 });
 
 const HostJobCompletionStatusSchema = z.object({
-    runId: NonEmptyStringSchema,
-    phase: z.enum(['succeeded', 'failed']),
-    outputs: z.record(z.unknown()).optional(),
-    error: HostJobErrorDetailSchema.optional(),
-    durationMs: z.number().int().min(0),
-    platformCostMinor: MinorCurrencySchema,
-    resourceUsage: HostJobResourceUsageSchema.optional(),
-    receiptId: NonEmptyStringSchema.optional(),
+  runId: NonEmptyStringSchema,
+  phase: z.enum(['succeeded', 'failed']),
+  outputs: z.record(z.unknown()).optional(),
+  error: HostJobErrorDetailSchema.optional(),
+  durationMs: z.number().int().min(0),
+  platformCostMinor: MinorCurrencySchema,
+  resourceUsage: HostJobResourceUsageSchema.optional(),
+  receiptId: NonEmptyStringSchema.optional(),
 });
 
-export const HostJobStatusSchema = z.union([HostJobActiveStatusSchema, HostJobCompletionStatusSchema]);
+export const HostJobStatusSchema = z.union([
+  HostJobActiveStatusSchema,
+  HostJobCompletionStatusSchema,
+]);
 export type HostJobStatus = z.infer<typeof HostJobStatusSchema>;
 
 /**
  * Host job specification for L2/L3 execution.
  */
 export const HostJobSpecSchema = z.object({
-    runId: NonEmptyStringSchema,
-    helperId: NonEmptyStringSchema,
-    helperVersion: z.string(),
-    tenantId: NonEmptyStringSchema,
-    builderTenantId: NonEmptyStringSchema,
-    image: NonEmptyStringSchema,
-    profile: HostProfileSchema,
-    runToken: NonEmptyStringSchema,
-    inputs: z.record(z.unknown()),
-    metadata: z.record(z.unknown()).optional(),
-    env: z.record(z.string()).optional(),
-    secrets: z.array(NonEmptyStringSchema).optional(),
-    timeoutSeconds: z.number().int().min(1).optional(),
-    pullPolicy: z.enum(['Always', 'IfNotPresent', 'Never']).optional(),
-    entrypoint: z.array(z.string()).optional(),
-    command: z.array(z.string()).optional(),
+  runId: NonEmptyStringSchema,
+  helperId: NonEmptyStringSchema,
+  helperVersion: z.string(),
+  tenantId: NonEmptyStringSchema,
+  builderTenantId: NonEmptyStringSchema,
+  image: NonEmptyStringSchema,
+  profile: HostProfileSchema,
+  runToken: NonEmptyStringSchema,
+  inputs: z.record(z.unknown()),
+  metadata: z.record(z.unknown()).optional(),
+  env: z.record(z.string()).optional(),
+  secrets: z.array(NonEmptyStringSchema).optional(),
+  timeoutSeconds: z.number().int().min(1).optional(),
+  pullPolicy: z.enum(['Always', 'IfNotPresent', 'Never']).optional(),
+  entrypoint: z.array(z.string()).optional(),
+  command: z.array(z.string()).optional(),
 });
 
 export type HostJobSpec = z.infer<typeof HostJobSpecSchema>;
@@ -432,20 +435,20 @@ export type HostJobSpec = z.infer<typeof HostJobSpecSchema>;
  * Host requirements for helper execution.
  */
 export const HostRequirementSchema = z.object({
-    /** Execution level: L1 (webhook), L2 (native), L3 (trusted) */
-    level: ExecutionLevelSchema.default('L1'),
-    /** Preferred regions for execution */
-    regions: z.array(NonEmptyStringSchema).optional(),
-    /** Runtime identifier (for BYOH hosts) */
-    runtime: z.string().optional(),
-    /** Resource profile for L2/L3 execution */
-    profile: HostProfileSchema.optional(),
-    /** Container configuration (required for L2/L3) */
-    container: ContainerConfigSchema.optional(),
-    /** Webhook configuration (required for L1) */
-    webhook: WebhookConfigSchema.optional(),
-    /** Minimum host attestation level for L3 */
-    attestation_level: z.enum(['none', 'tpm', 'sgx']).optional(),
+  /** Execution level: L1 (webhook), L2 (native), L3 (trusted) */
+  level: ExecutionLevelSchema.default('L1'),
+  /** Preferred regions for execution */
+  regions: z.array(NonEmptyStringSchema).optional(),
+  /** Runtime identifier (for BYOH hosts) */
+  runtime: z.string().optional(),
+  /** Resource profile for L2/L3 execution */
+  profile: HostProfileSchema.optional(),
+  /** Container configuration (required for L2/L3) */
+  container: ContainerConfigSchema.optional(),
+  /** Webhook configuration (required for L1) */
+  webhook: WebhookConfigSchema.optional(),
+  /** Minimum host attestation level for L3 */
+  attestation_level: z.enum(['none', 'tpm', 'sgx']).optional(),
 });
 
 export type HostRequirement = z.infer<typeof HostRequirementSchema>;
@@ -455,75 +458,75 @@ export type HostRequirement = z.infer<typeof HostRequirementSchema>;
  * Controls how the helper is installed when a new tenant is created.
  */
 export const ManifestOnboardingSchema = z
-    .object({
-        /**
-         * Whether this helper should be auto-installed for new tenants.
-         * Default: false (must be explicitly enabled in manifest)
-         */
-        auto_install: z.boolean().default(false),
-        /**
-         * Which surfaces to auto-install for.
-         * If not specified and auto_install is true, uses platform defaults.
-         */
-        auto_install_surfaces: z
-            .array(z.enum(['console', 'hosted', 'embed', 'api', 'slack', 'notion']))
-            .optional(),
-        /**
-         * Whether this helper should be featured in the marketplace.
-         */
-        featured: z.boolean().default(false),
-        /**
-         * Custom onboarding instructions shown during install.
-         */
-        setup_instructions: z.string().max(2000).optional(),
-        /**
-         * URL to external setup documentation.
-         */
-        setup_url: UrlSchema.optional(),
-    })
-    .optional();
+  .object({
+    /**
+     * Whether this helper should be auto-installed for new tenants.
+     * Default: false (must be explicitly enabled in manifest)
+     */
+    auto_install: z.boolean().default(false),
+    /**
+     * Which surfaces to auto-install for.
+     * If not specified and auto_install is true, uses platform defaults.
+     */
+    auto_install_surfaces: z
+      .array(z.enum(['console', 'hosted', 'embed', 'api', 'slack', 'notion']))
+      .optional(),
+    /**
+     * Whether this helper should be featured in the marketplace.
+     */
+    featured: z.boolean().default(false),
+    /**
+     * Custom onboarding instructions shown during install.
+     */
+    setup_instructions: z.string().max(2000).optional(),
+    /**
+     * URL to external setup documentation.
+     */
+    setup_url: UrlSchema.optional(),
+  })
+  .optional();
 
 export const HelperManifestSchema = z.object({
-    schema: z.literal('temir.manifest.v1'),
-    name: SlugSchema,
-    version: z.string(),
-    description: z.string().max(2000),
-    long_description: z.string().max(10000).optional(),
-    categories: z.array(NonEmptyStringSchema).default([]),
-    surfaces: z.array(z.enum(['slack', 'notion', 'hosted', 'embed', 'api'])).min(1),
-    owner_account_id: NonEmptyStringSchema,
-    inputs: z.array(ManifestInputSchema).default([]),
-    outputs: z.array(ManifestOutputSchema).default([]),
-    permissions: ManifestPermissionsSchema.optional(),
-    pricing: ManifestPricingSchema,
-    resale: ManifestResaleSchema.optional(),
-    dependencies: z.array(ManifestDependencySchema).default([]),
-    guardrails: z
+  schema: z.literal('temir.manifest.v1'),
+  name: SlugSchema,
+  version: z.string(),
+  description: z.string().max(2000),
+  long_description: z.string().max(10000).optional(),
+  categories: z.array(NonEmptyStringSchema).default([]),
+  surfaces: z.array(z.enum(['slack', 'notion', 'hosted', 'embed', 'api'])).min(1),
+  owner_account_id: NonEmptyStringSchema,
+  inputs: z.array(ManifestInputSchema).default([]),
+  outputs: z.array(ManifestOutputSchema).default([]),
+  permissions: ManifestPermissionsSchema.optional(),
+  pricing: ManifestPricingSchema,
+  resale: ManifestResaleSchema.optional(),
+  dependencies: z.array(ManifestDependencySchema).default([]),
+  guardrails: z
+    .object({
+      budgets: z
         .object({
-            budgets: z
-                .object({
-                    max_budget_minor: MinorCurrencySchema.optional(),
-                    currency: CurrencyCodeSchema.optional(),
-                })
-                .optional(),
-            data_classes: z.array(NonEmptyStringSchema).default([]),
-            dry_run_supported: z.boolean().default(false),
+          max_budget_minor: MinorCurrencySchema.optional(),
+          currency: CurrencyCodeSchema.optional(),
         })
         .optional(),
-    host_requirements: HostRequirementSchema.default({ level: 'L1' }),
-    receipt: z
-        .object({
-            redact: z.array(NonEmptyStringSchema).default([]),
-            sample_url: UrlSchema.optional(),
-        })
-        .optional(),
-    resale_terms_url: UrlSchema.optional(),
-    /**
-     * Onboarding configuration for automatic installation.
-     */
-    onboarding: ManifestOnboardingSchema,
-    created_at: IsoDateTimeSchema.optional(),
-    updated_at: IsoDateTimeSchema.optional(),
+      data_classes: z.array(NonEmptyStringSchema).default([]),
+      dry_run_supported: z.boolean().default(false),
+    })
+    .optional(),
+  host_requirements: HostRequirementSchema.default({ level: 'L1' }),
+  receipt: z
+    .object({
+      redact: z.array(NonEmptyStringSchema).default([]),
+      sample_url: UrlSchema.optional(),
+    })
+    .optional(),
+  resale_terms_url: UrlSchema.optional(),
+  /**
+   * Onboarding configuration for automatic installation.
+   */
+  onboarding: ManifestOnboardingSchema,
+  created_at: IsoDateTimeSchema.optional(),
+  updated_at: IsoDateTimeSchema.optional(),
 });
 
 export type HelperManifest = z.infer<typeof HelperManifestSchema>;
@@ -535,16 +538,16 @@ export type HelperManifestOutput = z.output<typeof HelperManifestSchema>;
  * Currently aliases ManifestPricingSchema as they share the same structure.
  */
 export const InstallPricingTrialSchema = z.object({
-    runs_limit: z.number().int().min(1).optional(),
-    credits_limit_minor: MinorCurrencySchema.optional(),
-    until: IsoDateTimeSchema.optional(),
+  runs_limit: z.number().int().min(1).optional(),
+  credits_limit_minor: MinorCurrencySchema.optional(),
+  until: IsoDateTimeSchema.optional(),
 });
 
 export const InstallPricingSchema = z.object({
-    mode: z.enum(['free', 'trial', 'paid']).default('paid'),
-    paid_price_minor: MinorCurrencySchema.optional(),
-    currency: CurrencyCodeSchema.default('USD'),
-    trial: InstallPricingTrialSchema.optional(),
+  mode: z.enum(['free', 'trial', 'paid']).default('paid'),
+  paid_price_minor: MinorCurrencySchema.optional(),
+  currency: CurrencyCodeSchema.default('USD'),
+  trial: InstallPricingTrialSchema.optional(),
 });
 
 export type InstallPricing = z.infer<typeof InstallPricingSchema>;

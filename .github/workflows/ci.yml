@@ -43,6 +43,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build packages (required for workspace imports)
+        run: pnpm turbo run build --filter='./packages/*'
+
       - name: Run ESLint
         run: pnpm lint
 
@@ -105,7 +108,7 @@ jobs:
         run: pnpm turbo run build --filter='./packages/*'
 
       - name: Run API tests
-        run: pnpm --filter @temir/api test -- --coverage
+        run: pnpm --filter @temir/api test:coverage
         env:
           CI: true
 

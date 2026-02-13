@@ -38,7 +38,7 @@ const app: FastifyInstance = Fastify({ logger: true });
 // Register plugins
 await app.register(rateLimit, {
   max: rateLimitMax,
-  timeWindow: rateLimitWindowSeconds * 1000 // fastify-rate-limit uses ms or string, check version. v10 usually allows number as ms. Correcting to ms.
+  timeWindow: rateLimitWindowSeconds * 1000, // fastify-rate-limit uses ms or string, check version. v10 usually allows number as ms. Correcting to ms.
 });
 
 app.get('/health', async () => ({ ok: true, service: 'temir-mcp-gateway' }));
@@ -86,14 +86,17 @@ app.post<{ Params: { toolId: string } }>('/mcp/tools/:toolId/call', async (reque
     // Validate toolId using Zod if needed
     // NonEmptyStringSchema.parse(toolId);
 
-    const res = await fetch(new URL(`/v1/mcp/tools/${encodeURIComponent(toolId)}/call`, apiBaseUrl), {
-      method: 'POST',
-      headers: {
-        authorization: request.headers.authorization ?? '',
-        'content-type': 'application/json',
+    const res = await fetch(
+      new URL(`/v1/mcp/tools/${encodeURIComponent(toolId)}/call`, apiBaseUrl),
+      {
+        method: 'POST',
+        headers: {
+          authorization: request.headers.authorization ?? '',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(request.body ?? {}),
       },
-      body: JSON.stringify(request.body ?? {}),
-    });
+    );
 
     const raw = await res.text();
     const contentType = res.headers.get('content-type') ?? 'application/json';

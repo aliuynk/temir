@@ -357,9 +357,7 @@ export class RunsService {
         input.dailyBudgetMinor == null
           ? await update.executeTakeFirst()
           : await update
-              .where(
-                sql<boolean>`spent_minor + ${input.amountMinor} <= ${input.dailyBudgetMinor}`,
-              )
+              .where(sql<boolean>`spent_minor + ${input.amountMinor} <= ${input.dailyBudgetMinor}`)
               .executeTakeFirst();
 
       const updated = Number(res?.numUpdatedRows ?? 0);

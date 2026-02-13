@@ -282,22 +282,22 @@ runners:
       value: runners
       effect: NoSchedule
   resourceQuota:
-    jobs: "20"
-    pods: "20"
-    requestsCpu: "3.5"
-    limitsCpu: "4"
-    requestsMemory: "7Gi"
-    limitsMemory: "7.5Gi"
-    requestsGpu: "0"
-    limitsGpu: "0"
+    jobs: '20'
+    pods: '20'
+    requestsCpu: '3.5'
+    limitsCpu: '4'
+    requestsMemory: '7Gi'
+    limitsMemory: '7.5Gi'
+    requestsGpu: '0'
+    limitsGpu: '0'
   limitRange:
-    containerDefaultCpu: "500m"
-    containerDefaultMemory: "512Mi"
-    containerDefaultRequestCpu: "250m"
-    containerDefaultRequestMemory: "256Mi"
-    containerMaxCpu: "2"
-    containerMaxMemory: "2Gi"
-    containerMinCpu: "100m"
-    containerMinMemory: "128Mi"
-    podMaxCpu: "4"
-    podMaxMemory: "4Gi"
+    containerDefaultCpu: '500m'
+    containerDefaultMemory: '512Mi'
+    containerDefaultRequestCpu: '250m'
+    containerDefaultRequestMemory: '256Mi'
+    containerMaxCpu: '2'
+    containerMaxMemory: '2Gi'
+    containerMinCpu: '100m'
+    containerMinMemory: '128Mi'
+    podMaxCpu: '4'
+    podMaxMemory: '4Gi'

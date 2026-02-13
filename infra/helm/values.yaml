@@ -722,22 +722,22 @@ runners:
     pod-security.kubernetes.io/warn: restricted
   # Runner quota defaults (override per environment)
   resourceQuota:
-    jobs: "100"
-    pods: "100"
-    requestsCpu: "100"
-    limitsCpu: "200"
-    requestsMemory: "100Gi"
-    limitsMemory: "200Gi"
-    requestsGpu: "10"
-    limitsGpu: "10"
+    jobs: '100'
+    pods: '100'
+    requestsCpu: '100'
+    limitsCpu: '200'
+    requestsMemory: '100Gi'
+    limitsMemory: '200Gi'
+    requestsGpu: '10'
+    limitsGpu: '10'
   limitRange:
-    containerDefaultCpu: "1"
-    containerDefaultMemory: "1Gi"
-    containerDefaultRequestCpu: "250m"
-    containerDefaultRequestMemory: "256Mi"
-    containerMaxCpu: "8"
-    containerMaxMemory: "32Gi"
-    containerMinCpu: "100m"
-    containerMinMemory: "128Mi"
-    podMaxCpu: "16"
-    podMaxMemory: "64Gi"
+    containerDefaultCpu: '1'
+    containerDefaultMemory: '1Gi'
+    containerDefaultRequestCpu: '250m'
+    containerDefaultRequestMemory: '256Mi'
+    containerMaxCpu: '8'
+    containerMaxMemory: '32Gi'
+    containerMinCpu: '100m'
+    containerMinMemory: '128Mi'
+    podMaxCpu: '16'
+    podMaxMemory: '64Gi'

@@ -9,4 +9,3 @@ export const IntegrationKeyContext = createParamDecorator(
     return request.integrationKey;
   },
 );
-

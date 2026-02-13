@@ -367,7 +367,10 @@ export interface SlackViewResponseUpdate {
   view: SlackViewDefinition;
 }
 
-export type SlackViewResponse = SlackViewResponseClear | SlackViewResponseErrors | SlackViewResponseUpdate;
+export type SlackViewResponse =
+  | SlackViewResponseClear
+  | SlackViewResponseErrors
+  | SlackViewResponseUpdate;
 
 export interface SlackSelectOption {
   text: { type: 'plain_text'; text: string; emoji?: boolean };
@@ -378,7 +381,10 @@ export interface SlackBlockSuggestionResponse {
   options: SlackSelectOption[];
 }
 
-export type SlackInteractionResponse = SlackResponsePayload | SlackViewResponse | SlackBlockSuggestionResponse;
+export type SlackInteractionResponse =
+  | SlackResponsePayload
+  | SlackViewResponse
+  | SlackBlockSuggestionResponse;
 
 /**
  * Slack attachment (legacy but still useful).

@@ -74,16 +74,16 @@ export class SlackService {
   private readonly enabled: boolean;
   private readonly consoleUrl: string;
 
-	  constructor(
-	    private readonly config: ConfigService,
-	    private readonly installations: SlackInstallationsRepository,
-	    private readonly helperInstalls: SlackHelperInstallsRepository,
-	    private readonly events: SlackEventsRepository,
-	    private readonly runsService: RunsService,
-	    private readonly runEvents: RunEventsEmitter,
-	    private readonly installsRepository: InstallsRepository,
-	    private readonly helpersRepository: HelpersRepository,
-	  ) {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly installations: SlackInstallationsRepository,
+    private readonly helperInstalls: SlackHelperInstallsRepository,
+    private readonly events: SlackEventsRepository,
+    private readonly runsService: RunsService,
+    private readonly runEvents: RunEventsEmitter,
+    private readonly installsRepository: InstallsRepository,
+    private readonly helpersRepository: HelpersRepository,
+  ) {
     this.consoleUrl = this.config.get('CONSOLE_URL') || 'http://localhost:5173';
     const envEnabled = (this.config.get<string>('SLACK_ENABLED') ?? 'true') !== 'false';
     const clientId = this.config.get<string>('SLACK_CLIENT_ID');
@@ -254,27 +254,27 @@ export class SlackService {
       payload: this.sanitizePayload(command),
       error_message: null,
       run_id: null,
-	    });
+    });
 
-	    try {
-	      const normalizedCommand = command.command.replace(/^\//, '');
+    try {
+      const normalizedCommand = command.command.replace(/^\//, '');
 
-	      // Phase 1 contract: one primary entrypoint that opens a modal wizard.
-	      if (normalizedCommand === TEMIR_SLASH_COMMAND) {
-	        await this.openTemirWizardModal(installation, command);
-	        await this.events.updateStatus(String(event.event_id), 'completed');
-	        return {
-	          response_type: 'ephemeral',
-	          text: 'Opening Temir…',
-	        };
-	      }
+      // Phase 1 contract: one primary entrypoint that opens a modal wizard.
+      if (normalizedCommand === TEMIR_SLASH_COMMAND) {
+        await this.openTemirWizardModal(installation, command);
+        await this.events.updateStatus(String(event.event_id), 'completed');
+        return {
+          response_type: 'ephemeral',
+          text: 'Opening Temir…',
+        };
+      }
 
-	      // Legacy: per-helper slash commands (still supported for now).
-	      // Find helper for this command
-	      let helperInstall = await this.helperInstalls.findByCommand(
-	        installation.slack_installation_id,
-	        normalizedCommand,
-	      );
+      // Legacy: per-helper slash commands (still supported for now).
+      // Find helper for this command
+      let helperInstall = await this.helperInstalls.findByCommand(
+        installation.slack_installation_id,
+        normalizedCommand,
+      );
 
       // Fall back to default helper if no command match
       if (!helperInstall) {
@@ -292,29 +292,29 @@ export class SlackService {
         };
       }
 
-	      // Trigger the run
-	      const runContext: SlackRunContext = {
-	        teamId: command.team_id,
-	        channelId: command.channel_id,
-	        userId: command.user_id,
-	        responseUrl: command.response_url,
-	        triggerId: command.trigger_id,
-	      };
+      // Trigger the run
+      const runContext: SlackRunContext = {
+        teamId: command.team_id,
+        channelId: command.channel_id,
+        userId: command.user_id,
+        responseUrl: command.response_url,
+        triggerId: command.trigger_id,
+      };
 
-	      const run = await this.triggerRun(installation, helperInstall, command.text, runContext);
+      const run = await this.triggerRun(installation, helperInstall, command.text, runContext);
 
-	      await this.events.updateStatus(String(event.event_id), 'processing', {
-	        run_id: run.runId,
-	      });
+      await this.events.updateStatus(String(event.event_id), 'processing', {
+        run_id: run.runId,
+      });
 
-	      this.attachSlackRunCompletionNotifications(run.runId, runContext);
+      this.attachSlackRunCompletionNotifications(run.runId, runContext);
 
-	      // Return immediate acknowledgment
-	      return {
-	        response_type: 'ephemeral',
-	        text: `🚀 Running helper... (run ID: \`${run.runId}\`)`,
-	        blocks: this.buildRunningBlocks(run.runId),
-	      };
+      // Return immediate acknowledgment
+      return {
+        response_type: 'ephemeral',
+        text: `🚀 Running helper... (run ID: \`${run.runId}\`)`,
+        blocks: this.buildRunningBlocks(run.runId),
+      };
     } catch (error) {
       this.logger.error('Slash command handling failed', error);
 
@@ -333,12 +333,14 @@ export class SlackService {
   // Interactive Payload Handling
   // ==========================================================================
 
-	  /**
-	   * Handle interactive payloads (button clicks, modal submissions).
-	   */
-	  async handleInteraction(payload: SlackInteractionPayload): Promise<SlackInteractionResponse | null> {
-	    this.assertEnabled();
-	    this.logger.debug(`Handling interaction: ${payload.type}`);
+  /**
+   * Handle interactive payloads (button clicks, modal submissions).
+   */
+  async handleInteraction(
+    payload: SlackInteractionPayload,
+  ): Promise<SlackInteractionResponse | null> {
+    this.assertEnabled();
+    this.logger.debug(`Handling interaction: ${payload.type}`);
 
     const installation = await this.installations.findByTeamId(payload.team.id);
 
@@ -357,303 +359,306 @@ export class SlackService {
       payload: this.sanitizePayload(payload),
       error_message: null,
       run_id: null,
-	    });
+    });
 
-	    switch (payload.type) {
-	      case 'block_actions':
-	        return this.handleBlockActions(payload, installation);
-	      case 'view_submission':
-	        return this.handleViewSubmission(payload, installation);
-	      case 'block_suggestion':
-	        return this.handleBlockSuggestion(payload, installation);
-	      default:
-	        this.logger.warn(`Unhandled interaction type: ${payload.type}`);
-	        return null;
-	    }
-	  }
+    switch (payload.type) {
+      case 'block_actions':
+        return this.handleBlockActions(payload, installation);
+      case 'view_submission':
+        return this.handleViewSubmission(payload, installation);
+      case 'block_suggestion':
+        return this.handleBlockSuggestion(payload, installation);
+      default:
+        this.logger.warn(`Unhandled interaction type: ${payload.type}`);
+        return null;
+    }
+  }
 
-	  private async openTemirWizardModal(
-	    installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
-	    command: SlackSlashCommand,
-	  ): Promise<void> {
-	    this.assertEnabled();
+  private async openTemirWizardModal(
+    installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
+    command: SlackSlashCommand,
+  ): Promise<void> {
+    this.assertEnabled();
 
-	    const helperInstalls = await this.helperInstalls.findByInstallation(
-	      installation.slack_installation_id,
-	    );
+    const helperInstalls = await this.helperInstalls.findByInstallation(
+      installation.slack_installation_id,
+    );
 
-	    const metadata: TemirSlackWizardMetadataV1 = {
-	      schema: TEMIR_SLACK_WIZARD_METADATA_SCHEMA,
-	      step: 'select_helper',
-	      slackInstallationId: installation.slack_installation_id,
-	      teamId: command.team_id,
-	      channelId: command.channel_id,
-	      userId: command.user_id,
-	      responseUrl: command.response_url,
-	    };
+    const metadata: TemirSlackWizardMetadataV1 = {
+      schema: TEMIR_SLACK_WIZARD_METADATA_SCHEMA,
+      step: 'select_helper',
+      slackInstallationId: installation.slack_installation_id,
+      teamId: command.team_id,
+      channelId: command.channel_id,
+      userId: command.user_id,
+      responseUrl: command.response_url,
+    };
 
-	    const view = this.buildTemirHelperPickerView({ helperInstalls, metadata });
+    const view = this.buildTemirHelperPickerView({ helperInstalls, metadata });
 
-	    await this.slackApiCall('views.open', installation.bot_access_token, {
-	      trigger_id: command.trigger_id,
-	      view,
-	    });
-	  }
+    await this.slackApiCall('views.open', installation.bot_access_token, {
+      trigger_id: command.trigger_id,
+      view,
+    });
+  }
 
-	  private buildTemirHelperPickerView(args: {
-	    helperInstalls: Awaited<ReturnType<SlackHelperInstallsRepository['findByInstallation']>>;
-	    metadata: TemirSlackWizardMetadataV1;
-	  }): SlackViewDefinition {
-	    const helpers = args.helperInstalls;
-	    const privateMetadata = this.encodeTemirPrivateMetadata(args.metadata);
+  private buildTemirHelperPickerView(args: {
+    helperInstalls: Awaited<ReturnType<SlackHelperInstallsRepository['findByInstallation']>>;
+    metadata: TemirSlackWizardMetadataV1;
+  }): SlackViewDefinition {
+    const helpers = args.helperInstalls;
+    const privateMetadata = this.encodeTemirPrivateMetadata(args.metadata);
 
-	    if (helpers.length === 0) {
-	      return {
-	        type: 'modal',
-	        callback_id: TEMIR_SLACK_WIZARD_CALLBACK_ID,
-	        private_metadata: privateMetadata,
-	        title: { type: 'plain_text', text: 'Temir' },
-	        close: { type: 'plain_text', text: 'Close' },
-	        blocks: [
-	          {
-	            type: 'section',
-	            text: {
-	              type: 'mrkdwn',
-	              text: 'No helpers are configured for this workspace yet.\n\nAsk an admin to configure helpers in the Temir console.',
-	            },
-	          },
-	          {
-	            type: 'actions',
-	            elements: [
-	              {
-	                type: 'button',
-	                text: { type: 'plain_text', text: 'Open Console' },
-	                url: `${this.consoleUrl}/settings/integrations`,
-	                action_id: 'open_console',
-	              },
-	            ],
-	          },
-	        ],
-	      };
-	    }
+    if (helpers.length === 0) {
+      return {
+        type: 'modal',
+        callback_id: TEMIR_SLACK_WIZARD_CALLBACK_ID,
+        private_metadata: privateMetadata,
+        title: { type: 'plain_text', text: 'Temir' },
+        close: { type: 'plain_text', text: 'Close' },
+        blocks: [
+          {
+            type: 'section',
+            text: {
+              type: 'mrkdwn',
+              text: 'No helpers are configured for this workspace yet.\n\nAsk an admin to configure helpers in the Temir console.',
+            },
+          },
+          {
+            type: 'actions',
+            elements: [
+              {
+                type: 'button',
+                text: { type: 'plain_text', text: 'Open Console' },
+                url: `${this.consoleUrl}/settings/integrations`,
+                action_id: 'open_console',
+              },
+            ],
+          },
+        ],
+      };
+    }
 
-	    const options: SlackSelectOption[] = helpers.slice(0, 100).map((h) => ({
-	      text: { type: 'plain_text', text: h.helper_id.slice(0, 75) },
-	      value: h.slack_helper_install_id,
-	    }));
+    const options: SlackSelectOption[] = helpers.slice(0, 100).map((h) => ({
+      text: { type: 'plain_text', text: h.helper_id.slice(0, 75) },
+      value: h.slack_helper_install_id,
+    }));
 
-	    const defaultInstall = helpers.find((h) => h.is_default);
-	    const initialOption = defaultInstall
-	      ? options.find((opt) => opt.value === defaultInstall.slack_helper_install_id)
-	      : undefined;
+    const defaultInstall = helpers.find((h) => h.is_default);
+    const initialOption = defaultInstall
+      ? options.find((opt) => opt.value === defaultInstall.slack_helper_install_id)
+      : undefined;
 
-	    return {
-	      type: 'modal',
-	      callback_id: TEMIR_SLACK_WIZARD_CALLBACK_ID,
-	      private_metadata: privateMetadata,
-	      title: { type: 'plain_text', text: 'Temir' },
-	      submit: { type: 'plain_text', text: 'Next' },
-	      close: { type: 'plain_text', text: 'Cancel' },
-	      blocks: [
-	        {
-	          type: 'section',
-	          text: {
-	            type: 'mrkdwn',
-	            text: '*Choose a helper*',
-	          },
-	        },
-	        {
-	          type: 'input',
-	          block_id: TEMIR_HELPER_PICKER_BLOCK_ID,
-	          label: { type: 'plain_text', text: 'Helper' },
-	          element: {
-	            type: 'static_select',
-	            action_id: TEMIR_HELPER_PICKER_ACTION_ID,
-	            placeholder: { type: 'plain_text', text: 'Select a helper…' },
-	            options,
-	            initial_option: initialOption,
-	          },
-	        },
-	        {
-	          type: 'context',
-	          elements: [
-	            {
-	              type: 'mrkdwn',
-	              text: 'Slack is Phase 1 trigger surface. Complex helpers continue in browser.',
-	            },
-	          ],
-	        },
-	      ],
-	    };
-	  }
+    return {
+      type: 'modal',
+      callback_id: TEMIR_SLACK_WIZARD_CALLBACK_ID,
+      private_metadata: privateMetadata,
+      title: { type: 'plain_text', text: 'Temir' },
+      submit: { type: 'plain_text', text: 'Next' },
+      close: { type: 'plain_text', text: 'Cancel' },
+      blocks: [
+        {
+          type: 'section',
+          text: {
+            type: 'mrkdwn',
+            text: '*Choose a helper*',
+          },
+        },
+        {
+          type: 'input',
+          block_id: TEMIR_HELPER_PICKER_BLOCK_ID,
+          label: { type: 'plain_text', text: 'Helper' },
+          element: {
+            type: 'static_select',
+            action_id: TEMIR_HELPER_PICKER_ACTION_ID,
+            placeholder: { type: 'plain_text', text: 'Select a helper…' },
+            options,
+            initial_option: initialOption,
+          },
+        },
+        {
+          type: 'context',
+          elements: [
+            {
+              type: 'mrkdwn',
+              text: 'Slack is Phase 1 trigger surface. Complex helpers continue in browser.',
+            },
+          ],
+        },
+      ],
+    };
+  }
 
-	  private encodeTemirPrivateMetadata(metadata: TemirSlackWizardMetadataV1): string {
-	    const encoded = JSON.stringify(metadata);
-	    if (encoded.length > 2500) {
-	      // Slack limit is ~3000; keep a safe margin.
-	      throw new Error('Slack wizard metadata too large');
-	    }
-	    return encoded;
-	  }
+  private encodeTemirPrivateMetadata(metadata: TemirSlackWizardMetadataV1): string {
+    const encoded = JSON.stringify(metadata);
+    if (encoded.length > 2500) {
+      // Slack limit is ~3000; keep a safe margin.
+      throw new Error('Slack wizard metadata too large');
+    }
+    return encoded;
+  }
 
-	  private decodeTemirPrivateMetadata(raw: string | undefined): TemirSlackWizardMetadataV1 | null {
-	    if (!raw) return null;
-	    try {
-	      const parsed = JSON.parse(raw) as Partial<TemirSlackWizardMetadataV1>;
-	      if (parsed.schema !== TEMIR_SLACK_WIZARD_METADATA_SCHEMA) return null;
-	      if (parsed.step !== 'select_helper' && parsed.step !== 'run_helper') return null;
-	      if (typeof parsed.slackInstallationId !== 'string') return null;
-	      if (typeof parsed.teamId !== 'string') return null;
-	      if (typeof parsed.channelId !== 'string') return null;
-	      if (typeof parsed.userId !== 'string') return null;
-	      if (typeof parsed.responseUrl !== 'string') return null;
-	      if (
-	        parsed.helperSlackInstallId !== undefined &&
-	        typeof parsed.helperSlackInstallId !== 'string'
-	      ) {
-	        return null;
-	      }
-	      return parsed as TemirSlackWizardMetadataV1;
-	    } catch {
-	      return null;
-	    }
-	  }
+  private decodeTemirPrivateMetadata(raw: string | undefined): TemirSlackWizardMetadataV1 | null {
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as Partial<TemirSlackWizardMetadataV1>;
+      if (parsed.schema !== TEMIR_SLACK_WIZARD_METADATA_SCHEMA) return null;
+      if (parsed.step !== 'select_helper' && parsed.step !== 'run_helper') return null;
+      if (typeof parsed.slackInstallationId !== 'string') return null;
+      if (typeof parsed.teamId !== 'string') return null;
+      if (typeof parsed.channelId !== 'string') return null;
+      if (typeof parsed.userId !== 'string') return null;
+      if (typeof parsed.responseUrl !== 'string') return null;
+      if (
+        parsed.helperSlackInstallId !== undefined &&
+        typeof parsed.helperSlackInstallId !== 'string'
+      ) {
+        return null;
+      }
+      return parsed as TemirSlackWizardMetadataV1;
+    } catch {
+      return null;
+    }
+  }
 
-	  private checkSlackRunnableManifest(manifest: HelperManifest): { runnable: boolean; reasons: string[] } {
-	    const reasons: string[] = [];
+  private checkSlackRunnableManifest(manifest: HelperManifest): {
+    runnable: boolean;
+    reasons: string[];
+  } {
+    const reasons: string[] = [];
 
-	    if (!manifest.surfaces.includes('slack')) {
-	      reasons.push('This helper is not marked as Slack-supported.');
-	    }
+    if (!manifest.surfaces.includes('slack')) {
+      reasons.push('This helper is not marked as Slack-supported.');
+    }
 
-	    if (manifest.inputs.some((input) => input.type === 'file')) {
-	      reasons.push('This helper requires file upload (not supported in Slack modals).');
-	    }
+    if (manifest.inputs.some((input) => input.type === 'file')) {
+      reasons.push('This helper requires file upload (not supported in Slack modals).');
+    }
 
-	    return { runnable: reasons.length === 0, reasons };
-	  }
+    return { runnable: reasons.length === 0, reasons };
+  }
 
-	  private buildTemirRunHelperView(args: {
-	    metadata: TemirSlackWizardMetadataV1;
-	    helperId: string;
-	    manifest: HelperManifest;
-	    inputBlocks: SlackBlock[];
-	  }): SlackViewDefinition {
-	    const privateMetadata = this.encodeTemirPrivateMetadata(args.metadata);
-	    const titleText = (args.manifest.name || args.helperId).slice(0, 24);
-	    const helperUrl = this.helperConsoleUrl(args.helperId);
-	    const description = args.manifest.description?.slice(0, 2000) ?? '';
+  private buildTemirRunHelperView(args: {
+    metadata: TemirSlackWizardMetadataV1;
+    helperId: string;
+    manifest: HelperManifest;
+    inputBlocks: SlackBlock[];
+  }): SlackViewDefinition {
+    const privateMetadata = this.encodeTemirPrivateMetadata(args.metadata);
+    const titleText = (args.manifest.name || args.helperId).slice(0, 24);
+    const helperUrl = this.helperConsoleUrl(args.helperId);
+    const description = args.manifest.description?.slice(0, 2000) ?? '';
 
-	    const blocks: SlackBlock[] = [
-	      {
-	        type: 'section',
-	        text: {
-	          type: 'mrkdwn',
-	          text: `*${args.manifest.name}*\n${description}`,
-	        },
-	      },
-	    ];
+    const blocks: SlackBlock[] = [
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: `*${args.manifest.name}*\n${description}`,
+        },
+      },
+    ];
 
-	    if (args.inputBlocks.length === 0) {
-	      blocks.push({
-	        type: 'context',
-	        elements: [
-	          {
-	            type: 'mrkdwn',
-	            text: 'This helper has no inputs.',
-	          },
-	        ],
-	      });
-	    } else {
-	      blocks.push(...args.inputBlocks);
-	    }
+    if (args.inputBlocks.length === 0) {
+      blocks.push({
+        type: 'context',
+        elements: [
+          {
+            type: 'mrkdwn',
+            text: 'This helper has no inputs.',
+          },
+        ],
+      });
+    } else {
+      blocks.push(...args.inputBlocks);
+    }
 
-	    blocks.push({
-	      type: 'context',
-	      elements: [
-	        {
-	          type: 'mrkdwn',
-	          text: `Need advanced input flows? <${helperUrl}|Continue in browser>.`,
-	        },
-	      ],
-	    });
+    blocks.push({
+      type: 'context',
+      elements: [
+        {
+          type: 'mrkdwn',
+          text: `Need advanced input flows? <${helperUrl}|Continue in browser>.`,
+        },
+      ],
+    });
 
-	    return {
-	      type: 'modal',
-	      callback_id: TEMIR_SLACK_WIZARD_CALLBACK_ID,
-	      private_metadata: privateMetadata,
-	      title: { type: 'plain_text', text: titleText },
-	      submit: { type: 'plain_text', text: 'Run' },
-	      close: { type: 'plain_text', text: 'Cancel' },
-	      blocks,
-	    };
-	  }
+    return {
+      type: 'modal',
+      callback_id: TEMIR_SLACK_WIZARD_CALLBACK_ID,
+      private_metadata: privateMetadata,
+      title: { type: 'plain_text', text: titleText },
+      submit: { type: 'plain_text', text: 'Run' },
+      close: { type: 'plain_text', text: 'Cancel' },
+      blocks,
+    };
+  }
 
-		  private buildTemirUnsupportedHelperView(args: {
-		    helperId: string;
-		    helperName: string;
-		    reasons: string[];
-		  }): SlackViewDefinition {
-	    const helperUrl = this.helperConsoleUrl(args.helperId);
-	    const reasonsText = args.reasons.map((r) => `• ${r}`).join('\n');
+  private buildTemirUnsupportedHelperView(args: {
+    helperId: string;
+    helperName: string;
+    reasons: string[];
+  }): SlackViewDefinition {
+    const helperUrl = this.helperConsoleUrl(args.helperId);
+    const reasonsText = args.reasons.map((r) => `• ${r}`).join('\n');
 
-	    return {
-	      type: 'modal',
-	      title: { type: 'plain_text', text: 'Temir' },
-	      close: { type: 'plain_text', text: 'Close' },
-	      blocks: [
-	        {
-	          type: 'section',
-	          text: {
-	            type: 'mrkdwn',
-	            text: `*${args.helperName}* can’t be run from Slack right now.\n\n${reasonsText}`,
-	          },
-	        },
-	        {
-	          type: 'actions',
-	          elements: [
-	            {
-	              type: 'button',
-	              text: { type: 'plain_text', text: 'Continue in Browser' },
-	              url: helperUrl,
-	              action_id: 'continue_in_browser',
-	            },
-	          ],
-	        },
-	      ],
-		    };
-		  }
+    return {
+      type: 'modal',
+      title: { type: 'plain_text', text: 'Temir' },
+      close: { type: 'plain_text', text: 'Close' },
+      blocks: [
+        {
+          type: 'section',
+          text: {
+            type: 'mrkdwn',
+            text: `*${args.helperName}* can’t be run from Slack right now.\n\n${reasonsText}`,
+          },
+        },
+        {
+          type: 'actions',
+          elements: [
+            {
+              type: 'button',
+              text: { type: 'plain_text', text: 'Continue in Browser' },
+              url: helperUrl,
+              action_id: 'continue_in_browser',
+            },
+          ],
+        },
+      ],
+    };
+  }
 
-		  private buildTemirInfoView(message: string): SlackViewDefinition {
-		    return {
-		      type: 'modal',
-		      title: { type: 'plain_text', text: 'Temir' },
-		      close: { type: 'plain_text', text: 'Close' },
-		      blocks: [
-		        {
-		          type: 'section',
-		          text: {
-		            type: 'mrkdwn',
-		            text: message,
-		          },
-		        },
-		      ],
-		    };
-		  }
+  private buildTemirInfoView(message: string): SlackViewDefinition {
+    return {
+      type: 'modal',
+      title: { type: 'plain_text', text: 'Temir' },
+      close: { type: 'plain_text', text: 'Close' },
+      blocks: [
+        {
+          type: 'section',
+          text: {
+            type: 'mrkdwn',
+            text: message,
+          },
+        },
+      ],
+    };
+  }
 
-		  // ==========================================================================
-		  // Run Triggering
-		  // ==========================================================================
+  // ==========================================================================
+  // Run Triggering
+  // ==========================================================================
 
   /**
    * Trigger a helper run from Slack.
    */
-	  private async triggerRun(
-	    installation: Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>,
-	    helperInstall: Awaited<ReturnType<SlackHelperInstallsRepository['findByCommand']>>,
-	    inputText: string,
-	    context: SlackRunContext,
-	  ) {
+  private async triggerRun(
+    installation: Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>,
+    helperInstall: Awaited<ReturnType<SlackHelperInstallsRepository['findByCommand']>>,
+    inputText: string,
+    context: SlackRunContext,
+  ) {
     this.assertEnabled();
     if (!installation || !helperInstall) {
       throw new NotFoundException('Installation or helper not found');
@@ -662,65 +667,65 @@ export class SlackService {
     // Get the base install record
     const install = await this.installsRepository.findById(helperInstall.install_id);
 
-	    // Get latest helper version
-	    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
+    // Get latest helper version
+    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
 
-	    // Build inputs from the command text
-	    const inputs = this.parseInputsFromText(inputText, helperVersion.manifest);
+    // Build inputs from the command text
+    const inputs = this.parseInputsFromText(inputText, helperVersion.manifest);
 
-	    // Create the run
-	    const run = await this.runsService.createRun({
-	      tenantId: installation.tenant_id,
-	      installId: install.install_id,
-	      helperId: helperInstall.helper_id,
-	      helperVersion: helperVersion.version,
-	      source: RunSource.ExternalHttp, // Slack commands are similar to external HTTP
-	      surface: RunSurface.Slack,
-	      priceMinor: 0, // TODO: Determine pricing from manifest/install config
-	      inputs,
-	      metadata: {
-	        slack: context,
-	        user: {
-	          id: this.slackActorId(context.teamId, context.userId),
-	        },
-	      },
-	    });
+    // Create the run
+    const run = await this.runsService.createRun({
+      tenantId: installation.tenant_id,
+      installId: install.install_id,
+      helperId: helperInstall.helper_id,
+      helperVersion: helperVersion.version,
+      source: RunSource.ExternalHttp, // Slack commands are similar to external HTTP
+      surface: RunSurface.Slack,
+      priceMinor: 0, // TODO: Determine pricing from manifest/install config
+      inputs,
+      metadata: {
+        slack: context,
+        user: {
+          id: this.slackActorId(context.teamId, context.userId),
+        },
+      },
+    });
 
-	    return run;
-	  }
+    return run;
+  }
 
-	  private async triggerRunWithInputs(
-	    installation: Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>,
-	    helperInstall: Awaited<ReturnType<SlackHelperInstallsRepository['findById']>>,
-	    helperVersion: string,
-	    inputs: Record<string, unknown>,
-	    context: SlackRunContext,
-	  ) {
-	    this.assertEnabled();
-	    if (!installation || !helperInstall) {
-	      throw new NotFoundException('Installation or helper not found');
-	    }
+  private async triggerRunWithInputs(
+    installation: Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>,
+    helperInstall: Awaited<ReturnType<SlackHelperInstallsRepository['findById']>>,
+    helperVersion: string,
+    inputs: Record<string, unknown>,
+    context: SlackRunContext,
+  ) {
+    this.assertEnabled();
+    if (!installation || !helperInstall) {
+      throw new NotFoundException('Installation or helper not found');
+    }
 
-	    // Get the base install record
-	    const install = await this.installsRepository.findById(helperInstall.install_id);
+    // Get the base install record
+    const install = await this.installsRepository.findById(helperInstall.install_id);
 
-	    return this.runsService.createRun({
-	      tenantId: installation.tenant_id,
-	      installId: install.install_id,
-	      helperId: helperInstall.helper_id,
-	      helperVersion,
-	      source: RunSource.ExternalHttp,
-	      surface: RunSurface.Slack,
-	      priceMinor: 0,
-	      inputs,
-	      metadata: {
-	        slack: context,
-	        user: {
-	          id: this.slackActorId(context.teamId, context.userId),
-	        },
-	      },
-	    });
-	  }
+    return this.runsService.createRun({
+      tenantId: installation.tenant_id,
+      installId: install.install_id,
+      helperId: helperInstall.helper_id,
+      helperVersion,
+      source: RunSource.ExternalHttp,
+      surface: RunSurface.Slack,
+      priceMinor: 0,
+      inputs,
+      metadata: {
+        slack: context,
+        user: {
+          id: this.slackActorId(context.teamId, context.userId),
+        },
+      },
+    });
+  }
 
   // ==========================================================================
   // Slack API Calls
@@ -778,16 +783,16 @@ export class SlackService {
   /**
    * Post run result back to Slack.
    */
-	  async postRunResult(
-	    runId: string,
-	    result: {
-	      success: boolean;
-	      outputs?: Record<string, unknown>;
-	      error?: string;
-	      receiptUrl?: string;
-	    },
-	    context: SlackRunContext,
-	  ): Promise<void> {
+  async postRunResult(
+    runId: string,
+    result: {
+      success: boolean;
+      outputs?: Record<string, unknown>;
+      error?: string;
+      receiptUrl?: string;
+    },
+    context: SlackRunContext,
+  ): Promise<void> {
     const installation = await this.installations.findByTeamId(context.teamId);
 
     if (!installation) {
@@ -829,108 +834,108 @@ export class SlackService {
         result.success ? 'completed' : 'failed',
         result.error ? { error_message: result.error } : undefined,
       );
-	    }
-	  }
+    }
+  }
 
-	  private attachSlackRunCompletionNotifications(runId: string, context: SlackRunContext): void {
-	    this.assertEnabled();
-	    const timeoutMs = 30 * 60 * 1000;
-	    const startedAt = Date.now();
+  private attachSlackRunCompletionNotifications(runId: string, context: SlackRunContext): void {
+    this.assertEnabled();
+    const timeoutMs = 30 * 60 * 1000;
+    const startedAt = Date.now();
 
-	    let unsubscribe: (() => void) | undefined;
-	    const timeout = setTimeout(() => {
-	      if (unsubscribe) {
-	        unsubscribe();
-	      }
-	      this.logger.warn(
-	        { runId, elapsedMs: Date.now() - startedAt },
-	        'Slack run notifier timed out before terminal status',
-	      );
-	    }, timeoutMs);
+    let unsubscribe: (() => void) | undefined;
+    const timeout = setTimeout(() => {
+      if (unsubscribe) {
+        unsubscribe();
+      }
+      this.logger.warn(
+        { runId, elapsedMs: Date.now() - startedAt },
+        'Slack run notifier timed out before terminal status',
+      );
+    }, timeoutMs);
 
-	    unsubscribe = this.runEvents.subscribe(runId, (event: RunStatusEvent) => {
-	      if (!TerminalRunStatuses.has(event.status)) {
-	        return;
-	      }
-	      if (unsubscribe) {
-	        unsubscribe();
-	        unsubscribe = undefined;
-	      }
-	      clearTimeout(timeout);
-	      void this.postTerminalRunResultToSlack(event, context);
-	    });
-	  }
+    unsubscribe = this.runEvents.subscribe(runId, (event: RunStatusEvent) => {
+      if (!TerminalRunStatuses.has(event.status)) {
+        return;
+      }
+      if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = undefined;
+      }
+      clearTimeout(timeout);
+      void this.postTerminalRunResultToSlack(event, context);
+    });
+  }
 
-	  private async postTerminalRunResultToSlack(event: RunStatusEvent, context: SlackRunContext) {
-	    const runId = event.runId;
+  private async postTerminalRunResultToSlack(event: RunStatusEvent, context: SlackRunContext) {
+    const runId = event.runId;
 
-	    if (event.status === RunStatus.Succeeded) {
-	      await this.postRunResult(
-	        runId,
-	        {
-	          success: true,
-	          outputs: event.outputs ?? {},
-	          receiptUrl: event.receiptId ? this.receiptConsoleUrl(event.receiptId) : undefined,
-	        },
-	        context,
-	      );
-	      return;
-	    }
+    if (event.status === RunStatus.Succeeded) {
+      await this.postRunResult(
+        runId,
+        {
+          success: true,
+          outputs: event.outputs ?? {},
+          receiptUrl: event.receiptId ? this.receiptConsoleUrl(event.receiptId) : undefined,
+        },
+        context,
+      );
+      return;
+    }
 
-	    if (event.status === RunStatus.Cancelled) {
-	      await this.postRunResult(
-	        runId,
-	        {
-	          success: false,
-	          error: 'Run cancelled',
-	        },
-	        context,
-	      );
-	      return;
-	    }
+    if (event.status === RunStatus.Cancelled) {
+      await this.postRunResult(
+        runId,
+        {
+          success: false,
+          error: 'Run cancelled',
+        },
+        context,
+      );
+      return;
+    }
 
-	    if (event.status === RunStatus.Refunded) {
-	      await this.postRunResult(
-	        runId,
-	        {
-	          success: false,
-	          error: 'Run refunded',
-	        },
-	        context,
-	      );
-	      return;
-	    }
+    if (event.status === RunStatus.Refunded) {
+      await this.postRunResult(
+        runId,
+        {
+          success: false,
+          error: 'Run refunded',
+        },
+        context,
+      );
+      return;
+    }
 
-	    if (event.status === RunStatus.Failed) {
-	      await this.postRunResult(
-	        runId,
-	        {
-	          success: false,
-	          error: this.formatRunError(event.error),
-	        },
-	        context,
-	      );
-	      return;
-	    }
-	  }
+    if (event.status === RunStatus.Failed) {
+      await this.postRunResult(
+        runId,
+        {
+          success: false,
+          error: this.formatRunError(event.error),
+        },
+        context,
+      );
+      return;
+    }
+  }
 
-	  private receiptConsoleUrl(receiptId: string): string {
-	    return `${this.consoleUrl}/console/receipts/${encodeURIComponent(receiptId)}`;
-	  }
+  private receiptConsoleUrl(receiptId: string): string {
+    return `${this.consoleUrl}/console/receipts/${encodeURIComponent(receiptId)}`;
+  }
 
-	  private formatRunError(error: Record<string, unknown> | null | undefined): string {
-	    if (!error) return 'Unknown error';
-	    if (typeof error.message === 'string') return error.message;
-	    try {
-	      return JSON.stringify(error);
-	    } catch {
-	      return 'Unknown error';
-	    }
-	  }
+  private formatRunError(error: Record<string, unknown> | null | undefined): string {
+    if (!error) return 'Unknown error';
+    if (typeof error.message === 'string') return error.message;
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return 'Unknown error';
+    }
+  }
 
-	  // ==========================================================================
-	  // Helper Install Management
-	  // ==========================================================================
+  // ==========================================================================
+  // Helper Install Management
+  // ==========================================================================
 
   /**
    * Configure a helper for a Slack installation.
@@ -1086,32 +1091,32 @@ export class SlackService {
     }
   }
 
-	  private slackActorId(teamId: string, userId: string): string {
-	    return `slack:${teamId}:${userId}`;
-	  }
+  private slackActorId(teamId: string, userId: string): string {
+    return `slack:${teamId}:${userId}`;
+  }
 
-	  private runConsoleUrl(runId: string): string {
-	    return `${this.consoleUrl}/console/runs/${encodeURIComponent(runId)}`;
-	  }
+  private runConsoleUrl(runId: string): string {
+    return `${this.consoleUrl}/console/runs/${encodeURIComponent(runId)}`;
+  }
 
-	  private helperConsoleUrl(helperId: string): string {
-	    return `${this.consoleUrl}/console/helpers/${encodeURIComponent(helperId)}`;
-	  }
+  private helperConsoleUrl(helperId: string): string {
+    return `${this.consoleUrl}/console/helpers/${encodeURIComponent(helperId)}`;
+  }
 
-	  private parseInputsFromText(text: string, manifest: HelperManifest): Record<string, unknown> {
-	    const inputs = manifest.inputs ?? [];
+  private parseInputsFromText(text: string, manifest: HelperManifest): Record<string, unknown> {
+    const inputs = manifest.inputs ?? [];
 
-	    if (inputs.length === 0) {
-	      return { text };
-	    }
+    if (inputs.length === 0) {
+      return { text };
+    }
 
-	    const primaryInput = inputs.find((input) =>
-	      ['prompt', 'text', 'input', 'query', 'message'].includes(input.name.toLowerCase()),
-	    );
+    const primaryInput = inputs.find((input) =>
+      ['prompt', 'text', 'input', 'query', 'message'].includes(input.name.toLowerCase()),
+    );
 
-	    const key = primaryInput?.name ?? inputs[0]?.name ?? 'text';
-	    return { [key]: text };
-	  }
+    const key = primaryInput?.name ?? inputs[0]?.name ?? 'text';
+    return { [key]: text };
+  }
 
   private sanitizePayload(payload: unknown): unknown {
     // Remove sensitive data before storing
@@ -1127,37 +1132,37 @@ export class SlackService {
     }
   }
 
-	  private buildRunningBlocks(runId: string): SlackBlock[] {
-	    return [
-	      {
-	        type: 'section',
-	        text: {
-	          type: 'mrkdwn',
-	          text: '🚀 *Running helper...*',
-	        },
-	      },
-	      {
-	        type: 'actions',
-	        elements: [
-	          {
-	            type: 'button',
-	            text: { type: 'plain_text', text: 'View in Console' },
-	            url: this.runConsoleUrl(runId),
-	            action_id: 'view_run',
-	          },
-	        ],
-	      },
-	      {
-	        type: 'context',
-	        elements: [
-	          {
-	            type: 'mrkdwn' as const,
-	            text: `Run ID: \`${runId}\``,
-	          },
-	        ],
-	      },
-	    ];
-	  }
+  private buildRunningBlocks(runId: string): SlackBlock[] {
+    return [
+      {
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: '🚀 *Running helper...*',
+        },
+      },
+      {
+        type: 'actions',
+        elements: [
+          {
+            type: 'button',
+            text: { type: 'plain_text', text: 'View in Console' },
+            url: this.runConsoleUrl(runId),
+            action_id: 'view_run',
+          },
+        ],
+      },
+      {
+        type: 'context',
+        elements: [
+          {
+            type: 'mrkdwn' as const,
+            text: `Run ID: \`${runId}\``,
+          },
+        ],
+      },
+    ];
+  }
 
   private buildResultBlocks(
     runId: string,
@@ -1180,58 +1185,58 @@ export class SlackService {
       });
 
       // Add outputs
-	      if (result.outputs) {
-	        const outputText = this.formatOutputs(result.outputs);
-	        if (outputText) {
-	          blocks.push({
+      if (result.outputs) {
+        const outputText = this.formatOutputs(result.outputs);
+        if (outputText) {
+          blocks.push({
             type: 'section',
             text: {
               type: 'mrkdwn',
               text: outputText,
             },
-	          });
-	        }
-	      }
+          });
+        }
+      }
 
-	      const actionElements: SlackBlockElement[] = [
-	        {
-	          type: 'button',
-	          text: { type: 'plain_text', text: 'View in Console' },
-	          url: this.runConsoleUrl(runId),
-	          action_id: 'view_run',
-	        },
-	      ];
+      const actionElements: SlackBlockElement[] = [
+        {
+          type: 'button',
+          text: { type: 'plain_text', text: 'View in Console' },
+          url: this.runConsoleUrl(runId),
+          action_id: 'view_run',
+        },
+      ];
 
-	      if (result.receiptUrl) {
-	        actionElements.push({
-	          type: 'button',
-	          text: { type: 'plain_text', text: '📄 View Receipt', emoji: true },
-	          url: result.receiptUrl,
-	          action_id: 'view_receipt',
-	        });
-	      }
+      if (result.receiptUrl) {
+        actionElements.push({
+          type: 'button',
+          text: { type: 'plain_text', text: '📄 View Receipt', emoji: true },
+          url: result.receiptUrl,
+          action_id: 'view_receipt',
+        });
+      }
 
-	      blocks.push({ type: 'actions', elements: actionElements });
-	    } else {
-	      blocks.push({
-	        type: 'section',
-	        text: {
-	          type: 'mrkdwn',
-	          text: `❌ *Run failed*\n${result.error ?? 'Unknown error'}`,
-	        },
-	      });
-	      blocks.push({
-	        type: 'actions',
-	        elements: [
-	          {
-	            type: 'button',
-	            text: { type: 'plain_text', text: 'View in Console' },
-	            url: this.runConsoleUrl(runId),
-	            action_id: 'view_run',
-	          },
-	        ],
-	      });
-	    }
+      blocks.push({ type: 'actions', elements: actionElements });
+    } else {
+      blocks.push({
+        type: 'section',
+        text: {
+          type: 'mrkdwn',
+          text: `❌ *Run failed*\n${result.error ?? 'Unknown error'}`,
+        },
+      });
+      blocks.push({
+        type: 'actions',
+        elements: [
+          {
+            type: 'button',
+            text: { type: 'plain_text', text: 'View in Console' },
+            url: this.runConsoleUrl(runId),
+            action_id: 'view_run',
+          },
+        ],
+      });
+    }
 
     blocks.push({
       type: 'context',
@@ -1260,10 +1265,10 @@ export class SlackService {
     return parts.join('\n');
   }
 
-	  private async handleBlockActions(
-	    payload: SlackInteractionPayload,
-	    _installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
-	  ): Promise<SlackInteractionResponse | null> {
+  private async handleBlockActions(
+    payload: SlackInteractionPayload,
+    _installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
+  ): Promise<SlackInteractionResponse | null> {
     const action = payload.actions?.[0];
     if (!action) return null;
 
@@ -1271,68 +1276,68 @@ export class SlackService {
     return null;
   }
 
-	  private async handleBlockSuggestion(
-	    payload: SlackInteractionPayload,
-	    installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
-	  ): Promise<SlackInteractionResponse | null> {
-	    this.logger.debug(
-	      `Block suggestion: action_id=${payload.action_id ?? 'unknown'} block_id=${payload.block_id ?? 'unknown'}`,
-	    );
+  private async handleBlockSuggestion(
+    payload: SlackInteractionPayload,
+    installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
+  ): Promise<SlackInteractionResponse | null> {
+    this.logger.debug(
+      `Block suggestion: action_id=${payload.action_id ?? 'unknown'} block_id=${payload.block_id ?? 'unknown'}`,
+    );
 
-	    const view = payload.view;
-	    if (!view) return { options: [] };
+    const view = payload.view;
+    if (!view) return { options: [] };
 
-	    // Only handle our wizard's external_select for now.
-	    if (view.callback_id !== TEMIR_SLACK_WIZARD_CALLBACK_ID) {
-	      return { options: [] };
-	    }
+    // Only handle our wizard's external_select for now.
+    if (view.callback_id !== TEMIR_SLACK_WIZARD_CALLBACK_ID) {
+      return { options: [] };
+    }
 
-	    const metadata = this.decodeTemirPrivateMetadata(view.private_metadata);
-	    if (!metadata || metadata.step !== 'run_helper' || !metadata.helperSlackInstallId) {
-	      return { options: [] };
-	    }
+    const metadata = this.decodeTemirPrivateMetadata(view.private_metadata);
+    if (!metadata || metadata.step !== 'run_helper' || !metadata.helperSlackInstallId) {
+      return { options: [] };
+    }
 
-	    const inputName = payload.action_id;
-	    if (!inputName) return { options: [] };
+    const inputName = payload.action_id;
+    if (!inputName) return { options: [] };
 
-	    const helperInstall = await this.helperInstalls.findById(metadata.helperSlackInstallId);
-	    if (
-	      !helperInstall ||
-	      !helperInstall.is_active ||
-	      helperInstall.slack_installation_id !== installation.slack_installation_id
-	    ) {
-	      return { options: [] };
-	    }
+    const helperInstall = await this.helperInstalls.findById(metadata.helperSlackInstallId);
+    if (
+      !helperInstall ||
+      !helperInstall.is_active ||
+      helperInstall.slack_installation_id !== installation.slack_installation_id
+    ) {
+      return { options: [] };
+    }
 
-	    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
-	    const manifestInput = helperVersion.manifest.inputs.find((input) => input.name === inputName);
+    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
+    const manifestInput = helperVersion.manifest.inputs.find((input) => input.name === inputName);
 
-	    if (!manifestInput || manifestInput.type !== 'enum') {
-	      return { options: [] };
-	    }
+    if (!manifestInput || manifestInput.type !== 'enum') {
+      return { options: [] };
+    }
 
-	    const query = (payload.value ?? '').trim().toLowerCase();
-	    const options = manifestInput.options
-	      .filter((opt) => {
-	        if (!query) return true;
-	        return (
-	          opt.value.toLowerCase().includes(query) ||
-	          (opt.label ? opt.label.toLowerCase().includes(query) : false)
-	        );
-	      })
-	      .slice(0, 100)
-	      .map((opt) => ({
-	        text: { type: 'plain_text' as const, text: (opt.label ?? opt.value).slice(0, 75) },
-	        value: opt.value,
-	      }));
+    const query = (payload.value ?? '').trim().toLowerCase();
+    const options = manifestInput.options
+      .filter((opt) => {
+        if (!query) return true;
+        return (
+          opt.value.toLowerCase().includes(query) ||
+          (opt.label ? opt.label.toLowerCase().includes(query) : false)
+        );
+      })
+      .slice(0, 100)
+      .map((opt) => ({
+        text: { type: 'plain_text' as const, text: (opt.label ?? opt.value).slice(0, 75) },
+        value: opt.value,
+      }));
 
-	    return { options };
-	  }
+    return { options };
+  }
 
-	  private async handleViewSubmission(
-	    payload: SlackInteractionPayload,
-	    installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
-	  ): Promise<SlackInteractionResponse | null> {
+  private async handleViewSubmission(
+    payload: SlackInteractionPayload,
+    installation: NonNullable<Awaited<ReturnType<SlackInstallationsRepository['findByTeamId']>>>,
+  ): Promise<SlackInteractionResponse | null> {
     const view = payload.view;
     if (!view) return null;
 
@@ -1342,21 +1347,21 @@ export class SlackService {
       return null;
     }
 
-	    const metadata = this.decodeTemirPrivateMetadata(view.private_metadata);
+    const metadata = this.decodeTemirPrivateMetadata(view.private_metadata);
 
-	    if (!metadata) {
-	      return {
-	        response_action: 'update',
-	        view: this.buildTemirInfoView('This Temir modal has expired. Please rerun `/temir`.'),
-	      };
-	    }
+    if (!metadata) {
+      return {
+        response_action: 'update',
+        view: this.buildTemirInfoView('This Temir modal has expired. Please rerun `/temir`.'),
+      };
+    }
 
-	    if (metadata.slackInstallationId !== installation.slack_installation_id) {
-	      return {
-	        response_action: 'update',
-	        view: this.buildTemirInfoView('Workspace mismatch. Please rerun `/temir`.'),
-	      };
-	    }
+    if (metadata.slackInstallationId !== installation.slack_installation_id) {
+      return {
+        response_action: 'update',
+        view: this.buildTemirInfoView('Workspace mismatch. Please rerun `/temir`.'),
+      };
+    }
 
     if (metadata.step === 'select_helper') {
       const selectedHelperInstallId =
@@ -1378,7 +1383,8 @@ export class SlackService {
         return {
           response_action: 'errors',
           errors: {
-            [TEMIR_HELPER_PICKER_BLOCK_ID]: 'That helper is no longer available. Please select another.',
+            [TEMIR_HELPER_PICKER_BLOCK_ID]:
+              'That helper is no longer available. Please select another.',
           },
         };
       }
@@ -1438,27 +1444,29 @@ export class SlackService {
       };
     }
 
-	    if (!metadata.helperSlackInstallId) {
-	      return {
-	        response_action: 'update',
-	        view: this.buildTemirInfoView('This Temir modal is missing context. Please rerun `/temir`.'),
-	      };
-	    }
+    if (!metadata.helperSlackInstallId) {
+      return {
+        response_action: 'update',
+        view: this.buildTemirInfoView(
+          'This Temir modal is missing context. Please rerun `/temir`.',
+        ),
+      };
+    }
 
-	    const helperInstall = await this.helperInstalls.findById(metadata.helperSlackInstallId);
-	    if (!helperInstall || !helperInstall.is_active) {
-	      return {
-	        response_action: 'update',
-	        view: this.buildTemirInfoView('That helper is no longer available. Please rerun `/temir`.'),
-	      };
-	    }
+    const helperInstall = await this.helperInstalls.findById(metadata.helperSlackInstallId);
+    if (!helperInstall || !helperInstall.is_active) {
+      return {
+        response_action: 'update',
+        view: this.buildTemirInfoView('That helper is no longer available. Please rerun `/temir`.'),
+      };
+    }
 
-	    if (helperInstall.slack_installation_id !== installation.slack_installation_id) {
-	      return {
-	        response_action: 'update',
-	        view: this.buildTemirInfoView('Workspace mismatch. Please rerun `/temir`.'),
-	      };
-	    }
+    if (helperInstall.slack_installation_id !== installation.slack_installation_id) {
+      return {
+        response_action: 'update',
+        view: this.buildTemirInfoView('Workspace mismatch. Please rerun `/temir`.'),
+      };
+    }
 
     const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
     const slackSupport = this.checkSlackRunnableManifest(helperVersion.manifest);
@@ -1495,24 +1503,24 @@ export class SlackService {
     };
 
     try {
-	      const run = await this.triggerRunWithInputs(
-	        installation,
-	        helperInstall,
-	        helperVersion.version,
-	        validated.inputs,
-	        runContext,
-	      );
+      const run = await this.triggerRunWithInputs(
+        installation,
+        helperInstall,
+        helperVersion.version,
+        validated.inputs,
+        runContext,
+      );
 
-	      this.attachSlackRunCompletionNotifications(run.runId, runContext);
+      this.attachSlackRunCompletionNotifications(run.runId, runContext);
 
-	      // Fire-and-forget Slack updates; modal response must return quickly.
-	      if (runContext.responseUrl) {
-	        void this.postToResponseUrl(runContext.responseUrl, {
-	          response_type: 'ephemeral',
-	          text: `🚀 Running ${helperVersion.manifest.name}…`,
-	          blocks: this.buildRunningBlocks(run.runId),
-	        });
-	      }
+      // Fire-and-forget Slack updates; modal response must return quickly.
+      if (runContext.responseUrl) {
+        void this.postToResponseUrl(runContext.responseUrl, {
+          response_type: 'ephemeral',
+          text: `🚀 Running ${helperVersion.manifest.name}…`,
+          blocks: this.buildRunningBlocks(run.runId),
+        });
+      }
 
       return { response_action: 'clear' };
     } catch (error) {
@@ -1579,22 +1587,22 @@ export class SlackService {
     // Remove the bot mention from the text
     const cleanedText = text.replace(/<@[A-Z0-9]+>/g, '').trim();
 
-	    // Trigger the run
-	    try {
-	      const runContext: SlackRunContext = {
-	        teamId,
-	        channelId,
-	        userId,
-	        responseUrl: '', // No response URL for events
-	        threadTs,
-	      };
-	      const run = await this.triggerRun(installation, defaultHelper, cleanedText, runContext);
-	      this.attachSlackRunCompletionNotifications(run.runId, runContext);
+    // Trigger the run
+    try {
+      const runContext: SlackRunContext = {
+        teamId,
+        channelId,
+        userId,
+        responseUrl: '', // No response URL for events
+        threadTs,
+      };
+      const run = await this.triggerRun(installation, defaultHelper, cleanedText, runContext);
+      this.attachSlackRunCompletionNotifications(run.runId, runContext);
 
-	      // Send acknowledgment
-	      await this.postMessage(
-	        installation.bot_access_token,
-	        channelId,
+      // Send acknowledgment
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
         `🚀 Processing your request... (run ID: \`${run.runId}\`)`,
         { threadTs },
       );
@@ -1655,22 +1663,22 @@ export class SlackService {
       return;
     }
 
-	    // Trigger the run
-	    try {
-	      const runContext: SlackRunContext = {
-	        teamId,
-	        channelId,
-	        userId,
-	        responseUrl: '',
-	        threadTs,
-	      };
-	      const run = await this.triggerRun(installation, defaultHelper, text, runContext);
-	      this.attachSlackRunCompletionNotifications(run.runId, runContext);
+    // Trigger the run
+    try {
+      const runContext: SlackRunContext = {
+        teamId,
+        channelId,
+        userId,
+        responseUrl: '',
+        threadTs,
+      };
+      const run = await this.triggerRun(installation, defaultHelper, text, runContext);
+      this.attachSlackRunCompletionNotifications(run.runId, runContext);
 
-	      // Send acknowledgment
-	      await this.postMessage(
-	        installation.bot_access_token,
-	        channelId,
+      // Send acknowledgment
+      await this.postMessage(
+        installation.bot_access_token,
+        channelId,
         `🚀 Processing... (run ID: \`${run.runId}\`)`,
         { threadTs },
       );

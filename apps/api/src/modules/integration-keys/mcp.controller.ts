@@ -117,7 +117,10 @@ export class McpController {
   }
 
   @Get('runs/:runId')
-  async getRun(@Param('runId') runId: string, @IntegrationKeyContext() key: IntegrationKeyAuthContext) {
+  async getRun(
+    @Param('runId') runId: string,
+    @IntegrationKeyContext() key: IntegrationKeyAuthContext,
+  ) {
     const run = await this.runsRepo.findById(runId);
     if (!run) throw new NotFoundException(`Run ${runId} not found`);
 
@@ -133,7 +136,11 @@ export class McpController {
   }
 
   private async getOrCreateApiInstall(tenantId: string, helperId: string) {
-    const existing = await this.installs.findByTenantHelperSurface(tenantId, helperId, RunSurface.Api);
+    const existing = await this.installs.findByTenantHelperSurface(
+      tenantId,
+      helperId,
+      RunSurface.Api,
+    );
     if (existing) return existing;
 
     try {
@@ -146,7 +153,11 @@ export class McpController {
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
       if (code === '23505') {
-        const raced = await this.installs.findByTenantHelperSurface(tenantId, helperId, RunSurface.Api);
+        const raced = await this.installs.findByTenantHelperSurface(
+          tenantId,
+          helperId,
+          RunSurface.Api,
+        );
         if (raced) return raced;
       }
       throw err;

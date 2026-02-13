@@ -150,8 +150,8 @@ Operational data for the platform control plane:
 
 Append-only double-entry financial ledger:
 
-| Table                 | Description                     |
-| --------------------- | ------------------------------- |
+| Table                            | Description                     |
+| -------------------------------- | ------------------------------- |
 | `app_ledger.ledger_accounts`     | Chart of accounts               |
 | `app_ledger.ledger_entries`      | Transaction entries (immutable) |
 | `app_ledger.ledger_audit_log`    | Audit trail                     |
