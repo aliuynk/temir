@@ -8,7 +8,11 @@
     "declaration": false,
     "sourceMap": true,
     "baseUrl": ".",
-    "paths": {},
+    "paths": {
+      "@temir/*": ["../../packages/*/src"],
+      "@temir/schemas": ["../../packages/schemas/src/index.ts"],
+      "@temir/temporal-contracts": ["../../packages/temporal-contracts/src/index.ts"]
+    },
     "skipLibCheck": true
   },
   "include": ["src/**/*.ts"],
