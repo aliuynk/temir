@@ -1,8 +1,10 @@
 import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
+import { buildApiAccessGateConfig, shouldBlockPublicApiRequest } from './common/access-gate';
 import { AppModule } from './modules/app.module';
 import { shutdownObservability, startObservability } from './observability/otel';
 import { SentryService } from './observability/sentry';
@@ -68,13 +70,25 @@ function createCorsOriginValidator(): (
 
 async function bootstrap() {
   // Initialize OpenTelemetry (no-op if OTEL_ENABLED is not set).
-  const otelSdk = await startObservability();
+  await startObservability();
   const sentry = new SentryService();
   sentry.init();
 
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
   app.use(helmet());
+  const apiAccessGate = buildApiAccessGateConfig();
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (shouldBlockPublicApiRequest(apiAccessGate, req.headers.host, req.originalUrl)) {
+      res.status(503).json({
+        statusCode: 503,
+        error: 'Service Unavailable',
+        message: 'Temir API is in private preview. Public API access is not available yet.',
+      });
+      return;
+    }
+    next();
+  });
   // Keep infrastructure health checks stable and versionless (K8s probes, LB checks, etc.).
   app.setGlobalPrefix('v1', {
     exclude: [{ path: 'health', method: RequestMethod.ALL }],

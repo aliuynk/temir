@@ -44,6 +44,8 @@ api:
     create: true
     name: temir-api
   env:
+    # Private preview: console host is developer-gated.
+    WEB_ORIGIN: 'https://console.temir.ai'
     # Runner backpressure: conservative limit for single-node
     MAX_CONCURRENT_JOBS: '15'
     JOB_CLEANUP_TTL_SECONDS: '600'
@@ -69,6 +71,8 @@ api:
 # ─────────────────────────────────────────────────────────────────────────────
 web:
   replicaCount: 1
+  # Keep browser API calls on the canonical production API host.
+  publicApiBaseUrl: https://api.temir.ai
   autoscaling:
     enabled: true
     minReplicas: 1
@@ -189,6 +193,16 @@ configMap:
     CONTROL_DB_SSL_REJECT_UNAUTHORIZED: 'false'
     LEDGER_DB_SSL: 'true'
     LEDGER_DB_SSL_REJECT_UNAUTHORIZED: 'false'
+    # Private preview access gate
+    ACCESS_GATE_ENABLED: 'true'
+    ACCESS_GATE_PUBLIC_WEB_HOSTS: 'temir.ai,www.temir.ai'
+    ACCESS_GATE_DEV_WEB_HOSTS: 'console.temir.ai,localhost'
+    # Required in private preview: comma-separated Clerk user IDs allowed on console host.
+    ACCESS_GATE_DEV_USER_IDS: ''
+    # Leave empty when using a single API host for both public callbacks and developer traffic.
+    ACCESS_GATE_PUBLIC_API_HOSTS: ''
+    # If ACCESS_GATE_PUBLIC_API_HOSTS is set, only these paths stay reachable on that host.
+    ACCESS_GATE_PUBLIC_API_ALLOW_PATH_PREFIXES: '/health,/v1/health,/v1/slack/events,/v1/slack/commands,/v1/slack/interactions,/v1/slack/oauth/callback,/v1/payments/webhooks/stripe,/v1/.well-known/receipts-jwks.json'
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Network Policies (enforced by your cluster's CNI/policy controller)

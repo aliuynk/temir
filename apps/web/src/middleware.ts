@@ -1,21 +1,64 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 
+import {
+  buildWebAccessGateConfig,
+  isAuthPath,
+  isComingSoonPath,
+  isDeveloperAllowed,
+  isHealthPath,
+  normalizeHost,
+  resolveWebHostAccess,
+} from './lib/access-gate';
 import { extractTenantId } from './lib/tenant-utils';
 
 const isProtectedRoute = createRouteMatcher(['/console(.*)']);
+const accessGateConfig = buildWebAccessGateConfig();
 
 export default clerkMiddleware(async (auth, req) => {
   if (req.headers.get('x-e2e-bypass') === 'true') {
     return NextResponse.next();
   }
 
-  if (isProtectedRoute(req)) await auth.protect();
+  const rawHost = req.headers.get('host') || '';
+  const hostname = normalizeHost(rawHost);
+  const pathname = req.nextUrl.pathname;
+  const redirectToComingSoon = () => NextResponse.rewrite(new URL('/coming-soon', req.url));
+
+  let authenticatedSession: Awaited<ReturnType<typeof auth.protect>> | null = null;
+  const ensureAuthenticated = async () => {
+    if (!authenticatedSession) {
+      authenticatedSession = await auth.protect();
+    }
+    return authenticatedSession;
+  };
+
+  if (accessGateConfig.enabled) {
+    const hostAccess = resolveWebHostAccess(accessGateConfig, hostname);
+    const allowPathWithoutDeveloperAuth =
+      isHealthPath(pathname) || isComingSoonPath(pathname) || isAuthPath(pathname);
+
+    if (hostAccess === 'public' || hostAccess === 'unknown') {
+      if (!isHealthPath(pathname) && !isComingSoonPath(pathname)) {
+        return redirectToComingSoon();
+      }
+    }
+
+    if (hostAccess === 'developer' && !allowPathWithoutDeveloperAuth) {
+      const session = await ensureAuthenticated();
+      if (!isDeveloperAllowed(accessGateConfig, session.userId)) {
+        return redirectToComingSoon();
+      }
+    }
+  }
+
+  if (isProtectedRoute(req)) {
+    await ensureAuthenticated();
+  }
 
   // Tenant resolution
-  const hostname = req.headers.get('host') || '';
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
-  const tenantId = extractTenantId(hostname, rootDomain);
+  const tenantId = extractTenantId(rawHost, rootDomain);
 
   const requestHeaders = new Headers(req.headers);
   if (tenantId) {

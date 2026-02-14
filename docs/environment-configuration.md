@@ -729,10 +729,10 @@ if (isProduction && !RUN_TOKEN_PRIVATE_KEY) {
 
 ### Health Check Endpoints
 
-| Endpoint         | Purpose             |
-| ---------------- | ------------------- |
-| `GET /v1/health` | API liveness        |
-| `GET /health`    | Host agent liveness |
+| Service    | Endpoint      | Purpose             |
+| ---------- | ------------- | ------------------- |
+| API        | `GET /health` | API liveness        |
+| Host agent | `GET /health` | Host agent liveness |
 
 ### Common Issues
 

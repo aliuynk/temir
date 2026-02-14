@@ -253,6 +253,11 @@ Optional hardening (recommended later):
 
 The Helm chart deploys the **Temporal worker**, but **Temporal Cloud** provides the server.
 
+Before wiring Kubernetes secrets:
+
+1. Create a Temporal Cloud namespace (for example `production`) in your Temporal account.
+2. Create worker credentials for that namespace (API key or mTLS cert/key).
+
 Set the Temporal Cloud connection in `temir-temporal-worker-secrets`:
 
 - `TEMPORAL_ADDRESS=<namespace>.<account>.tmprl.cloud:7233`

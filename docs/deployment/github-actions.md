@@ -45,6 +45,16 @@ Create a GitHub Environment named `production` and configure:
 - `LEDGER_DB_URL`
 - `SLACK_WEBHOOK_URL` (optional)
 
+### Repository secrets (CI Docker publish)
+
+The CI workflow (`.github/workflows/ci.yml`) also builds and pushes selected images on `main`/`develop`.
+If your repo is under an organization and package creation with `GITHUB_TOKEN` is blocked, set:
+
+- `GHCR_USERNAME` — account with permission to publish org packages
+- `GHCR_TOKEN` — PAT for that account with `write:packages` (and repo access if private)
+
+CI uses these secrets when present and falls back to `github.actor` + `GITHUB_TOKEN` otherwise.
+
 Notes for Supabase:
 
 - Prefer the **Session pooler** endpoint for the DB URLs (IPv4 + pgBouncer).

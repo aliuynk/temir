@@ -192,6 +192,9 @@ web:
   env:
     NODE_ENV: production
     PORT: '3000'
+  # Optional explicit public API base URL for browser calls.
+  # If empty, defaults to ingress.hosts.api (with http/https inferred from ingress.tls.enabled).
+  publicApiBaseUrl: ''
 
   envFromSecrets:
     - temir-web-secrets
@@ -559,6 +562,13 @@ configMap:
     CONTROL_DB_SSL_REJECT_UNAUTHORIZED: 'true'
     LEDGER_DB_SSL: 'false'
     LEDGER_DB_SSL_REJECT_UNAUTHORIZED: 'true'
+    # Private preview gate (disabled by default)
+    ACCESS_GATE_ENABLED: 'false'
+    ACCESS_GATE_PUBLIC_WEB_HOSTS: ''
+    ACCESS_GATE_DEV_WEB_HOSTS: ''
+    ACCESS_GATE_DEV_USER_IDS: ''
+    ACCESS_GATE_PUBLIC_API_HOSTS: ''
+    ACCESS_GATE_PUBLIC_API_ALLOW_PATH_PREFIXES: '/health,/v1/health'
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Network Policies

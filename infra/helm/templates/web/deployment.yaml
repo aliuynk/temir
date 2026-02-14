@@ -1,4 +1,5 @@
 {{- if .Values.web.enabled }}
+{{- $publicApiBaseUrl := .Values.web.publicApiBaseUrl | default (printf "%s://%s" (ternary "https" "http" .Values.ingress.tls.enabled) .Values.ingress.hosts.api.host) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -53,7 +54,7 @@ spec:
               value: 'http://{{ include "temir.fullname" . }}-api.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.api.service.port }}'
             # Public API URL for browser requests.
             - name: NEXT_PUBLIC_API_BASE_URL
-              value: '{{ ternary "https" "http" .Values.ingress.tls.enabled }}://{{ .Values.ingress.hosts.api.host }}'
+              value: {{ $publicApiBaseUrl | quote }}
           envFrom:
             - configMapRef:
                 name: {{ include "temir.fullname" . }}-config

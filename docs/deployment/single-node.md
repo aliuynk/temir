@@ -661,6 +661,12 @@ Optional (only if enabled):
 
 - `temir-host-agent-secrets` (only if `hostAgent.enabled=true`)
 
+Temporal Cloud prerequisite (before filling `temir-temporal-worker-secrets`):
+
+1. Create a Temporal Cloud namespace (for example `production`).
+2. Create worker credentials for that namespace (API key or mTLS cert/key).
+3. Ensure `TEMPORAL_ADDRESS` and `TEMPORAL_NAMESPACE` in your secret/config map to that exact namespace.
+
 ### 8.3 Apply secrets using the repository scripts
 
 Clone the repo on the server (only needed for running scripts):
