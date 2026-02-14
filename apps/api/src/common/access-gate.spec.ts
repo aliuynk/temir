@@ -23,7 +23,9 @@ describe('API access gate', () => {
     expect(shouldBlockPublicApiRequest(config, 'api.temir.ai', '/health')).toBe(false);
     expect(shouldBlockPublicApiRequest(config, 'api.temir.ai', '/health?full=true')).toBe(false);
     expect(shouldBlockPublicApiRequest(config, 'api.temir.ai', '/v1/slack/events')).toBe(false);
-    expect(shouldBlockPublicApiRequest(config, 'api.temir.ai', '/v1/payments/webhooks/stripe/connect')).toBe(false);
+    expect(
+      shouldBlockPublicApiRequest(config, 'api.temir.ai', '/v1/payments/webhooks/stripe/connect'),
+    ).toBe(false);
     expect(shouldBlockPublicApiRequest(config, 'dev-api.temir.ai', '/v1/catalog')).toBe(false);
   });
 

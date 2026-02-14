@@ -19,8 +19,8 @@ export default function ComingSoonPage() {
           Temir AI Helpers, coming soon.
         </h1>
         <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-          We are in private preview and still finalizing platform hardening, workflows, and experience
-          quality. Public access opens after production readiness is complete.
+          We are in private preview and still finalizing platform hardening, workflows, and
+          experience quality. Public access opens after production readiness is complete.
         </p>
       </div>
     </main>
