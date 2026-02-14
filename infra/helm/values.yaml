@@ -617,7 +617,7 @@ networkPolicies:
       egress:
         - {} # Allow all egress (databases, Temporal, Stripe, etc.)
 
-    # Web only talks to API
+    # Web talks to API and requires outbound HTTPS for Clerk/auth handshakes.
     web:
       ingress:
         - from:
@@ -629,6 +629,14 @@ networkPolicies:
             - podSelector:
                 matchLabels:
                   app.kubernetes.io/component: api
+        - to:
+            - ipBlock:
+                cidr: 0.0.0.0/0
+            - ipBlock:
+                cidr: ::/0
+          ports:
+            - protocol: TCP
+              port: 443
 
     # Temporal worker talks to API
     temporalWorker:
