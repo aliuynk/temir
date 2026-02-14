@@ -31,12 +31,14 @@ export default clerkMiddleware(async (auth, req) => {
   if (consoleHost && hostname && hostname !== consoleHost && isConsolePath) {
     const canonicalConsoleUrl = req.nextUrl.clone();
     canonicalConsoleUrl.hostname = consoleHost;
+    canonicalConsoleUrl.port = '';
     return NextResponse.redirect(canonicalConsoleUrl, 308);
   }
 
   if (rootDomainHost && hostname === `www.${rootDomainHost}`) {
     const canonicalRootUrl = req.nextUrl.clone();
     canonicalRootUrl.hostname = rootDomainHost;
+    canonicalRootUrl.port = '';
     return NextResponse.redirect(canonicalRootUrl, 308);
   }
 
@@ -75,7 +77,10 @@ export default clerkMiddleware(async (auth, req) => {
   }
 
   if (consoleHost && hostname === consoleHost && pathname === '/') {
-    return NextResponse.redirect(new URL('/console', req.url));
+    const consoleUrl = req.nextUrl.clone();
+    consoleUrl.pathname = '/console';
+    consoleUrl.port = '';
+    return NextResponse.redirect(consoleUrl);
   }
 
   if (isProtectedRoute(req)) {
