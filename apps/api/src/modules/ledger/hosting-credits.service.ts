@@ -4,7 +4,7 @@ import { Injectable, Logger, BadRequestException, ForbiddenException } from '@ne
 import { ConfigService } from '@nestjs/config';
 
 import { LedgerService } from './ledger.service';
-import { LedgerDbService } from '../../database';
+import { ControlDbService, LedgerDbService } from '../../database';
 
 /**
  * Input for recording a hosting credit top-up.
@@ -82,6 +82,7 @@ export class HostingCreditsService {
   constructor(
     private readonly ledger: LedgerService,
     private readonly ledgerDb: LedgerDbService,
+    private readonly controlDb: ControlDbService,
     private readonly config: ConfigService,
   ) {
     this.enforcementEnabled = this.config.get('HOSTING_BALANCE_ENFORCEMENT_ENABLED') === 'true';
@@ -125,7 +126,7 @@ export class HostingCreditsService {
    * Get reserved credits for pending runs.
    */
   private async getReservedCredits(builderTenantId: string): Promise<number> {
-    const result = await this.ledgerDb.query<{ reserved: string }>(
+    const result = await this.controlDb.query<{ reserved: string }>(
       `
       SELECT COALESCE(SUM(estimated_cost_minor), 0) as reserved
       FROM app_control.runs

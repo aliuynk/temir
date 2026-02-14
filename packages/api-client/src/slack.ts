@@ -8,6 +8,24 @@
  */
 
 import { customFetch } from './custom-fetch';
+const TENANT_HEADER = 'x-temir-tenant-id';
+
+const getTenantHeaders = (
+  token: string,
+  tenantId: string,
+  includeJsonContentType: boolean = false,
+): Record<string, string> => {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    [TENANT_HEADER]: tenantId,
+  };
+
+  if (includeJsonContentType) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  return headers;
+};
 
 // =============================================================================
 // Types
@@ -161,14 +179,16 @@ export async function getSlackOAuthUrl(token: string): Promise<string> {
  * List all Slack installations for the current tenant.
  *
  * @param token - Authentication token
+ * @param tenantId - Current tenant ID
  * @returns List of installations
  */
-export async function listSlackInstallations(token: string): Promise<ListInstallationsResponse> {
+export async function listSlackInstallations(
+  token: string,
+  tenantId: string,
+): Promise<ListInstallationsResponse> {
   return customFetch<ListInstallationsResponse>('/v1/slack/installations', {
     method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: getTenantHeaders(token, tenantId),
   });
 }
 
@@ -177,17 +197,17 @@ export async function listSlackInstallations(token: string): Promise<ListInstall
  *
  * @param installationId - Slack installation ID
  * @param token - Authentication token
+ * @param tenantId - Current tenant ID
  * @returns Installation details with helpers
  */
 export async function getSlackInstallation(
   installationId: string,
   token: string,
+  tenantId: string,
 ): Promise<GetInstallationResponse> {
   return customFetch<GetInstallationResponse>(`/v1/slack/installations/${installationId}`, {
     method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: getTenantHeaders(token, tenantId),
   });
 }
 
@@ -197,19 +217,18 @@ export async function getSlackInstallation(
  * @param installationId - Slack installation ID
  * @param request - Helper configuration
  * @param token - Authentication token
+ * @param tenantId - Current tenant ID
  * @returns Configured helper details
  */
 export async function configureSlackHelper(
   installationId: string,
   request: ConfigureSlackHelperRequest,
   token: string,
+  tenantId: string,
 ): Promise<SlackHelperConfig> {
   return customFetch<SlackHelperConfig>(`/v1/slack/installations/${installationId}/helpers`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
+    headers: getTenantHeaders(token, tenantId, true),
     body: JSON.stringify(request),
   });
 }
@@ -221,6 +240,7 @@ export async function configureSlackHelper(
  * @param helperInstallId - Slack helper install ID
  * @param request - Updated configuration
  * @param token - Authentication token
+ * @param tenantId - Current tenant ID
  * @returns Updated helper configuration
  */
 export async function updateSlackHelper(
@@ -228,15 +248,13 @@ export async function updateSlackHelper(
   helperInstallId: string,
   request: UpdateSlackHelperRequest,
   token: string,
+  tenantId: string,
 ): Promise<SlackHelperConfig> {
   return customFetch<SlackHelperConfig>(
     `/v1/slack/installations/${installationId}/helpers/${helperInstallId}`,
     {
       method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: getTenantHeaders(token, tenantId, true),
       body: JSON.stringify(request),
     },
   );
@@ -248,19 +266,19 @@ export async function updateSlackHelper(
  * @param installationId - Slack installation ID
  * @param helperInstallId - Slack helper install ID
  * @param token - Authentication token
+ * @param tenantId - Current tenant ID
  */
 export async function removeSlackHelper(
   installationId: string,
   helperInstallId: string,
   token: string,
+  tenantId: string,
 ): Promise<{ success: boolean }> {
   return customFetch<{ success: boolean }>(
     `/v1/slack/installations/${installationId}/helpers/${helperInstallId}`,
     {
       method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      headers: getTenantHeaders(token, tenantId),
     },
   );
 }
@@ -273,16 +291,16 @@ export async function removeSlackHelper(
  *
  * @param installationId - Slack installation ID
  * @param token - Authentication token
+ * @param tenantId - Current tenant ID
  */
 export async function disconnectSlackInstallation(
   installationId: string,
   token: string,
+  tenantId: string,
 ): Promise<{ success: boolean }> {
   return customFetch<{ success: boolean }>(`/v1/slack/installations/${installationId}`, {
     method: 'DELETE',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: getTenantHeaders(token, tenantId),
   });
 }
 

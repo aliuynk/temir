@@ -17,7 +17,7 @@ export const hostingQueryKeys = {
   all: ['hosting'] as const,
   balance: (tenantId: string) => [...hostingQueryKeys.all, 'balance', tenantId] as const,
   usage: (tenantId: string) => [...hostingQueryKeys.all, 'usage', tenantId] as const,
-  packages: () => [...hostingQueryKeys.all, 'packages'] as const,
+  packages: (tenantId: string) => [...hostingQueryKeys.all, 'packages', tenantId] as const,
   spend: (tenantId: string, startDate?: string, endDate?: string) =>
     [...hostingQueryKeys.all, 'spend', tenantId, startDate, endDate] as const,
 };
@@ -66,10 +66,16 @@ export function useHostingUsage(limit: number = 50) {
  */
 export function useHostingPackages() {
   const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
 
   return useQuery({
-    queryKey: hostingQueryKeys.packages(),
-    queryFn: () => getHostingPackages(() => getToken()),
+    queryKey: hostingQueryKeys.packages(tenantId ?? ''),
+    queryFn: async () => {
+      if (!tenantId) throw new Error('No tenant selected');
+      return getHostingPackages(() => getToken(), tenantId);
+    },
+    enabled: !!tenantId,
     staleTime: 300_000, // 5 minutes (packages don't change often)
   });
 }

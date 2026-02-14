@@ -24,7 +24,7 @@ import { useAuthStore } from '@/stores';
 export const creditsKeys = {
   all: ['credits'] as const,
   balance: (tenantId: string) => [...creditsKeys.all, 'balance', tenantId] as const,
-  packages: () => [...creditsKeys.all, 'packages'] as const,
+  packages: (tenantId: string) => [...creditsKeys.all, 'packages', tenantId] as const,
 };
 
 // ============================================================================
@@ -86,10 +86,16 @@ export function useCreditsBalance(options: UseCreditsOptions = {}) {
  */
 export function useCreditPackages(options: UseCreditsOptions = {}) {
   const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
 
   return useQuery<CreditPackagesResponse, Error>({
-    queryKey: creditsKeys.packages(),
+    queryKey: creditsKeys.packages(tenantId ?? ''),
     queryFn: async () => {
+      if (!tenantId) {
+        throw new Error('No tenant selected');
+      }
+
       const token = await getToken();
       if (!token) {
         throw new Error('Not authenticated');
@@ -98,11 +104,12 @@ export function useCreditPackages(options: UseCreditsOptions = {}) {
       const { data } = await getCreditPackages({
         headers: {
           Authorization: `Bearer ${token}`,
+          'x-temir-tenant-id': tenantId,
         },
       });
       return data;
     },
-    enabled: options.enabled !== false,
+    enabled: !!tenantId && options.enabled !== false,
     staleTime: 5 * 60 * 1000, // 5 minutes - packages don't change often
   });
 }

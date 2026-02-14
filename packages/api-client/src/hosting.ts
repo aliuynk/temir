@@ -76,11 +76,21 @@ export interface HostingSpendSummary {
 // ============================================================================
 
 type GetAuthToken = () => Promise<string | null | undefined>;
+const TENANT_HEADER = 'x-temir-tenant-id';
 
-const getAuthHeaders = async (getToken: GetAuthToken): Promise<HeadersInit> => {
+const getAuthHeaders = async (
+  getToken: GetAuthToken,
+  tenantId?: string,
+): Promise<HeadersInit> => {
+  const headers: Record<string, string> = {};
   const token = await getToken();
-  if (!token) return {};
-  return { Authorization: `Bearer ${token}` };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (tenantId) {
+    headers[TENANT_HEADER] = tenantId;
+  }
+  return headers;
 };
 
 /**
@@ -120,8 +130,9 @@ export const getHostingUsage = async (
  */
 export const getHostingPackages = async (
   getToken: GetAuthToken,
+  tenantId?: string,
 ): Promise<HostingPackagesResponse> => {
-  const headers = await getAuthHeaders(getToken);
+  const headers = await getAuthHeaders(getToken, tenantId);
   return customFetch<HostingPackagesResponse>('/v1/hosting/packages', {
     method: 'GET',
     headers,

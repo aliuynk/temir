@@ -1,6 +1,5 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
 import { getCatalogHelpers, type CatalogHelper } from '@temir/api-client';
 import type { HelperManifest } from '@temir/types';
 import {
@@ -22,7 +21,6 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useInstalls } from '@/features/console/hooks/use-installs';
-import { useAuthStore } from '@/stores';
 
 interface ConsoleHelper {
   helperId: string;
@@ -37,8 +35,6 @@ interface ConsoleHelper {
 }
 
 export default function ConsoleHelpersPage() {
-  const { getToken } = useAuth();
-  const { currentTenant } = useAuthStore();
   const {
     data: installsData,
     isLoading: installsLoading,
@@ -57,6 +53,7 @@ export default function ConsoleHelpersPage() {
 
   const [helpers, setHelpers] = useState<ConsoleHelper[]>([]);
   const [catalogHelpers, setCatalogHelpers] = useState<CatalogHelper[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,10 +62,12 @@ export default function ConsoleHelpersPage() {
     async function fetchCatalog() {
       try {
         const { data } = await getCatalogHelpers();
-        setCatalogHelpers(data);
+        setCatalogHelpers(data ?? []);
       } catch (err) {
         console.error('Failed to fetch catalog:', err);
         setError(err instanceof Error ? err.message : 'Failed to load helpers');
+      } finally {
+        setCatalogLoaded(true);
       }
     }
 
@@ -77,7 +76,7 @@ export default function ConsoleHelpersPage() {
 
   // Merge catalog with installs when both are loaded
   useEffect(() => {
-    if (installsLoading || catalogHelpers.length === 0) {
+    if (installsLoading || !catalogLoaded) {
       return;
     }
 
@@ -109,7 +108,7 @@ export default function ConsoleHelpersPage() {
 
     setHelpers(consoleHelpers);
     setLoading(false);
-  }, [installsLoading, catalogHelpers, installMapping]);
+  }, [installsLoading, catalogLoaded, catalogHelpers, installMapping]);
 
   // Show loading state
   if (loading || installsLoading) {

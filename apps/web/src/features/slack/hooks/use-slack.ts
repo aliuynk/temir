@@ -22,16 +22,19 @@ import {
 } from '@temir/api-client';
 import { useCallback } from 'react';
 
+import { useAuthStore } from '@/stores';
+
 // =============================================================================
 // Query Keys
 // =============================================================================
 
 export const slackKeys = {
   all: ['slack'] as const,
-  installations: () => [...slackKeys.all, 'installations'] as const,
-  installation: (id: string) => [...slackKeys.installations(), id] as const,
-  helpers: (installationId: string) =>
-    [...slackKeys.installation(installationId), 'helpers'] as const,
+  installations: (tenantId: string) => [...slackKeys.all, 'installations', tenantId] as const,
+  installation: (tenantId: string, id: string) =>
+    [...slackKeys.installations(tenantId), id] as const,
+  helpers: (tenantId: string, installationId: string) =>
+    [...slackKeys.installation(tenantId, installationId), 'helpers'] as const,
 };
 
 // =============================================================================
@@ -43,14 +46,18 @@ export const slackKeys = {
  */
 export function useSlackInstallations() {
   const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
 
   return useQuery<ListInstallationsResponse, Error>({
-    queryKey: slackKeys.installations(),
+    queryKey: slackKeys.installations(tenantId ?? ''),
     queryFn: async () => {
+      if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return listSlackInstallations(token);
+      return listSlackInstallations(token, tenantId);
     },
+    enabled: !!tenantId,
     staleTime: 30_000, // 30 seconds
   });
 }
@@ -60,15 +67,18 @@ export function useSlackInstallations() {
  */
 export function useSlackInstallation(installationId: string | null) {
   const { getToken } = useAuth();
+  const { currentTenant } = useAuthStore();
+  const tenantId = currentTenant?.id;
 
   return useQuery<GetInstallationResponse, Error>({
-    queryKey: slackKeys.installation(installationId!),
+    queryKey: slackKeys.installation(tenantId ?? '', installationId ?? ''),
     queryFn: async () => {
+      if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return getSlackInstallation(installationId!, token);
+      return getSlackInstallation(installationId!, token, tenantId);
     },
-    enabled: !!installationId,
+    enabled: !!installationId && !!tenantId,
     staleTime: 30_000,
   });
 }
@@ -83,6 +93,7 @@ export function useSlackInstallation(installationId: string | null) {
 export function useConfigureSlackHelper() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
+  const { currentTenant } = useAuthStore();
 
   return useMutation<
     SlackHelperConfig,
@@ -90,14 +101,17 @@ export function useConfigureSlackHelper() {
     { installationId: string; request: ConfigureSlackHelperRequest }
   >({
     mutationFn: async ({ installationId, request }) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return configureSlackHelper(installationId, request, token);
+      return configureSlackHelper(installationId, request, token, tenantId);
     },
     onSuccess: (_, { installationId }) => {
+      if (!currentTenant?.id) return;
       // Invalidate installation details to refresh helper list
       queryClient.invalidateQueries({
-        queryKey: slackKeys.installation(installationId),
+        queryKey: slackKeys.installation(currentTenant.id, installationId),
       });
     },
   });
@@ -109,6 +123,7 @@ export function useConfigureSlackHelper() {
 export function useUpdateSlackHelper() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
+  const { currentTenant } = useAuthStore();
 
   return useMutation<
     SlackHelperConfig,
@@ -120,13 +135,16 @@ export function useUpdateSlackHelper() {
     }
   >({
     mutationFn: async ({ installationId, helperInstallId, request }) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return updateSlackHelper(installationId, helperInstallId, request, token);
+      return updateSlackHelper(installationId, helperInstallId, request, token, tenantId);
     },
     onSuccess: (_, { installationId }) => {
+      if (!currentTenant?.id) return;
       queryClient.invalidateQueries({
-        queryKey: slackKeys.installation(installationId),
+        queryKey: slackKeys.installation(currentTenant.id, installationId),
       });
     },
   });
@@ -138,6 +156,7 @@ export function useUpdateSlackHelper() {
 export function useRemoveSlackHelper() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
+  const { currentTenant } = useAuthStore();
 
   return useMutation<
     { success: boolean },
@@ -145,13 +164,16 @@ export function useRemoveSlackHelper() {
     { installationId: string; helperInstallId: string }
   >({
     mutationFn: async ({ installationId, helperInstallId }) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return removeSlackHelper(installationId, helperInstallId, token);
+      return removeSlackHelper(installationId, helperInstallId, token, tenantId);
     },
     onSuccess: (_, { installationId }) => {
+      if (!currentTenant?.id) return;
       queryClient.invalidateQueries({
-        queryKey: slackKeys.installation(installationId),
+        queryKey: slackKeys.installation(currentTenant.id, installationId),
       });
     },
   });
@@ -163,17 +185,21 @@ export function useRemoveSlackHelper() {
 export function useDisconnectSlack() {
   const { getToken } = useAuth();
   const queryClient = useQueryClient();
+  const { currentTenant } = useAuthStore();
 
   return useMutation<{ success: boolean }, Error, string>({
     mutationFn: async (installationId) => {
+      const tenantId = currentTenant?.id;
+      if (!tenantId) throw new Error('No tenant selected');
       const token = await getToken();
       if (!token) throw new Error('Not authenticated');
-      return disconnectSlackInstallation(installationId, token);
+      return disconnectSlackInstallation(installationId, token, tenantId);
     },
     onSuccess: () => {
+      if (!currentTenant?.id) return;
       // Invalidate entire installations list
       queryClient.invalidateQueries({
-        queryKey: slackKeys.installations(),
+        queryKey: slackKeys.installations(currentTenant.id),
       });
     },
   });
