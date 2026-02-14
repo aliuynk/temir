@@ -24,6 +24,7 @@ export default clerkMiddleware(async (auth, req) => {
   const hostname = normalizeHost(rawHost);
   const pathname = req.nextUrl.pathname;
   const redirectToComingSoon = () => NextResponse.rewrite(new URL('/coming-soon', req.url));
+  const consoleHost = normalizeHost(process.env.ACCESS_GATE_CONSOLE_WEB_HOST);
 
   let authenticatedSession: Awaited<ReturnType<typeof auth.protect>> | null = null;
   const ensureAuthenticated = async () => {
@@ -50,6 +51,17 @@ export default clerkMiddleware(async (auth, req) => {
         return redirectToComingSoon();
       }
     }
+
+    if (hostAccess === 'hybrid' && !allowPathWithoutDeveloperAuth) {
+      const session = await auth();
+      if (!isDeveloperAllowed(accessGateConfig, session.userId ?? null)) {
+        return redirectToComingSoon();
+      }
+    }
+  }
+
+  if (consoleHost && hostname === consoleHost && pathname === '/') {
+    return NextResponse.redirect(new URL('/console', req.url));
   }
 
   if (isProtectedRoute(req)) {

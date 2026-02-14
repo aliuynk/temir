@@ -199,6 +199,7 @@ configMap:
     ACCESS_GATE_DEV_WEB_HOSTS: 'temir.ai,console.temir.ai,localhost'
     # Required in private preview: comma-separated Clerk user IDs allowed on console host.
     ACCESS_GATE_DEV_USER_IDS: 'user_39dRCwAugxa6qbSFn1WbKxQ03r9'
+    ACCESS_GATE_CONSOLE_WEB_HOST: 'console.temir.ai'
     # Leave empty when using a single API host for both public callbacks and developer traffic.
     ACCESS_GATE_PUBLIC_API_HOSTS: ''
     # If ACCESS_GATE_PUBLIC_API_HOSTS is set, only these paths stay reachable on that host.

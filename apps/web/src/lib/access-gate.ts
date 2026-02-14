@@ -1,4 +1,4 @@
-export type WebHostAccess = 'public' | 'developer' | 'unknown';
+export type WebHostAccess = 'public' | 'developer' | 'hybrid' | 'unknown';
 
 export interface WebAccessGateConfig {
   enabled: boolean;
@@ -38,11 +38,18 @@ export function buildWebAccessGateConfig(
 }
 
 export function resolveWebHostAccess(config: WebAccessGateConfig, host: string): WebHostAccess {
-  if (config.publicHosts.has(host)) {
+  const isPublicHost = config.publicHosts.has(host);
+  const isDeveloperHost = config.developerHosts.has(host);
+
+  if (isPublicHost && isDeveloperHost) {
+    return 'hybrid';
+  }
+
+  if (isPublicHost) {
     return 'public';
   }
 
-  if (config.developerHosts.has(host)) {
+  if (isDeveloperHost) {
     return 'developer';
   }
 

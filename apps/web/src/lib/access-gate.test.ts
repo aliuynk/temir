@@ -42,10 +42,10 @@ describe('access-gate', () => {
   it('resolves host access for public/dev/unknown hosts', () => {
     const config = buildWebAccessGateConfig({
       ACCESS_GATE_PUBLIC_WEB_HOSTS: 'temir.ai',
-      ACCESS_GATE_DEV_WEB_HOSTS: 'dev-console.temir.ai',
+      ACCESS_GATE_DEV_WEB_HOSTS: 'dev-console.temir.ai,temir.ai',
     });
 
-    expect(resolveWebHostAccess(config, 'temir.ai')).toBe('public');
+    expect(resolveWebHostAccess(config, 'temir.ai')).toBe('hybrid');
     expect(resolveWebHostAccess(config, 'dev-console.temir.ai')).toBe('developer');
     expect(resolveWebHostAccess(config, 'foo.temir.ai')).toBe('unknown');
   });
