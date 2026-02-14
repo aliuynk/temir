@@ -173,7 +173,7 @@ export default function ConsoleHelpersPage() {
             and install helpers.
           </p>
           <Button asChild className="mt-6">
-            <Link href="/marketplace">
+            <Link href="/console/marketplace">
               <Plus className="mr-2 h-4 w-4" />
               Browse Marketplace
             </Link>
@@ -193,7 +193,7 @@ export default function ConsoleHelpersPage() {
           </p>
         </div>
         <Button asChild variant="outline">
-          <Link href="/marketplace">
+          <Link href="/console/marketplace">
             <Plus className="mr-2 h-4 w-4" />
             Add Helper
           </Link>

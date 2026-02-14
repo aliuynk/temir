@@ -325,7 +325,7 @@ export default function InstallsSettingsPage() {
                 Install helpers from the marketplace to see them here.
               </p>
               <Button asChild className="mt-4">
-                <Link href="/marketplace">Browse Marketplace</Link>
+                <Link href="/console/marketplace">Browse Marketplace</Link>
               </Button>
             </div>
           )}

@@ -77,10 +77,11 @@ export default clerkMiddleware(async (auth, req) => {
   }
 
   if (consoleHost && hostname === consoleHost && pathname === '/') {
+    await ensureAuthenticated();
     const consoleUrl = req.nextUrl.clone();
     consoleUrl.pathname = '/console';
     consoleUrl.port = '';
-    return NextResponse.redirect(consoleUrl);
+    return NextResponse.rewrite(consoleUrl);
   }
 
   if (isProtectedRoute(req)) {

@@ -58,6 +58,7 @@ import {
   Search,
   Server,
   Settings,
+  Store,
   Slack,
   Sparkles,
   Users,
@@ -88,6 +89,11 @@ const mainNavItems = [
     title: 'Helpers',
     url: '/console/helpers',
     icon: Package,
+  },
+  {
+    title: 'Marketplace',
+    url: '/console/marketplace',
+    icon: Store,
   },
   {
     title: 'Runs',
@@ -165,6 +171,7 @@ const commandItems = [
     items: [
       { icon: Home, label: 'Go to Dashboard', action: '/console' },
       { icon: Package, label: 'Go to Helpers', action: '/console/helpers' },
+      { icon: Store, label: 'Go to Marketplace', action: '/console/marketplace' },
       { icon: Settings, label: 'Go to Settings', action: '/console/settings' },
     ],
   },

@@ -13,11 +13,13 @@ import { HelperCard } from './helper-card';
 interface MarketplaceBrowserProps {
   initialHelpers: MarketplaceHelper[];
   categories: Category[];
+  helperDetailsBasePath?: string;
 }
 
 export default function MarketplaceBrowser({
   initialHelpers,
   categories,
+  helperDetailsBasePath,
 }: MarketplaceBrowserProps) {
   const { data: helpers = [] } = useMarketplaceHelpers({
     fallbackData: initialHelpers,
@@ -69,7 +71,7 @@ export default function MarketplaceBrowser({
                 exit={{ opacity: 0, scale: 0.9 }}
                 transition={{ duration: 0.2 }}
               >
-                <HelperCard helper={helper} />
+                <HelperCard helper={helper} detailsBasePath={helperDetailsBasePath} />
               </motion.div>
             ))}
           </AnimatePresence>

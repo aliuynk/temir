@@ -129,7 +129,7 @@ function HelperCard({ helper, onDelete, isDeleting }: HelperCardProps) {
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link href={`/marketplace/${helper.helperId}`}>
+                <Link href={`/console/marketplace/${helper.helperId}`}>
                   <ExternalLink className="h-4 w-4 mr-2" />
                   View in Marketplace
                 </Link>

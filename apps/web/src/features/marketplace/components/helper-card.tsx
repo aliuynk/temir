@@ -10,11 +10,12 @@ import { getSurfaceInfo } from './surface-capabilities';
 
 interface HelperCardProps {
   helper: MarketplaceHelper;
+  detailsBasePath?: string;
 }
 
 const MotionCard = motion(Card);
 
-export function HelperCard({ helper }: HelperCardProps) {
+export function HelperCard({ helper, detailsBasePath = '/marketplace' }: HelperCardProps) {
   const surfaces = helper.manifest.surfaces as string[];
 
   return (
@@ -53,7 +54,7 @@ export function HelperCard({ helper }: HelperCardProps) {
         </div>
 
         <Button asChild className="w-full">
-          <Link href={`/marketplace/${helper.id}`}>View</Link>
+          <Link href={`${detailsBasePath}/${helper.id}`}>View</Link>
         </Button>
       </CardContent>
     </MotionCard>

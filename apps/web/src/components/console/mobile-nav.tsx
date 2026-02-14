@@ -10,6 +10,7 @@ import {
   Package,
   Play,
   Settings,
+  Store,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -33,6 +34,7 @@ const primaryNavItems: NavItem[] = [
 ];
 
 const moreNavItems: NavItem[] = [
+  { href: '/console/marketplace', icon: Store, label: 'Marketplace' },
   { href: '/console/builder', icon: Hammer, label: 'Builder' },
   { href: '/console/settings/billing', icon: CreditCard, label: 'Billing' },
   { href: '/console/settings', icon: Settings, label: 'Settings' },

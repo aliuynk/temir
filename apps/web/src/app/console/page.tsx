@@ -289,7 +289,7 @@ export default function ConsoleDashboardPage() {
               icon={<Package className="h-4 w-4" />}
               title="Browse Marketplace"
               description="Discover new helpers"
-              href="/marketplace"
+              href="/console/marketplace"
             />
             <QuickAction
               icon={<FileText className="h-4 w-4" />}

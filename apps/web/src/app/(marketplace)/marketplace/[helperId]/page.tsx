@@ -3,7 +3,7 @@
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@temir/ui';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 
 import { HelperHeader } from '../../../../features/marketplace/components/helper-header';
 import { HelperOverview } from '../../../../features/marketplace/components/helper-overview';
@@ -12,7 +12,11 @@ import { useMarketplaceHelper } from '../../../../features/marketplace/hooks';
 
 export default function HelperPage() {
   const params = useParams();
+  const pathname = usePathname();
   const helperId = params.helperId as string;
+  const backHref = pathname.startsWith('/console/marketplace')
+    ? '/console/marketplace'
+    : '/marketplace';
   const { data: helper, isLoading, error } = useMarketplaceHelper(helperId);
 
   if (isLoading) {
@@ -40,7 +44,7 @@ export default function HelperPage() {
     <div className="min-h-screen bg-background pb-12">
       <div className="container py-4">
         <Button variant="ghost" size="sm" asChild className="gap-2">
-          <Link href="/marketplace">
+          <Link href={backHref}>
             <ArrowLeft className="h-4 w-4" />
             Back to Marketplace
           </Link>
