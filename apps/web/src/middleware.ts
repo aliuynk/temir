@@ -115,7 +115,8 @@ export default clerkMiddleware(async (auth, req) => {
     if (isConsoleCanonicalPath(pathname)) {
       await ensureAuthenticated();
       const internalConsolePath = pathname === '/' ? '/console' : `/console${pathname}`;
-      return NextResponse.rewrite(internalConsolePath);
+      const consoleUrl = buildHostPathUrl(consoleHost, internalConsolePath);
+      return NextResponse.rewrite(consoleUrl);
     }
   }
 
