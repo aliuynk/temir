@@ -14,6 +14,25 @@ import { extractTenantId } from './lib/tenant-utils';
 
 const isProtectedRoute = createRouteMatcher(['/console(.*)']);
 const accessGateConfig = buildWebAccessGateConfig();
+const consoleCanonicalPrefixes = [
+  '/helpers',
+  '/marketplace',
+  '/runs',
+  '/receipts',
+  '/settings',
+  '/builder',
+  '/integrations',
+];
+
+function isConsoleCanonicalPath(pathname: string): boolean {
+  if (pathname === '/') {
+    return true;
+  }
+
+  return consoleCanonicalPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 export default clerkMiddleware(async (auth, req) => {
   if (req.headers.get('x-e2e-bypass') === 'true') {
@@ -23,22 +42,31 @@ export default clerkMiddleware(async (auth, req) => {
   const rawHost = req.headers.get('host') || '';
   const hostname = normalizeHost(rawHost);
   const pathname = req.nextUrl.pathname;
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const requestProtocol =
+    forwardedProto === 'https' || forwardedProto === 'http'
+      ? `${forwardedProto}:`
+      : req.nextUrl.protocol;
+  const buildHostPathUrl = (targetHost: string, targetPath: string) => {
+    const url = req.nextUrl.clone();
+    url.hostname = targetHost;
+    url.pathname = targetPath;
+    url.protocol = requestProtocol;
+    url.port = '';
+    return url;
+  };
   const redirectToComingSoon = () => NextResponse.rewrite(new URL('/coming-soon', req.url));
   const consoleHost = normalizeHost(process.env.ACCESS_GATE_CONSOLE_WEB_HOST);
   const rootDomainHost = normalizeHost(process.env.NEXT_PUBLIC_ROOT_DOMAIN);
   const isConsolePath = pathname === '/console' || pathname.startsWith('/console/');
 
   if (consoleHost && hostname && hostname !== consoleHost && isConsolePath) {
-    const canonicalConsoleUrl = req.nextUrl.clone();
-    canonicalConsoleUrl.hostname = consoleHost;
-    canonicalConsoleUrl.port = '';
+    const canonicalConsoleUrl = buildHostPathUrl(consoleHost, pathname);
     return NextResponse.redirect(canonicalConsoleUrl, 308);
   }
 
   if (rootDomainHost && hostname === `www.${rootDomainHost}`) {
-    const canonicalRootUrl = req.nextUrl.clone();
-    canonicalRootUrl.hostname = rootDomainHost;
-    canonicalRootUrl.port = '';
+    const canonicalRootUrl = buildHostPathUrl(rootDomainHost, pathname);
     return NextResponse.redirect(canonicalRootUrl, 308);
   }
 
@@ -76,12 +104,20 @@ export default clerkMiddleware(async (auth, req) => {
     }
   }
 
-  if (consoleHost && hostname === consoleHost && pathname === '/') {
-    await ensureAuthenticated();
-    const consoleUrl = req.nextUrl.clone();
-    consoleUrl.pathname = '/console';
-    consoleUrl.port = '';
-    return NextResponse.rewrite(consoleUrl);
+  if (consoleHost && hostname === consoleHost) {
+    if (isConsolePath) {
+      const canonicalPath =
+        pathname === '/console' ? '/' : pathname.replace(/^\/console/, '') || '/';
+      const canonicalConsoleUrl = buildHostPathUrl(consoleHost, canonicalPath);
+      return NextResponse.redirect(canonicalConsoleUrl, 308);
+    }
+
+    if (isConsoleCanonicalPath(pathname)) {
+      await ensureAuthenticated();
+      const internalConsolePath = pathname === '/' ? '/console' : `/console${pathname}`;
+      const consoleUrl = buildHostPathUrl(consoleHost, internalConsolePath);
+      return NextResponse.rewrite(consoleUrl);
+    }
   }
 
   if (isProtectedRoute(req)) {
