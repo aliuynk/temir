@@ -40,7 +40,7 @@ export default function HelperPage() {
     <div className="min-h-screen bg-background pb-12">
       <div className="container py-4">
         <Button variant="ghost" size="sm" asChild className="gap-2">
-          <Link href="/">
+          <Link href="/marketplace">
             <ArrowLeft className="h-4 w-4" />
             Back to Marketplace
           </Link>
