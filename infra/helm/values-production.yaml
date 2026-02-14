@@ -196,7 +196,7 @@ configMap:
     # Private preview access gate
     ACCESS_GATE_ENABLED: 'true'
     ACCESS_GATE_PUBLIC_WEB_HOSTS: 'temir.ai,www.temir.ai'
-    ACCESS_GATE_DEV_WEB_HOSTS: 'temir.ai,console.temir.ai,localhost'
+    ACCESS_GATE_DEV_WEB_HOSTS: 'temir.ai,www.temir.ai,console.temir.ai,localhost'
     # Required in private preview: comma-separated Clerk user IDs allowed on console host.
     ACCESS_GATE_DEV_USER_IDS: 'user_39dRCwAugxa6qbSFn1WbKxQ03r9'
     ACCESS_GATE_CONSOLE_WEB_HOST: 'console.temir.ai'

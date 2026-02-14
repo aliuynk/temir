@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useTenant } from '@/hooks/use-tenant';
-import { makeTenantUrl } from '@/lib/tenant-utils';
+import { setTenantCookie } from '@/lib/tenant-cookie';
 import { useAuthStore, type TenantInfo } from '@/stores';
 
 interface UseTenantInitOptions {
@@ -103,27 +103,31 @@ export function useTenantInit(options: UseTenantInitOptions = {}): UseTenantInit
 
       // Resolve Tenant Context
       if (tenantInfos.length > 0) {
-        // 1. If we are on a tenant subdomain
+        // 1. If we have a tenant context from cookie/subdomain, use it when valid.
         if (tenantId) {
           const matched = tenantInfos.find((t) => t.id === tenantId);
           if (matched) {
             setCurrentTenant(matched);
+            setTenantCookie(matched.id);
             setInitialized(true);
           } else {
-            // Access denied or invalid tenant for this user.
-            // Redirect to their first available tenant.
+            // Stale/invalid tenant context: fall back to first tenant in user's list.
             // Non-null assertion safe: we're inside `if (tenantInfos.length > 0)`
             const target = tenantInfos[0]!;
-            window.location.href = makeTenantUrl(target.id);
-            return;
+            setCurrentTenant(target);
+            setTenantCookie(target.id);
+            setInitialized(true);
           }
         } else {
-          // 2. No tenant in URL.
-          // If we require a tenant context (e.g. /console), redirect to the first one.
+          // 2. No tenant context in URL/cookie.
+          // If a tenant is required (console), select a default tenant in-app
+          // instead of forcing host-based redirects.
           if (requireTenant) {
             // Non-null assertion safe: we're inside `if (tenantInfos.length > 0)`
             const target = tenantInfos[0]!;
-            window.location.href = makeTenantUrl(target.id);
+            setCurrentTenant(target);
+            setTenantCookie(target.id);
+            setInitialized(true);
             return;
           }
           // If not required (e.g. /onboarding), do nothing.

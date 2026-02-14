@@ -25,6 +25,20 @@ export default clerkMiddleware(async (auth, req) => {
   const pathname = req.nextUrl.pathname;
   const redirectToComingSoon = () => NextResponse.rewrite(new URL('/coming-soon', req.url));
   const consoleHost = normalizeHost(process.env.ACCESS_GATE_CONSOLE_WEB_HOST);
+  const rootDomainHost = normalizeHost(process.env.NEXT_PUBLIC_ROOT_DOMAIN);
+  const isConsolePath = pathname === '/console' || pathname.startsWith('/console/');
+
+  if (consoleHost && hostname && hostname !== consoleHost && isConsolePath) {
+    const canonicalConsoleUrl = req.nextUrl.clone();
+    canonicalConsoleUrl.hostname = consoleHost;
+    return NextResponse.redirect(canonicalConsoleUrl, 308);
+  }
+
+  if (rootDomainHost && hostname === `www.${rootDomainHost}`) {
+    const canonicalRootUrl = req.nextUrl.clone();
+    canonicalRootUrl.hostname = rootDomainHost;
+    return NextResponse.redirect(canonicalRootUrl, 308);
+  }
 
   let authenticatedSession: Awaited<ReturnType<typeof auth.protect>> | null = null;
   const ensureAuthenticated = async () => {

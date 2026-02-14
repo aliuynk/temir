@@ -25,6 +25,16 @@ describe('extractTenantId', () => {
     expect(extractTenantId('myapp.com', 'myapp.com')).toBeNull();
   });
 
+  it('should ignore reserved subdomains on configured root domain', () => {
+    expect(extractTenantId('console.myapp.com', 'myapp.com')).toBeNull();
+    expect(extractTenantId('www.myapp.com', 'myapp.com')).toBeNull();
+    expect(extractTenantId('api.myapp.com', 'myapp.com')).toBeNull();
+  });
+
+  it('should ignore nested subdomains for tenant extraction', () => {
+    expect(extractTenantId('foo.bar.myapp.com', 'myapp.com')).toBeNull();
+  });
+
   it('should fallback to part extraction if no root domain configured', () => {
     expect(extractTenantId('foo.bar.com')).toBe('foo');
     expect(extractTenantId('bar.com')).toBeNull(); // length 2

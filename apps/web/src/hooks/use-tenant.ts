@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { TENANT_COOKIE_NAME } from '@/lib/tenant-cookie';
 import { extractTenantId } from '../lib/tenant-utils';
 
 export function useTenant() {
@@ -9,9 +10,9 @@ export function useTenant() {
 
   useEffect(() => {
     // Try to get from cookie first (set by middleware)
-    const match = document.cookie.match(new RegExp('(^| )x-temir-tenant-id=([^;]+)'));
+    const match = document.cookie.match(new RegExp(`(^| )${TENANT_COOKIE_NAME}=([^;]+)`));
     if (match?.[2]) {
-      setTenantId(match[2]);
+      setTenantId(decodeURIComponent(match[2]));
       return;
     }
 

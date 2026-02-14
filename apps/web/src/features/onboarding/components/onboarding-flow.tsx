@@ -38,6 +38,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { setTenantCookie } from '@/lib/tenant-cookie';
 import { useAuthStore } from '@/stores';
 
 interface OnboardingFlowProps {
@@ -142,6 +143,7 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
       };
 
       setCurrentTenant(tenantInfo);
+      setTenantCookie(tenantInfo.id);
       setTenants([tenantInfo]);
       setCreatedTenant({
         tenantId: result.tenantId,
@@ -191,6 +193,7 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
       };
 
       setCurrentTenant(tenantInfo);
+      setTenantCookie(tenantInfo.id);
       setCreatedTenant({
         tenantId: result.tenantId,
         name: tenantInfo.name,
@@ -236,6 +239,7 @@ export function OnboardingFlow({ initialStatus, inviteToken }: OnboardingFlowPro
       };
 
       setCurrentTenant(tenantInfo);
+      setTenantCookie(tenantInfo.id);
       setCreatedTenant({
         tenantId: result.tenantId,
         name: result.tenantName,

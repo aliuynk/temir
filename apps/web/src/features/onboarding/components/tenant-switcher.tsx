@@ -15,7 +15,7 @@ import { Building2, Check, ChevronsUpDown, Plus, Settings } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { makeTenantUrl } from '@/lib/tenant-utils';
+import { setTenantCookie } from '@/lib/tenant-cookie';
 import { useAuthStore, type TenantInfo } from '@/stores';
 
 export function TenantSwitcher() {
@@ -58,8 +58,9 @@ export function TenantSwitcher() {
   }, [getToken, tenants.length, setTenants]);
 
   const handleSelectTenant = (tenant: TenantInfo) => {
-    // Hard navigation to the new tenant subdomain
-    window.location.href = makeTenantUrl(tenant.id);
+    setCurrentTenant(tenant);
+    setTenantCookie(tenant.id);
+    router.refresh();
   };
 
   const handleCreateTenant = () => {
