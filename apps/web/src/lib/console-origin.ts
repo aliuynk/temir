@@ -5,9 +5,7 @@ function normalizeHost(value: string): string {
   return withoutPath.trim().toLowerCase();
 }
 
-export function getConsoleEntryHref(
-  env: Record<string, string | undefined> = process.env,
-): string {
+export function getConsoleEntryHref(env: Record<string, string | undefined> = process.env): string {
   const rawHost = env.ACCESS_GATE_CONSOLE_WEB_HOST;
   if (!rawHost) {
     return '/console';
