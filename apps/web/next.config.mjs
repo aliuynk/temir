@@ -4,7 +4,7 @@ import { withSentryConfig } from '@sentry/nextjs';
 const securityHeaders = [
   {
     key: 'Content-Security-Policy',
-    value: 'upgrade-insecure-requests',
+    value: 'upgrade-insecure-requests; block-all-mixed-content',
   },
 ];
 
