@@ -70,6 +70,7 @@ import { Fragment, type ReactNode, useEffect } from 'react';
 import { BalanceWidget } from '@/features/billing';
 import { TenantSwitcher } from '@/features/onboarding';
 import { useTenantInit } from '@/features/onboarding/hooks/use-tenant-init';
+import { normalizeConsolePathname } from '@/lib/console-path';
 import { useUIStore } from '@/stores/ui-store';
 
 import { MobileBottomNav } from './mobile-nav';
@@ -179,6 +180,7 @@ const commandItems = [
 
 export function ConsoleLayout({ children }: ConsoleLayoutProps) {
   const pathname = usePathname();
+  const normalizedPathname = normalizeConsolePathname(pathname);
   const router = useRouter();
   const { user } = useUser();
   const { signOut } = useAuth();
@@ -201,7 +203,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
   }, [commandOpen, setCommandOpen]);
 
   // Generate breadcrumbs from pathname
-  const breadcrumbs = generateBreadcrumbs(pathname);
+  const breadcrumbs = generateBreadcrumbs(normalizedPathname);
 
   // Show loading state while initializing tenant
   if (tenantLoading) {
@@ -255,7 +257,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
-                      isActive={isActive(pathname, item.url)}
+                      isActive={isActive(normalizedPathname, item.url)}
                       tooltip={item.title}
                     >
                       <Link href={item.url}>
@@ -278,7 +280,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
-                      isActive={isActive(pathname, item.url)}
+                      isActive={isActive(normalizedPathname, item.url)}
                       tooltip={item.title}
                     >
                       <Link href={item.url}>
@@ -301,7 +303,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
-                      isActive={isActive(pathname, item.url)}
+                      isActive={isActive(normalizedPathname, item.url)}
                       tooltip={item.title}
                     >
                       <Link href={item.url}>
@@ -324,7 +326,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
-                      isActive={isActive(pathname, item.url)}
+                      isActive={isActive(normalizedPathname, item.url)}
                       tooltip={item.title}
                     >
                       <Link href={item.url}>

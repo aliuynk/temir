@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { normalizeConsolePathname } from '@/lib/console-path';
+
 const navItems = [
   { href: '/console/helpers', label: 'Helpers', icon: LayoutDashboard },
   { href: '/console/runs', label: 'Runs', icon: Play },
@@ -16,6 +18,7 @@ const navItems = [
 
 export function ConsoleSidebar() {
   const pathname = usePathname();
+  const normalizedPathname = normalizeConsolePathname(pathname);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Persist collapsed state
@@ -61,7 +64,7 @@ export function ConsoleSidebar() {
 
       <div className="flex-1 py-4 px-2 space-y-2">
         {navItems.map((item) => {
-          const isActive = pathname.startsWith(item.href);
+          const isActive = normalizedPathname.startsWith(item.href);
           return (
             <Button
               key={item.href}

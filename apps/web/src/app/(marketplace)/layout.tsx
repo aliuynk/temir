@@ -3,7 +3,11 @@ import { Button, ModeToggle } from '@temir/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { getConsoleEntryHref } from '@/lib/console-origin';
+
 export default function MarketplaceLayout({ children }: { children: ReactNode }) {
+  const consoleEntryHref = getConsoleEntryHref();
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -33,7 +37,7 @@ export default function MarketplaceLayout({ children }: { children: ReactNode })
               <ModeToggle />
               <SignedIn>
                 <Button variant="ghost" asChild>
-                  <Link href="/console">Console</Link>
+                  <Link href={consoleEntryHref}>Console</Link>
                 </Button>
                 <UserButton />
               </SignedIn>

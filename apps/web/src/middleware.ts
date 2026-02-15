@@ -10,29 +10,16 @@ import {
   normalizeHost,
   resolveWebHostAccess,
 } from './lib/access-gate';
+import {
+  isConsoleCanonicalPath,
+  isConsoleInternalPath,
+  toConsoleCanonicalPath,
+  toConsoleInternalPath,
+} from './lib/console-path';
 import { extractTenantId } from './lib/tenant-utils';
 
 const isProtectedRoute = createRouteMatcher(['/console(.*)']);
 const accessGateConfig = buildWebAccessGateConfig();
-const consoleCanonicalPrefixes = [
-  '/helpers',
-  '/marketplace',
-  '/runs',
-  '/receipts',
-  '/settings',
-  '/builder',
-  '/integrations',
-];
-
-function isConsoleCanonicalPath(pathname: string): boolean {
-  if (pathname === '/') {
-    return true;
-  }
-
-  return consoleCanonicalPrefixes.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-}
 
 export default clerkMiddleware(async (auth, req) => {
   if (req.headers.get('x-e2e-bypass') === 'true') {
@@ -58,10 +45,13 @@ export default clerkMiddleware(async (auth, req) => {
   const redirectToComingSoon = () => NextResponse.rewrite(new URL('/coming-soon', req.url));
   const consoleHost = normalizeHost(process.env.ACCESS_GATE_CONSOLE_WEB_HOST);
   const rootDomainHost = normalizeHost(process.env.NEXT_PUBLIC_ROOT_DOMAIN);
-  const isConsolePath = pathname === '/console' || pathname.startsWith('/console/');
+  const isConsolePath = isConsoleInternalPath(pathname);
+  const consoleCanonicalPath = isConsolePath ? toConsoleCanonicalPath(pathname) : null;
+  const isKnownConsoleInternalPath =
+    consoleCanonicalPath !== null && isConsoleCanonicalPath(consoleCanonicalPath);
 
-  if (consoleHost && hostname && hostname !== consoleHost && isConsolePath) {
-    const canonicalConsoleUrl = buildHostPathUrl(consoleHost, pathname);
+  if (consoleHost && hostname && hostname !== consoleHost && isKnownConsoleInternalPath) {
+    const canonicalConsoleUrl = buildHostPathUrl(consoleHost, consoleCanonicalPath!);
     return NextResponse.redirect(canonicalConsoleUrl, 308);
   }
 
@@ -105,6 +95,11 @@ export default clerkMiddleware(async (auth, req) => {
   }
 
   if (consoleHost && hostname === consoleHost) {
+    if (isKnownConsoleInternalPath) {
+      const canonicalConsoleUrl = buildHostPathUrl(consoleHost, consoleCanonicalPath!);
+      return NextResponse.redirect(canonicalConsoleUrl, 308);
+    }
+
     if (isConsolePath) {
       await ensureAuthenticated();
       return NextResponse.next();
@@ -112,7 +107,7 @@ export default clerkMiddleware(async (auth, req) => {
 
     if (isConsoleCanonicalPath(pathname)) {
       await ensureAuthenticated();
-      const internalConsolePath = pathname === '/' ? '/console' : `/console${pathname}`;
+      const internalConsolePath = toConsoleInternalPath(pathname);
       const consoleUrl = buildHostPathUrl(consoleHost, internalConsolePath);
       return NextResponse.rewrite(consoleUrl);
     }

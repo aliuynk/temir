@@ -16,6 +16,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
 
+import { normalizeConsolePathname } from '@/lib/console-path';
+
 // ============================================================================
 // Mobile Bottom Navigation
 // ============================================================================
@@ -64,13 +66,14 @@ function MobileNavItem({ item, isActive }: MobileNavItemProps) {
 
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const normalizedPathname = normalizeConsolePathname(pathname);
   const [moreOpen, setMoreOpen] = React.useState(false);
 
   const isActive = (href: string) => {
     if (href === '/console') {
-      return pathname === '/console';
+      return normalizedPathname === '/console';
     }
-    return pathname.startsWith(href);
+    return normalizedPathname.startsWith(href);
   };
 
   return (

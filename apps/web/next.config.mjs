@@ -1,6 +1,13 @@
 /** @type {import('next').NextConfig} */
 import { withSentryConfig } from '@sentry/nextjs';
 
+const securityHeaders = [
+  {
+    key: 'Content-Security-Policy',
+    value: 'upgrade-insecure-requests',
+  },
+];
+
 const nextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
@@ -16,6 +23,14 @@ const nextConfig = {
   output: 'standalone',
   experimental: {
     externalDir: true,
+  },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: securityHeaders,
+      },
+    ];
   },
 };
 

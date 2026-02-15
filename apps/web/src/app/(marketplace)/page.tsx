@@ -4,10 +4,12 @@ import Link from 'next/link';
 
 import MarketplaceBrowser from '../../features/marketplace/components/marketplace-browser';
 import { buildCategories, fetchMarketplaceHelpers } from '../../features/marketplace/data/catalog';
+import { getConsoleEntryHref } from '../../lib/console-origin';
 
 export default async function MarketplacePage() {
   const helpers = await fetchMarketplaceHelpers();
   const categories = buildCategories(helpers);
+  const consoleEntryHref = getConsoleEntryHref();
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -23,7 +25,7 @@ export default async function MarketplacePage() {
           </p>
           <div className="space-x-4">
             <Button size="lg" asChild>
-              <Link href="/console">
+              <Link href={consoleEntryHref}>
                 Start Building <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
