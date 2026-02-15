@@ -1,6 +1,8 @@
 import MarketplaceBrowser from '@/features/marketplace/components/marketplace-browser';
 import { buildCategories, fetchMarketplaceHelpers } from '@/features/marketplace/data/catalog';
 
+export const dynamic = 'force-dynamic';
+
 export default async function ConsoleMarketplacePage() {
   const helpers = await fetchMarketplaceHelpers();
   const categories = buildCategories(helpers);
