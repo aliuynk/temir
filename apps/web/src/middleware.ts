@@ -20,6 +20,7 @@ import { extractTenantId } from './lib/tenant-utils';
 
 const isProtectedRoute = createRouteMatcher(['/console(.*)']);
 const accessGateConfig = buildWebAccessGateConfig();
+const CONSOLE_REWRITE_HEADER = 'x-temir-console-rewrite';
 
 export default clerkMiddleware(async (auth, req) => {
   if (req.headers.get('x-e2e-bypass') === 'true') {
@@ -49,6 +50,7 @@ export default clerkMiddleware(async (auth, req) => {
   const consoleCanonicalPath = isConsolePath ? toConsoleCanonicalPath(pathname) : null;
   const isKnownConsoleInternalPath =
     consoleCanonicalPath !== null && isConsoleCanonicalPath(consoleCanonicalPath);
+  const isConsoleRewriteRequest = req.headers.get(CONSOLE_REWRITE_HEADER) === '1';
 
   if (consoleHost && hostname && hostname !== consoleHost && isKnownConsoleInternalPath) {
     const canonicalConsoleUrl = buildHostPathUrl(consoleHost, consoleCanonicalPath!);
@@ -95,7 +97,7 @@ export default clerkMiddleware(async (auth, req) => {
   }
 
   if (consoleHost && hostname === consoleHost) {
-    if (isKnownConsoleInternalPath) {
+    if (isKnownConsoleInternalPath && !isConsoleRewriteRequest) {
       const canonicalConsoleUrl = buildHostPathUrl(consoleHost, consoleCanonicalPath!);
       return NextResponse.redirect(canonicalConsoleUrl, 308);
     }
@@ -109,7 +111,13 @@ export default clerkMiddleware(async (auth, req) => {
       await ensureAuthenticated();
       const internalConsolePath = toConsoleInternalPath(pathname);
       const consoleUrl = buildHostPathUrl(consoleHost, internalConsolePath);
-      return NextResponse.rewrite(consoleUrl);
+      const rewriteHeaders = new Headers(req.headers);
+      rewriteHeaders.set(CONSOLE_REWRITE_HEADER, '1');
+      return NextResponse.rewrite(consoleUrl, {
+        request: {
+          headers: rewriteHeaders,
+        },
+      });
     }
   }
 
