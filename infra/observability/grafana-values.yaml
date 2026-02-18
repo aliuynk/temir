@@ -1,0 +1,104 @@
+fullnameOverride: observability-grafana
+
+replicas: 1
+
+service:
+  type: ClusterIP
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi
+
+persistence:
+  enabled: true
+  size: 10Gi
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        access: proxy
+        url: http://tempo.observability.svc.cluster.local:3200
+        isDefault: true
+        editable: false
+        jsonData:
+          httpMethod: GET
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        orgId: 1
+        folder: ''
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+dashboards:
+  default:
+    temir-run-correlation:
+      json: |
+        {
+          "annotations": { "list": [] },
+          "editable": true,
+          "graphTooltip": 0,
+          "id": null,
+          "links": [],
+          "panels": [
+            {
+              "id": 1,
+              "type": "text",
+              "title": "Run Correlation Queries",
+              "gridPos": { "h": 16, "w": 24, "x": 0, "y": 0 },
+              "options": {
+                "mode": "markdown",
+                "content": "Use this dashboard as the operator handoff for run-level correlation.\\n\\n1. Go to **Explore** and select datasource **Tempo**.\\n2. TraceQL by run id (replace variable):\\n\\n```traceql\\n{ span.temir.run_id = \\\"$run_id\\\" }\\n```\\n\\n3. TraceQL by helper + surface:\\n\\n```traceql\\n{ span.temir.helper_id = \\\"$helper_id\\\" && span.temir.surface = \\\"$surface\\\" }\\n```\\n\\n4. Pivot from trace to logs using shared keys: `run_id`, `helper_id`, `install_id`, `tenant_id`.\\n\\n5. In Sentry, filter issues by tags: `run_id:$run_id` and `helper_id:$helper_id`."
+              }
+            }
+          ],
+          "refresh": "30s",
+          "schemaVersion": 39,
+          "tags": ["temir", "observability"],
+          "templating": {
+            "list": [
+              {
+                "name": "run_id",
+                "type": "textbox",
+                "label": "Run ID",
+                "query": "",
+                "current": { "text": "", "value": "" }
+              },
+              {
+                "name": "helper_id",
+                "type": "textbox",
+                "label": "Helper ID",
+                "query": "",
+                "current": { "text": "", "value": "" }
+              },
+              {
+                "name": "surface",
+                "type": "textbox",
+                "label": "Surface",
+                "query": "",
+                "current": { "text": "", "value": "" }
+              }
+            ]
+          },
+          "time": { "from": "now-6h", "to": "now" },
+          "timepicker": {},
+          "timezone": "browser",
+          "title": "Temir Run Correlation",
+          "uid": "temir-run-correlation",
+          "version": 1,
+          "weekStart": ""
+        }

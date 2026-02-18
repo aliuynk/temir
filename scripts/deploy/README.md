@@ -55,3 +55,17 @@ Builds local images, imports into k3d, applies Secrets, and runs `helm upgrade -
 ### `k8-local-down.sh`
 
 Stops (or deletes) the local k3d cluster.
+
+## Observability stack bootstrap
+
+### `install-observability-stack.sh`
+
+Installs baseline tracing + dashboard components in a target cluster namespace:
+
+- `grafana/tempo`
+- `open-telemetry/opentelemetry-collector`
+- `grafana/grafana` (with Tempo datasource and run-correlation dashboard shell)
+
+Example:
+
+- `bash scripts/deploy/install-observability-stack.sh --namespace observability`

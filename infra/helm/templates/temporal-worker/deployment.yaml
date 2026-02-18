@@ -44,6 +44,15 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            # Observability metadata
+            - name: OTEL_SERVICE_NAME
+              value: temir-temporal-worker
+            - name: OTEL_SERVICE_VERSION
+              value: {{ .Values.global.imageTag | quote }}
+            - name: SENTRY_ENVIRONMENT
+              value: {{ .Values.global.environment | quote }}
+            - name: SENTRY_RELEASE
+              value: {{ .Values.global.imageTag | quote }}
             # Shared config
             - name: TEMPORAL_NAMESPACE
               valueFrom:

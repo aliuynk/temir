@@ -506,10 +506,11 @@ secrets:
     name: temir-web-secrets
     # Keys expected:
     # - CLERK_SECRET_KEY
+    # - SENTRY_DSN (optional; server-side Next.js Sentry)
     # - NEXT_PUBLIC_API_BASE_URL
     # - NEXT_PUBLIC_ROOT_DOMAIN
     # - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-    # - NEXT_PUBLIC_SENTRY_DSN
+    # - NEXT_PUBLIC_SENTRY_DSN (optional; baked at image build time)
 
   # Temporal worker secrets
   temporalWorker:
@@ -520,6 +521,7 @@ secrets:
     # - TEMPORAL_TLS_CERT (optional, PEM; Temporal Cloud mTLS)
     # - TEMPORAL_TLS_KEY  (optional, PEM; Temporal Cloud mTLS)
     # - INTERNAL_API_TOKEN (required for calling the API /v1/internal/* endpoints)
+    # - SENTRY_DSN (optional)
 
   # Host agent secrets
   hostAgent:
@@ -555,6 +557,8 @@ configMap:
     LOG_LEVEL: info
     OTEL_ENABLED: 'false'
     OTEL_SERVICE_NAMESPACE: temir
+    OTEL_EXPORTER_OTLP_ENDPOINT: 'http://temir-otel-collector.observability.svc.cluster.local:4318'
+    OTEL_LOG_LEVEL: info
     EVENT_BUS_MODE: auto
     # Postgres TLS (Node pg):
     # Keep these in ConfigMap (non-secret) so they can't be accidentally overridden by DB secrets.

@@ -1,11 +1,14 @@
 import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { trace } from '@opentelemetry/api';
+import * as Sentry from '@sentry/node';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
 import { buildApiAccessGateConfig, shouldBlockPublicApiRequest } from './common/access-gate';
 import { AppModule } from './modules/app.module';
+import { correlationProps } from './modules/observability/correlation';
 import { shutdownObservability, startObservability } from './observability/otel';
 import { SentryService } from './observability/sentry';
 
@@ -87,6 +90,46 @@ async function bootstrap() {
       });
       return;
     }
+    next();
+  });
+
+  // Stamp request correlation keys onto active spans and Sentry scope so traces/errors can be
+  // pivoted quickly by run/install/helper in Grafana Tempo and Sentry.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const props = correlationProps(req as any, res as any);
+    const span = trace.getActiveSpan();
+    if (span) {
+      if (props.run_id) span.setAttribute('temir.run_id', props.run_id);
+      if (props.install_id) span.setAttribute('temir.install_id', props.install_id);
+      if (props.helper_id) span.setAttribute('temir.helper_id', props.helper_id);
+      if (props.helper_version) span.setAttribute('temir.helper_version', props.helper_version);
+      if (props.surface) span.setAttribute('temir.surface', props.surface);
+      if (props.source) span.setAttribute('temir.source', props.source);
+      if (props.host_id) span.setAttribute('temir.host_id', props.host_id);
+      if (props.tenant_id) span.setAttribute('temir.tenant_id', props.tenant_id);
+      if (props.trace_id) span.setAttribute('temir.trace_id', props.trace_id);
+      if (props.request_id) span.setAttribute('temir.request_id', props.request_id);
+    }
+
+    const sentryTags: Record<string, string> = {};
+    if (props.run_id) sentryTags.run_id = props.run_id;
+    if (props.install_id) sentryTags.install_id = props.install_id;
+    if (props.helper_id) sentryTags.helper_id = props.helper_id;
+    if (props.helper_version) sentryTags.helper_version = props.helper_version;
+    if (props.surface) sentryTags.surface = props.surface;
+    if (props.source) sentryTags.source = props.source;
+    if (props.host_id) sentryTags.host_id = props.host_id;
+    if (props.tenant_id) sentryTags.tenant_id = props.tenant_id;
+    if (props.trace_id) sentryTags.trace_id = props.trace_id;
+    if (props.request_id) sentryTags.request_id = props.request_id;
+    if (Object.keys(sentryTags).length > 0) {
+      Sentry.setTags(sentryTags);
+    }
+
+    if (props.request_id && !res.getHeader('x-request-id')) {
+      res.setHeader('x-request-id', props.request_id);
+    }
+
     next();
   });
   // Keep infrastructure health checks stable and versionless (K8s probes, LB checks, etc.).

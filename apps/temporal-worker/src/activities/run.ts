@@ -7,6 +7,7 @@ import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
 import { getInternalApiToken } from '../config/internal-token';
+import { bindRunCorrelation } from '../observability/correlation';
 import { withRun } from '../observability/logger';
 import {
   injectActiveTraceContext,
@@ -68,6 +69,7 @@ async function postTransition(
 }
 
 export async function markRunAsRunning(input: RunWorkflowInput): Promise<void> {
+  bindRunCorrelation(input);
   const log = withRun(input);
   log.info({ status: 'running' }, 'Marking run as running');
   await postTransition(input.runId, { status: 'running' }, input.traceContext);
@@ -85,6 +87,7 @@ export interface FinalizeRunArgs {
 }
 
 export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
+  bindRunCorrelation({ runId: args.runId, hostId: args.hostId ?? undefined });
   const log = withRun({
     runId: args.runId,
     installId: '',
@@ -187,6 +190,7 @@ function buildDispatchError(
  * - Provide visibility into activity progress
  */
 export async function dispatchRun(input: RunWorkflowInput): Promise<RunWorkflowDispatchResult> {
+  bindRunCorrelation(input);
   const log = withRun(input);
   const controller = new AbortController();
   const url = `${HOST_AGENT_URL.replace(/\/$/, '')}/runs`;

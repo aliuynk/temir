@@ -50,6 +50,15 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            # Observability metadata
+            - name: OTEL_SERVICE_NAME
+              value: temir-api
+            - name: OTEL_SERVICE_VERSION
+              value: {{ .Values.global.imageTag | quote }}
+            - name: SENTRY_ENVIRONMENT
+              value: {{ .Values.global.environment | quote }}
+            - name: SENTRY_RELEASE
+              value: {{ .Values.global.imageTag | quote }}
             # Host Controller / Runner Jobs (L2 native execution)
             - name: K8S_IN_CLUSTER
               value: "true"

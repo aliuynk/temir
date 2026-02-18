@@ -5,6 +5,7 @@ import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
 import { getInternalApiToken } from '../config/internal-token';
+import { bindRunCorrelation } from '../observability/correlation';
 import { withRun } from '../observability/logger';
 import {
   injectActiveTraceContext,
@@ -263,6 +264,7 @@ function normalizeResponse(raw: WebhookResponse): {
 export async function dispatchL1Webhook(
   input: L1WebhookDispatchInput,
 ): Promise<RunWorkflowDispatchResult> {
+  bindRunCorrelation(input);
   const log = withRun({
     runId: input.runId,
     installId: input.installId,

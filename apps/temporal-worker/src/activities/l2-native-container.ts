@@ -7,6 +7,7 @@ import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
 import { getInternalApiToken } from '../config/internal-token';
+import { bindRunCorrelation } from '../observability/correlation';
 import { withRun } from '../observability/logger';
 import {
   injectActiveTraceContext,
@@ -195,6 +196,7 @@ async function registerReceipt(args: {
 export async function dispatchNativeContainer(
   input: RunWorkflowInput,
 ): Promise<RunWorkflowDispatchResult> {
+  bindRunCorrelation(input);
   const log = withRun(input);
   let createdJobId: string | null = null;
 

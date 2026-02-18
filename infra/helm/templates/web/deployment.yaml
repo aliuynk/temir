@@ -49,6 +49,11 @@ spec:
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+            # Observability metadata
+            - name: SENTRY_ENVIRONMENT
+              value: {{ .Values.global.environment | quote }}
+            - name: SENTRY_RELEASE
+              value: {{ .Values.global.imageTag | quote }}
             # Internal API URL for server-side rendering / server components.
             - name: API_INTERNAL_BASE_URL
               value: 'http://{{ include "temir.fullname" . }}-api.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.api.service.port }}'

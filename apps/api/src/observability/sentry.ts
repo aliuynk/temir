@@ -19,6 +19,9 @@ export class SentryService {
       release: process.env.SENTRY_RELEASE,
       tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE ?? 0.05),
       profilesSampleRate: Number(process.env.SENTRY_PROFILES_SAMPLE_RATE ?? 0),
+      // We bootstrap OpenTelemetry ourselves in observability/otel.ts.
+      // Avoid duplicate global provider registration and preserve our exporter pipeline.
+      skipOpenTelemetrySetup: true,
       enabled: true,
     });
 

@@ -391,6 +391,14 @@ Recommended MVP setup:
 - **Loki**: logs (or ship logs to a hosted provider)
 - **OTel Collector + Tempo** (optional): traces; Temir already supports OTLP export
 
+For Temir’s baseline trace stack, use:
+
+```bash
+bash scripts/deploy/install-observability-stack.sh --namespace observability
+```
+
+Detailed runbook: `docs/deployment/observability-baseline.md`.
+
 Minimum alerts to wire before calling this “production”:
 
 - NodeNotReady, DiskPressure
