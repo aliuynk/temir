@@ -57,3 +57,50 @@ TraceQL baseline query by run:
 ```traceql
 { span.temir.run_id = "run_xxx" }
 ```
+
+## 5) Day-to-day usage (Sentry + Grafana/Tempo)
+
+### A) Start in Sentry (errors and regressions)
+
+1. Open Sentry project and filter:
+   - `environment:production`
+   - optional `release:<git-sha>`
+2. Open an issue or transaction.
+3. In event tags, copy correlation keys when present:
+   - `run_id`
+   - `helper_id`
+   - `install_id`
+
+### B) Pivot to Tempo traces in Grafana
+
+1. Open Grafana (`http://localhost:3001` when port-forwarded).
+2. Go to **Explore** and select datasource **Tempo**.
+3. Query by run id:
+
+```traceql
+{ span.temir.run_id = "run_xxx" }
+```
+
+4. Query by helper/surface:
+
+```traceql
+{ span.temir.helper_id = "helper_abc" && span.temir.surface = "console" }
+```
+
+5. Open a trace and inspect:
+   - critical path latency
+   - failing span name + attributes
+   - service boundary (API vs temporal-worker)
+
+### C) Validate runtime config quickly
+
+```bash
+kubectl -n temir-production exec deploy/temir-platform-api -- env | egrep 'SENTRY_|OTEL_'
+kubectl -n temir-production exec deploy/temir-platform-temporal-worker -- env | egrep 'SENTRY_|OTEL_'
+```
+
+### D) Operator rule of thumb
+
+- Use **Sentry** to detect and prioritize issues (error grouping, releases, alerting).
+- Use **Tempo/Grafana** to understand execution flow and latency across services.
+- Use shared keys (`run_id`, `helper_id`, `install_id`) to jump between both quickly.
