@@ -432,6 +432,17 @@ https://api.temir.ai/v1/connectors/ga4/oauth/callback
 | `SENTRY_PROJECT`    | Sentry project slug              |
 | `SENTRY_AUTH_TOKEN` | Sentry API token for source maps |
 
+**Grafana Production SSO (for observability stack bootstrap):**
+
+Add these to `temir-external-secrets` in `temir-production` so
+`scripts/deploy/install-observability-stack.sh --grafana-auth github` can sync them into the observability namespace.
+
+| Variable                         | Type   | Description                                  |
+| -------------------------------- | ------ | -------------------------------------------- |
+| `GRAFANA_GITHUB_CLIENT_ID`       | string | GitHub OAuth app client ID                   |
+| `GRAFANA_GITHUB_CLIENT_SECRET`   | string | GitHub OAuth app client secret               |
+| `GRAFANA_GITHUB_ALLOWED_ORGS`    | string | Comma-separated GitHub org slugs allowed to sign in |
+
 ---
 
 ### Host Controller / Kubernetes

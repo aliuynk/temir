@@ -394,7 +394,10 @@ Recommended MVP setup:
 For Temir’s baseline trace stack, use:
 
 ```bash
-bash scripts/deploy/install-observability-stack.sh --namespace observability
+bash scripts/deploy/install-observability-stack.sh \
+  --namespace observability \
+  --grafana-host grafana.temir.ai \
+  --grafana-auth github
 ```
 
 Detailed runbook: `docs/deployment/observability-baseline.md`.

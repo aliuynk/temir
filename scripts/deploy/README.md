@@ -69,3 +69,13 @@ Installs baseline tracing + dashboard components in a target cluster namespace:
 Example:
 
 - `bash scripts/deploy/install-observability-stack.sh --namespace observability`
+
+Production URL + GitHub SSO (recommended):
+
+- `bash scripts/deploy/install-observability-stack.sh --namespace observability --grafana-host grafana.temir.ai --grafana-auth github`
+
+For GitHub SSO, define these keys in your platform external secret (`temir-production/temir-external-secrets`):
+
+- `GRAFANA_GITHUB_CLIENT_ID`
+- `GRAFANA_GITHUB_CLIENT_SECRET`
+- `GRAFANA_GITHUB_ALLOWED_ORGS`

@@ -1,11 +1,11 @@
 # Observability Baseline (Production)
 
-This runbook installs and validates the baseline stack:
+This runbook installs and validates baseline observability:
 
-- Sentry (error/perf events from API, web, worker)
+- Sentry (errors + performance)
 - OpenTelemetry Collector (OTLP ingest)
-- Tempo (trace backend)
-- Grafana (Tempo datasource + run-correlation dashboard shell)
+- Tempo (trace storage)
+- Grafana (trace exploration + run correlation)
 
 ## 1) Install stack
 
@@ -15,27 +15,68 @@ From repo root:
 bash scripts/deploy/install-observability-stack.sh --namespace observability
 ```
 
-## 2) Configure platform OTEL endpoint
+This installs Tempo, OTEL collector, and Grafana in-cluster.
 
-Set in production Helm values (`infra/helm/values-production.yaml`):
+## 2) Expose Grafana in production URL (recommended)
+
+Use this when you want `https://grafana.temir.ai` access (instead of local port-forward).
+
+Prerequisites:
+
+1. DNS:
+   - Add `A` record: `grafana.temir.ai` -> your ingress public IP.
+2. GitHub OAuth App (developer-only access):
+   - Homepage URL: `https://grafana.temir.ai`
+   - Authorization callback URL: `https://grafana.temir.ai/login/github`
+3. Add these keys to `temir-production/temir-external-secrets`:
+   - `GRAFANA_GITHUB_CLIENT_ID`
+   - `GRAFANA_GITHUB_CLIENT_SECRET`
+   - `GRAFANA_GITHUB_ALLOWED_ORGS` (comma-separated GitHub org slugs)
+
+Then apply secrets and install Grafana with URL + SSO:
+
+```bash
+bash scripts/deploy/apply-k8s-secrets.sh \
+  --namespace temir-production \
+  --secrets-dir "$HOME/.temir/secrets/production" \
+  --only temir-external-secrets
+
+bash scripts/deploy/install-observability-stack.sh \
+  --namespace observability \
+  --grafana-host grafana.temir.ai \
+  --grafana-auth github \
+  --platform-namespace temir-production \
+  --platform-external-secret temir-external-secrets
+```
+
+Verify ingress + certificate:
+
+```bash
+kubectl -n observability get ingress
+kubectl -n observability get certificate
+```
+
+## 3) Configure platform OTEL endpoint
+
+Set in `infra/helm/values-production.yaml`:
 
 - `OTEL_ENABLED: 'true'`
 - `OTEL_EXPORTER_OTLP_ENDPOINT: 'http://temir-otel-collector.observability.svc.cluster.local:4318'`
 
-Apply via normal platform deploy pipeline (or Helm upgrade).
+Deploy the platform normally after updating values.
 
-## 3) Configure Sentry DSN in runtime secrets
+## 4) Configure Sentry DSN
 
-Required for full baseline:
+Required secrets:
 
 - `temir-api-secrets` or `temir-external-secrets`: `SENTRY_DSN`
 - `temir-temporal-worker-secrets`: `SENTRY_DSN`
-- `temir-web-secrets`: `SENTRY_DSN` (server-side)
-- Web client DSN at image build time:
-  - `NEXT_PUBLIC_SENTRY_DSN` in GitHub environment variable, or
-  - `SENTRY_DSN` in GitHub environment secret (workflow fallback)
+- `temir-web-secrets`: `SENTRY_DSN` (server side)
+- Web client DSN at build time:
+  - `NEXT_PUBLIC_SENTRY_DSN` (preferred), or
+  - `SENTRY_DSN` fallback in workflow secret
 
-## 4) Verify
+## 5) Validate runtime
 
 ```bash
 kubectl -n temir-production logs deploy/temir-platform-api --since=30m | grep -E "OpenTelemetry|Sentry"
@@ -43,64 +84,46 @@ kubectl -n temir-production logs deploy/temir-platform-temporal-worker --since=3
 kubectl -n observability get pods
 ```
 
-Get Grafana admin password and open UI:
+If you exposed Grafana via host, open:
+
+- `https://grafana.temir.ai`
+
+Private fallback (no public ingress):
 
 ```bash
 kubectl -n observability get secret observability-grafana -o jsonpath='{.data.admin-password}' | base64 -d && echo
 kubectl -n observability port-forward svc/observability-grafana 3001:80
 ```
 
-Then open `http://localhost:3001` and use the `Temir Run Correlation` dashboard.
+Then open `http://localhost:3001`.
 
-TraceQL baseline query by run:
+## 6) Day-to-day usage flow
 
-```traceql
-{ span.temir.run_id = "run_xxx" }
-```
-
-## 5) Day-to-day usage (Sentry + Grafana/Tempo)
-
-### A) Start in Sentry (errors and regressions)
-
-1. Open Sentry project and filter:
-   - `environment:production`
-   - optional `release:<git-sha>`
-2. Open an issue or transaction.
-3. In event tags, copy correlation keys when present:
-   - `run_id`
-   - `helper_id`
-   - `install_id`
-
-### B) Pivot to Tempo traces in Grafana
-
-1. Open Grafana (`http://localhost:3001` when port-forwarded).
-2. Go to **Explore** and select datasource **Tempo**.
-3. Query by run id:
+1. Start in Sentry:
+   - filter `environment:production`
+   - open the issue/transaction
+   - copy tags: `run_id`, `helper_id`, `install_id`
+2. Open Grafana -> Explore -> Tempo datasource.
+3. Query by run:
 
 ```traceql
 { span.temir.run_id = "run_xxx" }
 ```
 
-4. Query by helper/surface:
+4. Query by helper + surface:
 
 ```traceql
 { span.temir.helper_id = "helper_abc" && span.temir.surface = "console" }
 ```
 
-5. Open a trace and inspect:
-   - critical path latency
-   - failing span name + attributes
-   - service boundary (API vs temporal-worker)
+5. Inspect trace timeline to find:
+   - slow spans (latency bottleneck)
+   - failing spans (error location)
+   - service boundary handoff (API vs worker)
 
-### C) Validate runtime config quickly
+Quick env check:
 
 ```bash
 kubectl -n temir-production exec deploy/temir-platform-api -- env | egrep 'SENTRY_|OTEL_'
 kubectl -n temir-production exec deploy/temir-platform-temporal-worker -- env | egrep 'SENTRY_|OTEL_'
 ```
-
-### D) Operator rule of thumb
-
-- Use **Sentry** to detect and prioritize issues (error grouping, releases, alerting).
-- Use **Tempo/Grafana** to understand execution flow and latency across services.
-- Use shared keys (`run_id`, `helper_id`, `install_id`) to jump between both quickly.
