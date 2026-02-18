@@ -6,10 +6,44 @@ import { parse } from 'node:url';
 
 const port = Number(process.env.PORT || 4102);
 const jwksUrl = process.env.RUN_TOKEN_JWKS_URL || 'http://api:4000/v1/internal/keys/jwks';
-const internalToken = process.env.INTERNAL_API_TOKEN || 'dev-internal-token';
+const defaultInternalToken = 'dev-internal-token';
 const allowInsecureHttp = process.env.ALLOW_INSECURE_HTTP === 'true';
 const maxBodyBytes = Number(process.env.MAX_BODY_BYTES || 1_000_000); // 1 MB default
 const defaultTimeoutMs = Number(process.env.DEFAULT_TIMEOUT_MS || 10_000); // per request cap
+
+function resolveInternalApiToken(serviceName) {
+  const token = process.env.INTERNAL_API_TOKEN;
+  const isProduction =
+    (process.env.NODE_ENV || '').toLowerCase() === 'production' ||
+    Boolean(process.env.KUBERNETES_SERVICE_HOST);
+
+  if (isProduction) {
+    if (!token) {
+      throw new Error(
+        `[${serviceName}] INTERNAL_API_TOKEN must be configured in production. Refusing to start with a development fallback.`,
+      );
+    }
+
+    if (token === defaultInternalToken) {
+      throw new Error(
+        `[${serviceName}] INTERNAL_API_TOKEN must not be "${defaultInternalToken}" in production.`,
+      );
+    }
+
+    return token;
+  }
+
+  if (!token) {
+    console.warn(
+      `[${serviceName}] INTERNAL_API_TOKEN is not set. Using "${defaultInternalToken}" for local development.`,
+    );
+    return defaultInternalToken;
+  }
+
+  return token;
+}
+
+const internalToken = resolveInternalApiToken('http-proxy');
 
 const jwks = createRemoteJWKSet(new URL(jwksUrl), {
   headers: { 'x-temir-internal-token': internalToken },

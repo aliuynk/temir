@@ -4,6 +4,7 @@ import type { DispatchTarget, RunWorkflowDispatchResult } from '@temir/temporal-
 import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
+import { getInternalApiToken } from '../config/internal-token';
 import { withRun } from '../observability/logger';
 import {
   injectActiveTraceContext,
@@ -67,7 +68,7 @@ interface WebhookResponse {
 
 // Constants
 const API_BASE_URL = process.env.RUNS_API_BASE_URL ?? 'http://localhost:4000';
-const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
+const INTERNAL_TOKEN = getInternalApiToken('temporal-worker/l1-webhook');
 const HEARTBEAT_INTERVAL_MS = 10_000; // 10 seconds
 
 /**

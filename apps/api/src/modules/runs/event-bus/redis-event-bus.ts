@@ -13,6 +13,8 @@ export interface RedisEventBusConfig {
   url: string;
   /** Key prefix for pub/sub channels */
   keyPrefix?: string;
+  /** When true, fail startup if Redis cannot be used */
+  required?: boolean;
   /** Connection retry attempts */
   maxRetries?: number;
   /** Retry delay in milliseconds */
@@ -69,6 +71,7 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
     this.config = {
       url: config?.url ?? process.env.REDIS_URL ?? 'redis://localhost:6379',
       keyPrefix: config?.keyPrefix ?? 'ac',
+      required: config?.required ?? false,
       maxRetries: config?.maxRetries ?? 5,
       retryDelayMs: config?.retryDelayMs ?? 1000,
     };
@@ -81,10 +84,13 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
       // Dynamic import of ioredis
       const Redis = await this.loadRedisClient();
       if (!Redis) {
-        this.logger.warn(
+        const message =
           'ioredis not available - falling back to in-memory event bus. ' +
-            'Install ioredis for horizontal scaling: pnpm add ioredis',
-        );
+          'Install ioredis for horizontal scaling: pnpm add ioredis';
+        if (this.config.required) {
+          throw new Error(message);
+        }
+        this.logger.warn(message);
         return;
       }
 
@@ -108,11 +114,14 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
       this.isConnected = true;
       this.logger.log(`Connected to Redis at ${this.config.url} for event bus`);
     } catch (error) {
-      this.logger.error(
-        { err: error },
-        'Failed to connect to Redis - falling back to local-only delivery',
-      );
+      const message = this.config.required
+        ? 'Failed to initialize Redis event bus'
+        : 'Failed to connect to Redis - falling back to local-only delivery';
+      this.logger.error({ err: error }, message);
       this.isConnected = false;
+      if (this.config.required) {
+        throw error;
+      }
     }
   }
 

@@ -297,7 +297,8 @@ kubectl create secret generic temir-web-secrets -n $NAMESPACE \
 
 # Temporal Worker Secrets
 kubectl create secret generic temir-temporal-worker-secrets -n $NAMESPACE \
-  --from-literal=TEMPORAL_ADDRESS="namespace.account.tmprl.cloud:7233"
+  --from-literal=TEMPORAL_ADDRESS="namespace.account.tmprl.cloud:7233" \
+  --from-literal=INTERNAL_API_TOKEN="your-internal-token"
 
 # Proxy Secrets
 kubectl create secret generic temir-proxy-secrets -n $NAMESPACE \

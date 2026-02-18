@@ -62,6 +62,10 @@ export class EventBusModule {
     const mode = this.getEventBusMode();
     const redisUrl = process.env.REDIS_URL;
 
+    if (mode === 'redis' && !redisUrl) {
+      throw new Error('EVENT_BUS_MODE=redis requires REDIS_URL to be configured');
+    }
+
     if (mode === 'redis' || (mode === 'auto' && redisUrl)) {
       this.logger.log(
         `Configuring Redis event bus (mode=${mode}, url=${redisUrl ? 'set' : 'not set'})`,
@@ -70,6 +74,7 @@ export class EventBusModule {
       const config: RedisEventBusConfig = {
         url: redisUrl ?? 'redis://localhost:6379',
         keyPrefix: process.env.EVENT_BUS_KEY_PREFIX ?? 'ac',
+        required: mode === 'redis',
       };
 
       return {

@@ -6,6 +6,7 @@ import type {
 import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
+import { getInternalApiToken } from '../config/internal-token';
 import { withRun } from '../observability/logger';
 import {
   injectActiveTraceContext,
@@ -14,7 +15,7 @@ import {
 } from '../observability/trace-context';
 
 const API_BASE_URL = process.env.RUNS_API_BASE_URL ?? 'http://localhost:4000';
-const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
+const INTERNAL_TOKEN = getInternalApiToken('temporal-worker/l2-native-container');
 
 const HOST_CONTROLLER_POLL_INTERVAL_MS = Number(
   process.env.HOST_CONTROLLER_POLL_INTERVAL_MS ?? '2000',

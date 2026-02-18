@@ -20,6 +20,7 @@ Notes for production:
 
 - **Supabase**: include `CONTROL_DB_URL` and `LEDGER_DB_URL` with `sslmode=require`.
 - **Temporal Cloud**: include `TEMPORAL_ADDRESS` and `TEMPORAL_API_KEY` in `temir-temporal-worker-secrets` (optionally `TEMPORAL_TLS_CERT`/`TEMPORAL_TLS_KEY` for mTLS).
+- **Internal auth**: include `INTERNAL_API_TOKEN` in `temir-api-secrets`, `temir-temporal-worker-secrets`, and `temir-proxy-secrets` (and `temir-host-agent-secrets` if host-agent is enabled).
 - **Upstash**: include `REDIS_URL` in `temir-external-secrets`.
 - **MCP gateway**: define `temir-mcp-gateway-secrets` (can be empty; `MCP_SHARED_SECRET` optional).
 

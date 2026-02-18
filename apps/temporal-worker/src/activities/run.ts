@@ -6,6 +6,7 @@ import type {
 import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
 import { Context } from '@temporalio/activity';
 
+import { getInternalApiToken } from '../config/internal-token';
 import { withRun } from '../observability/logger';
 import {
   injectActiveTraceContext,
@@ -14,19 +15,12 @@ import {
 } from '../observability/trace-context';
 
 const API_BASE_URL = process.env.RUNS_API_BASE_URL ?? 'http://localhost:4000';
-const INTERNAL_TOKEN = process.env.INTERNAL_API_TOKEN ?? 'dev-internal-token';
-const USING_DEFAULT_INTERNAL_TOKEN = !process.env.INTERNAL_API_TOKEN;
+const INTERNAL_TOKEN = getInternalApiToken('temporal-worker/run');
 const HOST_AGENT_URL = process.env.HOST_AGENT_URL ?? 'http://localhost:4200';
 const HOST_AGENT_TIMEOUT_MS = Number(process.env.HOST_AGENT_TIMEOUT_MS ?? '45000');
 // Heartbeat interval must allow multiple heartbeats before the 60s heartbeatTimeout.
 // With 15s interval, we get 4 heartbeats before timeout, providing good cancellation detection.
 const HEARTBEAT_INTERVAL_MS = 15_000; // 15 seconds
-
-if (USING_DEFAULT_INTERNAL_TOKEN) {
-  console.warn(
-    'INTERNAL_API_TOKEN not provided; using default dev-internal-token. Override in production.',
-  );
-}
 
 async function postTransition(
   runId: string,
@@ -40,10 +34,6 @@ async function postTransition(
   },
   traceContext?: TraceContextCarrier,
 ): Promise<void> {
-  if (!INTERNAL_TOKEN) {
-    throw new Error('INTERNAL_API_TOKEN must be configured for run status transitions');
-  }
-
   const url = `${API_BASE_URL}/v1/internal/runs/${runId}/transition`;
   withRun({ runId }).debug({ url }, 'Calling run transition');
   const controller = new AbortController();

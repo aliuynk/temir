@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -58,6 +59,8 @@ var (
 		[]string{"driver"},
 	)
 )
+
+const defaultInternalAPIToken = "dev-internal-token"
 
 type jwk struct {
 	Kty string `json:"kty"`
@@ -146,7 +149,7 @@ func main() {
 
 	jwksURL := envOrDefault("RUN_TOKEN_JWKS_URL", "http://localhost:4000/v1/internal/keys/jwks")
 	jwksCacheTTL := time.Duration(mustParseInt(envOrDefault("RUN_TOKEN_JWKS_CACHE_TTL_SECONDS", "300"))) * time.Second
-	internalToken := envOrDefault("INTERNAL_API_TOKEN", "dev-internal-token")
+	internalToken := mustInternalAPIToken("host-agent")
 	jwks := newJwksCache(jwksURL, internalToken, jwksCacheTTL)
 
 	// Initialize Driver
@@ -167,7 +170,7 @@ func main() {
 		logger.Error("Unknown execution driver", "driver", driverName)
 		os.Exit(1)
 	}
-	
+
 	logger.Info("Initialized execution driver", "driver", execDriver.Name())
 
 	gin.SetMode(gin.ReleaseMode)
@@ -271,7 +274,7 @@ func main() {
 
 		// DRIVER EXECUTION
 		outputs, invocationErr := execDriver.Execute(runCtx, req, claims)
-		
+
 		latencyMs := float64(time.Since(start).Milliseconds())
 		executionLatencyMs.WithLabelValues(execDriver.Name()).Observe(latencyMs)
 
@@ -290,7 +293,7 @@ func main() {
 		}
 
 		receiptPayload := buildReceiptPayload(req, outputs, hostID, time.Since(start), execDriver.Name())
-		receiptID, receiptErr := registerReceipt(apiBase, receiptPayload)
+		receiptID, receiptErr := registerReceipt(apiBase, receiptPayload, internalToken)
 		if receiptErr != nil {
 			runLogger.Error("Failed to register receipt", "err", receiptErr)
 			runsFailed.WithLabelValues(req.HelperId, string(req.Source), stringPtr(req.Surface), hostID, "receipt_registration_failed", execDriver.Name()).Inc()
@@ -378,13 +381,12 @@ func verifyRunToken(ctx context.Context, cache *jwksCache, tokenString string, r
 	return claims, nil
 }
 
-func registerReceipt(apiBase string, payload api.ReceiptRegistrationRequest) (string, error) {
+func registerReceipt(apiBase string, payload api.ReceiptRegistrationRequest, token string) (string, error) {
 	client, err := api.NewClientWithResponses(apiBase)
 	if err != nil {
 		return "", fmt.Errorf("failed to create api client: %w", err)
 	}
 
-	token := envOrDefault("INTERNAL_API_TOKEN", "dev-internal-token")
 	authEditor := func(ctx context.Context, req *http.Request) error {
 		req.Header.Set("x-temir-internal-token", token)
 		return nil
@@ -466,6 +468,43 @@ func envOrDefault(key, fallback string) string {
 		return val
 	}
 	return fallback
+}
+
+func isProductionEnv() bool {
+	return strings.EqualFold(os.Getenv("NODE_ENV"), "production") || os.Getenv("KUBERNETES_SERVICE_HOST") != ""
+}
+
+func mustInternalAPIToken(component string) string {
+	token := os.Getenv("INTERNAL_API_TOKEN")
+
+	if isProductionEnv() {
+		if token == "" {
+			logger.Error("INTERNAL_API_TOKEN must be configured in production", "component", component)
+			os.Exit(1)
+		}
+		if token == defaultInternalAPIToken {
+			logger.Error(
+				"INTERNAL_API_TOKEN must not use development default in production",
+				"component",
+				component,
+			)
+			os.Exit(1)
+		}
+		return token
+	}
+
+	if token == "" {
+		logger.Warn(
+			"INTERNAL_API_TOKEN is not set; using development fallback",
+			"component",
+			component,
+			"fallback",
+			defaultInternalAPIToken,
+		)
+		return defaultInternalAPIToken
+	}
+
+	return token
 }
 
 func mustParseInt(val string) int64 {
