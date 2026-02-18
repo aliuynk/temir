@@ -114,7 +114,7 @@ export async function startObservability(): Promise<InstanceType<typeof NodeSDK>
     ],
   });
 
-  sdk.start();
+  await sdk.start();
 
   console.log('[OpenTelemetry] SDK started');
 
