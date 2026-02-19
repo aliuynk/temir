@@ -5,6 +5,9 @@ replicas: 1
 service:
   type: ClusterIP
 
+initChownData:
+  enabled: false
+
 envFromSecrets:
   - name: observability-grafana-auth
     optional: true
