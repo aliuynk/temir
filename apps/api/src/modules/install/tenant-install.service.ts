@@ -135,8 +135,8 @@ export class TenantInstallService {
     }
 
     try {
-      // Get all helpers from the catalog (with manifests for filtering)
-      const allHelpers = await this.helpersRepo.listLatest();
+      // Get all installable helpers from the public catalog.
+      const allHelpers = await this.helpersRepo.listLatestPublished();
 
       if (allHelpers.length === 0) {
         this.logger.log(`No helpers in catalog to auto-install for tenant ${tenantId}`);
@@ -287,7 +287,7 @@ export class TenantInstallService {
    */
   async isAutoInstallEligible(helperId: string): Promise<boolean> {
     try {
-      const helperVersion = await this.helpersRepo.findLatest(helperId);
+      const helperVersion = await this.helpersRepo.findLatestPublished(helperId);
       const manifest = helperVersion.manifest as unknown as
         | { onboarding?: ManifestOnboarding }
         | undefined;

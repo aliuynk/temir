@@ -256,12 +256,12 @@ export class BuilderService {
       );
     }
 
-    const publishedAt = new Date().toISOString();
+    const publishedVersion = await this.repo.publishVersion(helperId, version);
 
     return {
       helperId,
       version,
-      publishedAt,
+      publishedAt: (publishedVersion.published_at ?? new Date()).toISOString(),
     };
   }
 
@@ -269,8 +269,7 @@ export class BuilderService {
     const helper = await this.repo.findHelperOrThrow(helperId);
     this.verifyOwnership(helper, tenantId);
 
-    await this.repo.findVersionOrThrow(helperId, version);
-    // Mark as deprecated (would require schema update for status field)
+    await this.repo.deprecateVersion(helperId, version);
     this.logger.log(`Deprecated helper ${helperId}@${version}`);
   }
 

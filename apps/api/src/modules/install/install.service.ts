@@ -22,8 +22,8 @@ export class InstallService {
     priceMinor?: number;
     currency?: string;
   }) {
-    // Ensure helper exists
-    await this.helpers.findLatest(body.helperId);
+    // Ensure helper is installable for this tenant.
+    await this.helpers.findLatestAccessible(body.helperId, body.tenantId);
 
     const installId = `inst_${randomUUID()}`;
     const hostedAppId = `ha_${randomUUID()}`;
@@ -71,7 +71,7 @@ export class InstallService {
       throw new NotFoundException(`Hosted app with subdomain ${subdomain} not found`);
     }
     const install = await this.installs.findById(hosted.install_id);
-    const helperVersion = await this.helpers.findLatest(install.helper_id);
+    const helperVersion = await this.helpers.findLatestPublished(install.helper_id);
 
     return {
       hostedAppId: hosted.hosted_app_id,

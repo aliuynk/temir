@@ -68,21 +68,25 @@ export class BuilderRepository {
 
     const now = new Date();
 
-    await q
+    const inserted = await q
       .insertInto('helpers')
       .values({
         helper_id: helperId,
         owner_tenant_id: ownerTenantId,
+        status: 'active',
+        visibility: 'public',
         created_at: now,
+        updated_at: now,
       })
-      .execute();
+      .returning(['helper_id', 'owner_tenant_id', 'status', 'created_at', 'updated_at'])
+      .executeTakeFirstOrThrow();
 
     return {
-      helper_id: helperId,
-      owner_tenant_id: ownerTenantId,
-      status: 'active',
-      created_at: now,
-      updated_at: now,
+      helper_id: inserted.helper_id,
+      owner_tenant_id: inserted.owner_tenant_id,
+      status: this.toHelperStatus(inserted.status),
+      created_at: inserted.created_at,
+      updated_at: inserted.updated_at,
     };
   }
 
@@ -91,7 +95,7 @@ export class BuilderRepository {
 
     const row = await q
       .selectFrom('helpers')
-      .select(['helper_id', 'owner_tenant_id', 'created_at'])
+      .select(['helper_id', 'owner_tenant_id', 'status', 'created_at', 'updated_at'])
       .where('helper_id', '=', helperId)
       .executeTakeFirst();
 
@@ -100,9 +104,9 @@ export class BuilderRepository {
     return {
       helper_id: row.helper_id,
       owner_tenant_id: row.owner_tenant_id,
-      status: 'active',
+      status: this.toHelperStatus(row.status),
       created_at: row.created_at,
-      updated_at: row.created_at, // No updated_at in base schema, using created_at
+      updated_at: row.updated_at,
     };
   }
 
@@ -119,7 +123,7 @@ export class BuilderRepository {
 
     const rows = await q
       .selectFrom('helpers')
-      .select(['helper_id', 'owner_tenant_id', 'created_at'])
+      .select(['helper_id', 'owner_tenant_id', 'status', 'created_at', 'updated_at'])
       .where('owner_tenant_id', '=', tenantId)
       .orderBy('created_at', 'desc')
       .execute();
@@ -127,9 +131,9 @@ export class BuilderRepository {
     return rows.map((row) => ({
       helper_id: row.helper_id,
       owner_tenant_id: row.owner_tenant_id,
-      status: 'active' as const,
+      status: this.toHelperStatus(row.status),
       created_at: row.created_at,
-      updated_at: row.created_at,
+      updated_at: row.updated_at,
     }));
   }
 
@@ -175,6 +179,8 @@ export class BuilderRepository {
         helper_id: helperId,
         version,
         manifest: JSON.stringify(manifest),
+        status: options.publish ? 'published' : 'draft',
+        published_at: options.publish ? now : null,
         created_at: now,
       })
       .execute();
@@ -226,7 +232,7 @@ export class BuilderRepository {
 
     const row = await q
       .selectFrom('helper_versions')
-      .select(['helper_id', 'version', 'manifest', 'created_at'])
+      .select(['helper_id', 'version', 'manifest', 'status', 'created_at', 'published_at'])
       .where('helper_id', '=', helperId)
       .where('version', '=', version)
       .executeTakeFirst();
@@ -237,9 +243,9 @@ export class BuilderRepository {
       helper_id: row.helper_id,
       version: row.version,
       manifest: row.manifest as Record<string, unknown>,
-      status: 'published', // Assume published if exists in current schema
+      status: (row.status as HelperVersionRow['status']) ?? 'published',
       created_at: row.created_at,
-      published_at: row.created_at,
+      published_at: row.published_at,
     };
   }
 
@@ -260,7 +266,7 @@ export class BuilderRepository {
 
     const rows = await q
       .selectFrom('helper_versions')
-      .select(['helper_id', 'version', 'manifest', 'created_at'])
+      .select(['helper_id', 'version', 'manifest', 'status', 'created_at', 'published_at'])
       .where('helper_id', '=', helperId)
       .orderBy('created_at', 'desc')
       .execute();
@@ -269,9 +275,9 @@ export class BuilderRepository {
       helper_id: row.helper_id,
       version: row.version,
       manifest: row.manifest as Record<string, unknown>,
-      status: 'published' as const,
+      status: (row.status as HelperVersionRow['status']) ?? 'published',
       created_at: row.created_at,
-      published_at: row.created_at,
+      published_at: row.published_at,
     }));
   }
 
@@ -280,7 +286,7 @@ export class BuilderRepository {
 
     const row = await q
       .selectFrom('helper_versions')
-      .select(['helper_id', 'version', 'manifest', 'created_at'])
+      .select(['helper_id', 'version', 'manifest', 'status', 'created_at', 'published_at'])
       .where('helper_id', '=', helperId)
       .orderBy('created_at', 'desc')
       .limit(1)
@@ -292,10 +298,57 @@ export class BuilderRepository {
       helper_id: row.helper_id,
       version: row.version,
       manifest: row.manifest as Record<string, unknown>,
-      status: 'published',
+      status: (row.status as HelperVersionRow['status']) ?? 'published',
       created_at: row.created_at,
-      published_at: row.created_at,
+      published_at: row.published_at,
     };
+  }
+
+  async publishVersion(
+    helperId: string,
+    version: string,
+    executor?: DbOrTx,
+  ): Promise<HelperVersionRow> {
+    const q = (executor ?? this.db).withSchema('app_control');
+    const now = new Date();
+
+    const row = await q
+      .updateTable('helper_versions')
+      .set({
+        status: 'published',
+        published_at: now,
+      })
+      .where('helper_id', '=', helperId)
+      .where('version', '=', version)
+      .returning(['helper_id', 'version', 'manifest', 'status', 'created_at', 'published_at'])
+      .executeTakeFirst();
+
+    if (!row) {
+      throw new NotFoundException(`Version ${version} not found for helper ${helperId}`);
+    }
+
+    return {
+      helper_id: row.helper_id,
+      version: row.version,
+      manifest: row.manifest as Record<string, unknown>,
+      status: row.status as HelperVersionRow['status'],
+      created_at: row.created_at,
+      published_at: row.published_at,
+    };
+  }
+
+  async deprecateVersion(helperId: string, version: string, executor?: DbOrTx): Promise<void> {
+    const q = (executor ?? this.db).withSchema('app_control');
+    const result = await q
+      .updateTable('helper_versions')
+      .set({ status: 'deprecated' })
+      .where('helper_id', '=', helperId)
+      .where('version', '=', version)
+      .executeTakeFirst();
+
+    if (Number(result.numUpdatedRows) === 0) {
+      throw new NotFoundException(`Version ${version} not found for helper ${helperId}`);
+    }
   }
 
   async deleteVersion(helperId: string, version: string, executor?: DbOrTx): Promise<void> {
@@ -316,5 +369,12 @@ export class BuilderRepository {
     handler: (tx: Transaction<AppControlDatabase>) => Promise<T>,
   ): Promise<T> {
     return this.db.transaction().execute(handler);
+  }
+
+  private toHelperStatus(raw: string | null | undefined): HelperRow['status'] {
+    if (raw === 'archived' || raw === 'suspended') {
+      return raw;
+    }
+    return 'active';
   }
 }

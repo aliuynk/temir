@@ -7,7 +7,7 @@ export class CatalogService {
   constructor(private readonly helpers: HelpersRepository) {}
 
   async listHelpers() {
-    const helpers = await this.helpers.listLatest();
+    const helpers = await this.helpers.listLatestPublished();
     return helpers.map((helper) => ({
       helperId: helper.helperId,
       version: helper.version,
@@ -18,8 +18,8 @@ export class CatalogService {
 
   async getHelper(helperId: string, version?: string) {
     const helperVersion = version
-      ? await this.helpers.findVersionOrThrow(helperId, version)
-      : await this.helpers.findLatest(helperId);
+      ? await this.helpers.findPublishedVersionOrThrow(helperId, version)
+      : await this.helpers.findLatestPublished(helperId);
 
     return {
       helperId: helperVersion.helperId,

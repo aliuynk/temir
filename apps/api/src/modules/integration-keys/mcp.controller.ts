@@ -41,7 +41,7 @@ export class McpController {
       await Promise.all(
         allowed.map(async (helperId) => {
           try {
-            const latest = await this.helpers.findLatest(helperId);
+            const latest = await this.helpers.findLatestAccessible(helperId, key.tenantId);
             if (!latest.manifest.surfaces?.includes('api')) return null;
 
             return {
@@ -73,8 +73,8 @@ export class McpController {
 
     const helperId = toolId;
     const helperVersionRecord = body.helperVersion
-      ? await this.helpers.findVersionOrThrow(helperId, body.helperVersion)
-      : await this.helpers.findLatest(helperId);
+      ? await this.helpers.findVersionAccessibleOrThrow(helperId, body.helperVersion, key.tenantId)
+      : await this.helpers.findLatestAccessible(helperId, key.tenantId);
 
     if (!helperVersionRecord.manifest.surfaces?.includes('api')) {
       throw new ForbiddenException('Helper is not available on the api surface');

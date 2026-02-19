@@ -46,6 +46,24 @@ const environment = process.env.NODE_ENV || 'development';
 // Check if telemetry is enabled
 const isEnabled = process.env.OTEL_ENABLED === 'true';
 
+const DEFAULT_TRACE_HEADER_ALLOWLIST = ['traceparent', 'tracestate', 'baggage'];
+const DEFAULT_TRACE_HEADER_DENYLIST = [
+  'authorization',
+  'proxy-authorization',
+  'cookie',
+  'set-cookie',
+  'x-api-key',
+];
+
+const traceHeaderAllowlist = parseHeaderList(
+  process.env.OTEL_TRACE_HEADER_ALLOWLIST,
+  DEFAULT_TRACE_HEADER_ALLOWLIST,
+);
+const traceHeaderDenylist = parseHeaderList(
+  process.env.OTEL_TRACE_HEADER_DENYLIST,
+  DEFAULT_TRACE_HEADER_DENYLIST,
+);
+
 let sdk: InstanceType<typeof NodeSDK> | null = null;
 
 /**
@@ -192,7 +210,17 @@ export function setRunContext(attrs: {
  * Use this when calling external services (host agent, proxies).
  */
 export function injectTraceContext(headers: Record<string, string>): Record<string, string> {
-  propagation.inject(context.active(), headers);
+  const carrier: Record<string, string> = {};
+  propagation.inject(context.active(), carrier);
+
+  for (const [key, value] of Object.entries(carrier)) {
+    const normalizedKey = key.toLowerCase();
+    if (!shouldPropagateTraceHeader(normalizedKey)) {
+      continue;
+    }
+    headers[normalizedKey] = value;
+  }
+
   return headers;
 }
 
@@ -204,14 +232,44 @@ export function extractTraceContext(headers: Record<string, string | string[] | 
   // Convert headers to format expected by propagation.extract
   const normalizedHeaders: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers)) {
+    const normalizedKey = key.toLowerCase();
+    if (!shouldPropagateTraceHeader(normalizedKey)) {
+      continue;
+    }
+
     if (typeof value === 'string') {
-      normalizedHeaders[key.toLowerCase()] = value;
+      normalizedHeaders[normalizedKey] = value;
     } else if (Array.isArray(value) && value.length > 0 && value[0] !== undefined) {
-      normalizedHeaders[key.toLowerCase()] = value[0];
+      normalizedHeaders[normalizedKey] = value[0];
     }
   }
 
   propagation.extract(context.active(), normalizedHeaders);
+}
+
+function parseHeaderList(raw: string | undefined, defaults: readonly string[]): Set<string> {
+  if (!raw || raw.trim().length === 0) {
+    return new Set(defaults);
+  }
+
+  const values = raw
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => item.length > 0);
+
+  if (values.length === 0) {
+    return new Set(defaults);
+  }
+
+  return new Set(values);
+}
+
+function shouldPropagateTraceHeader(headerName: string): boolean {
+  if (traceHeaderDenylist.has(headerName)) {
+    return false;
+  }
+
+  return traceHeaderAllowlist.has(headerName);
 }
 
 /**

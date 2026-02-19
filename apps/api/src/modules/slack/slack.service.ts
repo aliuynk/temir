@@ -668,7 +668,10 @@ export class SlackService {
     const install = await this.installsRepository.findById(helperInstall.install_id);
 
     // Get latest helper version
-    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
+    const helperVersion = await this.helpersRepository.findLatestAccessible(
+      helperInstall.helper_id,
+      installation.tenant_id,
+    );
 
     // Build inputs from the command text
     const inputs = this.parseInputsFromText(inputText, helperVersion.manifest);
@@ -955,7 +958,7 @@ export class SlackService {
     }
 
     // Verify helper exists
-    await this.helpersRepository.findLatest(helperId);
+    await this.helpersRepository.findLatestAccessible(helperId, installation.tenant_id);
 
     // Check if already installed
     const existing = await this.helperInstalls.findByInstallationAndHelper(
@@ -1309,7 +1312,10 @@ export class SlackService {
       return { options: [] };
     }
 
-    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
+    const helperVersion = await this.helpersRepository.findLatestAccessible(
+      helperInstall.helper_id,
+      installation.tenant_id,
+    );
     const manifestInput = helperVersion.manifest.inputs.find((input) => input.name === inputName);
 
     if (!manifestInput || manifestInput.type !== 'enum') {
@@ -1398,7 +1404,10 @@ export class SlackService {
         };
       }
 
-      const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
+      const helperVersion = await this.helpersRepository.findLatestAccessible(
+        helperInstall.helper_id,
+        installation.tenant_id,
+      );
       const slackSupport = this.checkSlackRunnableManifest(helperVersion.manifest);
 
       if (!slackSupport.runnable) {
@@ -1468,7 +1477,10 @@ export class SlackService {
       };
     }
 
-    const helperVersion = await this.helpersRepository.findLatest(helperInstall.helper_id);
+    const helperVersion = await this.helpersRepository.findLatestAccessible(
+      helperInstall.helper_id,
+      installation.tenant_id,
+    );
     const slackSupport = this.checkSlackRunnableManifest(helperVersion.manifest);
     if (!slackSupport.runnable) {
       return {

@@ -168,6 +168,7 @@ describe('RunsService', () => {
         {
           provide: HelpersRepository,
           useValue: {
+            findVersionAccessibleOrThrow: jest.fn().mockResolvedValue(mockHelperVersion),
             findVersionOrThrow: jest.fn().mockResolvedValue(mockHelperVersion),
             findOwnerTenantId: jest.fn().mockResolvedValue('builder_tenant'),
           },
@@ -276,6 +277,16 @@ describe('RunsService', () => {
       expect(result.runId).toBe('run_test_123');
       expect(result.status).toBe(RunStatus.Pending);
       expect(result.priceMinor).toBe(100);
+    });
+
+    it('should resolve helper version through tenant-aware access checks', async () => {
+      await service.createRun(validDto);
+
+      expect(helpersRepository.findVersionAccessibleOrThrow).toHaveBeenCalledWith(
+        'test-helper',
+        '1.0.0',
+        'tenant_abc',
+      );
     });
 
     it('should verify install belongs to helper', async () => {

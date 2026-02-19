@@ -57,7 +57,7 @@ export class StatsController {
 
     for (const helperId of helperIds) {
       try {
-        const helper = await this.helpersRepo.findLatest(helperId);
+        const helper = await this.helpersRepo.findLatestAccessible(helperId, ctx.tenantId);
         if (helper?.manifest) {
           const manifest = helper.manifest as { name?: string };
           helperNames.set(helperId, manifest.name ?? helperId);
@@ -148,7 +148,10 @@ export class StatsController {
     const helperNames = new Map<string, string>();
     for (const helper of topHelpersRaw) {
       try {
-        const helperData = await this.helpersRepo.findLatest(helper.helperId);
+        const helperData = await this.helpersRepo.findLatestAccessible(
+          helper.helperId,
+          ctx.tenantId,
+        );
         if (helperData?.manifest) {
           const manifest = helperData.manifest as { name?: string };
           helperNames.set(helper.helperId, manifest.name ?? helper.helperId);

@@ -559,6 +559,8 @@ configMap:
     OTEL_SERVICE_NAMESPACE: temir
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://temir-otel-collector.observability.svc.cluster.local:4318'
     OTEL_LOG_LEVEL: info
+    OTEL_TRACE_HEADER_ALLOWLIST: 'traceparent,tracestate,baggage'
+    OTEL_TRACE_HEADER_DENYLIST: 'authorization,proxy-authorization,cookie,set-cookie,x-api-key'
     EVENT_BUS_MODE: auto
     # Postgres TLS (Node pg):
     # Keep these in ConfigMap (non-secret) so they can't be accidentally overridden by DB secrets.

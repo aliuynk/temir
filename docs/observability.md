@@ -91,7 +91,7 @@ This document defines how we instrument, observe, and debug the platform across 
 ### Current state (API)
 
 - **Logging**: `nestjs-pino` is configured with correlation injection (`run_id`, `install_id`, `helper_id`, `surface`, `source`, `host_id`, `tenant_id`, `trace_id`, `request_id`) via `apps/api/src/modules/observability/correlation.ts`. Headers (`x-temir-*`) are preferred; payload fields are fallback.
-- **Tracing/Metrics bootstrap**: OTEL Node SDK is wired in `apps/api/src/observability/otel.ts`, enabled when `OTEL_ENABLED=true`. OTLP exporters are picked up from `OTEL_EXPORTER_OTLP_ENDPOINT`; service name/namespace/version via `OTEL_SERVICE_NAME`, `OTEL_SERVICE_NAMESPACE`, `OTEL_SERVICE_VERSION`.
+- **Tracing bootstrap**: OTEL Node SDK is wired in `apps/api/src/observability/otel.ts`, enabled when `OTEL_ENABLED=true`. OTLP trace export is configured from `OTEL_EXPORTER_OTLP_ENDPOINT`; service name/namespace/version via `OTEL_SERVICE_NAME`, `OTEL_SERVICE_NAMESPACE`, `OTEL_SERVICE_VERSION`.
 - **Correlation tagging**: API middleware stamps active spans with `temir.*` attributes and sets matching Sentry tags (`run_id`, `install_id`, `helper_id`, `tenant_id`, etc.) for run-level pivoting.
 - **Process lifecycle**: OTEL starts before Nest boot and shuts down on SIGINT/SIGTERM.
 
@@ -106,11 +106,13 @@ This document defines how we instrument, observe, and debug the platform across 
 ### Config reference (API)
 
 - `OTEL_ENABLED` (bool): enable OTEL SDK. Default: false.
-- `OTEL_EXPORTER_OTLP_ENDPOINT`: base OTLP endpoint (e.g., `http://localhost:4318`); traces/metrics use `/v1/traces` and `/v1/metrics`.
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: base OTLP endpoint (e.g., `http://localhost:4318`); traces use `/v1/traces`.
 - `OTEL_SERVICE_NAME`: defaults to `temir-api`.
 - `OTEL_SERVICE_NAMESPACE`: defaults to `temir`.
 - `OTEL_SERVICE_VERSION`: defaults to package version.
 - `OTEL_LOG_LEVEL`: `debug|info|warn|error` (SDK diag logs).
+- `OTEL_TRACE_HEADER_ALLOWLIST`: comma-separated propagated tracing headers (`traceparent,tracestate,baggage` by default).
+- `OTEL_TRACE_HEADER_DENYLIST`: comma-separated blocked headers (defaults include `authorization`, cookies, and API key headers).
 
 ## Non-Goals (yet)
 

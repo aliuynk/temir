@@ -78,9 +78,10 @@ export class RunsService {
       );
     }
 
-    const helperVersion = await this.helpersRepository.findVersionOrThrow(
+    const helperVersion = await this.helpersRepository.findVersionAccessibleOrThrow(
       dto.helperId,
       dto.helperVersion,
+      install.tenant_id,
     );
 
     const surface = (dto.surface ?? install.surface) as RunSurface;

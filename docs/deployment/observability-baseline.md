@@ -62,6 +62,10 @@ Set in `infra/helm/values-production.yaml`:
 
 - `OTEL_ENABLED: 'true'`
 - `OTEL_EXPORTER_OTLP_ENDPOINT: 'http://temir-otel-collector.observability.svc.cluster.local:4318'`
+- `OTEL_TRACE_HEADER_ALLOWLIST: 'traceparent,tracestate,baggage'`
+- `OTEL_TRACE_HEADER_DENYLIST: 'authorization,proxy-authorization,cookie,set-cookie,x-api-key'`
+
+For production collector values (`infra/observability/otel-collector-values.yaml`), keep only trace export to Tempo (no `debug` exporter in steady state). The OpenTelemetry Collector Helm chart merges defaults, so remove debug components with explicit `null` overrides (`debug: null`, `metrics: null`, `logs: null`).
 
 Deploy the platform normally after updating values.
 

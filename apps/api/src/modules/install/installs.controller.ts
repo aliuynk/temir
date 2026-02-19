@@ -66,7 +66,7 @@ export class InstallsController {
     const enriched = await Promise.all(
       installs.map(async (install) => {
         try {
-          const helper = await this.helpersRepo.findLatest(install.helper_id);
+          const helper = await this.helpersRepo.findLatestAccessible(install.helper_id, ctx.tenantId);
           return this.mapToResponse(install, helper);
         } catch {
           // Helper might have been deleted
@@ -100,7 +100,9 @@ export class InstallsController {
       throw new NotFoundException(`Install ${installId} not found`);
     }
 
-    const helper = await this.helpersRepo.findLatest(install.helper_id).catch(() => null);
+    const helper = await this.helpersRepo
+      .findLatestAccessible(install.helper_id, ctx.tenantId)
+      .catch(() => null);
     return this.mapToResponse(install, helper);
   }
 
@@ -123,8 +125,8 @@ export class InstallsController {
     @Body() dto: CreateInstallDto,
     @TenantContext() ctx: TenantContextPayload,
   ): Promise<InstallResponse> {
-    // Verify helper exists
-    const helper = await this.helpersRepo.findLatest(dto.helperId).catch(() => {
+    // Verify helper exists and is installable for this tenant.
+    const helper = await this.helpersRepo.findLatestAccessible(dto.helperId, ctx.tenantId).catch(() => {
       throw new NotFoundException(`Helper ${dto.helperId} not found`);
     });
 
@@ -226,7 +228,9 @@ export class InstallsController {
     }
 
     const updated = await this.installsRepo.updatePricing(installId, pricingData);
-    const helper = await this.helpersRepo.findLatest(updated.helper_id).catch(() => null);
+    const helper = await this.helpersRepo
+      .findLatestAccessible(updated.helper_id, ctx.tenantId)
+      .catch(() => null);
 
     return this.mapToResponse(updated, helper);
   }

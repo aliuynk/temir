@@ -19,6 +19,9 @@ export interface TenantsTable {
 export interface HelpersTable {
   helper_id: string;
   owner_tenant_id: string | null;
+  status: string;
+  visibility: string;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
   created_at: Date;
 }
 
@@ -26,6 +29,8 @@ export interface HelperVersionsTable {
   helper_id: string;
   version: string;
   manifest: unknown;
+  status: string;
+  published_at: Date | null;
   created_at: Date;
 }
 

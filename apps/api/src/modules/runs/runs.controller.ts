@@ -70,7 +70,7 @@ export class RunsController {
 
     for (const helperId of helperIds) {
       try {
-        const helper = await this.helpersRepo.findLatest(helperId);
+        const helper = await this.helpersRepo.findLatestAccessible(helperId, ctx.tenantId);
         if (helper?.manifest) {
           const manifest = helper.manifest as { name?: string };
           helperNames.set(helperId, manifest.name ?? helperId);

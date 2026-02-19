@@ -44,8 +44,8 @@ api:
     create: true
     name: temir-api
   env:
-    # Private preview: console host is developer-gated.
-    WEB_ORIGIN: 'https://console.temir.ai'
+    # CORS allowlist for browser API access (comma-separated).
+    WEB_ORIGIN: 'https://console.temir.ai,https://temir.ai,https://www.temir.ai'
     # Runner backpressure: conservative limit for single-node
     MAX_CONCURRENT_JOBS: '15'
     JOB_CLEANUP_TTL_SECONDS: '600'
@@ -188,6 +188,8 @@ configMap:
     OTEL_ENABLED: 'true'
     OTEL_EXPORTER_OTLP_ENDPOINT: 'http://temir-otel-collector.observability.svc.cluster.local:4318'
     OTEL_LOG_LEVEL: 'info'
+    OTEL_TRACE_HEADER_ALLOWLIST: 'traceparent,tracestate,baggage'
+    OTEL_TRACE_HEADER_DENYLIST: 'authorization,proxy-authorization,cookie,set-cookie,x-api-key'
     EVENT_BUS_MODE: redis
     # Supabase Postgres TLS:
     # Supabase commonly presents a CA chain that Node's default trust store does not accept.
