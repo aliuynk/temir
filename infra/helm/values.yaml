@@ -419,6 +419,43 @@ mcpGateway:
   topologySpreadConstraints: []
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Prometheus Operator Integration (ServiceMonitor / PrometheusRule)
+# ─────────────────────────────────────────────────────────────────────────────
+observability:
+  prometheusOperator:
+    # Enable only when Prometheus Operator CRDs are installed (e.g. kube-prometheus-stack).
+    enabled: false
+
+  serviceMonitor:
+    enabled: false
+    # Namespace where the ServiceMonitor resource is created. Empty = release namespace.
+    namespace: ''
+    interval: 30s
+    scrapeTimeout: 10s
+    path: /metrics
+    labels: {}
+    annotations: {}
+
+  prometheusRule:
+    enabled: false
+    namespace: ''
+    labels: {}
+    annotations: {}
+    groupName: temir.platform
+    thresholds:
+      api:
+        errorRate5xx: 0.05
+        minRequestRateRps: 0.2
+        p95LatencySeconds: 1.5
+      l2:
+        failureRate: 0.15
+        minTerminalRateRps: 0.01
+        p95DurationSeconds: 90
+      hostController:
+        failureRate: 0.20
+        minTerminalRateRps: 0.01
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Ingress Configuration
 # ─────────────────────────────────────────────────────────────────────────────
 ingress:

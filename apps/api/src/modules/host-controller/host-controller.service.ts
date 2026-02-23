@@ -24,6 +24,7 @@ import type {
   ResourceUsage,
 } from './host-controller.types';
 import { K8sClientService, type K8sJobStatus } from './k8s-client.service';
+import { ApiMetricsService } from '../metrics/metrics.service';
 import { ReceiptSigner } from '../receipt/receipt.signer';
 import { StorageService } from '../uploads/storage.service';
 import { HostJobsRepository, type HostJobRow } from './repositories/host-jobs.repository';
@@ -57,6 +58,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     private readonly hostJobs: HostJobsRepository,
     private readonly storage: StorageService,
     private readonly signer: ReceiptSigner,
+    private readonly metrics: ApiMetricsService,
     @Optional() private readonly k8sClient?: K8sClientService,
   ) {
     this.config = this.loadConfig();
@@ -504,6 +506,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
           artifactKey,
         });
       } catch (error) {
+        this.metrics.recordHostArtifactPersistFailure(this.outputsArtifactRequired());
         if (this.outputsArtifactRequired()) {
           throw error;
         }
@@ -549,6 +552,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         result: completionResult,
         timestamp: new Date().toISOString(),
       });
+      this.metrics.recordHostJobTerminal(completionResult, 'callback');
 
       return completionResult;
     }
@@ -588,6 +592,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       result: completionResult,
       timestamp: new Date().toISOString(),
     });
+    this.metrics.recordHostJobTerminal(completionResult, 'callback');
 
     return completionResult;
   }
@@ -700,7 +705,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       if (!failedRow) throw error;
 
       await this.tryCleanup(failedRow);
-      return this.toCompletionResult(failedRow);
+      const completionResult = this.toCompletionResult(failedRow);
+      this.metrics.recordHostJobTerminal(completionResult, 'poll');
+      return completionResult;
     }
 
     const artifactKey =
@@ -751,6 +758,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       const reason =
         code === 'OUTPUT_ARTIFACT_TOO_LARGE' ? 'outputs_too_large' : 'artifact_persist_failed';
       const retryable = reason === 'artifact_persist_failed';
+      this.metrics.recordHostArtifactPersistFailure(this.outputsArtifactRequired());
 
       if (!this.outputsArtifactRequired() && reason === 'artifact_persist_failed') {
         this.logger.warn({
@@ -786,7 +794,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         if (!finalRow) throw error;
 
         await this.tryCleanup(finalRow);
-        return this.toCompletionResult(finalRow);
+        const completionResult = this.toCompletionResult(finalRow);
+        this.metrics.recordHostJobTerminal(completionResult, 'poll');
+        return completionResult;
       }
 
       await this.hostJobs.update(jobId, {
@@ -805,7 +815,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       if (!failedRow) throw error;
 
       await this.tryCleanup(failedRow);
-      return this.toCompletionResult(failedRow);
+      const completionResult = this.toCompletionResult(failedRow);
+      this.metrics.recordHostJobTerminal(completionResult, 'poll');
+      return completionResult;
     }
 
     const updated = await this.hostJobs.update(jobId, {
@@ -836,7 +848,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     }
 
     await this.tryCleanup(finalRow);
-    return this.toCompletionResult(finalRow);
+    const completionResult = this.toCompletionResult(finalRow);
+    this.metrics.recordHostJobTerminal(completionResult, 'poll');
+    return completionResult;
   }
 
   private async finalizeFailedJob(
@@ -901,7 +915,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     }
 
     await this.tryCleanup(finalRow);
-    return this.toCompletionResult(finalRow);
+    const completionResult = this.toCompletionResult(finalRow);
+    this.metrics.recordHostJobTerminal(completionResult, 'poll');
+    return completionResult;
   }
 
   private async sweepPendingCleanup(batchSize: number): Promise<void> {

@@ -1,0 +1,156 @@
+{{- if and .Values.observability.prometheusOperator.enabled .Values.observability.prometheusRule.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule") }}
+{{- $ruleNs := .Values.observability.prometheusRule.namespace | default .Release.Namespace }}
+{{- $apiName := printf "%s-api" (include "temir.fullname" .) }}
+{{- $apiThresholds := .Values.observability.prometheusRule.thresholds.api }}
+{{- $l2Thresholds := .Values.observability.prometheusRule.thresholds.l2 }}
+{{- $hostThresholds := .Values.observability.prometheusRule.thresholds.hostController }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "temir.fullname" . }}-alerts
+  namespace: {{ $ruleNs }}
+  labels:
+    {{- include "temir.labels" . | nindent 4 }}
+    {{- with .Values.observability.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.observability.prometheusRule.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  groups:
+    - name: {{ .Values.observability.prometheusRule.groupName }}
+      rules:
+        - alert: TemirApi5xxRateHigh
+          expr: |
+            (
+              sum(rate(temir_api_http_requests_total{status_class="5xx"}[5m]))
+              /
+              clamp_min(sum(rate(temir_api_http_requests_total[5m])), 0.0001)
+            ) > {{ $apiThresholds.errorRate5xx }}
+            and
+            sum(rate(temir_api_http_requests_total[5m])) > {{ $apiThresholds.minRequestRateRps }}
+          for: 10m
+          labels:
+            severity: warning
+            service: api
+            component: control-plane
+          annotations:
+            summary: Temir API 5xx error rate is elevated
+            description: >-
+              The API 5xx ratio has exceeded {{ $apiThresholds.errorRate5xx }} for 10 minutes
+              with sufficient request volume.
+
+        - alert: TemirApiP95LatencyHigh
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(temir_api_http_request_duration_seconds_bucket[5m])
+              )
+            ) > {{ $apiThresholds.p95LatencySeconds }}
+            and
+            sum(rate(temir_api_http_requests_total[5m])) > {{ $apiThresholds.minRequestRateRps }}
+          for: 10m
+          labels:
+            severity: warning
+            service: api
+            component: control-plane
+          annotations:
+            summary: Temir API p95 latency is high
+            description: >-
+              API p95 latency exceeded {{ $apiThresholds.p95LatencySeconds }}s for 10 minutes
+              with sufficient request volume.
+
+        - alert: TemirApiDeploymentUnavailable
+          expr: |
+            kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}",deployment="{{ $apiName }}"}
+            <
+            kube_deployment_spec_replicas{namespace="{{ .Release.Namespace }}",deployment="{{ $apiName }}"}
+          for: 5m
+          labels:
+            severity: critical
+            service: api
+            component: control-plane
+          annotations:
+            summary: Temir API deployment is below desired replicas
+            description: >-
+              Deployment {{ $apiName }} in namespace {{ .Release.Namespace }} has fewer available replicas
+              than desired for at least 5 minutes.
+
+        - alert: TemirL2RunFailureRateHigh
+          expr: |
+            (
+              sum(rate(temir_run_terminal_total{execution_scope="l2",status="failed"}[15m]))
+              /
+              clamp_min(sum(rate(temir_run_terminal_total{execution_scope="l2",status=~"succeeded|failed"}[15m])), 0.0001)
+            ) > {{ $l2Thresholds.failureRate }}
+            and
+            sum(rate(temir_run_terminal_total{execution_scope="l2",status=~"succeeded|failed"}[15m])) > {{ $l2Thresholds.minTerminalRateRps }}
+          for: 15m
+          labels:
+            severity: warning
+            service: l2-execution
+            component: host-controller
+          annotations:
+            summary: L2 run failure rate is elevated
+            description: >-
+              L2 terminal run failure ratio exceeded {{ $l2Thresholds.failureRate }} for 15 minutes
+              with sufficient terminal volume.
+
+        - alert: TemirL2RunP95DurationHigh
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(temir_run_terminal_duration_seconds_bucket{execution_scope="l2",status="succeeded"}[15m])
+              )
+            ) > {{ $l2Thresholds.p95DurationSeconds }}
+            and
+            sum(rate(temir_run_terminal_total{execution_scope="l2",status="succeeded"}[15m])) > {{ $l2Thresholds.minTerminalRateRps }}
+          for: 15m
+          labels:
+            severity: warning
+            service: l2-execution
+            component: host-controller
+          annotations:
+            summary: L2 successful run p95 duration is high
+            description: >-
+              L2 successful run p95 duration exceeded {{ $l2Thresholds.p95DurationSeconds }}s
+              for 15 minutes with sufficient terminal volume.
+
+        - alert: TemirHostControllerFailureRateHigh
+          expr: |
+            (
+              sum(rate(temir_host_controller_job_terminal_total{status="failed"}[15m]))
+              /
+              clamp_min(sum(rate(temir_host_controller_job_terminal_total{status=~"succeeded|failed"}[15m])), 0.0001)
+            ) > {{ $hostThresholds.failureRate }}
+            and
+            sum(rate(temir_host_controller_job_terminal_total{status=~"succeeded|failed"}[15m])) > {{ $hostThresholds.minTerminalRateRps }}
+          for: 15m
+          labels:
+            severity: warning
+            service: l2-execution
+            component: host-controller
+          annotations:
+            summary: Host-controller job failure rate is elevated
+            description: >-
+              Host-controller terminal job failure ratio exceeded {{ $hostThresholds.failureRate }}
+              for 15 minutes with sufficient terminal volume.
+
+        - alert: TemirHostControllerArtifactPersistFailures
+          expr: |
+            increase(temir_host_controller_artifact_persist_failures_total[15m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+            service: l2-execution
+            component: host-controller
+          annotations:
+            summary: Host-controller artifact persistence failures detected
+            description: >-
+              Structured outputs artifact upload failed at least once in the last 15 minutes.
+              In private preview this may be tolerated only if HOST_CONTROLLER_OUTPUTS_ARTIFACT_REQUIRED=false.
+{{- end }}

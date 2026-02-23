@@ -17,6 +17,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PolicyModule } from './policy/policy.module';
 import { ReceiptModule } from './receipt/receipt.module';
 import { RunsModule } from './runs/runs.module';
+import { MetricsModule } from './metrics/metrics.module';
 import { SlackModule } from './slack';
 import { TenantModule } from './tenant';
 import { UploadsModule } from './uploads';
@@ -45,6 +46,7 @@ import { UploadsModule } from './uploads';
     InstallModule,
     PolicyModule,
     ReceiptModule,
+    MetricsModule,
     LedgerModule,
     RunsModule,
     PaymentsModule,

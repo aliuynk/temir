@@ -8,6 +8,7 @@ import { Logger } from 'nestjs-pino';
 
 import { buildApiAccessGateConfig, shouldBlockPublicApiRequest } from './common/access-gate';
 import { AppModule } from './modules/app.module';
+import { ApiMetricsService } from './modules/metrics/metrics.service';
 import { correlationProps } from './modules/observability/correlation';
 import { shutdownObservability } from './observability/otel';
 import { SentryService } from './observability/sentry';
@@ -78,6 +79,7 @@ export async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.useLogger(app.get(Logger));
   app.use(helmet());
+  const metrics = app.get(ApiMetricsService);
   const apiAccessGate = buildApiAccessGateConfig();
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (shouldBlockPublicApiRequest(apiAccessGate, req.headers.host, req.originalUrl)) {
@@ -90,6 +92,7 @@ export async function bootstrap() {
     }
     next();
   });
+  app.use(metrics.httpMiddleware());
 
   // Stamp request correlation keys onto active spans and Sentry scope so traces/errors can be
   // pivoted quickly by run/install/helper in Grafana Tempo and Sentry.
@@ -132,7 +135,10 @@ export async function bootstrap() {
   });
   // Keep infrastructure health checks stable and versionless (K8s probes, LB checks, etc.).
   app.setGlobalPrefix('v1', {
-    exclude: [{ path: 'health', method: RequestMethod.ALL }],
+    exclude: [
+      { path: 'health', method: RequestMethod.ALL },
+      { path: 'metrics', method: RequestMethod.ALL },
+    ],
   });
   app.enableCors({
     origin: createCorsOriginValidator(),

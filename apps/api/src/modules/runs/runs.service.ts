@@ -18,6 +18,7 @@ import { injectTraceContext } from '../../observability/otel';
 import { DispatchRouterService } from '../host-controller/dispatch-router.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { TenantBalanceService } from '../ledger/tenant-balance.service';
+import { ApiMetricsService } from '../metrics/metrics.service';
 import { PolicyService, type PolicySurface } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
 import type { TenantContextPayload } from '../tenant';
@@ -62,6 +63,7 @@ export class RunsService {
     private readonly runTokens: RunTokenService,
     private readonly eventsEmitter: RunEventsEmitter,
     private readonly dispatchRouter: DispatchRouterService,
+    private readonly metrics: ApiMetricsService,
   ) {}
 
   async createRun(dto: CreateRunDto, options?: { integrationKey?: IntegrationKeyRunContext }) {
@@ -459,6 +461,7 @@ export class RunsService {
     });
 
     this.logger.debug(`Emitted SSE event for run ${run.runId}: ${run.status}`);
+    this.metrics.recordRunTransition(run);
 
     return this.presentRun(run);
   }

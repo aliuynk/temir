@@ -4,6 +4,7 @@ import { InternalTokenGuard } from '../../common/guards/internal-token.guard';
 import { AuthModule } from '../auth/auth.module';
 import { HostControllerModule } from '../host-controller/host-controller.module';
 import { LedgerModule } from '../ledger/ledger.module';
+import { MetricsModule } from '../metrics/metrics.module';
 import { PolicyModule } from '../policy/policy.module';
 import { ReceiptModule } from '../receipt/receipt.module';
 import { TenantModule } from '../tenant';
@@ -30,6 +31,7 @@ import { TemporalClient } from './temporal.client';
     PolicyModule,
     ReceiptModule,
     LedgerModule,
+    MetricsModule,
     AuthModule,
     TenantModule,
     forwardRef(() => HostControllerModule),

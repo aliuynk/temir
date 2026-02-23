@@ -6,6 +6,7 @@ This runbook installs and validates baseline observability:
 - OpenTelemetry Collector (OTLP ingest)
 - Tempo (trace storage)
 - Grafana (trace exploration + run correlation)
+- Prometheus + Alertmanager (metrics + SLO alerts)
 
 ## 1) Install stack
 
@@ -73,7 +74,35 @@ For production collector values (`infra/observability/otel-collector-values.yaml
 
 Deploy the platform normally after updating values.
 
-## 4) Configure Sentry DSN
+## 4) Install Prometheus + Alertmanager (metrics + alerting)
+
+This adds a metrics backend and alerting control plane while reusing the existing Grafana.
+
+Install `kube-prometheus-stack` (Grafana disabled in this chart):
+
+```bash
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+
+kubectl create namespace observability --dry-run=client -o yaml | kubectl apply -f -
+
+helm upgrade --install temir-kps prometheus-community/kube-prometheus-stack \
+  --namespace observability \
+  --values infra/observability/kube-prometheus-stack-values.yaml
+```
+
+Then deploy the platform chart with Prometheus Operator integration enabled (already set in `infra/helm/values-production.yaml`):
+
+- `observability.prometheusOperator.enabled: true`
+- `observability.serviceMonitor.enabled: true`
+- `observability.prometheusRule.enabled: true`
+
+This creates:
+
+- `ServiceMonitor` for API `/metrics`
+- `PrometheusRule` with API + L2 execution health alerts
+
+## 5) Configure Sentry DSN
 
 Required secrets:
 
@@ -84,12 +113,13 @@ Required secrets:
   - `NEXT_PUBLIC_SENTRY_DSN` (preferred), or
   - `SENTRY_DSN` fallback in workflow secret
 
-## 5) Validate runtime
+## 6) Validate runtime
 
 ```bash
 kubectl -n temir-production logs deploy/temir-platform-api --since=30m | grep -E "OpenTelemetry|Sentry"
 kubectl -n temir-production logs deploy/temir-platform-temporal-worker --since=30m | grep -E "OpenTelemetry|Sentry|OTEL"
 kubectl -n observability get pods
+kubectl -n temir-production get servicemonitor,prometheusrule
 ```
 
 If you exposed Grafana via host, open:
@@ -105,7 +135,27 @@ kubectl -n observability port-forward svc/observability-grafana 3001:80
 
 Then open `http://localhost:3001`.
 
-## 6) Day-to-day usage flow
+Verify Prometheus target + rule load:
+
+```bash
+kubectl -n observability get pods | grep prometheus
+kubectl -n temir-production get prometheusrule
+kubectl -n temir-production get servicemonitor
+```
+
+Optional port-forward checks:
+
+```bash
+kubectl -n observability port-forward svc/temir-kps-kube-prometheus-prometheus 9090:9090
+kubectl -n observability port-forward svc/temir-kps-kube-prometheus-alertmanager 9093:9093
+```
+
+Open:
+
+- `http://localhost:9090` (Prometheus)
+- `http://localhost:9093` (Alertmanager)
+
+## 7) Day-to-day usage flow
 
 1. Start in Sentry:
    - filter `environment:production`
@@ -128,6 +178,16 @@ Then open `http://localhost:3001`.
    - slow spans (latency bottleneck)
    - failing spans (error location)
    - service boundary handoff (API vs worker)
+
+For metrics/SLOs:
+
+1. In Grafana, add Prometheus datasource pointing to `http://temir-kps-kube-prometheus-prometheus.observability.svc:9090`.
+2. Create dashboards from:
+   - `temir_api_http_requests_total`
+   - `temir_api_http_request_duration_seconds`
+   - `temir_run_terminal_total`
+   - `temir_run_terminal_duration_seconds`
+   - `temir_host_controller_job_terminal_total`
 
 Quick env check:
 

@@ -134,6 +134,27 @@ mcpGateway:
   tolerations: []
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Prometheus Operator Integration (requires kube-prometheus-stack in observability)
+# ─────────────────────────────────────────────────────────────────────────────
+observability:
+  prometheusOperator:
+    enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: temir-production
+  prometheusRule:
+    enabled: true
+    namespace: temir-production
+    thresholds:
+      api:
+        # Private preview traffic is low; keep minimum volume gate conservative.
+        minRequestRateRps: 0.02
+      l2:
+        minTerminalRateRps: 0.002
+      hostController:
+        minTerminalRateRps: 0.002
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Ingress Configuration
 # ─────────────────────────────────────────────────────────────────────────────
 ingress:
