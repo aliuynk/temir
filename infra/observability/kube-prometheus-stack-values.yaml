@@ -38,13 +38,13 @@ alertmanager:
     global:
       resolve_timeout: 5m
     route:
-      receiver: default-null
+      receiver: 'null'
       group_by: ['alertname', 'service', 'component']
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 4h
     receivers:
-      - name: default-null
+      - name: 'null'
 
 prometheusOperator:
   resources:

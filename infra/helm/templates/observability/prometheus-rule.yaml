@@ -82,12 +82,27 @@ spec:
         - alert: TemirL2RunFailureRateHigh
           expr: |
             (
-              sum(rate(temir_run_terminal_total{execution_scope="l2",status="failed"}[15m]))
+              (
+                sum(rate(temir_run_terminal_total{execution_scope="l2",status="failed"}[15m]))
+                or
+                sum(rate(temir_host_controller_job_terminal_total{status="failed"}[15m]))
+              )
               /
-              clamp_min(sum(rate(temir_run_terminal_total{execution_scope="l2",status=~"succeeded|failed"}[15m])), 0.0001)
+              clamp_min(
+                (
+                  sum(rate(temir_run_terminal_total{execution_scope="l2",status=~"succeeded|failed"}[15m]))
+                  or
+                  sum(rate(temir_host_controller_job_terminal_total{status=~"succeeded|failed"}[15m]))
+                ),
+                0.0001
+              )
             ) > {{ $l2Thresholds.failureRate }}
             and
-            sum(rate(temir_run_terminal_total{execution_scope="l2",status=~"succeeded|failed"}[15m])) > {{ $l2Thresholds.minTerminalRateRps }}
+            (
+              sum(rate(temir_run_terminal_total{execution_scope="l2",status=~"succeeded|failed"}[15m]))
+              or
+              sum(rate(temir_host_controller_job_terminal_total{status=~"succeeded|failed"}[15m]))
+            ) > {{ $l2Thresholds.minTerminalRateRps }}
           for: 15m
           labels:
             severity: warning
@@ -101,14 +116,27 @@ spec:
 
         - alert: TemirL2RunP95DurationHigh
           expr: |
-            histogram_quantile(
-              0.95,
-              sum by (le) (
-                rate(temir_run_terminal_duration_seconds_bucket{execution_scope="l2",status="succeeded"}[15m])
+            (
+              histogram_quantile(
+                0.95,
+                sum by (le) (
+                  rate(temir_run_terminal_duration_seconds_bucket{execution_scope="l2",status="succeeded"}[15m])
+                )
+              )
+              or
+              histogram_quantile(
+                0.95,
+                sum by (le) (
+                  rate(temir_host_controller_job_duration_seconds_bucket{status="succeeded"}[15m])
+                )
               )
             ) > {{ $l2Thresholds.p95DurationSeconds }}
             and
-            sum(rate(temir_run_terminal_total{execution_scope="l2",status="succeeded"}[15m])) > {{ $l2Thresholds.minTerminalRateRps }}
+            (
+              sum(rate(temir_run_terminal_total{execution_scope="l2",status="succeeded"}[15m]))
+              or
+              sum(rate(temir_host_controller_job_terminal_total{status="succeeded"}[15m]))
+            ) > {{ $l2Thresholds.minTerminalRateRps }}
           for: 15m
           labels:
             severity: warning

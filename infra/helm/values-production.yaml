@@ -254,6 +254,12 @@ networkPolicies:
                   kubernetes.io/metadata.name: ingress-nginx
             - namespaceSelector:
                 matchLabels:
+                  kubernetes.io/metadata.name: observability
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: prometheus
+            - namespaceSelector:
+                matchLabels:
                   kubernetes.io/metadata.name: temir-runners
               podSelector:
                 matchLabels:
