@@ -1,11 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
-import {
-  Counter,
-  Histogram,
-  Registry,
-  collectDefaultMetrics,
-} from 'prom-client';
+import { Counter, Histogram, Registry, collectDefaultMetrics } from 'prom-client';
 
 import type { JobCompletionResult } from '../host-controller/host-controller.types';
 import type { Run } from '../runs/domain/run.entity';
@@ -173,7 +168,9 @@ export class ApiMetricsService implements OnModuleInit {
   recordHostJobTerminal(result: JobCompletionResult, source: 'callback' | 'poll'): void {
     const status = result.phase === 'succeeded' ? 'succeeded' : 'failed';
     const reason =
-      result.phase === 'failed' ? this.safeReasonLabel(result.error?.reason ?? 'unknown_error') : 'none';
+      result.phase === 'failed'
+        ? this.safeReasonLabel(result.error?.reason ?? 'unknown_error')
+        : 'none';
 
     this.hostJobTerminalTotal.inc({ status, source, reason });
     this.hostJobDurationSeconds.observe({ status, source }, Math.max(0, result.durationMs) / 1000);

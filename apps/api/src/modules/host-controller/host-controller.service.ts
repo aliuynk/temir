@@ -488,16 +488,14 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
           'outputs.json',
         );
 
-      let artifact:
-        | {
-            bucket: string;
-            key: string;
-            contentType: string;
-            sizeBytes: number;
-            sha256: string;
-            signature: { alg: string; kid: string; jws: string };
-          }
-        | null = null;
+      let artifact: {
+        bucket: string;
+        key: string;
+        contentType: string;
+        sizeBytes: number;
+        sha256: string;
+        signature: { alg: string; kid: string; jws: string };
+      } | null = null;
       try {
         artifact = await this.persistSignedOutputsArtifact({
           jobId,
@@ -1437,6 +1435,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
   }
 
   private outputsArtifactRequired(): boolean {
-    return (this.configService.get('HOST_CONTROLLER_OUTPUTS_ARTIFACT_REQUIRED') ?? 'true') !== 'false';
+    return (
+      (this.configService.get('HOST_CONTROLLER_OUTPUTS_ARTIFACT_REQUIRED') ?? 'true') !== 'false'
+    );
   }
 }

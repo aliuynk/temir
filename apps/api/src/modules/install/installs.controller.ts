@@ -66,7 +66,10 @@ export class InstallsController {
     const enriched = await Promise.all(
       installs.map(async (install) => {
         try {
-          const helper = await this.helpersRepo.findLatestAccessible(install.helper_id, ctx.tenantId);
+          const helper = await this.helpersRepo.findLatestAccessible(
+            install.helper_id,
+            ctx.tenantId,
+          );
           return this.mapToResponse(install, helper);
         } catch {
           // Helper might have been deleted
@@ -126,9 +129,11 @@ export class InstallsController {
     @TenantContext() ctx: TenantContextPayload,
   ): Promise<InstallResponse> {
     // Verify helper exists and is installable for this tenant.
-    const helper = await this.helpersRepo.findLatestAccessible(dto.helperId, ctx.tenantId).catch(() => {
-      throw new NotFoundException(`Helper ${dto.helperId} not found`);
-    });
+    const helper = await this.helpersRepo
+      .findLatestAccessible(dto.helperId, ctx.tenantId)
+      .catch(() => {
+        throw new NotFoundException(`Helper ${dto.helperId} not found`);
+      });
 
     // Check for existing install (same tenant + helper + surface)
     const existing = await this.installsRepo.findByTenantHelperSurface(

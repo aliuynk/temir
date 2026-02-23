@@ -119,22 +119,22 @@ We follow industry-standard naming conventions:
 
 ### Core Application
 
-| Variable     | Type   | Default                 | Description                                              |
-| ------------ | ------ | ----------------------- | -------------------------------------------------------- |
-| `NODE_ENV`   | enum   | `development`           | Runtime environment: `development`, `test`, `production` |
-| `LOG_LEVEL`  | enum   | `info`                  | Logging verbosity: `debug`, `info`, `warn`, `error`      |
-| `PORT`       | number | `4000`                  | API server listen port                                   |
+| Variable     | Type   | Default                 | Description                                                       |
+| ------------ | ------ | ----------------------- | ----------------------------------------------------------------- |
+| `NODE_ENV`   | enum   | `development`           | Runtime environment: `development`, `test`, `production`          |
+| `LOG_LEVEL`  | enum   | `info`                  | Logging verbosity: `debug`, `info`, `warn`, `error`               |
+| `PORT`       | number | `4000`                  | API server listen port                                            |
 | `WEB_ORIGIN` | string | `http://localhost:3000` | CORS allowlist (comma-separated origins; supports `*.domain.tld`) |
 
 ---
 
 ### API Service
 
-| Variable             | Type   | Default                 | Description                             |
-| -------------------- | ------ | ----------------------- | --------------------------------------- |
-| `PORT`               | number | `4000`                  | HTTP server port                        |
+| Variable             | Type   | Default                 | Description                              |
+| -------------------- | ------ | ----------------------- | ---------------------------------------- |
+| `PORT`               | number | `4000`                  | HTTP server port                         |
 | `WEB_ORIGIN`         | string | `http://localhost:3000` | CORS allowlist (comma-separated origins) |
-| `INTERNAL_API_TOKEN` | string | Required                | Shared secret for internal service auth |
+| `INTERNAL_API_TOKEN` | string | Required                | Shared secret for internal service auth  |
 
 ---
 
@@ -403,16 +403,16 @@ https://api.temir.ai/v1/connectors/ga4/oauth/callback
 
 #### OpenTelemetry
 
-| Variable                      | Type    | Default                 | Description                                     |
-| ----------------------------- | ------- | ----------------------- | ----------------------------------------------- |
-| `OTEL_ENABLED`                | boolean | `false`                 | Enable OpenTelemetry                            |
-| `OTEL_SERVICE_NAME`           | string  | `temir-api`             | Service name in traces                          |
-| `OTEL_SERVICE_NAMESPACE`      | string  | `temir`                 | Service namespace                               |
-| `OTEL_SERVICE_VERSION`        | string  | Package version         | Service version                                 |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | string  | `http://localhost:4318` | OTLP collector endpoint                         |
-| `OTEL_LOG_LEVEL`              | enum    | `info`                  | SDK log level: `debug`, `info`, `warn`, `error` |
-| `OTEL_TRACE_HEADER_ALLOWLIST` | string  | `traceparent,tracestate,baggage` | Trace headers allowed for propagation   |
-| `OTEL_TRACE_HEADER_DENYLIST`  | string  | `authorization,proxy-authorization,cookie,set-cookie,x-api-key` | Headers blocked from propagation |
+| Variable                      | Type    | Default                                                         | Description                                     |
+| ----------------------------- | ------- | --------------------------------------------------------------- | ----------------------------------------------- |
+| `OTEL_ENABLED`                | boolean | `false`                                                         | Enable OpenTelemetry                            |
+| `OTEL_SERVICE_NAME`           | string  | `temir-api`                                                     | Service name in traces                          |
+| `OTEL_SERVICE_NAMESPACE`      | string  | `temir`                                                         | Service namespace                               |
+| `OTEL_SERVICE_VERSION`        | string  | Package version                                                 | Service version                                 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | string  | `http://localhost:4318`                                         | OTLP collector endpoint                         |
+| `OTEL_LOG_LEVEL`              | enum    | `info`                                                          | SDK log level: `debug`, `info`, `warn`, `error` |
+| `OTEL_TRACE_HEADER_ALLOWLIST` | string  | `traceparent,tracestate,baggage`                                | Trace headers allowed for propagation           |
+| `OTEL_TRACE_HEADER_DENYLIST`  | string  | `authorization,proxy-authorization,cookie,set-cookie,x-api-key` | Headers blocked from propagation                |
 
 #### Sentry
 
