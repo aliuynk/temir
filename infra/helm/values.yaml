@@ -115,6 +115,7 @@ api:
     NODE_ENV: production
     OTEL_METRICS_ENABLED: 'false'
     OTEL_METRICS_EXPORTER: 'none'
+    OTEL_LOGS_EXPORTER: 'none'
     PORT: '4000'
 
   # Environment variables from secrets

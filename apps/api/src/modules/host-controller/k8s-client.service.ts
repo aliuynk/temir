@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import * as k8s from '@kubernetes/client-node';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Injectable, Logger } from '@nestjs/common';
@@ -70,6 +72,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   private readonly namespace: string;
   private readonly enabled: boolean;
   private readonly inCluster: boolean;
+  private static readonly MAX_K8S_NAME_LENGTH = 63;
 
   constructor(private readonly config: ConfigService) {
     this.namespace = this.config.get('K8S_RUNNER_NAMESPACE') ?? 'temir-runners';
@@ -405,7 +408,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   async createRunTokenSecret(runId: string, token: string): Promise<void> {
     this.assertAvailable();
 
-    const secretName = `run-${runId}-token`;
+    const secretName = this.runTokenSecretName(runId);
 
     try {
       await this.coreApi.createNamespacedSecret(this.namespace, {
@@ -452,7 +455,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   async createInputsConfigMap(runId: string, inputs: Record<string, unknown>): Promise<void> {
     this.assertAvailable();
 
-    const configMapName = `run-${runId}-inputs`;
+    const configMapName = this.inputsConfigMapName(runId);
 
     try {
       await this.coreApi.createNamespacedConfigMap(this.namespace, {
@@ -488,9 +491,9 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
   async cleanupRunResources(runId: string): Promise<void> {
     this.assertAvailable();
 
-    const secretName = `run-${runId}-token`;
-    const secretsBundleName = `run-${runId}-secrets`;
-    const configMapName = `run-${runId}-inputs`;
+    const secretName = this.runTokenSecretName(runId);
+    const secretsBundleName = this.runSecretsBundleName(runId);
+    const configMapName = this.inputsConfigMapName(runId);
 
     try {
       await this.coreApi.deleteNamespacedSecret(secretName, this.namespace);
@@ -581,7 +584,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
         name: 'TEMIR_RUN_TOKEN',
         valueFrom: {
           secretKeyRef: {
-            name: `run-${spec.runId}-token`,
+            name: this.runTokenSecretName(spec.runId),
             key: 'token',
           },
         },
@@ -605,7 +608,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       {
         name: 'inputs',
         configMap: {
-          name: `run-${spec.runId}-inputs`,
+          name: this.inputsConfigMapName(spec.runId),
         },
       },
       { name: 'outputs', emptyDir: {} },
@@ -622,7 +625,7 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
       volumes.push({
         name: 'secrets',
         secret: {
-          secretName: `run-${spec.runId}-secrets`,
+          secretName: this.runSecretsBundleName(spec.runId),
         },
       });
     }
@@ -726,6 +729,36 @@ export class K8sClientService implements OnModuleInit, OnModuleDestroy {
     if (!this.isAvailable()) {
       throw new Error('K8s client is not available. Enable it with K8S_ENABLED=true');
     }
+  }
+
+  private runTokenSecretName(runId: string): string {
+    return this.toK8sName(`run-${runId}-token`);
+  }
+
+  private runSecretsBundleName(runId: string): string {
+    return this.toK8sName(`run-${runId}-secrets`);
+  }
+
+  private inputsConfigMapName(runId: string): string {
+    return this.toK8sName(`run-${runId}-inputs`);
+  }
+
+  private toK8sName(value: string): string {
+    const normalized = value
+      .toLowerCase()
+      .replace(/[^a-z0-9.-]+/g, '-')
+      .replace(/^[^a-z0-9]+/, '')
+      .replace(/[^a-z0-9]+$/, '');
+
+    const baseName = normalized || 'temir';
+    if (baseName.length <= K8sClientService.MAX_K8S_NAME_LENGTH) {
+      return baseName;
+    }
+
+    const hash = createHash('sha256').update(value).digest('hex').slice(0, 8);
+    const maxBaseLen = K8sClientService.MAX_K8S_NAME_LENGTH - hash.length - 1;
+    const truncated = baseName.slice(0, maxBaseLen).replace(/[^a-z0-9]+$/, '') || 'temir';
+    return `${truncated}-${hash}`;
   }
 
   private parseNodeSelector(raw?: string): Record<string, string> | undefined {

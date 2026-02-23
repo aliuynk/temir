@@ -51,6 +51,11 @@ export async function startObservability(): Promise<NodeSDK | undefined> {
       // the trace-only baseline unless metrics are explicitly enabled.
       process.env.OTEL_METRICS_EXPORTER = 'none';
     }
+    if (!process.env.OTEL_LOGS_EXPORTER) {
+      // The baseline stack is trace-only. Prevent NodeSDK OTLP logs auto-export unless explicitly
+      // configured when a logs pipeline is provisioned.
+      process.env.OTEL_LOGS_EXPORTER = 'none';
+    }
 
     const sanitizedEndpoint = OTEL_ENDPOINT?.replace(/\/$/, '');
     const traceExporter = sanitizedEndpoint
