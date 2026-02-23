@@ -192,6 +192,8 @@ configMap:
     OTEL_TRACE_HEADER_DENYLIST: 'authorization,proxy-authorization,cookie,set-cookie,x-api-key'
     # Enable only after Temir* custom Search Attributes are registered in this Temporal namespace.
     TEMPORAL_SEARCH_ATTRIBUTES_ENABLED: 'false'
+    # Temporary private-preview mode until S3-compatible artifact storage credentials are configured.
+    HOST_CONTROLLER_OUTPUTS_ARTIFACT_REQUIRED: 'false'
     EVENT_BUS_MODE: redis
     # Supabase Postgres TLS:
     # Supabase commonly presents a CA chain that Node's default trust store does not accept.

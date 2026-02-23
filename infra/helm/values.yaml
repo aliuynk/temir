@@ -565,6 +565,7 @@ configMap:
     OTEL_TRACE_HEADER_ALLOWLIST: 'traceparent,tracestate,baggage'
     OTEL_TRACE_HEADER_DENYLIST: 'authorization,proxy-authorization,cookie,set-cookie,x-api-key'
     TEMPORAL_SEARCH_ATTRIBUTES_ENABLED: 'false'
+    HOST_CONTROLLER_OUTPUTS_ARTIFACT_REQUIRED: 'true'
     EVENT_BUS_MODE: auto
     # Postgres TLS (Node pg):
     # Keep these in ConfigMap (non-secret) so they can't be accidentally overridden by DB secrets.

@@ -82,6 +82,11 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         'HostController: K8s client not available. Jobs will fail until K8s is connected.',
       );
     }
+    if (!this.outputsArtifactRequired()) {
+      this.logger.warn(
+        'HostController output artifact persistence is optional (HOST_CONTROLLER_OUTPUTS_ARTIFACT_REQUIRED=false)',
+      );
+    }
 
     const sweepIntervalMs = Number(
       this.configService.get('HOST_CONTROLLER_CLEANUP_SWEEP_INTERVAL_MS') ?? 60_000,
@@ -479,12 +484,34 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
           'outputs.json',
         );
 
-      const artifact = await this.persistSignedOutputsArtifact({
-        jobId,
-        runId: job.run_id,
-        outputs: result.outputs,
-        artifactKey,
-      });
+      let artifact:
+        | {
+            bucket: string;
+            key: string;
+            contentType: string;
+            sizeBytes: number;
+            sha256: string;
+            signature: { alg: string; kid: string; jws: string };
+          }
+        | null = null;
+      try {
+        artifact = await this.persistSignedOutputsArtifact({
+          jobId,
+          runId: job.run_id,
+          outputs: result.outputs,
+          artifactKey,
+        });
+      } catch (error) {
+        if (this.outputsArtifactRequired()) {
+          throw error;
+        }
+        this.logger.warn({
+          msg: 'Outputs artifact persistence failed; continuing without artifact',
+          jobId,
+          runId: job.run_id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
 
       const updated = await this.hostJobs.update(jobId, {
         status: 'succeeded',
@@ -494,14 +521,14 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         platform_cost_minor: platformCostMinor,
         outputs: result.outputs,
         resource_usage: result.resourceUsage ?? job.resource_usage,
-        outputs_artifact_bucket: artifact.bucket,
-        outputs_artifact_key: artifact.key,
-        outputs_artifact_content_type: artifact.contentType,
-        outputs_artifact_size_bytes: artifact.sizeBytes,
-        outputs_artifact_sha256: artifact.sha256,
-        outputs_artifact_signature_alg: artifact.signature.alg,
-        outputs_artifact_signature_kid: artifact.signature.kid,
-        outputs_artifact_signature_jws: artifact.signature.jws,
+        outputs_artifact_bucket: artifact?.bucket ?? null,
+        outputs_artifact_key: artifact?.key ?? null,
+        outputs_artifact_content_type: artifact?.contentType ?? null,
+        outputs_artifact_size_bytes: artifact?.sizeBytes ?? null,
+        outputs_artifact_sha256: artifact?.sha256 ?? null,
+        outputs_artifact_signature_alg: artifact?.signature.alg ?? null,
+        outputs_artifact_signature_kid: artifact?.signature.kid ?? null,
+        outputs_artifact_signature_jws: artifact?.signature.jws ?? null,
         exit_code: 0,
         error_message: null,
         error_details: null,
@@ -722,6 +749,43 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       const reason =
         code === 'OUTPUT_ARTIFACT_TOO_LARGE' ? 'outputs_too_large' : 'artifact_persist_failed';
       const retryable = reason === 'artifact_persist_failed';
+
+      if (!this.outputsArtifactRequired() && reason === 'artifact_persist_failed') {
+        this.logger.warn({
+          msg: 'Outputs artifact persistence failed; continuing without artifact',
+          jobId,
+          runId,
+          error: message,
+        });
+
+        const updated = await this.hostJobs.update(jobId, {
+          status: 'succeeded',
+          started_at: startedAt,
+          completed_at: completedAt,
+          duration_ms: durationMs,
+          platform_cost_minor: platformCostMinor,
+          outputs,
+          k8s_pod_name: status.podName ?? job.k8s_pod_name,
+          k8s_node_name: status.nodeName ?? job.k8s_node_name,
+          exit_code: 0,
+          error_message: null,
+          error_details: null,
+          outputs_artifact_bucket: null,
+          outputs_artifact_key: null,
+          outputs_artifact_content_type: null,
+          outputs_artifact_size_bytes: null,
+          outputs_artifact_sha256: null,
+          outputs_artifact_signature_alg: null,
+          outputs_artifact_signature_kid: null,
+          outputs_artifact_signature_jws: null,
+        });
+
+        const finalRow = updated ?? (await this.hostJobs.findByJobId(jobId));
+        if (!finalRow) throw error;
+
+        await this.tryCleanup(finalRow);
+        return this.toCompletionResult(finalRow);
+      }
 
       await this.hostJobs.update(jobId, {
         status: 'failed',
@@ -1264,5 +1328,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
     }
 
     return null;
+  }
+
+  private outputsArtifactRequired(): boolean {
+    return (this.configService.get('HOST_CONTROLLER_OUTPUTS_ARTIFACT_REQUIRED') ?? 'true') !== 'false';
   }
 }
