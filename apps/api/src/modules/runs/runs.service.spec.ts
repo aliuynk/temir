@@ -8,6 +8,7 @@ import type { AppControlDatabase } from '../../database';
 import { CONTROL_DB_KYSELY } from '../../database';
 import { LedgerService } from '../ledger/ledger.service';
 import { TenantBalanceService } from '../ledger/tenant-balance.service';
+import { ApiMetricsService } from '../metrics/metrics.service';
 import { PolicyService } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
 import { RunStatus } from './domain/run-status';
@@ -236,6 +237,12 @@ describe('RunsService', () => {
               },
               timeoutMs: 30000,
             }),
+          },
+        },
+        {
+          provide: ApiMetricsService,
+          useValue: {
+            recordRunTransition: jest.fn(),
           },
         },
       ],
