@@ -71,6 +71,11 @@ export const runWorkflowInputSchema = z.object({
    * This enables correlation across API → Temporal → dispatch targets even though Temporal is an async boundary.
    */
   traceContext: z.record(z.string()).optional(),
+  /**
+   * Gate custom Temir* Search Attribute upserts.
+   * Keep disabled unless the Temporal namespace has the attributes registered.
+   */
+  enableSearchAttributes: z.boolean().optional(),
 
   // New fields for multi-level execution
   /** Execution level (L1, L2, L3) */

@@ -80,6 +80,12 @@ export class TemporalClient implements OnModuleDestroy {
 
   async startRunWorkflow(input: RunWorkflowInput): Promise<void> {
     const parsed = runWorkflowInputSchema.parse(input);
+    const enableSearchAttributes =
+      (this.config.get<string>('TEMPORAL_SEARCH_ATTRIBUTES_ENABLED') ?? 'false') === 'true';
+    const workflowInput: RunWorkflowInput = {
+      ...parsed,
+      enableSearchAttributes,
+    };
     const workflowId = parsed.runId;
 
     const client = await this.workflowClientPromise;
@@ -89,7 +95,7 @@ export class TemporalClient implements OnModuleDestroy {
     );
 
     await client.start(RUN_WORKFLOW_TYPE, {
-      args: [parsed],
+      args: [workflowInput],
       taskQueue: this.taskQueue,
       workflowId,
       workflowIdReusePolicy:
@@ -100,9 +106,9 @@ export class TemporalClient implements OnModuleDestroy {
       workflowRunTimeout: '10m',
       workflowExecutionTimeout: '30m',
       memo: {
-        helperId: parsed.helperId,
-        installId: parsed.installId,
-        source: parsed.source,
+        helperId: workflowInput.helperId,
+        installId: workflowInput.installId,
+        source: workflowInput.source,
       },
       // Search attributes are set inside the workflow via upsertSearchAttributes.
       // This ensures they're available even if the first activity fails.

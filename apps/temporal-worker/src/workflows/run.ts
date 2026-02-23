@@ -390,7 +390,7 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
   //   temporal operator search-attribute create --name TemirHelperId --type Keyword
   //   temporal operator search-attribute create --name TemirSurface --type Keyword
   //   temporal operator search-attribute create --name TemirInstallId --type Keyword
-  try {
+  if (input.enableSearchAttributes) {
     upsertSearchAttributes({
       TemirRunId: [input.runId],
       TemirTenantId: [input.tenantId],
@@ -398,10 +398,6 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
       TemirSurface: [input.surface],
       TemirInstallId: [input.installId],
     });
-  } catch {
-    // Search attributes are optional operational metadata. Some Temporal Cloud
-    // namespaces may not have the Temir* custom attributes registered yet.
-    // Never block run execution on that configuration gap.
   }
 
   try {

@@ -113,6 +113,8 @@ api:
   # Environment variables (non-sensitive)
   env:
     NODE_ENV: production
+    OTEL_METRICS_ENABLED: 'false'
+    OTEL_METRICS_EXPORTER: 'none'
     PORT: '4000'
 
   # Environment variables from secrets
@@ -561,6 +563,7 @@ configMap:
     OTEL_LOG_LEVEL: info
     OTEL_TRACE_HEADER_ALLOWLIST: 'traceparent,tracestate,baggage'
     OTEL_TRACE_HEADER_DENYLIST: 'authorization,proxy-authorization,cookie,set-cookie,x-api-key'
+    TEMPORAL_SEARCH_ATTRIBUTES_ENABLED: 'false'
     EVENT_BUS_MODE: auto
     # Postgres TLS (Node pg):
     # Keep these in ConfigMap (non-secret) so they can't be accidentally overridden by DB secrets.

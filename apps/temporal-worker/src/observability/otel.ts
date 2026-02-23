@@ -46,14 +46,20 @@ export async function startObservability(): Promise<NodeSDK | undefined> {
     const SERVICE_VERSION =
       process.env.OTEL_SERVICE_VERSION ?? process.env.npm_package_version ?? '0.0.0';
     const metricsEnabled = process.env.OTEL_METRICS_ENABLED === 'true';
+    if (!metricsEnabled && !process.env.OTEL_METRICS_EXPORTER) {
+      // NodeSDK can auto-configure an OTLP metrics exporter from defaults. Force metrics off for
+      // the trace-only baseline unless metrics are explicitly enabled.
+      process.env.OTEL_METRICS_EXPORTER = 'none';
+    }
 
     const sanitizedEndpoint = OTEL_ENDPOINT?.replace(/\/$/, '');
     const traceExporter = sanitizedEndpoint
       ? new OTLPTraceExporter({ url: `${sanitizedEndpoint}/v1/traces` })
       : undefined;
-    const metricExporter = sanitizedEndpoint && metricsEnabled
-      ? new OTLPMetricExporter({ url: `${sanitizedEndpoint}/v1/metrics` })
-      : undefined;
+    const metricExporter =
+      sanitizedEndpoint && metricsEnabled
+        ? new OTLPMetricExporter({ url: `${sanitizedEndpoint}/v1/metrics` })
+        : undefined;
 
     const resource = new Resource({
       [SemanticResourceAttributes.SERVICE_NAME]: SERVICE_NAME,
