@@ -356,6 +356,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
 
     if (job.status === 'cancelled') {
       await this.tryCleanup(job);
+      const durationMs = this.asNonNegativeNumber(job.duration_ms, 0);
+      const platformCostMinor = this.asNonNegativeNumber(job.platform_cost_minor, 0);
       return {
         runId,
         phase: 'failed',
@@ -364,8 +366,8 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
           message: 'Job was cancelled',
           retryable: true,
         },
-        durationMs: job.duration_ms ?? 0,
-        platformCostMinor: job.platform_cost_minor ?? 0,
+        durationMs,
+        platformCostMinor,
       };
     }
 
@@ -944,8 +946,9 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
   }
 
   private toCompletionResult(job: HostJobRow): JobCompletionResult {
-    const durationMs = job.duration_ms ?? 0;
-    const platformCostMinor = job.platform_cost_minor ?? 0;
+    const durationMs = this.asNonNegativeNumber(job.duration_ms, 0);
+    const platformCostMinor = this.asNonNegativeNumber(job.platform_cost_minor, 0);
+    const resourceUsage = this.normalizeResourceUsage(job.resource_usage);
 
     if (job.status === 'succeeded') {
       const outputs =
@@ -959,7 +962,7 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
         outputs,
         durationMs,
         platformCostMinor,
-        resourceUsage: (job.resource_usage as ResourceUsage | undefined) ?? undefined,
+        resourceUsage,
       };
     }
 
@@ -983,6 +986,93 @@ export class HostControllerService implements OnModuleInit, OnModuleDestroy {
       durationMs,
       platformCostMinor,
     };
+  }
+
+  private asNonNegativeNumber(value: unknown, fallback: number): number {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return parsed;
+      }
+    }
+    return fallback;
+  }
+
+  private optionalNonNegativeNumber(value: unknown): number | undefined {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      return value;
+    }
+    if (typeof value === 'string') {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return parsed;
+      }
+    }
+    return undefined;
+  }
+
+  private normalizeResourceUsage(raw: unknown): ResourceUsage | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return undefined;
+    }
+
+    const value = raw as Record<string, unknown>;
+    const cpuSecondsUsed = this.optionalNonNegativeNumber(
+      value.cpuSecondsUsed ?? value.cpu_seconds_used,
+    );
+    const memoryMbSecondsUsed = this.optionalNonNegativeNumber(
+      value.memoryMbSecondsUsed ?? value.memory_mb_seconds_used,
+    );
+
+    // The worker contract requires both CPU and memory metrics when resourceUsage is present.
+    if (cpuSecondsUsed == null || memoryMbSecondsUsed == null) {
+      return undefined;
+    }
+
+    const resourceUsage: ResourceUsage = {
+      cpuSecondsUsed,
+      memoryMbSecondsUsed,
+    };
+
+    const gpuSecondsUsed = this.optionalNonNegativeNumber(
+      value.gpuSecondsUsed ?? value.gpu_seconds_used,
+    );
+    if (gpuSecondsUsed != null) {
+      resourceUsage.gpuSecondsUsed = gpuSecondsUsed;
+    }
+
+    const storageBytesRead = this.optionalNonNegativeNumber(
+      value.storageBytesRead ?? value.storage_bytes_read,
+    );
+    if (storageBytesRead != null) {
+      resourceUsage.storageBytesRead = storageBytesRead;
+    }
+
+    const storageBytesWritten = this.optionalNonNegativeNumber(
+      value.storageBytesWritten ?? value.storage_bytes_written,
+    );
+    if (storageBytesWritten != null) {
+      resourceUsage.storageBytesWritten = storageBytesWritten;
+    }
+
+    const networkBytesSent = this.optionalNonNegativeNumber(
+      value.networkBytesSent ?? value.network_bytes_sent,
+    );
+    if (networkBytesSent != null) {
+      resourceUsage.networkBytesSent = networkBytesSent;
+    }
+
+    const networkBytesReceived = this.optionalNonNegativeNumber(
+      value.networkBytesReceived ?? value.network_bytes_received,
+    );
+    if (networkBytesReceived != null) {
+      resourceUsage.networkBytesReceived = networkBytesReceived;
+    }
+
+    return resourceUsage;
   }
 
   private async persistSignedOutputsArtifact(args: {
