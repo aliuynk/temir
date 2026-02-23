@@ -64,8 +64,9 @@ Set in `infra/helm/values-production.yaml`:
 - `OTEL_EXPORTER_OTLP_ENDPOINT: 'http://temir-otel-collector.observability.svc.cluster.local:4318'`
 - `OTEL_TRACE_HEADER_ALLOWLIST: 'traceparent,tracestate,baggage'`
 - `OTEL_TRACE_HEADER_DENYLIST: 'authorization,proxy-authorization,cookie,set-cookie,x-api-key'`
+- `OTEL_METRICS_ENABLED: 'false'` (for current trace-only baseline; enable only after a metrics backend/pipeline is deployed)
 
-For production collector values (`infra/observability/otel-collector-values.yaml`), keep only trace export to Tempo (no `debug` exporter in steady state). The OpenTelemetry Collector Helm chart merges defaults, so remove debug components with explicit `null` overrides (`debug: null`, `metrics: null`, `logs: null`).
+For production collector values (`infra/observability/otel-collector-values.yaml`), keep only trace export to Tempo (no `debug` exporter in steady state). The OpenTelemetry Collector Helm chart merges defaults, so remove debug components with explicit `null` overrides (`debug: null`, `metrics: null`, `logs: null`). In this trace-only baseline, disable app OTEL metrics export (`OTEL_METRICS_ENABLED=false`) to avoid OTLP `/v1/metrics` 404 noise until a metrics pipeline is provisioned.
 
 Deploy the platform normally after updating values.
 

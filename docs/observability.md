@@ -99,6 +99,7 @@ This document defines how we instrument, observe, and debug the platform across 
 
 - **Logging**: Pino logger with safe defaults and redaction; correlation child logger helper (`withRun`) used in activities to stamp `run_id`, `install_id`, `helper_id`, `surface`, `source`, `tenant_id`.
 - **Tracing/Metrics bootstrap**: OTEL Node SDK in `apps/temporal-worker/src/observability/otel.ts`, enabled with `OTEL_ENABLED=true` and OTLP endpoint envs; service name defaults to `temir-temporal-worker`.
+- **Metrics export toggle**: worker OTEL metrics export is gated by `OTEL_METRICS_ENABLED=true`. Keep it `false` in the current trace-only production baseline until a metrics pipeline/backend is deployed.
 - **Correlation tagging**: activity boundaries apply correlation keys to active OTEL spans and Sentry tags for `run_id`/`helper_id`/`install_id` searchability.
 - **Trace propagation**: Workflow start carrier (`RunWorkflowInput.traceContext`) is extracted in activities and injected into outbound HTTP calls (host-agent dispatch, L1 webhooks, L2 Host Controller, internal control-plane calls).
 - **Process lifecycle**: Worker starts OTEL before connecting and shuts OTEL down on SIGINT/SIGTERM.

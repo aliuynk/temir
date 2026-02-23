@@ -45,12 +45,13 @@ export async function startObservability(): Promise<NodeSDK | undefined> {
     const SERVICE_NAMESPACE = process.env.OTEL_SERVICE_NAMESPACE ?? 'temir';
     const SERVICE_VERSION =
       process.env.OTEL_SERVICE_VERSION ?? process.env.npm_package_version ?? '0.0.0';
+    const metricsEnabled = process.env.OTEL_METRICS_ENABLED === 'true';
 
     const sanitizedEndpoint = OTEL_ENDPOINT?.replace(/\/$/, '');
     const traceExporter = sanitizedEndpoint
       ? new OTLPTraceExporter({ url: `${sanitizedEndpoint}/v1/traces` })
       : undefined;
-    const metricExporter = sanitizedEndpoint
+    const metricExporter = sanitizedEndpoint && metricsEnabled
       ? new OTLPMetricExporter({ url: `${sanitizedEndpoint}/v1/metrics` })
       : undefined;
 
