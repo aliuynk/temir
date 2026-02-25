@@ -223,6 +223,17 @@ configMap:
     CONTROL_DB_SSL_REJECT_UNAUTHORIZED: 'false'
     LEDGER_DB_SSL: 'true'
     LEDGER_DB_SSL_REJECT_UNAUTHORIZED: 'false'
+    # Pricing / policy enforcement (private preview hardening)
+    # Allow true free/trial installs on platform-hosted (L2/L3) helpers.
+    POLICY_ALLOW_ZERO_PLATFORM_HOSTED: 'true'
+    # Default hosted floor for paid runs when no profile-specific floor is set.
+    POLICY_PLATFORM_MIN_USD: '0.10'
+    # Enforce prepaid buyer balance for any paid helper run.
+    TENANT_BALANCE_ENFORCEMENT_ENABLED: 'true'
+    # Enforce builder hosting credits for platform-hosted L2/L3 runs.
+    HOSTING_BALANCE_ENFORCEMENT_ENABLED: 'true'
+    # Minimum builder hosting credits required to start a platform-hosted run ($1.00).
+    HOSTING_MIN_BALANCE_MINOR: '100'
     # Private preview access gate
     ACCESS_GATE_ENABLED: 'true'
     ACCESS_GATE_PUBLIC_WEB_HOSTS: 'temir.ai,www.temir.ai'

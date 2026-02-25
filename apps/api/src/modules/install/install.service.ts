@@ -27,25 +27,43 @@ export class InstallService {
 
     const installId = `inst_${randomUUID()}`;
     const hostedAppId = `ha_${randomUUID()}`;
+    const hostedPriceMinor = body.priceMinor ?? 0;
+    const hostedCurrency = body.currency ?? 'USD';
+    const installPricing = this.buildInstallPricingOverride(body);
 
-    // Create base install
-    await this.installs.create({
-      installId,
-      tenantId: body.tenantId,
-      helperId: body.helperId,
-      surface: RunSurface.Hosted,
-    });
+    const hostedApp = await this.installs
+      .getDb()
+      .transaction()
+      .execute(async (tx) => {
+        // Create base install (canonical run pricing is read from installs.install_pricing).
+        await this.installs.create(
+          {
+            installId,
+            tenantId: body.tenantId,
+            helperId: body.helperId,
+            surface: RunSurface.Hosted,
+          },
+          tx,
+        );
 
-    // Create hosted app wrapper
-    const hostedApp = await this.hostedApps.create({
-      hostedAppId,
-      installId,
-      tenantId: body.tenantId,
-      helperId: body.helperId,
-      subdomain: body.subdomain,
-      priceMinor: body.priceMinor ?? 0,
-      currency: body.currency ?? 'USD',
-    });
+        if (installPricing) {
+          await this.installs.updatePricing(installId, installPricing, tx);
+        }
+
+        // Create hosted app wrapper used for routing + hosted app presentation metadata.
+        return this.hostedApps.create(
+          {
+            hostedAppId,
+            installId,
+            tenantId: body.tenantId,
+            helperId: body.helperId,
+            subdomain: body.subdomain,
+            priceMinor: hostedPriceMinor,
+            currency: hostedCurrency,
+          },
+          tx,
+        );
+      });
 
     return {
       installId: hostedApp.install_id,
@@ -56,6 +74,31 @@ export class InstallService {
       priceMinor: hostedApp.price_minor,
       currency: hostedApp.currency,
       published: hostedApp.published,
+    };
+  }
+
+  private buildInstallPricingOverride(body: {
+    priceMinor?: number;
+    currency?: string;
+  }): Record<string, unknown> | null {
+    if (body.priceMinor === undefined && body.currency === undefined) {
+      return null;
+    }
+
+    const currency = body.currency ?? 'USD';
+    const priceMinor = body.priceMinor ?? 0;
+
+    if (priceMinor <= 0) {
+      return {
+        mode: 'free',
+        currency,
+      };
+    }
+
+    return {
+      mode: 'paid',
+      currency,
+      paid_price_minor: priceMinor,
     };
   }
 
