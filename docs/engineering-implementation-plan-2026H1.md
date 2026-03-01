@@ -1,7 +1,7 @@
 Status: Draft  
 Owner: Platform / Engineering  
 Created: December 2025  
-Last Updated: December 2025
+Last Updated: February 2026
 
 # Engineering Implementation Plan — 2026 H1
 
@@ -31,6 +31,15 @@ By end of H1 2026:
 4. **Operational readiness**
    - Tracing/logging correlation across API ↔ Temporal ↔ execution plane.
    - CI enforces schema / contract drift prevention (OpenAPI, DB migrations, type checks).
+5. **Interaction Streams (Layer 1) are operational**
+   - Helpers can declare interaction points in their manifest.
+   - Temporal workflows support `INTERACTION_RESPONSE_SIGNAL` for mid-run pausing and resumption.
+   - Console and API surfaces can render and respond to mid-run interactions.
+   - Interactions are recorded in receipts and run events.
+6. **Agent Protocol (Layer 2) foundations are in place**
+   - Runs support `parent_run_id`, `run_group_id`, and `run_depth` for delegation tracking.
+   - Child workflow spawning with scoped tokens and budget propagation.
+   - Receipt chaining links parent and child receipts.
 
 ---
 
@@ -77,6 +86,50 @@ By end of H1 2026:
 - Add next surface(s) only after trust + billing correctness is stable:
   - Notion surface (if prioritized) or Hosted/Embed hardening depending on roadmap.
 
+### Phase F (Weeks 19–22): Interaction Streams (Layer 1)
+
+- Manifest schema:
+  - `InteractionPointSchema` validated at publish time; interaction points declarative.
+- Temporal workflow evolution:
+  - `INTERACTION_RESPONSE_SIGNAL` handler in `runOrchestratorWorkflow`.
+  - `awaiting_interaction` status transition with event emission.
+  - Timeout enforcement per interaction point (configurable default action).
+- API surface:
+  - `POST /v1/runs/:id/interactions/:interactionId` — submit interaction response.
+  - `GET /v1/runs/:id/interaction` — get active interaction for a run.
+  - `GET /v1/interactions?tenantId=xxx&status=pending` — tenant-wide pending interactions.
+- WebSocket channel (parallel to existing SSE):
+  - Bidirectional streaming for real-time interaction request/response.
+  - SSE remains for backward compatibility.
+- Database:
+  - `run_interactions` table for interaction tracking and audit.
+- Console UI:
+  - Inline interaction form in run detail view.
+  - Pending interactions inbox.
+- Receipt integration:
+  - Interaction steps recorded in receipt `steps[]`.
+
+### Phase G (Weeks 22–24+): Agent Protocol (Layer 2) — Foundations
+
+- Database:
+  - Add `parent_run_id`, `run_group_id`, `run_depth` to `runs` table.
+  - Add `agent_negotiations` table.
+- Temporal:
+  - Child workflow spawning with `AgentRunWorkflowInput`.
+  - Budget propagation and remaining-budget tracking.
+  - Delegation policy validation against manifest + tenant policy.
+- Run Token:
+  - Scoped child token minting (derived from parent, never expanded).
+- Receipts:
+  - `delegation` section in receipt with child run/receipt references.
+- API:
+  - `GET /v1/run-groups/:runGroupId` — execution tree view.
+  - Agent discovery endpoint (within allow-lists).
+- Console UI:
+  - Execution tree visualization in run group view.
+
+**Note:** Phase G extends into H2 for negotiation protocol, memory (Layer 3), and advanced delegation patterns. Phases F and G are sequenced after Phase E to ensure trust and billing correctness are stable before adding agent autonomy.
+
 **H2 follow-on:** We are intentionally staying helper-first and are not pursuing a separate Apps layer. If teams need custom dashboards or bespoke UX, they should build an external UI and call the Temir API.
 
 ---
@@ -104,9 +157,12 @@ Every merged capability must meet:
 
 - A full workflow editor or general DAG builder (out of scope per `docs/product-principles.md`).
 - Tail-based sampling or advanced OTEL collector features beyond baseline visibility.
+- Memory & Adaptation (Layer 3) — deferred to H2 after interaction streams and agent protocol are stable.
+- Agent negotiation protocol — foundations laid in H1, full negotiation in H2.
 
 ---
 
 ## Changelog
 
 - December 2025: Initial draft created.
+- February 2026: Added Phase F (Interaction Streams) and Phase G (Agent Protocol). Updated outcomes and non-goals.

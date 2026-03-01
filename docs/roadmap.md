@@ -2,7 +2,7 @@
 
 Status: Active
 Owner: Platform
-Last Updated: December 2025
+Last Updated: February 2026
 
 This document captures the current platform roadmap derived from the product spec and codebase state. It is deliberately high‑level and focused on significant capabilities rather than individual tickets.
 
@@ -55,6 +55,9 @@ This document captures the current platform roadmap derived from the product spe
 - 🔄 Consider a “Temir AI” Slack app (chat-first assistant) that uses the MCP Gateway to select/run installed helpers for users.
 - 🔄 Add “sub-runs” (parent/child runs) so helpers/apps can safely delegate work to other helpers without breaking atomic receipts.
 - 🔄 Add a standard approvals flow (propose → approve → execute) for high-risk actions without pausing runs mid-flight.
+- 🔄 Implement interaction streams (Layer 1) for mid-run human/agent interaction with bounded timeouts and auditable responses. See `docs/interaction-streams.md`.
+- 🔄 Implement agent protocol (Layer 2) for dynamic delegation between helpers with cascading budgets and receipt chaining. See `docs/agent-protocol.md`.
+- 🔄 Implement agent memory (Layer 3) for context retention across runs with feedback-driven adaptation. See `docs/agent-memory.md`.
 
 ## 3. Receipts, Ledger, and Payments
 
@@ -85,6 +88,44 @@ This document captures the current platform roadmap derived from the product spe
 - Enforce data‑class–aware guardrails in run tokens and host agent execution, including redaction and egress controls.
 - Implement acceptance tests, canary rollouts, and quality scoring pipelines tied to refunds, quarantines, and ranking.
 - Prepare for auditability: traceable run history, deterministic ledger behavior, and verifiable receipt signatures across environments.
+
+## 8. Agent Evolution (Three Layers)
+
+This section tracks the three-layer evolution from static helpers to dynamic, interactive agents. See `docs/agent-interaction-protocol.md` for the architectural decision record.
+
+### Layer 1: Interaction Streams
+- 🔄 Declare interaction points in manifest (`InteractionPointSchema`)
+- 🔄 Implement `INTERACTION_RESPONSE_SIGNAL` in Temporal workflows
+- 🔄 Add `awaiting_interaction` run status
+- 🔄 Upgrade SSE to bidirectional WebSocket channel (with SSE fallback)
+- 🔄 Add interaction REST endpoints
+- 🔄 Add `run_interactions` table
+- 🔄 Console UI: inline interaction forms in run detail
+- 🔄 Slack: interaction rendering via Block Kit
+- 🔄 Receipt recording for interaction steps
+
+### Layer 2: Agent Protocol
+- 🔄 Declare agent capabilities in manifest (`AgentCapabilitiesSchema`)
+- 🔄 Add `parent_run_id`, `run_group_id`, `run_depth` to runs table
+- 🔄 Implement child workflow spawning in Temporal
+- 🔄 Implement scoped child run token minting
+- 🔄 Budget tracking and propagation across delegation tree
+- 🔄 Receipt chaining (delegation section in receipts)
+- 🔄 Run group API endpoints
+- 🔄 Agent discovery endpoint (within allow-lists)
+- 🔄 Negotiation protocol (for agents supporting it)
+- 🔄 Console UI: execution tree visualization
+
+### Layer 3: Memory & Adaptation
+- 🔄 Declare memory configuration in manifest (`MemoryConfigSchema`)
+- 🔄 Add `agent_memories` and `run_feedback` tables
+- 🔄 Context assembly service (memories + run history)
+- 🔄 Memory write activity in Temporal worker
+- 🔄 Feedback API endpoints
+- 🔄 Memory CRUD and export endpoints (GDPR)
+- 🔄 Confidence tracking and adaptive behavior
+- 🔄 Console UI: memory viewer, feedback widget
+- 🔄 pgvector for semantic retrieval
 
 ## 7. Observability, Ops, and Developer Experience
 

@@ -453,6 +453,318 @@ export const HostRequirementSchema = z.object({
 
 export type HostRequirement = z.infer<typeof HostRequirementSchema>;
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Layer 1: Interaction Streams
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Schema for an interaction input — what the helper asks for mid-run.
+ * Uses the same type vocabulary as manifest inputs for consistency.
+ */
+const InteractionInputSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('string'),
+    name: SlugSchema,
+    label: z.string().optional(),
+    description: z.string().optional(),
+    required: z.boolean().default(true),
+    default: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('enum'),
+    name: SlugSchema,
+    label: z.string().optional(),
+    description: z.string().optional(),
+    required: z.boolean().default(true),
+    options: z.array(z.object({ value: NonEmptyStringSchema, label: z.string().optional() })).min(1),
+    multi: z.boolean().default(false),
+    dynamic: z.boolean().default(false),
+    default: z.union([NonEmptyStringSchema, z.array(NonEmptyStringSchema)]).optional(),
+  }),
+  z.object({
+    type: z.literal('boolean'),
+    name: SlugSchema,
+    label: z.string().optional(),
+    description: z.string().optional(),
+    default: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('json'),
+    name: SlugSchema,
+    label: z.string().optional(),
+    description: z.string().optional(),
+    required: z.boolean().default(true),
+    schema_ref: UrlSchema.optional(),
+  }),
+  z.object({
+    type: z.literal('file'),
+    name: SlugSchema,
+    label: z.string().optional(),
+    description: z.string().optional(),
+    accept: z.array(z.string()).min(1),
+    max_size_mb: z.number().int().min(1).max(512).default(25),
+  }),
+]);
+
+export type InteractionInput = z.infer<typeof InteractionInputSchema>;
+
+/**
+ * An interaction point is a declared moment where a running helper can
+ * pause and request external input (human or agent).
+ *
+ * Interaction points are modeled as Temporal signals: the workflow emits
+ * an interaction request and waits for a response signal (with timeout).
+ */
+export const InteractionPointSchema = z.object({
+  /** Stable identifier for this interaction point (unique within manifest). */
+  name: SlugSchema,
+
+  /** Human-readable label shown in UI or agent negotiation. */
+  label: z.string().optional(),
+
+  /** Description of what this interaction point asks for. */
+  description: z.string().max(2000).optional(),
+
+  /** When this interaction fires. */
+  trigger: z.enum([
+    'always',
+    'conditional',
+    'on_ambiguity',
+    'on_error',
+    'on_threshold',
+  ]).default('always'),
+
+  /** Condition expression (evaluated at runtime when trigger=conditional). */
+  condition_expr: z.string().optional(),
+
+  /** The inputs requested during this interaction. */
+  inputs: z.array(InteractionInputSchema).min(1),
+
+  /** How long to wait for a response before applying the default action. */
+  timeout_seconds: z.number().int().min(5).max(86400).default(300),
+
+  /** What happens if no response is received within timeout. */
+  timeout_action: z.enum([
+    'use_defaults',
+    'skip',
+    'fail',
+    'auto_approve',
+  ]).default('fail'),
+
+  /** Who can respond: human only, agent only, or either. */
+  responder: z.enum(['human', 'agent', 'any']).default('any'),
+
+  /** Priority/urgency hint for UI rendering. */
+  priority: z.enum(['low', 'normal', 'high', 'critical']).default('normal'),
+
+  /**
+   * Whether this interaction point requires approval-level trust.
+   * If true, the response is recorded with the same audit guarantees as
+   * the approvals system (actor attribution, payload hash, immutability).
+   */
+  requires_approval: z.boolean().default(false),
+});
+
+export type InteractionPoint = z.infer<typeof InteractionPointSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Layer 2: Agent Protocol (Agent-to-Agent Capabilities)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Delegation policy controls which helpers this agent can invoke as sub-agents.
+ */
+export const DelegationPolicySchema = z.object({
+  /** Whether this helper can delegate work to other helpers. */
+  enabled: z.boolean().default(false),
+
+  /** Maximum delegation depth (prevents infinite recursion). */
+  max_depth: z.number().int().min(1).max(10).default(3),
+
+  /** Allow-list of helper IDs that can be invoked as sub-agents. */
+  allowed_helpers: z.array(NonEmptyStringSchema).default([]),
+
+  /** Allow-list of helper categories for broader delegation. */
+  allowed_categories: z.array(NonEmptyStringSchema).default([]),
+
+  /**
+   * Whether the agent can discover helpers at runtime (within allow-lists).
+   * If false, only explicitly listed helpers can be invoked.
+   */
+  runtime_discovery: z.boolean().default(false),
+
+  /**
+   * Budget allocation strategy for sub-agent runs.
+   * - proportional: sub-agent budget is a fraction of remaining parent budget
+   * - fixed_ceiling: each sub-agent gets at most this amount
+   * - unlimited: sub-agents share the parent's full remaining budget
+   */
+  budget_strategy: z.enum(['proportional', 'fixed_ceiling', 'unlimited']).default('proportional'),
+
+  /** Per-sub-agent budget ceiling in minor units (used with fixed_ceiling strategy). */
+  per_agent_budget_minor: MinorCurrencySchema.optional(),
+});
+
+export type DelegationPolicy = z.infer<typeof DelegationPolicySchema>;
+
+/**
+ * Agent capabilities describe the agentic behavior of this helper.
+ */
+export const AgentCapabilitiesSchema = z.object({
+  /**
+   * Whether this helper operates as an agent (iterative execution with
+   * reasoning loops) vs. a simple function (input → output).
+   */
+  agentic: z.boolean().default(false),
+
+  /** Delegation policy for invoking sub-agents. */
+  delegation: DelegationPolicySchema.optional(),
+
+  /**
+   * Whether this helper can be invoked as a sub-agent by other helpers.
+   * Controls visibility in the agent discovery protocol.
+   */
+  callable: z.boolean().default(true),
+
+  /**
+   * Declared tools/capabilities this agent can use, beyond sub-agent delegation.
+   * Informational for marketplace display and agent negotiation.
+   */
+  tools: z
+    .array(
+      z.object({
+        name: NonEmptyStringSchema,
+        description: z.string().optional(),
+        category: z.string().optional(),
+      }),
+    )
+    .default([]),
+
+  /**
+   * Communication protocols supported for agent-to-agent interaction.
+   * - structured: JSON-schema inputs/outputs (default, compatible with all helpers)
+   * - streaming: Token-level streaming for LLM-based agents
+   * - negotiation: Supports multi-round negotiation before committing to a run
+   */
+  protocols: z
+    .array(z.enum(['structured', 'streaming', 'negotiation']))
+    .default(['structured']),
+
+  /**
+   * Maximum number of interaction rounds per run.
+   * Prevents runaway agent loops while allowing iterative refinement.
+   */
+  max_interaction_rounds: z.number().int().min(1).max(100).default(10),
+
+  /**
+   * Maximum number of concurrent sub-agent runs.
+   */
+  max_concurrent_sub_agents: z.number().int().min(1).max(20).default(5),
+});
+
+export type AgentCapabilities = z.infer<typeof AgentCapabilitiesSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Layer 3: Memory & Adaptation
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Memory scope defines the granularity of memory retention.
+ * - global: Shared across all tenants (e.g., model fine-tuning data)
+ * - tenant: Scoped to a single tenant (e.g., learned preferences)
+ * - user: Scoped to a specific user within a tenant
+ * - session: Scoped to a conversation/session (ephemeral)
+ */
+export const MemoryScopeSchema = z.enum(['global', 'tenant', 'user', 'session']);
+export type MemoryScope = z.infer<typeof MemoryScopeSchema>;
+
+/**
+ * A memory namespace groups related memories under a key.
+ */
+const MemoryNamespaceSchema = z.object({
+  /** Stable identifier for this namespace. */
+  name: SlugSchema,
+
+  /** Human-readable description. */
+  description: z.string().optional(),
+
+  /** Scope of memory retention. */
+  scope: MemoryScopeSchema,
+
+  /** Maximum number of entries retained in this namespace. */
+  max_entries: z.number().int().min(1).max(100000).default(1000),
+
+  /** Time-to-live for entries in seconds (0 = no expiry). */
+  ttl_seconds: z.number().int().min(0).default(0),
+
+  /**
+   * Schema for memory entries (JSON Schema reference).
+   * When set, entries are validated against this schema before storage.
+   */
+  schema_ref: UrlSchema.optional(),
+});
+
+/**
+ * Feedback configuration for quality signals and adaptation.
+ */
+const FeedbackConfigSchema = z.object({
+  /** Whether the helper accepts post-run feedback from users. */
+  enabled: z.boolean().default(false),
+
+  /**
+   * Feedback types accepted.
+   * - rating: Numeric score (1-5)
+   * - thumbs: Binary thumbs up/down
+   * - text: Free-form text feedback
+   * - correction: Structured correction of outputs
+   */
+  types: z
+    .array(z.enum(['rating', 'thumbs', 'text', 'correction']))
+    .default(['thumbs']),
+
+  /**
+   * Whether feedback can influence future runs for the same tenant.
+   * Requires memory.enabled to be true.
+   */
+  adaptive: z.boolean().default(false),
+});
+
+/**
+ * Memory configuration for the helper.
+ */
+export const MemoryConfigSchema = z.object({
+  /** Whether memory is enabled for this helper. */
+  enabled: z.boolean().default(false),
+
+  /** Memory namespaces (each with its own scope, TTL, and limits). */
+  namespaces: z.array(MemoryNamespaceSchema).default([]),
+
+  /** Feedback configuration for learning from run outcomes. */
+  feedback: FeedbackConfigSchema.optional(),
+
+  /**
+   * Context sources that can be auto-populated from prior runs.
+   * - run_history: Previous runs of this helper for the same tenant/user
+   * - interaction_history: Past interaction responses
+   * - feedback_history: Past feedback and corrections
+   */
+  context_sources: z
+    .array(z.enum(['run_history', 'interaction_history', 'feedback_history']))
+    .default([]),
+
+  /**
+   * Maximum context window (in tokens) for memory-augmented runs.
+   * Controls how much historical context is injected into the run.
+   */
+  max_context_tokens: z.number().int().min(0).max(128000).default(4096),
+});
+
+export type MemoryConfig = z.infer<typeof MemoryConfigSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Onboarding Configuration
+// ─────────────────────────────────────────────────────────────────────────────
+
 /**
  * Onboarding configuration for automatic installation.
  * Controls how the helper is installed when a new tenant is created.
@@ -527,6 +839,36 @@ export const HelperManifestSchema = z.object({
   onboarding: ManifestOnboardingSchema,
   created_at: IsoDateTimeSchema.optional(),
   updated_at: IsoDateTimeSchema.optional(),
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Agent Evolution: Interaction Streams, Agent Protocol, Memory
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Interaction points declared by the helper.
+   * Each interaction point defines a moment where the run can pause and
+   * request input from a human or calling agent before continuing.
+   *
+   * This enables mid-run steering, confirmations, clarifications, and
+   * approval gates without breaking the receipt/ledger model.
+   */
+  interactions: z
+    .array(InteractionPointSchema)
+    .default([])
+    .describe('Declared interaction points where the run may request external input'),
+
+  /**
+   * Agent capabilities describe what this helper can do as an autonomous agent,
+   * including whether it can invoke sub-agents, be invoked as a sub-agent,
+   * and what protocols it supports for agent-to-agent communication.
+   */
+  agent: AgentCapabilitiesSchema.optional(),
+
+  /**
+   * Memory configuration controls whether and how the helper retains
+   * context across runs for a given tenant, user, or globally.
+   */
+  memory: MemoryConfigSchema.optional(),
 });
 
 export type HelperManifest = z.infer<typeof HelperManifestSchema>;

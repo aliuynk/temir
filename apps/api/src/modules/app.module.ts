@@ -21,6 +21,7 @@ import { MetricsModule } from './metrics/metrics.module';
 import { SlackModule } from './slack';
 import { TenantModule } from './tenant';
 import { UploadsModule } from './uploads';
+import { AgentEvolutionModule } from './agent-evolution/agent-evolution.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { UploadsModule } from './uploads';
     SlackModule,
     UploadsModule,
     BuilderModule,
+    AgentEvolutionModule,
   ],
 })
 export class AppModule {}

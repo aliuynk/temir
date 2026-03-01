@@ -1,7 +1,7 @@
-Status: Draft  
+Status: Active (Evolved → see docs/agent-protocol.md)
 Owner: Platform / Product  
 Created: December 2025  
-Last Updated: December 2025
+Last Updated: February 2026
 
 # Sub-Runs (Dynamic Delegation)
 
@@ -13,6 +13,23 @@ Instead of doing everything in one giant “agent”, we let a helper **delegate
 additional runs and linking them together.
 
 This is how Temir can evolve from “an App Store you install” to “a network you can call”.
+
+## 1b) Evolution: Agent Protocol (Layer 2)
+
+> **February 2026**: This document established the foundational invariants for dynamic delegation. These invariants are fully preserved in the **Agent Protocol (Layer 2)**, which extends sub-runs with:
+>
+> - **Runtime discovery** within allow-lists (not just static lists)
+> - **Multi-round negotiation** before committing to a sub-run
+> - **Concurrent sub-agent execution** with fan-out/fan-in patterns
+> - **Receipt chaining** for auditable execution trees
+> - **Agent-to-agent interaction** (sub-agents responding to parent interactions)
+> - **Interaction Streams (Layer 1)** for mid-run human/agent steering
+>
+> The authoritative design for agent-to-agent composition is now in:
+> - `docs/agent-protocol.md` — full Agent Protocol specification
+> - `docs/agent-interaction-protocol.md` — architectural decision record
+>
+> This document remains as the **invariant reference** — the rules in §3 are non-negotiable for all agent delegation.
 
 ## 2) Simple example (realistic)
 

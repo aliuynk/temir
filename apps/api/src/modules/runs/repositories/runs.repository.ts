@@ -30,6 +30,9 @@ export interface CreateRunRecord {
   policySnapshot: Record<string, unknown> | null;
   createdAt: Date;
   hostId?: string | null;
+  parentRunId?: string | null;
+  runGroupId?: string | null;
+  runDepth?: number;
 }
 
 export interface UpdateRunStatusInput {
@@ -67,6 +70,9 @@ export class RunsRepository {
         policy_snapshot: record.policySnapshot ?? null,
         outputs: '{}',
         host_id: record.hostId ?? null,
+        parent_run_id: record.parentRunId ?? null,
+        run_group_id: record.runGroupId ?? null,
+        run_depth: record.runDepth ?? 0,
         created_at: record.createdAt,
         updated_at: record.createdAt,
       })

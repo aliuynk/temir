@@ -1,6 +1,6 @@
 Status: Active  
 Owner: Product / Platform  
-Last Updated: December 2025
+Last Updated: February 2026
 
 # Interactive Helpers: Wizards, Dynamic Inputs, and Multi‑Step UX
 
@@ -26,7 +26,29 @@ This preserves:
 
 - deterministic billing (when the run starts)
 - clean receipts (one unit of work)
-- operational reliability (no “stuck waiting for user” workflows)
+- operational reliability (no "stuck waiting for user" workflows)
+
+### Evolution: Mid-Run Interactions (February 2026)
+
+The principle above remains the **default and preferred path**: resolve inputs fully before creating a run.
+
+However, some scenarios genuinely cannot resolve all inputs pre-run — the helper must process data first to know what questions to ask (e.g., "I found 3 ambiguous vendor matches, which one is correct?"). For these cases, Temir now supports **Interaction Streams (Layer 1)**:
+
+- Helpers declare interaction points in their manifest (`interactions[]`)
+- Interaction points fire mid-run, pausing the workflow via Temporal signals
+- Each interaction has a timeout and default action — runs never hang indefinitely
+- Interactions are recorded in receipts and run events for full auditability
+
+**Decision framework:**
+
+| Scenario | Approach |
+| --- | --- |
+| Input is known before the run starts | Pre-run wizard (this doc) |
+| Input depends on runtime processing | Mid-run interaction (`docs/interaction-streams.md`) |
+| Input requires external approval | Approval flow (`docs/approvals.md`) or interaction with `requires_approval: true` |
+| Input comes from another agent | Agent Protocol delegation (`docs/agent-protocol.md`) |
+
+Pre-run wizards and mid-run interactions are complementary, not competing. A helper can use both — wizards for initial input resolution, interactions for mid-run steering.
 
 ---
 
@@ -184,6 +206,16 @@ We standardize this as:
 - UI renders these as buttons/links that start a **new run** with pre-filled inputs
 
 This keeps each run auditable and billable.
+
+### Evolution: Sub-Agent Delegation
+
+With the Agent Protocol (Layer 2), multi-step outputs can go beyond "suggested next actions" buttons. A running agent can:
+
+1. **Automatically delegate** to a sub-agent (if delegation policy allows)
+2. **Ask the user** which next action to take (via interaction streams)
+3. **Present results and stop** (original behavior, still valid)
+
+The choice between these is determined by the manifest's `agent.delegation` policy and `interactions[]` declarations. Helpers that don't declare either continue to work exactly as before.
 
 ---
 

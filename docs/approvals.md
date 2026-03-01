@@ -1,7 +1,7 @@
 Status: Draft  
 Owner: Platform / Product  
 Created: December 2025  
-Last Updated: December 2025
+Last Updated: February 2026
 
 # Approvals (Human-in-the-Loop)
 
@@ -103,4 +103,35 @@ If external AI clients can call Temir tools (MCP gateway), approvals become mand
 - A human approves (Console/Slack).
 - Only then can the AI execute (Run B).
 
-This is how we scale “agent actions” into real systems without losing control.
+This is how we scale "agent actions" into real systems without losing control.
+
+## 9) Integration with Interaction Streams (Layer 1)
+
+> **February 2026**: The approvals pattern is now a special case of the broader **Interaction Streams** system (Layer 1 of agent evolution).
+
+Interaction points in the manifest can set `requires_approval: true`, which triggers the same audit guarantees as the approvals model:
+
+- Actor attribution (who approved)
+- Payload hash (what was approved)
+- Immutable audit record
+- Receipt step recording
+
+This means approvals can now happen **mid-run** as interaction points, not only as separate propose/execute run pairs. The two-run pattern remains valid for complex approval workflows, but simple confirmations can use inline interaction approvals.
+
+### When to use each pattern
+
+| Pattern | Use Case |
+| --- | --- |
+| Two-run (propose → approve → execute) | Complex approvals with external review, multi-approver workflows, asynchronous review cycles |
+| Inline interaction approval | Simple confirmations ("proceed with these values?"), real-time human-in-the-loop, agent steering gates |
+
+### Contract alignment
+
+Interaction-based approvals produce the same audit trail as standalone approvals:
+
+- `run_interactions.requires_approval = true`
+- Response recorded with `responder_type`, `responder_id`, `responded_at`
+- Receipt step includes `interaction_id`, approval metadata
+
+See `docs/interaction-streams.md` for the full interaction streams design.
+See `docs/agent-interaction-protocol.md` for the architectural decision record.

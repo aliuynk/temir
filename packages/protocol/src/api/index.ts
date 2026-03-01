@@ -118,3 +118,98 @@ export const HostedAppSchema = z.object({
 });
 export type HostedApp = z.infer<typeof HostedAppSchema>;
 export type HostedAppDto = HostedApp;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Agent Interaction Events (Layer 1-3 API surface)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Extended run status values including interaction states.
+ */
+export const AgentRunStatusSchema = z.enum([
+  'pending',
+  'running',
+  'awaiting_interaction',
+  'awaiting_sub_agent',
+  'succeeded',
+  'failed',
+  'cancelled',
+  'refunded',
+]);
+export type AgentRunStatus = z.infer<typeof AgentRunStatusSchema>;
+
+/**
+ * Interaction event — emitted when a run requests or receives interaction.
+ */
+export const InteractionEventSchema = z.object({
+  eventId: NonEmptyStringSchema,
+  runId: NonEmptyStringSchema,
+  type: z.enum([
+    'interaction_requested',
+    'interaction_responded',
+    'interaction_timeout',
+    'interaction_skipped',
+  ]),
+  interactionId: NonEmptyStringSchema,
+  interactionName: NonEmptyStringSchema,
+  prompt: z.string().optional(),
+  inputs: z.array(z.record(z.unknown())).optional(),
+  response: z.record(z.unknown()).optional(),
+  responderType: z.enum(['human', 'agent']).optional(),
+  responderId: z.string().optional(),
+  priority: z.enum(['low', 'normal', 'high', 'critical']).optional(),
+  deadline: IsoDateTimeSchema.optional(),
+  createdAt: IsoDateTimeSchema,
+});
+export type InteractionEvent = z.infer<typeof InteractionEventSchema>;
+
+/**
+ * Sub-agent event — emitted for agent-to-agent delegation lifecycle.
+ */
+export const SubAgentEventSchema = z.object({
+  eventId: NonEmptyStringSchema,
+  parentRunId: NonEmptyStringSchema,
+  childRunId: NonEmptyStringSchema.optional(),
+  runGroupId: NonEmptyStringSchema,
+  type: z.enum([
+    'sub_agent_requested',
+    'sub_agent_started',
+    'sub_agent_succeeded',
+    'sub_agent_failed',
+    'sub_agent_timeout',
+    'negotiation_started',
+    'negotiation_completed',
+  ]),
+  targetHelperId: NonEmptyStringSchema,
+  depth: z.number().int().min(1),
+  budgetMinor: z.number().int().min(0).optional(),
+  costMinor: z.number().int().min(0).optional(),
+  detail: z.record(z.unknown()).optional(),
+  createdAt: IsoDateTimeSchema,
+});
+export type SubAgentEvent = z.infer<typeof SubAgentEventSchema>;
+
+/**
+ * Extended run response with agent evolution fields.
+ */
+export const AgentRunResponseSchema = RunResponseSchema.extend({
+  status: AgentRunStatusSchema,
+  parentRunId: z.string().nullable().optional(),
+  runGroupId: z.string().nullable().optional(),
+  runDepth: z.number().int().min(0).optional(),
+  activeInteraction: InteractionEventSchema.nullable().optional(),
+  subAgentRuns: z
+    .array(
+      z.object({
+        runId: NonEmptyStringSchema,
+        helperId: NonEmptyStringSchema,
+        status: AgentRunStatusSchema,
+        costMinor: z.number().int().min(0).optional(),
+      }),
+    )
+    .optional(),
+  interactionCount: z.number().int().min(0).optional(),
+  memoryContextTokens: z.number().int().min(0).optional(),
+});
+export type AgentRunResponse = z.infer<typeof AgentRunResponseSchema>;
+export type AgentRunResponseDto = AgentRunResponse;

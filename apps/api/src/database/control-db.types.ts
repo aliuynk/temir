@@ -80,6 +80,9 @@ export interface RunsTable {
   outputs: unknown;
   receipt_id: string | null;
   host_id: string | null;
+  parent_run_id: string | null;
+  run_group_id: string | null;
+  run_depth: number;
   created_at: ColumnType<Date, Date | undefined, never>;
   updated_at: ColumnType<Date, Date | undefined, Date>;
 }
@@ -348,6 +351,80 @@ export interface TenantInvitationsTable {
 
 export type InviteStatus = TenantInvitationsTable['status'];
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Agent Evolution Tables (V21)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type InteractionStatus = 'pending' | 'responded' | 'timed_out' | 'skipped';
+
+export interface RunInteractionsTable {
+  interaction_id: string;
+  run_id: string;
+  tenant_id: string;
+  interaction_name: string;
+  status: InteractionStatus;
+  prompt: string | null;
+  context: unknown | null;
+  inputs_schema: unknown;
+  dynamic_options: unknown | null;
+  response_data: unknown | null;
+  response_action: 'respond' | 'skip' | 'abort' | null;
+  responder_type: 'human' | 'agent' | null;
+  responder_id: string | null;
+  priority: 'low' | 'normal' | 'high' | 'critical';
+  requires_approval: boolean;
+  sequence: number;
+  deadline: ColumnType<Date, Date, never>;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  responded_at: Date | null;
+}
+
+export type NegotiationStatus = 'proposing' | 'countering' | 'accepted' | 'rejected' | 'timed_out';
+
+export interface AgentNegotiationsTable {
+  negotiation_id: string;
+  parent_run_id: string;
+  target_helper_id: string;
+  status: NegotiationStatus;
+  rounds: number;
+  terms: unknown | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  resolved_at: Date | null;
+}
+
+export type MemoryScope = 'global' | 'tenant' | 'user' | 'session';
+
+export interface AgentMemoriesTable {
+  entry_id: string;
+  helper_id: string;
+  namespace: string;
+  scope: MemoryScope;
+  scope_id: string;
+  key: string;
+  value: unknown;
+  source_run_id: string | null;
+  confidence: number | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+  expires_at: Date | null;
+}
+
+export type FeedbackType = 'rating' | 'thumbs' | 'text' | 'correction';
+
+export interface RunFeedbackTable {
+  feedback_id: string;
+  run_id: string;
+  helper_id: string;
+  tenant_id: string;
+  actor_id: string;
+  type: FeedbackType;
+  rating: number | null;
+  thumbs: 'up' | 'down' | null;
+  text_content: string | null;
+  corrections: unknown | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+}
+
 export interface AppControlDatabase {
   tenants: TenantsTable;
   helpers: HelpersTable;
@@ -369,4 +446,8 @@ export interface AppControlDatabase {
   slack_events: SlackEventsTable;
   uploads: UploadsTable;
   run_outputs: RunOutputsTable;
+  run_interactions: RunInteractionsTable;
+  agent_negotiations: AgentNegotiationsTable;
+  agent_memories: AgentMemoriesTable;
+  run_feedback: RunFeedbackTable;
 }

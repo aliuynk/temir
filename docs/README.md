@@ -7,6 +7,7 @@ This directory contains the core engineering and product documentation for the p
 | Document                                                                | Description                                             |
 | ----------------------------------------------------------------------- | ------------------------------------------------------- |
 | [Implementation Status](./implementation-status.md)                     | **Start here** — What's built, in progress, and planned |
+| [Agent Interaction Protocol](./agent-interaction-protocol.md)           | **ADR** — Three-layer evolution to dynamic agents       |
 | [Roadmap](./roadmap.md)                                                 | High-level feature roadmap                              |
 | [Engineering Plan 2026 H1](./engineering-implementation-plan-2026H1.md) | Phased engineering implementation plan                  |
 | [Technical Deep-Dive](./technical-deep-dive.md)                         | **Architecture analysis** — Critical systems deep-dive  |
@@ -26,6 +27,11 @@ This directory contains the core engineering and product documentation for the p
 
 ### Active — Architecture
 
+- **Open Protocol Spec** (`protocol-spec.md`) — **Open standard**: Receipt, Interaction, and Delegation protocols (RFC-style)
+- **Agent Interaction Protocol** (`agent-interaction-protocol.md`) — **ADR**: Three-layer evolution from static helpers to dynamic agents
+- **Interaction Streams (Layer 1)** (`interaction-streams.md`) — Mid-run bidirectional communication with humans and agents
+- **Agent Protocol (Layer 2)** (`agent-protocol.md`) — Dynamic delegation, sub-agent invocation, receipt chaining
+- **Agent Memory (Layer 3)** (`agent-memory.md`) — Context retention, feedback loops, adaptive behavior
 - **Technical Deep-Dive** (`technical-deep-dive.md`) — Critical systems analysis (Temporal, Ledger, Security, Proxies, Observability)
 - **Web UI architecture** (`web-architecture.md`) — Frontend structure and patterns
 - **Data access strategy** (`data-access.md`) — Kysely patterns, repository layer

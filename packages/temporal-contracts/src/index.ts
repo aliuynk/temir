@@ -157,3 +157,151 @@ export const RUNS_TASK_QUEUE = 'runs.default';
  * Keep them versioned and centralized here to prevent drift.
  */
 export const CANCEL_RUN_SIGNAL = 'cancelRun';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Layer 1: Interaction Signals
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Signal sent by surfaces/agents to respond to an interaction request. */
+export const INTERACTION_RESPONSE_SIGNAL = 'interactionResponse';
+
+/** Signal emitted by the workflow when it requests interaction. */
+export const INTERACTION_REQUESTED_QUERY = 'activeInteraction';
+
+/**
+ * Payload for an interaction request emitted by the workflow.
+ */
+export const interactionRequestPayloadSchema = z.object({
+  interactionId: z.string().min(1),
+  interactionName: z.string().min(1),
+  prompt: z.string(),
+  context: z.record(z.unknown()).optional(),
+  dynamicOptions: z.record(z.array(z.object({
+    value: z.string().min(1),
+    label: z.string().optional(),
+    description: z.string().optional(),
+  }))).optional(),
+  inputs: z.array(z.record(z.unknown())),
+  deadline: z.string().datetime({ offset: true }),
+  responder: z.enum(['human', 'agent', 'any']),
+  priority: z.enum(['low', 'normal', 'high', 'critical']),
+  requiresApproval: z.boolean(),
+  sequence: z.number().int().min(1),
+});
+
+export type InteractionRequestPayload = z.infer<typeof interactionRequestPayloadSchema>;
+
+/**
+ * Payload for an interaction response signal.
+ */
+export const interactionResponsePayloadSchema = z.object({
+  interactionId: z.string().min(1),
+  action: z.enum(['respond', 'skip', 'abort']),
+  data: z.record(z.unknown()).optional(),
+  responderType: z.enum(['human', 'agent']),
+  responderId: z.string().min(1),
+  message: z.string().optional(),
+});
+
+export type InteractionResponsePayload = z.infer<typeof interactionResponsePayloadSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Layer 2: Agent-to-Agent Support
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Extended workflow input with agent evolution fields.
+ */
+export const agentRunWorkflowInputSchema = runWorkflowInputSchema.extend({
+  /** Parent run ID (for sub-agent runs). */
+  parentRunId: z.string().min(1).optional(),
+
+  /** Run group ID (shared across the execution tree). */
+  runGroupId: z.string().min(1).optional(),
+
+  /** Depth in the delegation tree (0 = root). */
+  runDepth: z.number().int().min(0).default(0),
+
+  /** Maximum delegation depth allowed. */
+  maxDelegationDepth: z.number().int().min(0).max(10).default(3),
+
+  /** Remaining budget for this run and its sub-agents. */
+  remainingBudgetMinor: z.number().int().min(0).optional(),
+
+  /** Memory context assembled for this run. */
+  memoryContext: z.record(z.unknown()).optional(),
+
+  /** Whether interaction points are enabled for this run. */
+  interactionsEnabled: z.boolean().default(true),
+});
+
+export type AgentRunWorkflowInput = z.infer<typeof agentRunWorkflowInputSchema>;
+
+/**
+ * Extended workflow result with agent evolution fields.
+ */
+export const agentRunWorkflowResultSchema = runWorkflowResultSchema.extend({
+  /** Child run IDs spawned during this run. */
+  childRunIds: z.array(z.string()).optional(),
+
+  /** Run group ID. */
+  runGroupId: z.string().optional(),
+
+  /** Total interactions that occurred. */
+  interactionCount: z.number().int().min(0).optional(),
+
+  /** Memory entries written during this run. */
+  memoriesWritten: z.number().int().min(0).optional(),
+
+  /** Total cost including sub-agent costs. */
+  totalCostMinor: z.number().int().min(0).optional(),
+
+  /** Receipt chain (parent + child receipt IDs). */
+  receiptChain: z.array(z.object({
+    runId: z.string(),
+    receiptId: z.string().optional(),
+    helperId: z.string(),
+    costMinor: z.number().int().min(0).optional(),
+  })).optional(),
+});
+
+export type AgentRunWorkflowResult = z.infer<typeof agentRunWorkflowResultSchema>;
+
+/**
+ * Signal to request a sub-agent invocation from the orchestrator.
+ * The workflow validates the request against delegation policy and budget,
+ * then spawns a child workflow.
+ */
+export const SUB_AGENT_REQUEST_SIGNAL = 'subAgentRequest';
+export const SUB_AGENT_RESULT_SIGNAL = 'subAgentResult';
+
+export const subAgentRequestSignalSchema = z.object({
+  requestId: z.string().min(1),
+  targetHelperId: z.string().min(1),
+  targetVersion: z.string().optional(),
+  inputs: z.record(z.unknown()),
+  budgetCeilingMinor: z.number().int().min(0),
+  timeoutMs: z.number().int().min(1000).default(60000),
+  instructions: z.string().optional(),
+  awaitResult: z.boolean().default(true),
+});
+
+export type SubAgentRequestSignal = z.infer<typeof subAgentRequestSignalSchema>;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Layer 3: Memory Signals
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Signal for the workflow to write memory entries. */
+export const MEMORY_WRITE_SIGNAL = 'memoryWrite';
+
+export const memoryWriteSignalSchema = z.object({
+  namespace: z.string().min(1),
+  key: z.string().min(1),
+  value: z.unknown(),
+  scope: z.enum(['global', 'tenant', 'user', 'session']),
+  scopeId: z.string().min(1),
+  ttlSeconds: z.number().int().min(0).optional(),
+});
+
+export type MemoryWriteSignal = z.infer<typeof memoryWriteSignalSchema>;

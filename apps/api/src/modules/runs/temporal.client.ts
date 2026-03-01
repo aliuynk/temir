@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { RunWorkflowInput } from '@temir/temporal-contracts';
 import {
   CANCEL_RUN_SIGNAL,
+  INTERACTION_RESPONSE_SIGNAL,
   RUNS_TASK_QUEUE,
   RUN_WORKFLOW_TYPE,
   runWorkflowInputSchema,
@@ -119,5 +120,21 @@ export class TemporalClient implements OnModuleDestroy {
     const client = await this.workflowClientPromise;
     const handle = client.getHandle(runId);
     await handle.signal(CANCEL_RUN_SIGNAL);
+  }
+
+  async signalInteractionResponse(
+    runId: string,
+    payload: {
+      interactionId: string;
+      action: string;
+      data: Record<string, unknown>;
+      responderType: string;
+      responderId: string;
+      message?: string;
+    },
+  ): Promise<void> {
+    const client = await this.workflowClientPromise;
+    const handle = client.getHandle(runId);
+    await handle.signal(INTERACTION_RESPONSE_SIGNAL, payload);
   }
 }

@@ -154,3 +154,86 @@ Versioning rules:
 
 This approach keeps the platform’s contracts explicit, testable, and consistent across
 backend services, hosts, and client SDKs.
+
+---
+
+## Agent Evolution Schemas
+
+> Added February 2026. See `docs/agent-interaction-protocol.md` for the architectural decision record.
+
+The agent evolution introduces three new schema families, all backward-compatible with existing manifests. Helpers without these fields continue to work exactly as before.
+
+### Interaction Points — `manifest.interactions[]`
+
+Declarative mid-run interaction contracts. Each interaction point defines a moment where the run can pause and request external input.
+
+| Field | Description |
+| --- | --- |
+| `name` | Stable identifier (slug, unique within manifest). |
+| `trigger` | When the interaction fires: `always`, `conditional`, `on_ambiguity`, `on_error`, `on_threshold`. |
+| `inputs[]` | Requested inputs — same type vocabulary as manifest inputs (string, enum, boolean, json, file). |
+| `timeout_seconds` | Max wait time (5–86400s, default 300s). |
+| `timeout_action` | Fallback: `use_defaults`, `skip`, `fail`, `auto_approve`. |
+| `responder` | Who can respond: `human`, `agent`, `any`. |
+| `priority` | UI urgency hint: `low`, `normal`, `high`, `critical`. |
+| `requires_approval` | If true, response gets approval-level audit guarantees. |
+
+Runtime types: `InteractionRequest` and `InteractionResponse` in `packages/protocol/src/agent/index.ts`.
+
+### Agent Capabilities — `manifest.agent`
+
+Controls agentic behavior: delegation, sub-agent invocation, communication protocols.
+
+| Field | Description |
+| --- | --- |
+| `agentic` | Whether this helper operates as an agent (iterative execution). |
+| `delegation.enabled` | Master switch for invoking sub-agents. |
+| `delegation.max_depth` | Maximum nesting depth (1–10, default 3). |
+| `delegation.allowed_helpers` | Explicit allow-list of invocable helper IDs. |
+| `delegation.allowed_categories` | Category-based allow-list. |
+| `delegation.runtime_discovery` | Whether the agent can query the catalog at runtime. |
+| `delegation.budget_strategy` | `proportional`, `fixed_ceiling`, or `unlimited`. |
+| `callable` | Whether this helper can be invoked as a sub-agent by others. |
+| `protocols` | Communication protocols: `structured`, `streaming`, `negotiation`. |
+| `max_interaction_rounds` | Max interaction rounds per run (1–100, default 10). |
+| `max_concurrent_sub_agents` | Max concurrent child runs (1–20, default 5). |
+
+Runtime types: `SubAgentRequest`, `SubAgentResult`, `AgentNegotiation`, `ReceiptChain` in `packages/protocol/src/agent/index.ts`.
+
+### Memory Configuration — `manifest.memory`
+
+Controls context retention across runs.
+
+| Field | Description |
+| --- | --- |
+| `enabled` | Master switch for memory. |
+| `namespaces[]` | Named memory buckets with scope, TTL, and max entries. |
+| `namespaces[].scope` | Granularity: `global`, `tenant`, `user`, `session`. |
+| `namespaces[].ttl_seconds` | Time-to-live (0 = no expiry). |
+| `feedback.enabled` | Whether the helper accepts post-run feedback. |
+| `feedback.types` | Accepted types: `rating`, `thumbs`, `text`, `correction`. |
+| `feedback.adaptive` | Whether feedback influences future runs. |
+| `context_sources` | Auto-populated context: `run_history`, `interaction_history`, `feedback_history`. |
+| `max_context_tokens` | Max tokens for assembled context (0–128000, default 4096). |
+
+Runtime types: `MemoryEntry`, `MemoryQuery`, `RunFeedback`, `RunContext` in `packages/protocol/src/agent/index.ts`.
+
+### Extended API Types
+
+| Type | Description |
+| --- | --- |
+| `AgentRunStatusSchema` | Adds `awaiting_interaction`, `awaiting_sub_agent` statuses. |
+| `InteractionEventSchema` | Events for interaction lifecycle (requested, responded, timed out). |
+| `SubAgentEventSchema` | Events for delegation lifecycle (requested, started, succeeded, failed). |
+| `AgentRunResponseSchema` | Extended run response with parent/group/depth, active interaction, sub-agent list. |
+
+### Temporal Signals (Agent Evolution)
+
+| Signal | Direction | Description |
+| --- | --- | --- |
+| `INTERACTION_RESPONSE_SIGNAL` | Control plane → Workflow | Resume paused workflow with interaction response. |
+| `SUB_AGENT_REQUEST_SIGNAL` | Workflow ↔ Orchestrator | Request sub-agent invocation. |
+| `SUB_AGENT_RESULT_SIGNAL` | Orchestrator → Workflow | Return sub-agent result. |
+| `MEMORY_WRITE_SIGNAL` | Workflow → Activity | Write memory entry after successful run. |
+
+All signal payloads are Zod-validated via schemas in `packages/temporal-contracts/src/index.ts`.

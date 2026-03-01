@@ -419,3 +419,67 @@ SSE is supported in all modern browsers:
 - Opera 11+
 
 For older browsers, fall back to polling via `useRunEngine`.
+
+## Evolution: Bidirectional Channel (Agent Interaction Protocol)
+
+> **February 2026**: SSE is upgraded with a parallel **WebSocket channel** for bidirectional communication, enabling mid-run interactions (Layer 1 of agent evolution).
+
+### Why WebSocket
+
+SSE is inherently unidirectional (server → client). For interaction streams, clients must be able to:
+
+1. **Receive** interaction requests from the running helper
+2. **Send** interaction responses back to the workflow
+
+While the REST API (`POST /v1/runs/:id/interactions/:interactionId`) supports response submission, WebSocket provides a lower-latency, real-time alternative — especially important for agent-to-agent communication where round-trip time matters.
+
+### WebSocket Channel
+
+```
+WS /v1/runs/:runId/stream?tenantId=xxx&token=<jwt>
+```
+
+**Server → Client events** (superset of SSE events):
+
+| Event | Description |
+| --- | --- |
+| `status` | Run status changed |
+| `complete` | Run reached terminal state |
+| `interaction_requested` | Helper requests mid-run input |
+| `interaction_responded` | Response received (confirmation) |
+| `interaction_timeout` | Interaction timed out |
+| `sub_agent_started` | Child run spawned (Layer 2) |
+| `sub_agent_completed` | Child run finished (Layer 2) |
+| `output_chunk` | Streaming output chunk |
+| `memory_written` | Memory entry committed (Layer 3) |
+
+**Client → Server messages:**
+
+| Message | Description |
+| --- | --- |
+| `interaction_response` | Respond to an interaction request |
+| `abort` | Abort the run |
+
+### SSE Backward Compatibility
+
+Existing SSE endpoints remain fully operational. The WebSocket channel is additive:
+
+- SSE clients see `awaiting_interaction` in status events and use REST to respond
+- WebSocket clients get real-time bidirectional streaming
+- Both channels share the same underlying Redis pub/sub event bus
+
+### Redis Channel Additions
+
+| Channel | Description |
+| --- | --- |
+| `ac:interaction:{runId}` | Interaction events for a specific run |
+| `ac:interactions:{tenantId}` | All pending interactions for a tenant |
+
+### Implementation Notes
+
+- WebSocket connections share the same auth (JWT), tenant isolation, and connection management as SSE
+- The `RunEventsEmitter` facade is extended with interaction-specific event types
+- WebSocket is preferred for Console and API clients; Slack continues using webhooks + REST
+
+See `docs/interaction-streams.md` for the full interaction streams design.
+See `docs/agent-interaction-protocol.md` for the architectural decision record.
