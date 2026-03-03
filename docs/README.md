@@ -27,6 +27,7 @@ This directory contains the core engineering and product documentation for the p
 
 ### Active — Architecture
 
+- **Temir AI** (`temir-ai.md`) — **Flagship agent**: Universal orchestrator with multi-model LLM support
 - **Open Protocol Spec** (`protocol-spec.md`) — **Open standard**: Receipt, Interaction, and Delegation protocols (RFC-style)
 - **Agent Interaction Protocol** (`agent-interaction-protocol.md`) — **ADR**: Three-layer evolution from static helpers to dynamic agents
 - **Interaction Streams (Layer 1)** (`interaction-streams.md`) — Mid-run bidirectional communication with humans and agents

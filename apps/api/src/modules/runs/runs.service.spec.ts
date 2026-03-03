@@ -11,6 +11,7 @@ import { TenantBalanceService } from '../ledger/tenant-balance.service';
 import { ApiMetricsService } from '../metrics/metrics.service';
 import { PolicyService } from '../policy/policy.service';
 import { ReceiptService } from '../receipt/receipt.service';
+import type { TenantContextPayload } from '../tenant';
 import { RunStatus } from './domain/run-status';
 import type { Run } from './domain/run.entity';
 import type { CreateRunDto } from './dto/create-run.dto';
@@ -210,6 +211,7 @@ describe('RunsService', () => {
           provide: TemporalClient,
           useValue: {
             startRunWorkflow: jest.fn().mockResolvedValue(undefined),
+            signalCancelRun: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -512,6 +514,46 @@ describe('RunsService', () => {
 
       expect(result.receipt).toBeDefined();
       expect(result.receipt!.receiptId).toBe('receipt_123');
+    });
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // requestCancelRun
+  // ─────────────────────────────────────────────────────────────────────────────
+  describe('requestCancelRun', () => {
+    const ctx: TenantContextPayload = {
+      tenantId: 'tenant_abc',
+      userId: 'user_123',
+      role: 'member',
+      memberships: [],
+    };
+
+    it('should allow cancellation when awaiting interaction', async () => {
+      jest.spyOn(runsRepository, 'findById').mockResolvedValue({
+        ...mockRun,
+        status: RunStatus.AwaitingInteraction,
+      });
+
+      const result = await service.requestCancelRun('run_test_123', 'user_abort', ctx);
+
+      expect(result).toEqual({
+        runId: 'run_test_123',
+        status: RunStatus.AwaitingInteraction,
+        cancelRequested: true,
+      });
+      expect(temporalClient.signalCancelRun).toHaveBeenCalledWith('run_test_123');
+    });
+
+    it('should allow cancellation when awaiting sub-agent', async () => {
+      jest.spyOn(runsRepository, 'findById').mockResolvedValue({
+        ...mockRun,
+        status: RunStatus.AwaitingSubAgent,
+      });
+
+      const result = await service.requestCancelRun('run_test_123', undefined, ctx);
+
+      expect(result.cancelRequested).toBe(true);
+      expect(temporalClient.signalCancelRun).toHaveBeenCalledWith('run_test_123');
     });
   });
 

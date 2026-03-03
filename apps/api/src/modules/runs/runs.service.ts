@@ -409,7 +409,12 @@ export class RunsService {
       return { runId, status: run.status, cancelRequested: false };
     }
 
-    if (run.status !== RunStatus.Pending && run.status !== RunStatus.Running) {
+    if (
+      run.status !== RunStatus.Pending &&
+      run.status !== RunStatus.Running &&
+      run.status !== RunStatus.AwaitingInteraction &&
+      run.status !== RunStatus.AwaitingSubAgent
+    ) {
       throw new BadRequestException(`Run ${runId} cannot be cancelled (status=${run.status})`);
     }
 

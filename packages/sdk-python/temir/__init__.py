@@ -39,6 +39,8 @@ from .runtime import LocalRuntime
 from .manifest import generate_manifest, generate_manifest_json
 from .receipt import verify_receipt, load_receipt, receipt_summary
 
+from . import llm as llm
+
 from .types import (
     Surface,
     PricingModel,

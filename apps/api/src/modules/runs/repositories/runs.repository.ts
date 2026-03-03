@@ -4,15 +4,13 @@ import { sql } from 'kysely';
 
 import type { AppControlDatabase } from '../../../database';
 import { CONTROL_DB_KYSELY } from '../../../database';
-import type { RunStatus } from '../domain/run-status';
+import { ActiveRunStatuses, type RunStatus } from '../domain/run-status';
 import type { Run, RunEvent } from '../domain/run.entity';
 import type { ListRunsQueryDto, RunSummaryDto } from '../dto/list-runs.dto';
 
 type DbOrTx = Kysely<AppControlDatabase> | Transaction<AppControlDatabase>;
 
 type RunRow = Selectable<AppControlDatabase['runs']>;
-
-type RunEventRow = Selectable<AppControlDatabase['run_events']>;
 
 export interface CreateRunRecord {
   runId: string;
@@ -249,7 +247,7 @@ export class RunsRepository {
         receiptId: row.receipt_id ?? null,
         createdAt: createdAt.toISOString(),
         updatedAt: updatedAt.toISOString(),
-        durationMs: row.status !== 'pending' && row.status !== 'running' ? durationMs : undefined,
+        durationMs: ActiveRunStatuses.has(row.status) ? undefined : durationMs,
         error: row.error
           ? {
               code: (row.error as Record<string, unknown>).code as string | undefined,
@@ -297,7 +295,9 @@ export class RunsRepository {
         sql<number>`COUNT(*) FILTER (WHERE status = 'succeeded')`.as('successful_runs'),
         sql<number>`COUNT(*) FILTER (WHERE status = 'failed')`.as('failed_runs'),
         sql<number>`COUNT(*) FILTER (WHERE status = 'pending')`.as('pending_runs'),
-        sql<number>`COUNT(*) FILTER (WHERE status = 'running')`.as('running_runs'),
+        sql<number>`COUNT(*) FILTER (WHERE status IN ('running', 'awaiting_interaction', 'awaiting_sub_agent'))`.as(
+          'running_runs',
+        ),
         sql<number>`COUNT(*) FILTER (WHERE status = 'cancelled')`.as('cancelled_runs'),
         sql<number>`COALESCE(SUM(price_minor), 0)`.as('total_spend_minor'),
         sql<number>`COALESCE(AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) * 1000) FILTER (WHERE status IN ('succeeded', 'failed')), 0)`.as(
@@ -400,7 +400,7 @@ export class RunsRepository {
         receiptId: row.receipt_id ?? null,
         createdAt: createdAt.toISOString(),
         updatedAt: updatedAt.toISOString(),
-        durationMs: row.status !== 'pending' && row.status !== 'running' ? durationMs : undefined,
+        durationMs: ActiveRunStatuses.has(row.status) ? undefined : durationMs,
         error: row.error
           ? {
               code: (row.error as Record<string, unknown>).code as string | undefined,

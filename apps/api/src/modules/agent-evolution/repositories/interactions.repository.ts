@@ -83,11 +83,13 @@ export class InteractionsRepository {
 
   async respond(input: RespondToInteractionInput, executor?: DbOrTx): Promise<InteractionRow> {
     const q = (executor ?? this.db).withSchema('app_control');
+    const status: InteractionStatus =
+      input.responseAction === 'skip' ? 'skipped' : 'responded';
 
     const row = await q
       .updateTable('run_interactions')
       .set({
-        status: 'responded',
+        status,
         response_action: input.responseAction,
         response_data: input.responseData as unknown,
         responder_type: input.responderType,

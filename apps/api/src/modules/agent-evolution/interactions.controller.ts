@@ -8,6 +8,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsObject, IsOptional, IsString, Max, Min } from 'class-validator';
 
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import {
@@ -19,9 +21,25 @@ import {
 import { InteractionsService } from './interactions.service';
 
 class RespondToInteractionDto {
+  @IsIn(['respond', 'skip', 'abort'])
   action!: 'respond' | 'skip' | 'abort';
+
+  @IsOptional()
+  @IsObject()
   data?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
   message?: string;
+}
+
+class ListPendingInteractionsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number = 50;
 }
 
 @Controller('runs')
@@ -132,12 +150,12 @@ export class PendingInteractionsController {
   @TenantParam('tenantId')
   async listPending(
     @Query('tenantId') _tenantId: string,
-    @Query('limit') limit: string | undefined,
+    @Query() query: ListPendingInteractionsQueryDto,
     @TenantContext() ctx: TenantContextPayload,
   ) {
     const items = await this.interactions.listPendingInteractions(
       ctx.tenantId,
-      limit ? parseInt(limit, 10) : 50,
+      query.limit ?? 50,
     );
 
     return {

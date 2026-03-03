@@ -10,6 +10,17 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import {
+  IsDefined,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 import type { MemoryScope } from '../../database';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
@@ -22,18 +33,47 @@ import {
 import { MemoryService } from './memory.service';
 
 class UpsertMemoryDto {
+  @IsString()
   namespace!: string;
+
+  @IsString()
   key!: string;
+
+  @IsDefined()
   value: unknown;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
   confidence?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
   ttlSeconds?: number;
 }
 
 class SubmitFeedbackDto {
+  @IsIn(['rating', 'thumbs', 'text', 'correction'])
   type!: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
   rating?: number;
+
+  @IsOptional()
+  @IsIn(['up', 'down'])
   thumbs?: string;
+
+  @IsOptional()
+  @IsString()
   text?: string;
+
+  @IsOptional()
+  @IsObject()
   corrections?: Record<string, unknown>;
 }
 
