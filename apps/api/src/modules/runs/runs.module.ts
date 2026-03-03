@@ -63,6 +63,7 @@ import { TemporalClient } from './temporal.client';
     RunsRepository,
     HelpersRepository,
     RunsService,
+    TemporalClient,
     RunEventsEmitter,
     InstallsRepository,
     RUN_EVENT_BUS,
