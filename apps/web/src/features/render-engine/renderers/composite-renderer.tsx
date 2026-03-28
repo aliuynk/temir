@@ -25,7 +25,12 @@ export function CompositeRenderer({ output, options }: CompositeRendererProps) {
   }
 
   if (parts.length === 1) {
-    return <OutputRenderer output={parts[0]} options={options} />;
+    const [singlePart] = parts;
+    if (!singlePart) {
+      return <div className="text-sm text-muted-foreground">No output parts</div>;
+    }
+
+    return <OutputRenderer output={singlePart} options={options} />;
   }
 
   const hasPrimaryImage = parts.some((p) =>

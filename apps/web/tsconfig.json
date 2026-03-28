@@ -6,6 +6,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@temir/ui": ["../../packages/ui/src/index.tsx"],
+      "@temir/ui/*": ["../../packages/ui/src/components/ui/*"],
       "@temir/*": ["../../packages/*/src"]
     },
     "plugins": [
@@ -16,5 +17,13 @@
     "types": ["node"]
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "vitest.config.ts",
+    "vitest.setup.ts",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx"
+  ]
 }

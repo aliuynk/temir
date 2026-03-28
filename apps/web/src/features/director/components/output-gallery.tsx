@@ -2,10 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
-import { Badge } from '@temir/ui/badge';
-import { Button } from '@temir/ui/button';
-import { Card, CardContent } from '@temir/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@temir/ui/tabs';
+import { Badge, Button, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from '@temir/ui';
 
 import { OutputRenderer } from '@/features/render-engine';
 import type { RenderableOutput } from '@/features/render-engine';
@@ -69,9 +66,14 @@ export function OutputGallery({ outputs, isStreaming }: OutputGalleryProps) {
   }
 
   if (outputs.length === 1) {
+    const [singleOutput] = outputs;
+    if (!singleOutput) {
+      return null;
+    }
+
     return (
       <div className="animate-node-appear">
-        <OutputRenderer output={outputs[0]} />
+        <OutputRenderer output={singleOutput} />
       </div>
     );
   }

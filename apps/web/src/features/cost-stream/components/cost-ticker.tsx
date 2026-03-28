@@ -2,10 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { Badge } from '@temir/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@temir/ui/card';
-import { Progress } from '@temir/ui/progress';
-import { Separator } from '@temir/ui/separator';
+import { Badge, Card, CardContent, CardHeader, CardTitle, Progress, Separator } from '@temir/ui';
 
 interface CostSource {
   modelId: string;

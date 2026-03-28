@@ -2,10 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Badge } from '@temir/ui/badge';
-import { Button } from '@temir/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@temir/ui/card';
-import { Separator } from '@temir/ui/separator';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Separator } from '@temir/ui';
 
 import { CostTicker } from '@/features/cost-stream';
 import type { RenderableOutput } from '@/features/render-engine';

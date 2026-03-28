@@ -21,6 +21,15 @@ export function ImageRenderer({ output, options }: ImageRendererProps) {
   const src = getImageSrc(output);
   const alt = output.label ?? output.sourceModel ?? 'Generated image';
   const metadata = output.metadata ?? {};
+  const width =
+    typeof metadata.width === 'number' || typeof metadata.width === 'string'
+      ? String(metadata.width)
+      : null;
+  const height =
+    typeof metadata.height === 'number' || typeof metadata.height === 'string'
+      ? String(metadata.height)
+      : null;
+  const format = typeof metadata.format === 'string' ? metadata.format.toUpperCase() : null;
 
   if (!src) {
     return (
@@ -97,14 +106,14 @@ export function ImageRenderer({ output, options }: ImageRendererProps) {
       </div>
 
       {/* Metadata bar */}
-      {(metadata.width || metadata.height) && (
+      {(width || height) && (
         <div className="text-xs text-muted-foreground mt-1 flex gap-3">
-          {metadata.width && metadata.height && (
+          {width && height && (
             <span>
-              {String(metadata.width)}×{String(metadata.height)}
+              {width}×{height}
             </span>
           )}
-          {metadata.format && <span>{String(metadata.format).toUpperCase()}</span>}
+          {format && <span>{format}</span>}
         </div>
       )}
     </div>

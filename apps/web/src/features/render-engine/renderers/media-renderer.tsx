@@ -14,6 +14,13 @@ export function MediaRenderer({ output, options }: MediaRendererProps) {
   const src = getMediaSrc(output);
   const isVideo = output.contentType.startsWith('video/');
   const metadata = output.metadata ?? {};
+  const durationSeconds =
+    typeof metadata.duration_seconds === 'number' ? metadata.duration_seconds : null;
+  const resolution = typeof metadata.resolution === 'string' ? metadata.resolution : null;
+  const sampleRate =
+    typeof metadata.sample_rate === 'number' || typeof metadata.sample_rate === 'string'
+      ? String(metadata.sample_rate)
+      : null;
 
   if (!src) {
     return (
@@ -32,10 +39,10 @@ export function MediaRenderer({ output, options }: MediaRendererProps) {
           className="max-w-full rounded-lg"
           style={{ maxHeight: options.maxHeight ?? 480 }}
         />
-        {metadata.duration_seconds && (
+        {durationSeconds !== null && (
           <div className="text-xs text-muted-foreground">
-            Duration: {formatDuration(metadata.duration_seconds as number)}
-            {metadata.resolution && ` · ${String(metadata.resolution)}`}
+            Duration: {formatDuration(durationSeconds)}
+            {resolution ? ` · ${resolution}` : ''}
           </div>
         )}
         {options.allowDownload && (
@@ -54,10 +61,10 @@ export function MediaRenderer({ output, options }: MediaRendererProps) {
   return (
     <div className="space-y-2">
       <audio src={src} controls className="w-full" />
-      {metadata.duration_seconds && (
+      {durationSeconds !== null && (
         <div className="text-xs text-muted-foreground">
-          Duration: {formatDuration(metadata.duration_seconds as number)}
-          {metadata.sample_rate && ` · ${String(metadata.sample_rate)} Hz`}
+          Duration: {formatDuration(durationSeconds)}
+          {sampleRate ? ` · ${sampleRate} Hz` : ''}
         </div>
       )}
       {options.allowDownload && (

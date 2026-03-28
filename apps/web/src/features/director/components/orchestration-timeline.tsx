@@ -2,8 +2,7 @@
 
 import { useMemo } from 'react';
 
-import { Badge } from '@temir/ui/badge';
-import { Separator } from '@temir/ui/separator';
+import { Badge, Separator } from '@temir/ui';
 
 export interface TimelineNode {
   id: string;
