@@ -14,6 +14,9 @@ Project Name: Temir
    - Last‑mile integration pain: helpers bundle “what the AI should do” with “where the result should go” (Slack, CRM, accounting, etc.), avoiding custom glue code and brittle automations.
    - Safe sandbox for third‑party AI logic: external workflows and models run inside our controlled hosts and Tool Proxies with signed receipts, so companies can adopt them without pulling unknown code into their own infra.
 
+   **Temir AI Vision: "One to Rule Them All"**
+   Temir AI is the flagship orchestrator agent — a universal AI director that can interact with any kind of AI model (text, image, video, audio, 3D, interactive), orchestrate multi-model sessions in real-time (Director Mode), render outputs adaptively (Render Engine), and stream costs live (Live Receipt Stream). Every model invocation produces a receipt fragment, every cost is tracked in real-time, and every output is served in the most appropriate format. See `docs/temir-ai-vision.md` for the strategic north star and `docs/temir-ai.md` for the agent specification.
+
    **Status vs. Spec (Web/Console/Hosted)**
    - **Implemented (Core)**: Manifest-driven forms and outputs; shared run engine across Console and Hosted/Embed; catalog-backed marketplace list/detail; receipts/ledger in the run path; OpenAPI-derived client types with runtime validation for runs/catalog/hosted; seeds for console/hosted installs.
    - **Implemented (Nov 2024 — Phase 1)**:

@@ -1,7 +1,7 @@
 Status: Active
 Owner: Platform / Product
 Created: February 2026
-Last Updated: February 2026
+Last Updated: March 2026
 
 # Temir AI — Universal Orchestrator Agent
 
@@ -177,6 +177,28 @@ Temir AI is the **aggregator** that makes the marketplace valuable as a whole. I
 | LLM providers | `packages/sdk-python/temir/llm/` |
 | Provider registry | `packages/sdk-python/temir/llm/registry.py` |
 
+## 10) Long-Range Vision: One to Rule Them All
+
+The current Temir AI implementation is the **foundation** for a much larger vision. See [Temir AI Vision](./temir-ai-vision.md) for the complete strategic document.
+
+The vision extends Temir AI from a text-focused orchestrator into a **universal AI director** that can:
+
+- Interact with **any kind of AI model** — text, image, video, audio, 3D, interactive, and model types that don't exist yet.
+- Operate in **Director Mode** — real-time orchestration of multiple models with live user interaction and progressive rendering.
+- Serve results through the **Render Engine** — automatic, surface-adaptive presentation of any output type.
+- Stream costs via the **Live Receipt Stream** — real-time cost transparency during orchestration.
+- Communicate with models via the **Universal Model Adapter** — protocol-agnostic interaction layer.
+
+### Related Vision Documents
+
+| Document | Description |
+| --- | --- |
+| [Temir AI Vision](./temir-ai-vision.md) | Strategic north star — "One to Rule Them All" |
+| [Universal Model Adapter](./universal-model-adapter.md) | How Temir talks to any AI model |
+| [Render Engine](./render-engine.md) | How any output type is served to users |
+| [Live Receipt Stream](./live-receipt-stream.md) | Real-time cost transparency |
+
 ## Changelog
 
+- March 2026: Added Director Mode, Universal Model Adapter integration, Render Engine, Live Receipt Stream. Version 0.2.0.
 - February 2026: Initial implementation. Multi-model support (OpenAI, Anthropic, Gemini, Kimi, DeepSeek). ReAct reasoning loop. Memory, interactions, delegation.

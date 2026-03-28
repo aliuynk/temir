@@ -132,3 +132,42 @@ This section tracks the three-layer evolution from static helpers to dynamic, in
 - Standardize metrics, tracing, and logs across API, Temporal, host agent, proxies, and web, using OpenTelemetry and structured logging.
 - Strengthen CI/CD with schema verification, test enforcement, and artifact publishing for all core services.
 - Improve local and staging environments so engineers can reliably exercise complete vertical slices (including Slack, receipts, and ledger).
+
+## 9. Temir AI Vision — "One to Rule Them All"
+
+This section tracks the long-range vision of Temir AI as the **universal orchestrator** that can interact with any kind of AI model, tool, or helper on behalf of the user. The vision extends the current helper-centric model into a full AI director platform. See `docs/temir-ai-vision.md` for the complete strategic document.
+
+### Phase 2: Universal Model Adapters (H2 2026)
+- 🔄 Define Universal Model Adapter (UMA) interface and event protocol. See `docs/universal-model-adapter.md`.
+- 🔄 Implement adapter registry and base cost tracker
+- 🔄 Implement HTTP adapter (covers 80% of models — REST APIs, Hugging Face, OpenAI)
+- 🔄 Implement Streaming adapter (LLMs, progressive generators — SSE/WebSocket)
+- 🔄 Implement Async Job adapter (video generation, batch processing — polling/webhook)
+- 🔄 Hugging Face auto-adapter (auto-configure from model card)
+- 🔄 Extend manifest schema with `adapter`, `model_type`, and `capabilities` fields
+- 🔄 Extend catalog API with model type and capability filtering
+
+### Phase 3: Director Mode (H1 2027)
+- 🔄 Director Mode protocol — real-time multi-model orchestration sessions. See `docs/temir-ai-vision.md §4`.
+- 🔄 Live Receipt Stream — real-time cost events during orchestration. See `docs/live-receipt-stream.md`.
+- 🔄 Progressive render — visual outputs build up during generation
+- 🔄 Interactive steering — user redirects models mid-execution
+- 🔄 Multi-model composition — multiple models producing composite output
+- 🔄 WebSocket adapter for bidirectional/interactive models
+
+### Phase 4: Render Engine (H1 2027, parallel with Phase 3)
+- 🔄 Render Engine — automatic, surface-adaptive output presentation. See `docs/render-engine.md`.
+- 🔄 Type detection and render mode resolution
+- 🔄 Static renderers (text, image, audio, video, JSON, PDF viewers)
+- 🔄 Streaming and progressive renderers
+- 🔄 Interactive renderers (pan/zoom, 3D viewer, chart interaction)
+- 🔄 Composite layout engine (multi-output assembly)
+- 🔄 Surface-specific adapters (Slack Block Kit, API render hints, Embed sandbox)
+- 🔄 Export system (PDF, SVG, CSV, ZIP)
+
+### Phase 5: Open Model Marketplace (H2 2027)
+- 🔄 Model publishing flow — register, test, publish any AI model
+- 🔄 Quality scoring — automated reliability and accuracy scoring
+- 🔄 Flexible pricing — per-token, per-image, per-second, per-request
+- 🔄 Model versioning with rollback
+- 🔄 Builder analytics — detailed usage, revenue, and feedback dashboards

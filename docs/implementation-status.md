@@ -2,10 +2,11 @@
 
 Status: Active  
 Owner: Platform  
-Last Updated: November 2024 (Phase 1–2 baseline)
+Last Updated: March 2026
 
-This document tracks the implementation status of major platform features against the project specification (README.md) and roadmap, with concrete pointers into the codebase. It is a Phase 1–2 baseline and does not attempt to stay fully current as features evolve.
-For the current high-level platform state and priorities, see `docs/roadmap.md` (Last Updated: December 2025).
+This document tracks the implementation status of major platform features against the project specification (README.md) and roadmap, with concrete pointers into the codebase.
+For the current high-level platform state and priorities, see `docs/roadmap.md` (Last Updated: February 2026).
+For the Temir AI vision and long-range sequencing, see `docs/temir-ai-vision.md` and `docs/roadmap.md` §9.
 
 ---
 
@@ -1145,16 +1146,137 @@ JOB_CLEANUP_TTL_SECONDS=300
 
 ---
 
+## 11. Temir AI — Agent Evolution
+
+**Status:** ✅ Core Complete  
+**Spec Reference:** `docs/temir-ai.md`, `docs/agent-interaction-protocol.md`
+
+### What Was Built
+
+| Component | Location | Description |
+| --- | --- | --- |
+| Temir AI Agent | `agents/temir-ai/agent.py` | Flagship orchestrator agent (v0.2.0) with Director Mode |
+| LLM Providers | `packages/sdk-python/temir/llm/` | Multi-model LLM abstraction (OpenAI, Anthropic, Gemini, Kimi, DeepSeek) |
+| Agent Protocol schemas | `packages/protocol/src/agent/index.ts` | Interaction, delegation, memory Zod schemas |
+| Manifest extensions | `packages/protocol/src/manifest/index.ts` | `interactions`, `agent`, `memory` manifest fields |
+
+---
+
+## 12. Universal Model Adapter (UMA) & Live Receipt Stream
+
+**Status:** 🚧 In Progress (Phase 2 per roadmap §9)  
+**Spec Reference:** `docs/universal-model-adapter.md`, `docs/live-receipt-stream.md`, `docs/temir-ai-vision.md`
+
+### What Was Built
+
+#### Protocol Schemas
+
+| Component | Location | Description |
+| --- | --- | --- |
+| Adapter schemas (TS) | `packages/protocol/src/adapter/index.ts` | `AdapterType`, `ModelType`, `ModelCapabilities`, `AdapterOutput`, adapter events, `ModelAdapterConfig`, `ReceiptFragment` |
+| Cost event schemas (TS) | `packages/protocol/src/cost/index.ts` | `CostEvent` union (started/tick/estimate/warning/completed), `CostLineItem`, `CostTrackerState`, `BuilderEarningEvent` |
+| Python SDK types | `packages/sdk-python/temir/types.py` | Mirrored Python enums and dataclasses for UMA and cost events |
+
+#### Python Adapters
+
+| Component | Location | Description |
+| --- | --- | --- |
+| `BaseAdapter` | `packages/sdk-python/temir/adapters/base.py` | Abstract adapter with lifecycle events, cost tracking, receipt fragments, cancellation |
+| `HttpAdapter` | `packages/sdk-python/temir/adapters/http_adapter.py` | REST API adapter with auth, retries, input/output mapping |
+| `StreamingAdapter` | `packages/sdk-python/temir/adapters/streaming_adapter.py` | SSE/streaming adapter with chunk parsing (OpenAI/Anthropic/generic) |
+| `AdapterRegistry` | `packages/sdk-python/temir/adapters/registry.py` | Registry for dynamically selecting adapters |
+
+#### Temporal & API Integration
+
+| Component | Location | Description |
+| --- | --- | --- |
+| `dispatchModelAdapter` activity | `apps/temporal-worker/src/activities/model-adapter.ts` | Temporal activity for model invocation via UMA |
+| Workflow router update | `apps/temporal-worker/src/workflows/run.ts` | Routes to adapter dispatch when `adapterConfig` present |
+| `CostTrackerService` | `apps/api/src/modules/runs/cost-tracker.service.ts` | In-memory per-run cost accumulation, budget warnings, event emission |
+| Internal cost endpoint | `apps/api/src/modules/runs/runs.internal.controller.ts` | `POST /v1/internal/runs/:id/cost-events` |
+
+#### Database
+
+| Table | Migration | Description |
+| --- | --- | --- |
+| `helpers.model_type` | `V22__universal_model_adapter.sql` | Model type column on helpers |
+| `helper_versions.adapter_config` | V22 | JSONB adapter configuration |
+| `helper_versions.model_capabilities` | V22 | JSONB model capabilities |
+| `runs.model_type`, `runs.adapter_type` | V22 | Model/adapter tracking per run |
+| `cost_events` | V22 | Real-time cost event storage |
+| `adapter_invocations` | V22 | Receipt fragment persistence |
+
+#### Frontend — Director Mode UI
+
+| Component | Location | Description |
+| --- | --- | --- |
+| `DirectorRunView` | `apps/web/src/features/director/components/director-run-view.tsx` | Flagship Director Mode dashboard |
+| `OrchestrationTimeline` | `apps/web/src/features/director/components/orchestration-timeline.tsx` | Real-time model invocation timeline |
+| `OutputGallery` | `apps/web/src/features/director/components/output-gallery.tsx` | Multi-model output curation |
+| `ReceiptChainView` | `apps/web/src/features/director/components/receipt-chain-view.tsx` | Cost breakdown with builder attribution |
+| `CostTicker` | `apps/web/src/features/cost-stream/components/cost-ticker.tsx` | Live cost accumulation display |
+| `useCostStream` | `apps/web/src/features/cost-stream/use-cost-stream.ts` | React hook for SSE cost events |
+| `OutputRenderer` | `apps/web/src/features/render-engine/components/output-renderer.tsx` | Content-type-adaptive output rendering |
+| Renderers | `apps/web/src/features/render-engine/renderers/` | Text, markdown, image, media, JSON, composite renderers |
+| Run detail integration | `apps/web/src/app/console/runs/[runId]/page.tsx` | Director Mode detection and routing |
+| CSS animations | `apps/web/src/app/globals.css` | `glow-pulse`, `cost-increment`, `node-appear`, `progress-stream`, `.glass-panel` |
+
+### Alignment with Spec
+
+✅ **Roadmap §9 Phase 2**: UMA protocol schemas, Python adapters, Temporal activity, manifest extensions  
+✅ **Roadmap §9 Phase 3**: Director Mode UI, live cost stream, orchestration timeline  
+✅ **Roadmap §9 Phase 4**: Render Engine with content detection and surface-adaptive rendering  
+🔄 **Remaining**: WebSocket adapter, end-to-end integration testing, database repository layer for cost_events
+
+---
+
+## Database Schema Summary (Updated)
+
+### app_control Schema (additions)
+
+| Table | Migration | Purpose |
+| --- | --- | --- |
+| `helpers.model_type` | V22 | AI model type categorization |
+| `helper_versions.adapter_config` | V22 | JSONB adapter configuration |
+| `helper_versions.model_capabilities` | V22 | JSONB model capability flags |
+| `runs.model_type` | V22 | Model type tracking per run |
+| `runs.adapter_type` | V22 | Adapter type tracking per run |
+| `cost_events` | V22 | Real-time cost event storage |
+| `adapter_invocations` | V22 | Adapter invocation receipt fragments |
+
+---
+
+## Frontend Feature Structure (Updated)
+
+```
+apps/web/src/features/
+├── auth/              # Authentication components
+├── billing/           # Credits top-up, balance widget
+├── builder/           # Earnings dashboard, Connect onboarding
+├── console/           # Console runner UI
+├── cost-stream/       # Live cost ticker + SSE hook (NEW)
+├── director/          # Director Mode dashboard (NEW)
+├── hosted/            # Hosted app UI
+├── manifest-form/     # Dynamic form generation
+├── marketplace/       # Marketplace browser
+├── render-engine/     # Adaptive output rendering (NEW)
+├── run-engine/        # Run lifecycle + SSE hooks
+└── uploads/           # File upload hooks
+```
+
+---
+
 ## Next Steps (Prioritized)
 
-1. **K8s Integration** — Connect HostControllerService to actual K8s cluster
-2. **Marketplace UI** — Search, filters, install flows (Phase 3)
-3. **Payments UI** — Checkout, billing, Connect onboarding (Phase 4)
-4. **Hosted Apps & Embed** — Phase 2 per roadmap
-5. **Quality Gates** — Acceptance tests, canary, ranking
-6. **Builder Console** — Helper creation UI + L2 container config
-7. **BYOH Protocol** — Third-party host registration
-8. **L3 Attestation** — TPM/SGX support
+1. **End-to-end adapter integration** — Connect `RunsService.createRun()` to extract `adapterConfig` from manifests
+2. **Database repository layer** — Repository classes for `cost_events` and `adapter_invocations` tables
+3. **K8s Integration** — Connect HostControllerService to actual K8s cluster
+4. **WebSocket adapter** — Bidirectional adapter for interactive/real-time AI models
+5. **Marketplace UI** — Search, filters, install flows
+6. **Builder Console** — Helper creation UI + adapter configuration
+7. **Quality Gates** — Acceptance tests, canary, ranking
+8. **BYOH Protocol** — Third-party host registration
+9. **L3 Attestation** — TPM/SGX support
 
 ---
 
@@ -1173,3 +1295,4 @@ JOB_CLEANUP_TTL_SECONDS=300
 | Nov 2025 | Added Marketplace "Add to Workspace" flow                                                                |
 | Nov 2025 | Added: Web UI Design System (36 components), Zustand stores, providers, error boundaries, console layout |
 | Dec 2025 | Added: Native/Containerized Execution (L2/L3) - schemas, hosting credits, host controller, K8s infra     |
+| Mar 2026 | Added: Temir AI agent evolution (§11), UMA & Live Receipt Stream (§12), Director Mode UI, updated schema summary |

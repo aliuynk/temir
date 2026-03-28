@@ -841,6 +841,72 @@ export const HelperManifestSchema = z.object({
   updated_at: IsoDateTimeSchema.optional(),
 
   // ───────────────────────────────────────────────────────────────────────────
+  // Universal Model Adapter (UMA) — connects Temir to any AI model
+  // ───────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Primary modality transformation of this helper/model.
+   * Used by the catalog for filtering and by the orchestrator for
+   * selecting the right model for a task.
+   */
+  model_type: z.enum([
+    'text-to-text', 'text-to-image', 'text-to-video', 'text-to-audio',
+    'text-to-3d', 'text-to-code', 'image-to-text', 'image-to-image',
+    'audio-to-text', 'video-to-text', 'multimodal', 'interactive',
+    'structured', 'generative',
+  ]).optional(),
+
+  /**
+   * Model adapter configuration. Defines how the platform connects
+   * to and communicates with this AI model. When present, the platform
+   * uses the Universal Model Adapter protocol instead of the standard
+   * webhook/container dispatch.
+   *
+   * Schema defined in packages/protocol/src/adapter/index.ts
+   */
+  adapter: z.object({
+    type: z.enum(['http', 'streaming', 'websocket', 'grpc', 'async_job', 'file_exchange', 'embedded', 'custom']),
+    endpoint: UrlSchema.optional(),
+    provider: NonEmptyStringSchema.optional(),
+    model_id: NonEmptyStringSchema.optional(),
+    auto_config: z.boolean().default(false),
+    auth: z.object({
+      type: z.enum(['api_key', 'oauth2', 'hmac', 'none']),
+    }).passthrough().optional(),
+    input_mapping: z.record(z.string()).optional(),
+    output_mapping: z.record(z.string()).optional(),
+    timeout_ms: z.number().int().min(1000).max(3600000).default(30000),
+    retry_policy: z.object({
+      max_retries: z.number().int().min(0).max(5).default(2),
+      backoff_ms: z.number().int().min(100).default(1000),
+    }).optional(),
+    poll_interval_ms: z.number().int().min(500).optional(),
+    callback_url: UrlSchema.optional(),
+    headers: z.record(z.string()).optional(),
+  }).optional(),
+
+  /**
+   * Model capabilities declaration. Describes what this model can do,
+   * its input/output types, and interaction modes. Used by the orchestrator
+   * and the catalog search API for model selection.
+   */
+  model_capabilities: z.object({
+    input_types: z.array(z.string()).min(1),
+    output_types: z.array(z.string()).min(1),
+    interaction_modes: z.array(z.enum([
+      'request_response', 'streaming', 'progressive',
+      'bidirectional', 'async', 'batch',
+    ])).min(1),
+    supports_cancellation: z.boolean().default(false),
+    supports_streaming: z.boolean().default(false),
+    supports_interaction: z.boolean().default(false),
+    supports_progress: z.boolean().default(false),
+    max_input_size: z.number().int().positive().optional(),
+    max_output_size: z.number().int().positive().optional(),
+    estimated_latency_ms: z.number().int().positive().optional(),
+  }).optional(),
+
+  // ───────────────────────────────────────────────────────────────────────────
   // Agent Evolution: Interaction Streams, Agent Protocol, Memory
   // ───────────────────────────────────────────────────────────────────────────
 

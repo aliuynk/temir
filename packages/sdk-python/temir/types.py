@@ -85,6 +85,62 @@ class RunStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class AdapterType(str, Enum):
+    HTTP = "http"
+    STREAMING = "streaming"
+    WEBSOCKET = "websocket"
+    GRPC = "grpc"
+    ASYNC_JOB = "async_job"
+    FILE_EXCHANGE = "file_exchange"
+    EMBEDDED = "embedded"
+    CUSTOM = "custom"
+
+
+class ModelType(str, Enum):
+    TEXT_TO_TEXT = "text-to-text"
+    TEXT_TO_IMAGE = "text-to-image"
+    TEXT_TO_VIDEO = "text-to-video"
+    TEXT_TO_AUDIO = "text-to-audio"
+    TEXT_TO_3D = "text-to-3d"
+    TEXT_TO_CODE = "text-to-code"
+    IMAGE_TO_TEXT = "image-to-text"
+    IMAGE_TO_IMAGE = "image-to-image"
+    AUDIO_TO_TEXT = "audio-to-text"
+    VIDEO_TO_TEXT = "video-to-text"
+    MULTIMODAL = "multimodal"
+    INTERACTIVE = "interactive"
+    STRUCTURED = "structured"
+    GENERATIVE = "generative"
+
+
+class ModelInteractionMode(str, Enum):
+    REQUEST_RESPONSE = "request_response"
+    STREAMING = "streaming"
+    PROGRESSIVE = "progressive"
+    BIDIRECTIONAL = "bidirectional"
+    ASYNC = "async"
+    BATCH = "batch"
+
+
+class CostEventType(str, Enum):
+    SESSION_STARTED = "cost_session_started"
+    ESTIMATE = "cost_estimate"
+    TICK = "cost_tick"
+    MILESTONE = "cost_milestone"
+    WARNING = "cost_warning"
+    SESSION_COMPLETED = "cost_session_completed"
+
+
+class RenderMode(str, Enum):
+    AUTO = "auto"
+    STATIC = "static"
+    STREAMING = "streaming"
+    PROGRESSIVE = "progressive"
+    INTERACTIVE = "interactive"
+    REACTIVE = "reactive"
+    COMPOSITE = "composite"
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Data Classes
 # ─────────────────────────────────────────────────────────────────────────────
@@ -189,6 +245,108 @@ class Receipt:
     host: dict[str, Any]
     signature: dict[str, Any] | None = None
     delegation: dict[str, Any] | None = None
+
+
+@dataclass
+class ModelCapabilities:
+    """Declares what a model can do — used by the orchestrator for model selection."""
+    model_id: str = ""
+    model_type: ModelType = ModelType.TEXT_TO_TEXT
+    input_types: list[str] = field(default_factory=lambda: ["text/plain"])
+    output_types: list[str] = field(default_factory=lambda: ["text/plain"])
+    interaction_modes: list[ModelInteractionMode] = field(
+        default_factory=lambda: [ModelInteractionMode.REQUEST_RESPONSE],
+    )
+    max_input_size: int | None = None
+    max_output_size: int | None = None
+    estimated_latency_ms: int | None = None
+    supports_cancellation: bool = False
+    supports_streaming: bool = False
+    supports_interaction: bool = False
+    supports_progress: bool = False
+
+
+@dataclass
+class AdapterConfig:
+    """Configuration for how the platform connects to an AI model."""
+    type: AdapterType = AdapterType.HTTP
+    endpoint: str | None = None
+    provider: str | None = None
+    model_id: str | None = None
+    auto_config: bool = False
+    auth: dict[str, Any] | None = None
+    input_mapping: dict[str, str] | None = None
+    output_mapping: dict[str, str] | None = None
+    timeout_ms: int = 30000
+    retry_policy: dict[str, Any] | None = None
+    headers: dict[str, str] | None = None
+
+
+@dataclass
+class AdapterOutput:
+    """A single output produced by a model adapter."""
+    content_type: str = "text/plain"
+    data: dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] | None = None
+
+
+@dataclass
+class CostSource:
+    """Identifies which model/helper generated a cost."""
+    model_id: str = ""
+    model_name: str | None = None
+    helper_id: str | None = None
+    builder_id: str | None = None
+    invocation_id: str = ""
+
+
+@dataclass
+class CostLineItem:
+    """A single cost line item for granular breakdown."""
+    resource: str = ""
+    quantity: float = 0.0
+    unit_label: str = ""
+    unit_cost_minor: float = 0.0
+    total_minor: int = 0
+
+
+@dataclass
+class CostEvent:
+    """A cost event for the live receipt stream."""
+    type: CostEventType = CostEventType.TICK
+    source: CostSource | None = None
+    cumulative_minor: int = 0
+    delta_minor: int = 0
+    resource: str | None = None
+    quantity: float | None = None
+    message: str | None = None
+
+
+@dataclass
+class ReceiptFragment:
+    """Data produced by a single adapter invocation, assembled into the final receipt."""
+    invocation_id: str = ""
+    model_id: str = ""
+    helper_id: str | None = None
+    builder_id: str | None = None
+    started_at: str = ""
+    completed_at: str = ""
+    duration_ms: int = 0
+    cost_minor: int = 0
+    input_hash: str = ""
+    output_hash: str = ""
+    line_items: list[CostLineItem] = field(default_factory=list)
+    adapter_type: AdapterType = AdapterType.HTTP
+
+
+@dataclass
+class RenderRequest:
+    """Request to render an output to the user."""
+    content_type: str = "text/plain"
+    data: dict[str, Any] = field(default_factory=dict)
+    render_mode: RenderMode = RenderMode.AUTO
+    label: str = ""
+    source_model: str = ""
 
 
 @dataclass

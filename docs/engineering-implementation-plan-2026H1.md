@@ -1,7 +1,7 @@
 Status: Draft  
 Owner: Platform / Engineering  
 Created: December 2025  
-Last Updated: February 2026
+Last Updated: March 2026
 
 # Engineering Implementation Plan — 2026 H1
 
@@ -132,6 +132,17 @@ By end of H1 2026:
 
 **H2 follow-on:** We are intentionally staying helper-first and are not pursuing a separate Apps layer. If teams need custom dashboards or bespoke UX, they should build an external UI and call the Temir API.
 
+### Vision Phases (H2 2026 → 2027): Temir AI — "One to Rule Them All"
+
+Phases F and G above build the foundation for the long-range Temir AI vision. The following phases are sequenced after H1 and documented in detail in `docs/roadmap.md` §9 and `docs/temir-ai-vision.md`:
+
+- **Phase 2 (H2 2026): Universal Model Adapters** — Protocol-agnostic model invocation, live cost tracking, adapter registry, manifest model fields. _Note: foundational schemas, Python adapters, and Temporal integration were built ahead of schedule in March 2026._
+- **Phase 3 (H1 2027): Director Mode** — Real-time multi-model orchestration with live steering, progressive rendering, WebSocket adapters, and orchestration timeline UI.
+- **Phase 4 (H1 2027): Render Engine** — Surface-adaptive output rendering (images, video, audio, 3D, composites, interactive). _Note: core renderer components and content detection built in March 2026._
+- **Phase 5 (H2 2027): Open Model Marketplace** — Builder-publishable model adapters, adapter review pipeline, community adapter registry.
+
+These phases depend on stable Layer 1–2 foundations from H1. See `docs/temir-ai-vision.md` for the strategic rationale and `docs/roadmap.md` §9 for delivery checklists.
+
 ---
 
 ## 3) Quality Gates (non-negotiable)
@@ -166,3 +177,4 @@ Every merged capability must meet:
 
 - December 2025: Initial draft created.
 - February 2026: Added Phase F (Interaction Streams) and Phase G (Agent Protocol). Updated outcomes and non-goals.
+- March 2026: Added Vision Phases bridge (H2 2026 → 2027) linking to roadmap §9 and temir-ai-vision.md. Noted early delivery of UMA schemas and Render Engine components.

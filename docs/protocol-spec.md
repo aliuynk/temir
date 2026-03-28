@@ -1,7 +1,7 @@
 Status: Active
 Owner: Platform / Standards
 Created: February 2026
-Last Updated: February 2026
+Last Updated: March 2026
 License: Apache 2.0
 
 # Temir Open Protocol Specification v1
@@ -394,6 +394,7 @@ data: {"interaction_id": "int_abc", "prompt": "..."}
 | **Level 2** | Interactive | Level 1 + support interaction protocol |
 | **Level 3** | Composable | Level 2 + support delegation protocol with receipt chaining |
 | **Level 4** | Adaptive | Level 3 + support memory and feedback protocols |
+| **Level 5** | Universal | Level 4 + support model adapter protocol with cost event streaming |
 
 Implementations SHOULD declare their conformance level in their agent manifest or capability advertisement.
 
@@ -401,11 +402,12 @@ Implementations SHOULD declare their conformance level in their agent manifest o
 
 ## 6. Reference Implementations
 
-| Implementation | Language | Repository |
-| --- | --- | --- |
-| `temir-sdk` | Python | `packages/sdk-python` |
-| `@temir/schemas` | TypeScript | `packages/protocol` |
-| `@temir/temporal-contracts` | TypeScript | `packages/temporal-contracts` |
+| Implementation | Language | Repository | Protocols Covered |
+| --- | --- | --- | --- |
+| `temir-sdk` | Python | `packages/sdk-python` | Receipt, Interaction, Delegation, Adapter |
+| `@temir/schemas` | TypeScript | `packages/protocol` | All (Receipt, Interaction, Delegation, Memory, Adapter, Cost) |
+| `@temir/temporal-contracts` | TypeScript | `packages/temporal-contracts` | Temporal signal payloads for all protocols |
+| `temir.adapters` | Python | `packages/sdk-python/temir/adapters/` | Adapter (HTTP, Streaming implementations) |
 
 ---
 
@@ -420,6 +422,82 @@ Implementations SHOULD declare their conformance level in their agent manifest o
 
 ---
 
+## 8. Model Adapter Protocol
+
+### 8.1 Purpose
+
+The Model Adapter Protocol enables **protocol-agnostic invocation of any AI model** with normalized events, cost tracking, and receipt fragment generation. It extends the Receipt Protocol with per-invocation audit trails and the Interaction Protocol with model-level mid-execution communication.
+
+### 8.2 Adapter Types
+
+| Adapter | Transport | Example |
+| --- | --- | --- |
+| `http` | Request/response REST | Hugging Face Inference API, custom endpoints |
+| `streaming` | SSE/chunked transfer | OpenAI Chat Completions, Anthropic Messages |
+| `websocket` | Bidirectional frames | Real-time interactive models |
+| `grpc` | Protocol Buffers | TensorFlow Serving, Triton |
+| `async_job` | Submit + poll/callback | Stable Diffusion, video generation |
+| `file_exchange` | Upload input → download output | Batch processing, large media |
+| `embedded` | In-process function call | Local models (ONNX, llama.cpp) |
+| `custom` | Builder-defined | Any protocol not covered above |
+
+### 8.3 Adapter Event Stream
+
+Every model invocation produces an ordered stream of events:
+
+```
+adapter_started → adapter_progress* → adapter_chunk* → adapter_cost_tick* → adapter_completed|adapter_failed
+```
+
+Events follow the same transport bindings as §4 (HTTP, WebSocket, SSE). Each event includes `run_id`, `invocation_id`, and `timestamp` for correlation.
+
+### 8.4 Receipt Fragment
+
+Each model invocation produces a `ReceiptFragment` that is linked to the parent run receipt via `invocation_id`. Receipt fragments include model identity, timing, cost, token usage, and status — enabling per-model audit within a multi-model orchestration.
+
+### 8.5 Interaction with Existing Protocols
+
+- **Receipt Protocol**: Adapter invocations appear as steps in the parent receipt. Receipt fragments provide detailed per-invocation breakdown.
+- **Interaction Protocol**: Adapters can emit `adapter_interaction_needed` events that surface as interaction requests to the user (e.g., "model needs clarification").
+- **Delegation Protocol**: When Temir AI delegates to a model via UMA, the delegation receipt includes adapter receipt fragments.
+
+Reference implementation: `packages/protocol/src/adapter/index.ts` (TypeScript), `packages/sdk-python/temir/adapters/` (Python).
+
+---
+
+## 9. Cost Event Protocol
+
+### 9.1 Purpose
+
+The Cost Event Protocol provides **real-time cost transparency** during AI orchestration. It streams incremental cost updates to clients as models execute, enabling live budget enforcement and user-facing cost tickers.
+
+### 9.2 Cost Event Types
+
+| Event | Description |
+| --- | --- |
+| `cost_session_started` | Begins cost tracking for a run; includes budget ceiling |
+| `cost_tick` | Incremental cost update from a source (model, tool, platform) |
+| `cost_estimate` | Revised total estimate mid-execution |
+| `cost_warning` | Budget threshold crossed (50%, 75%, 90%, 100%) |
+| `cost_session_completed` | Final cost summary with per-source breakdown |
+
+### 9.3 Cost Event Delivery
+
+Cost events are delivered via the same SSE/WebSocket channels as run events (§4). They carry `run_id` for correlation and `source` for attribution.
+
+### 9.4 Budget Enforcement
+
+Budget warnings are emitted at configurable thresholds. When 100% is reached, the orchestrator MAY cancel remaining model invocations (behavior controlled by `rate_limit_strategy` in the Run Token).
+
+### 9.5 Builder Earnings
+
+`BuilderEarningEvent`s provide real-time earnings visibility for builders during execution, showing per-model contributions and platform fee accumulation.
+
+Reference implementation: `packages/protocol/src/cost/index.ts` (TypeScript), `apps/api/src/modules/runs/cost-tracker.service.ts` (NestJS).
+
+---
+
 ## Changelog
 
+- March 2026: Added Model Adapter Protocol (§8), Cost Event Protocol (§9), updated conformance levels (§10).
 - February 2026: Initial specification (v1).

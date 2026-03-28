@@ -1,9 +1,10 @@
 Status: Active
 Owner: Platform / Data Contracts
+Last Updated: March 2026
 
 # Data Contracts
 
-> Source of truth lives in `packages/schemas/src/index.ts`. The schemas are expressed in Zod and shared across API services, Temporal workers, the builder console, and SDKs. This document paraphrases the critical fields so product, design, and engineering stay aligned.
+> Source of truth lives in **two packages**: `packages/schemas/src/index.ts` (core manifest, receipt, run token, ledger schemas) and `packages/protocol/src/` (agent evolution, adapter, and cost schemas). Both are expressed in Zod and shared across API services, Temporal workers, the builder console, and SDKs. This document paraphrases the critical fields so product, design, and engineering stay aligned.
 
 ## Helper Manifest — `temir.manifest.v1`
 
@@ -128,8 +129,11 @@ These counters are updated transactionally with run creation to prevent double-s
 
 ## Contracts & Types
 
-All public data contracts are implemented in TypeScript using Zod in
-`packages/schemas/src/index.ts`. This single source of truth is consumed by:
+All public data contracts are implemented in TypeScript using Zod across two packages:
+- `packages/schemas/src/index.ts` — core manifest, receipt, run token, ledger, install pricing schemas
+- `packages/protocol/src/` — agent evolution (manifest extensions, interaction/delegation/memory), adapter, and cost event schemas
+
+These sources of truth are consumed by:
 
 - **API (NestJS)** — DTOs and validation logic import `@temir/schemas` directly for manifests,
   run tokens, receipts, ledger postings, and install pricing.
@@ -237,3 +241,154 @@ Runtime types: `MemoryEntry`, `MemoryQuery`, `RunFeedback`, `RunContext` in `pac
 | `MEMORY_WRITE_SIGNAL` | Workflow → Activity | Write memory entry after successful run. |
 
 All signal payloads are Zod-validated via schemas in `packages/temporal-contracts/src/index.ts`.
+
+---
+
+## Universal Model Adapter Schemas
+
+> Added March 2026. See `docs/universal-model-adapter.md` for the protocol specification.
+
+The Universal Model Adapter (UMA) defines how Temir interacts with any AI model. Schemas live in `packages/protocol/src/adapter/index.ts`.
+
+### Model Adapter Configuration — `ModelAdapterConfigSchema`
+
+Describes how to invoke a specific AI model.
+
+| Field | Description |
+| --- | --- |
+| `adapter_type` | Protocol type: `http`, `streaming`, `websocket`, `grpc`, `async_job`, `file_exchange`, `embedded`, `custom`. |
+| `model_type` | Categorizes the model: `text_generation`, `image_generation`, `video_generation`, `audio_generation`, `speech_to_text`, `text_to_speech`, `embedding`, `classification`, `object_detection`, `segmentation`, `translation`, `summarization`, `code_generation`, `multimodal`, `interactive`, `custom`. |
+| `interaction_mode` | Invocation pattern: `request_response`, `streaming`, `bidirectional`, `async_callback`, `long_polling`. |
+| `endpoint` | Base URL for the model endpoint. |
+| `auth` | Authentication: `api_key`, `bearer`, `oauth2`, `custom` with header/key/token. |
+| `retry_policy` | Max attempts, backoff strategy, retryable status codes. |
+| `timeout_ms` | Per-invocation timeout. |
+| `input_mapping` / `output_mapping` | JSONPath-style mappings between manifest I/O and model I/O. |
+| `pricing` | Cost model: `per_token`, `per_request`, `per_second`, `per_image`, `per_minute` with unit costs. |
+
+### Model Capabilities — `ModelCapabilitiesSchema`
+
+Declares what a model can do.
+
+| Field | Description |
+| --- | --- |
+| `streaming` | Whether the model supports streaming output. |
+| `batch` | Whether the model supports batch inference. |
+| `tool_use` | Whether the model supports function/tool calling. |
+| `vision` | Whether the model accepts image inputs. |
+| `audio` | Whether the model accepts/produces audio. |
+| `max_tokens` | Maximum token limit. |
+| `max_images` / `max_files` | Input limits. |
+| `supported_formats` | List of accepted input/output formats. |
+
+### Adapter Output — `AdapterOutputSchema`
+
+Normalized model output format.
+
+| Field | Description |
+| --- | --- |
+| `content_type` | MIME-style content type of the output. |
+| `data` | Output data (inline string/base64, URL reference, S3 reference, or multi-part). |
+| `metadata` | Model-specific metadata (tokens, duration, model version). |
+| `cost` | Computed cost in minor currency units. |
+
+### Adapter Events
+
+Adapter invocations emit a stream of typed events:
+
+| Event Type | Description |
+| --- | --- |
+| `adapter_started` | Invocation initiated (model, adapter type, estimated cost). |
+| `adapter_progress` | Progress update (percentage, stage). |
+| `adapter_chunk` | Streaming output chunk (for progressive rendering). |
+| `adapter_interaction_needed` | Model requires human input to continue. |
+| `adapter_cost_tick` | Incremental cost update. |
+| `adapter_completed` | Invocation finished (outputs, final cost, receipt fragment). |
+| `adapter_failed` | Invocation failed (error, retry info). |
+
+### Receipt Fragment — `ReceiptFragmentSchema`
+
+Per-invocation cost record linked to the parent receipt.
+
+| Field | Description |
+| --- | --- |
+| `invocation_id` | Unique invocation identifier. |
+| `model_id` / `adapter_type` | What was invoked and how. |
+| `started_at` / `completed_at` | Timestamps. |
+| `cost_minor` / `currency` | Total invocation cost. |
+| `token_usage` | Prompt/completion/total tokens (if applicable). |
+| `status` | `succeeded`, `failed`, `cancelled`. |
+
+### Manifest Extensions
+
+The `HelperManifestSchema` (in `packages/protocol/src/manifest/index.ts`) includes optional fields for model integration:
+
+| Field | Description |
+| --- | --- |
+| `model_type` | Model type enum (links to `ModelType`). |
+| `adapter` | Inline adapter configuration (subset of `ModelAdapterConfigSchema`). |
+| `model_capabilities` | Declared capabilities (subset of `ModelCapabilitiesSchema`). |
+
+---
+
+## Live Receipt Stream / Cost Event Schemas
+
+> Added March 2026. See `docs/live-receipt-stream.md` for the full specification.
+
+Cost events provide real-time cost transparency during AI orchestration. Schemas live in `packages/protocol/src/cost/index.ts`.
+
+### Cost Event — `CostEventSchema`
+
+A discriminated union of event types streamed during model execution.
+
+| Event Type | Description |
+| --- | --- |
+| `cost_session_started` | Cost tracking begins for a run (budget ceiling, currency). |
+| `cost_tick` | Incremental cost update from a source model (cumulative + delta). |
+| `cost_estimate` | Revised total estimate mid-execution. |
+| `cost_warning` | Budget threshold crossed (50%, 75%, 90%, 100%). |
+| `cost_session_completed` | Final cost summary (total, breakdown, receipt ID). |
+
+### Cost Line Item — `CostLineItemSchema`
+
+Per-source cost breakdown entry.
+
+| Field | Description |
+| --- | --- |
+| `source` | Model/tool identifier. |
+| `source_type` | `model`, `tool`, `platform`, `delegation`. |
+| `cost_minor` / `currency` | Amount in minor units. |
+| `quantity` / `unit` | Usage quantity (tokens, seconds, requests, images). |
+| `description` | Human-readable cost description. |
+
+### Cost Tracker State — `CostTrackerStateSchema`
+
+Accumulated state for a cost-tracking session.
+
+| Field | Description |
+| --- | --- |
+| `run_id` | Associated run. |
+| `cumulative_minor` | Total cost so far. |
+| `budget_ceiling_minor` | Budget limit (if set). |
+| `source_costs` | Map of source → accumulated cost. |
+| `source_statuses` | Map of source → status (running/completed/failed). |
+| `warnings_emitted` | Set of threshold warnings already sent. |
+| `status` | `active`, `completed`, `budget_exceeded`. |
+
+### Builder Earning Event — `BuilderEarningEventSchema`
+
+Real-time builder earnings during execution.
+
+| Field | Description |
+| --- | --- |
+| `builder_id` | Builder account. |
+| `earning_minor` | Accumulated earnings so far. |
+| `platform_fee_minor` | Platform take accumulated. |
+| `sources` | Per-model contribution to builder earnings. |
+
+### Python SDK Types
+
+All adapter and cost event types are mirrored in `packages/sdk-python/temir/types.py` as Python `Enum`s and `dataclass`es:
+
+- `AdapterType`, `ModelType`, `ModelInteractionMode`, `CostEventType`, `RenderMode` enums
+- `ModelCapabilities`, `AdapterConfig`, `AdapterOutput`, `CostSource`, `CostLineItem`, `CostEvent`, `ReceiptFragment`, `RenderRequest` dataclasses

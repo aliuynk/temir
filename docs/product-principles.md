@@ -1,6 +1,6 @@
 Status: Active
 Owner: Product / Platform
-Last Updated: February 2026
+Last Updated: March 2026
 
 # Product Principles & Scope Guardrails
 
@@ -29,6 +29,10 @@ This document records a few explicit decisions about what Temir is **and is not*
   - **Interaction Streams** (Layer 1): Bidirectional, mid-run communication with bounded timeouts and auditable responses.
   - **Agent Protocol** (Layer 2): Dynamic delegation between helpers with cascading budgets, scoped tokens, and chained receipts.
   - **Memory & Adaptation** (Layer 3): Scoped, auditable persistence across runs with feedback-driven learning.
+  - **Universal Model Adapter (UMA)**: Protocol-agnostic abstraction for invoking any AI model (HTTP, streaming, WebSocket, gRPC, async job). Every adapter invocation produces a receipt fragment and cost events. See `docs/universal-model-adapter.md`.
+  - **Director Mode**: Real-time multi-model orchestration where Temir AI manages live sessions with concurrent model invocations, progressive rendering, and user steering. Trust invariants (receipts, budgets, cost events) apply to every model invocation. See `docs/temir-ai-vision.md`.
+  - **Render Engine**: Surface-adaptive presentation of any AI output type (text, image, video, audio, 3D, interactive, composite). Renderers are pluggable but presentation logic never bypasses receipt and cost tracking. See `docs/render-engine.md`.
+  - **Live Receipt Stream**: Real-time cost transparency during orchestration — streaming cost ticks, budget warnings, and per-source breakdowns to the UI as models execute. Backed by the same double-entry ledger. See `docs/live-receipt-stream.md`.
   - Every new capability preserves the core invariants: signed receipts, balanced ledger postings, tenant isolation, and explicit permission grants.
   - See `docs/agent-interaction-protocol.md` for the architectural decision record.
 
@@ -103,6 +107,8 @@ This document records a few explicit decisions about what Temir is **and is not*
     - Surfaces (Slack/hosted/embed/API/Console Runner) that make helpers easy to install and run.
     - **Interaction panels** that render mid-run requests clearly and with urgency.
     - **Execution tree views** that show agent delegation cascades with per-node receipts.
+    - **Director Mode dashboard**: Orchestration timeline, output gallery, live cost ticker, and receipt chain — all in a single view for multi-model runs.
+    - **Adaptive output rendering**: Use the Render Engine to display AI outputs in the most appropriate format for the content type and surface (e.g., images with zoom, streaming text, composites with grid layout).
 
 - When in doubt about scope:
   - Ask: "Does this deepen **trust**, **multi-surface distribution**, **monetization**, or **agent autonomy** for helpers?"

@@ -17,6 +17,7 @@ import {
 } from '@temporalio/workflow';
 
 import type { L1WebhookDispatchInput } from '../activities/l1-webhook';
+import type { ModelAdapterDispatchInput } from '../activities/model-adapter';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Signals for external control
@@ -62,6 +63,14 @@ interface RunActivities {
  */
 interface L1WebhookActivities {
   dispatchL1Webhook(input: L1WebhookDispatchInput): Promise<RunWorkflowDispatchResult>;
+}
+
+/**
+ * Model adapter activities interface.
+ * Dispatches runs through the Universal Model Adapter protocol.
+ */
+interface ModelAdapterActivities {
+  dispatchModelAdapter(input: ModelAdapterDispatchInput): Promise<RunWorkflowDispatchResult>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -162,6 +171,30 @@ const l1WebhookActivities = proxyActivities<L1WebhookActivities>({
   },
 });
 
+/**
+ * Model adapter dispatch activity.
+ * Invokes AI models through the Universal Model Adapter protocol.
+ * Supports HTTP, streaming, async jobs, and any adapter type.
+ */
+const modelAdapterActivities = proxyActivities<ModelAdapterActivities>({
+  startToCloseTimeout: '1h',
+  heartbeatTimeout: '60s',
+  retry: {
+    initialInterval: '2s',
+    backoffCoefficient: 2,
+    maximumInterval: '30s',
+    maximumAttempts: 3,
+    nonRetryableErrorTypes: [
+      'BadRequest',
+      'NotFound',
+      'InvalidInput',
+      'BudgetExceeded',
+      'Unauthorized',
+      'adapter_error',
+    ],
+  },
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Retry Logic with Backoff
 // ─────────────────────────────────────────────────────────────────────────────
@@ -185,8 +218,30 @@ async function attemptDispatch(input: RunWorkflowInput): Promise<DispatchAttempt
 
     let result: RunWorkflowDispatchResult;
 
-    // Route based on dispatch target type
-    if (dispatchTarget?.type === 'external_webhook') {
+    // Route based on dispatch target type (including model adapter path)
+    const adapterConfig = (input as Record<string, unknown>).adapterConfig as
+      | ModelAdapterDispatchInput['adapterConfig']
+      | undefined;
+
+    if (adapterConfig) {
+      result = await modelAdapterActivities.dispatchModelAdapter({
+        runId: input.runId,
+        installId: input.installId,
+        helperId: input.helperId,
+        helperVersion: input.helperVersion,
+        tenantId: input.tenantId,
+        surface: input.surface,
+        priceMinor: input.priceMinor,
+        currency: input.currency,
+        source: input.source,
+        inputs: input.inputs,
+        metadata: input.metadata,
+        runToken: input.runToken,
+        traceContext: input.traceContext,
+        adapterConfig,
+        budgetCeilingMinor: input.priceMinor * 5,
+      });
+    } else if (dispatchTarget?.type === 'external_webhook') {
       // L1: Call external webhook directly
       result = await l1WebhookActivities.dispatchL1Webhook({
         runId: input.runId,

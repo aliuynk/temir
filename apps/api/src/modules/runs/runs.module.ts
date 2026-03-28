@@ -16,6 +16,7 @@ import { OpenAIService } from './openai.service';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import { RunsRepository } from './repositories/runs.repository';
+import { CostTrackerService } from './cost-tracker.service';
 import { RunEventsEmitter } from './run-events.emitter';
 import { RunTokenKeysController } from './run-token.controller';
 import { RunTokenService } from './run-token.service';
@@ -57,6 +58,7 @@ import { TemporalClient } from './temporal.client';
     HelpersRepository,
     RunsRepository,
     RunEventsEmitter,
+    CostTrackerService,
     InternalTokenGuard,
   ],
   exports: [
@@ -65,6 +67,7 @@ import { TemporalClient } from './temporal.client';
     RunsService,
     TemporalClient,
     RunEventsEmitter,
+    CostTrackerService,
     InstallsRepository,
     RUN_EVENT_BUS,
   ],

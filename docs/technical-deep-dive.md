@@ -2,9 +2,10 @@
 
 Status: Active  
 Owner: Platform / Engineering  
-Created: December 2025
+Created: December 2025  
+Last Updated: March 2026
 
-This document provides an in-depth analysis of the five most critical architectural subsystems in Temir, with specific recommendations for hardening, scalability, and long-term maintainability.
+This document provides an in-depth analysis of the critical architectural subsystems in Temir, with specific recommendations for hardening, scalability, and long-term maintainability.
 
 ---
 
@@ -602,7 +603,104 @@ export class TraceContextInterceptor implements NestInterceptor {
 
 ---
 
-## 6. Cross-Cutting Recommendations
+## 6. Universal Model Adapter & Live Cost Stream
+
+> Added March 2026. See `docs/universal-model-adapter.md`, `docs/live-receipt-stream.md`, and `docs/temir-ai-vision.md`.
+
+### Architecture Overview
+
+The Universal Model Adapter (UMA) introduces a protocol-agnostic layer between the Temporal workflow engine and external AI models:
+
+```
+┌───────────────────────────────────────────────────────────────────────────┐
+│                     Model Adapter Architecture                            │
+│                                                                           │
+│  ┌──────────┐    ┌──────────────┐    ┌──────────────┐    ┌─────────────┐ │
+│  │ Temporal  │───▶│ dispatchModel│───▶│ BaseAdapter  │───▶│ External    │ │
+│  │ Workflow  │    │ Adapter      │    │ (Python)     │    │ AI Model    │ │
+│  │          │    │ (TS Activity)│    │              │    │             │ │
+│  └──────────┘    └──────┬───────┘    └──────┬───────┘    └─────────────┘ │
+│                         │                   │                             │
+│                         │ POST cost-events  │ adapter events              │
+│                         ▼                   │                             │
+│                  ┌──────────────┐            │                             │
+│                  │ CostTracker  │◀───────────┘                             │
+│                  │ Service      │                                          │
+│                  │ (NestJS)     │                                          │
+│                  └──────┬───────┘                                          │
+│                         │ SSE                                              │
+│                         ▼                                                  │
+│                  ┌──────────────┐                                          │
+│                  │ RunEvents    │──▶ Client (CostTicker, DirectorRunView)  │
+│                  │ Emitter      │                                          │
+│                  └──────────────┘                                          │
+└───────────────────────────────────────────────────────────────────────────┘
+```
+
+### Adapter Dispatch Path
+
+1. `runOrchestratorWorkflow` checks `input.adapterConfig` — if present, routes to `modelAdapterActivities.dispatchModelAdapter` instead of the standard dispatch path.
+2. The Temporal activity (`apps/temporal-worker/src/activities/model-adapter.ts`) resolves the adapter type, invokes the model, emits cost events to the internal API, and reports heartbeat progress.
+3. `CostTrackerService` (`apps/api/src/modules/runs/cost-tracker.service.ts`) maintains in-memory per-run cost state, checks budget thresholds, and emits events via `RunEventsEmitter`.
+4. Frontend hooks (`useCostStream`) consume cost events from the existing SSE channel and update the `CostTicker` and `DirectorRunView` components.
+
+### Python Adapter Hierarchy
+
+```
+BaseAdapter (abstract)
+├── HttpAdapter          HTTP request/response (REST APIs)
+├── StreamingAdapter     SSE/chunked (LLM streaming)
+├── WebSocketAdapter     Bidirectional (planned)
+├── GrpcAdapter          Protocol Buffers (planned)
+├── AsyncJobAdapter      Submit + poll (planned)
+└── CustomAdapter        Builder-defined (planned)
+```
+
+Each adapter:
+- Handles authentication, retries, and timeout enforcement
+- Emits lifecycle events (`started`, `progress`, `chunk`, `cost_tick`, `completed`/`failed`)
+- Produces a `ReceiptFragment` on completion
+- Supports cancellation via `CancellationToken`
+
+### Database Schema (V22)
+
+The `V22__universal_model_adapter.sql` migration adds:
+- `helpers.model_type` — categorizes the helper's underlying AI model
+- `helper_versions.adapter_config` — JSONB adapter configuration
+- `helper_versions.model_capabilities` — JSONB capability flags
+- `runs.model_type`, `runs.adapter_type` — tracking per run
+- `cost_events` — streaming cost event persistence
+- `adapter_invocations` — receipt fragment storage
+
+### Identified Gaps
+
+#### Gap 6.1: Missing Repository Layer for Cost Events
+
+**Issue:** `CostTrackerService` accumulates costs in memory but there is no repository class to persist `cost_events` to the database table created in V22.
+
+**Recommendation:** Create `CostEventsRepository` with methods for `insertCostEvent()`, `getCostEventsByRunId()`, and `getAggregatedCostByRunId()`. Use the existing Kysely pattern from other repositories.
+
+#### Gap 6.2: Adapter Config Extraction in RunsService
+
+**Issue:** `RunsService.createRun()` does not yet extract `adapterConfig` from a helper version's manifest and pass it to `RunWorkflowInput`.
+
+**Recommendation:** When creating a run for a helper that has `adapter_config` in its version record, include it in the Temporal workflow input so the router can dispatch to the adapter path.
+
+#### Gap 6.3: WebSocket Adapter for Director Mode Steering
+
+**Issue:** Director Mode steering (user sends mid-execution guidance) requires a bidirectional channel. The current adapter implementations only support unidirectional (HTTP, SSE).
+
+**Recommendation:** Implement `WebSocketAdapter` that maintains a persistent connection during model invocation, supporting both output streaming and input injection.
+
+#### Gap 6.4: Cost Event Validation
+
+**Issue:** The internal endpoint `POST /v1/internal/runs/:id/cost-events` accepts raw JSON without a formal DTO or Zod validation.
+
+**Recommendation:** Add a `CostEventDto` using the Zod schemas from `packages/protocol/src/cost/index.ts` with NestJS `@UsePipes(ZodValidationPipe)`.
+
+---
+
+## 7. Cross-Cutting Recommendations
 
 ### 6.1 Contract Codegen Pipeline
 
@@ -747,3 +845,4 @@ Establish SLOs before scaling:
 | Date     | Change                             |
 | -------- | ---------------------------------- |
 | Dec 2025 | Initial deep-dive document created |
+| Mar 2026 | Added §6 Universal Model Adapter & Live Cost Stream architecture, gaps, and recommendations |

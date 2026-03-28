@@ -42,9 +42,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { useActiveRun, useCancelRun, useRefundRun } from '@/features/console/hooks/use-runs';
+import { useCostStream } from '@/features/cost-stream';
+import { DirectorRunView } from '@/features/director';
+import type { RenderableOutput } from '@/features/render-engine';
+import { OutputRenderer } from '@/features/render-engine';
 import { useAuthStore } from '@/stores';
 
 // ============================================================================
@@ -266,6 +270,8 @@ export default function RunDetailPage() {
     );
   }
 
+  const costStream = useCostStream(runId);
+
   const statusKey = (run.status ?? 'pending') as RunStatus;
   const statusInfo = statusConfig[statusKey];
   const duration =
@@ -275,6 +281,112 @@ export default function RunDetailPage() {
   const isActive = run.status === 'pending' || run.status === 'running';
   const canCancel = isActive && hasPermission('run');
   const canRefund = run.status === 'succeeded' && canManageBilling();
+
+  const isDirectorMode = useMemo(() => {
+    const outputs = run.outputs as Record<string, unknown> | undefined;
+    if (!outputs) return false;
+    return (
+      outputs.mode === 'director' ||
+      Array.isArray(outputs.model_invocations) ||
+      Array.isArray(outputs.rendered_outputs)
+    );
+  }, [run.outputs]);
+
+  const directorData = useMemo(() => {
+    if (!isDirectorMode || !run.outputs) return null;
+    const outputs = run.outputs as Record<string, unknown>;
+
+    const modelInvocations = (
+      (outputs.delegated_runs as Array<Record<string, unknown>>) ?? []
+    )
+      .concat((outputs.model_invocations as Array<Record<string, unknown>>) ?? [])
+      .map((inv, i) => ({
+        id: (inv.run_id as string) ?? (inv.model_id as string) ?? `inv-${i}`,
+        modelId: (inv.helper_id as string) ?? (inv.model_id as string) ?? 'unknown',
+        modelName: inv.model_name as string | undefined,
+        status: ((inv.status as string) === 'succeeded' ? 'completed' : (inv.status as string) ?? 'completed') as
+          | 'pending'
+          | 'running'
+          | 'completed'
+          | 'failed',
+        costMinor: (inv.cost_minor as number) ?? 0,
+        durationMs: inv.duration_ms as number | undefined,
+        adapterType: inv.adapter_type as string | undefined,
+        outputType: inv.content_type as string | undefined,
+        builderId: inv.builder_id as string | undefined,
+        builderName: inv.builder_name as string | undefined,
+        receiptId: inv.receipt_id as string | undefined,
+      }));
+
+    const renderedOutputs: RenderableOutput[] = (
+      (outputs.rendered_outputs as Array<Record<string, unknown>>) ?? []
+    ).map((out, i) => ({
+      id: `output-${i}`,
+      contentType: (out.content_type as string) ?? 'text/plain',
+      data: (out.data as RenderableOutput['data']) ?? {
+        kind: 'inline' as const,
+        value: JSON.stringify(out),
+      },
+      label: out.label as string | undefined,
+      sourceModel: out.source_model as string | undefined,
+      metadata: out.metadata as Record<string, unknown> | undefined,
+    }));
+
+    if (renderedOutputs.length === 0 && outputs.response) {
+      renderedOutputs.push({
+        id: 'response-text',
+        contentType: 'text/markdown',
+        data: { kind: 'inline', value: outputs.response as string },
+        label: 'Response',
+        sourceModel: 'temir-ai',
+      });
+    }
+
+    return {
+      modelInvocations,
+      renderedOutputs,
+      responseText: outputs.response as string | undefined,
+      totalCostMinor: (outputs.total_cost_minor as number) ?? 0,
+      mode: (outputs.mode as string) ?? 'standard',
+    };
+  }, [isDirectorMode, run.outputs]);
+
+  const richOutputs: RenderableOutput[] = useMemo(() => {
+    if (!run.outputs || isDirectorMode) return [];
+    const outputs = run.outputs as Record<string, unknown>;
+
+    if (typeof outputs.text === 'string') {
+      return [
+        {
+          id: 'text-output',
+          contentType: 'text/markdown',
+          data: { kind: 'inline' as const, value: outputs.text as string },
+          label: 'Result',
+        },
+      ];
+    }
+
+    if (typeof outputs.content_type === 'string') {
+      return [
+        {
+          id: 'typed-output',
+          contentType: outputs.content_type as string,
+          data: (outputs.data as RenderableOutput['data']) ?? {
+            kind: 'inline' as const,
+            value: JSON.stringify(outputs),
+          },
+          label: 'Result',
+          metadata: outputs.metadata as Record<string, unknown> | undefined,
+        },
+      ];
+    }
+
+    return [];
+  }, [run.outputs, isDirectorMode]);
+
+  const handleSteer = useCallback((feedback: string) => {
+    toast.info(`Steering: "${feedback}" — interaction streams coming soon`);
+  }, []);
 
   const handleCancel = async () => {
     try {
@@ -306,6 +418,109 @@ export default function RunDetailPage() {
     }
   };
 
+  // ──────────────────────────────────────────────────────────────────────────
+  // Director Mode — full-screen orchestration experience
+  // ──────────────────────────────────────────────────────────────────────────
+  if (isDirectorMode && directorData) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title={
+            <div className="flex items-center gap-3">
+              <span>Run</span>
+              <code className="text-lg font-mono text-muted-foreground">
+                {run.runId ? `${run.runId.substring(0, 12)}...` : ''}
+              </code>
+            </div>
+          }
+          actions={
+            <div className="flex items-center gap-2">
+              {canRefund && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsRefundDialogOpen(true)}
+                  className="text-destructive hover:text-destructive"
+                >
+                  Refund
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
+                {isRefetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => router.back()}>
+                <ArrowLeft className="h-4 w-4" />
+              </Button>
+            </div>
+          }
+        />
+        <DirectorRunView
+          runId={runId}
+          status={statusKey as 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled'}
+          helperId={run.hostId ?? 'temir-ai'}
+          helperName="Temir AI"
+          mode={directorData.mode}
+          modelInvocations={directorData.modelInvocations}
+          outputs={directorData.renderedOutputs}
+          costState={{
+            cumulativeMinor: directorData.totalCostMinor || costStream.cumulativeMinor,
+            budgetCeilingMinor: costStream.budgetCeilingMinor,
+            sourceCosts: costStream.sourceCosts,
+            sourceStatuses: costStream.sourceStatuses,
+            status: isActive ? 'active' : 'completed',
+          }}
+          responseText={directorData.responseText}
+          elapsedMs={duration}
+          onCancel={canCancel ? () => setIsCancelDialogOpen(true) : undefined}
+          onSteer={isActive ? handleSteer : undefined}
+        />
+
+        {/* Cancel/Refund dialogs (reused from below) */}
+        <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Cancel this run?</DialogTitle>
+              <DialogDescription>
+                This requests cancellation. The run may still finish if it completes before the cancel takes effect.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="cancel-reason-dir">Reason (optional)</Label>
+              <Input id="cancel-reason-dir" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="e.g. Wrong inputs" maxLength={500} disabled={cancelMutation.isPending} />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsCancelDialogOpen(false)} disabled={cancelMutation.isPending}>Back</Button>
+              <Button onClick={handleCancel} disabled={cancelMutation.isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                {cancelMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Cancelling...</> : 'Cancel Run'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={isRefundDialogOpen} onOpenChange={setIsRefundDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Refund this run?</DialogTitle>
+              <DialogDescription>This reverses the run's ledger postings.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="refund-reason-dir">Reason (optional)</Label>
+              <Input id="refund-reason-dir" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Incorrect result" maxLength={500} disabled={refundMutation.isPending} />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsRefundDialogOpen(false)} disabled={refundMutation.isPending}>Back</Button>
+              <Button onClick={handleRefund} disabled={refundMutation.isPending} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                {refundMutation.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Refunding...</> : 'Refund Run'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Standard Mode — enhanced with Render Engine
+  // ──────────────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -475,7 +690,13 @@ export default function RunDetailPage() {
           </CardHeader>
           <CardContent className="pt-6">
             <TabsContent value="outputs" className="mt-0">
-              {run.outputs && Object.keys(run.outputs).length > 0 ? (
+              {richOutputs.length > 0 ? (
+                <div className="space-y-4">
+                  {richOutputs.map((output) => (
+                    <OutputRenderer key={output.id} output={output} />
+                  ))}
+                </div>
+              ) : run.outputs && Object.keys(run.outputs).length > 0 ? (
                 <JsonViewer data={run.outputs} title="Run Outputs" />
               ) : (
                 <div className="flex flex-col items-center justify-center py-12 text-center">

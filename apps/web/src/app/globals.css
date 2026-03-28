@@ -372,6 +372,68 @@
   }
 }
 
+/* ============================================================================
+   DIRECTOR MODE — Futuristic orchestration UI
+   ============================================================================ */
+
+@keyframes glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 4px hsl(var(--primary) / 0.2), 0 0 12px hsl(var(--primary) / 0.1);
+  }
+  50% {
+    box-shadow: 0 0 8px hsl(var(--primary) / 0.4), 0 0 24px hsl(var(--primary) / 0.2);
+  }
+}
+
+@keyframes trace-flow {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.4;
+  }
+}
+
+@keyframes cost-increment {
+  0% {
+    transform: scale(1);
+    color: hsl(var(--foreground));
+  }
+  50% {
+    transform: scale(1.08);
+    color: hsl(var(--primary));
+  }
+  100% {
+    transform: scale(1);
+    color: hsl(var(--foreground));
+  }
+}
+
+@keyframes node-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes progress-stream {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 200% 0%;
+  }
+}
+
 @layer utilities {
   .animate-accordion-down {
     animation: accordion-down 0.2s ease-out;
@@ -418,5 +480,49 @@
 
   .animate-pulse-subtle {
     animation: pulse 2s ease-in-out infinite;
+  }
+
+  /* Director Mode utilities */
+  .animate-glow-pulse {
+    animation: glow-pulse 2s ease-in-out infinite;
+  }
+
+  .animate-cost-increment {
+    animation: cost-increment 0.3s ease-out;
+  }
+
+  .animate-node-appear {
+    animation: node-appear 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .animate-progress-stream {
+    animation: progress-stream 1.5s linear infinite;
+    background: linear-gradient(
+      90deg,
+      hsl(var(--primary) / 0.15) 0%,
+      hsl(var(--primary) / 0.4) 50%,
+      hsl(var(--primary) / 0.15) 100%
+    );
+    background-size: 200% 100%;
+  }
+
+  .glass-panel {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid hsl(var(--glass-border));
+  }
+
+  .director-grid {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    grid-template-rows: auto 1fr auto;
+    gap: 1rem;
+    min-height: calc(100vh - 200px);
+  }
+
+  @media (max-width: 1024px) {
+    .director-grid {
+      grid-template-columns: 1fr;
+    }
   }
 }

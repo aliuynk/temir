@@ -10,6 +10,26 @@ cd examples/agents
 temir test --module text_processor
 ```
 
+## First Helper Starter Template
+
+Use this when you want a single helper that already demonstrates all 3 evolution layers:
+
+- Layer 1: interaction streams (`@interaction`)
+- Layer 2: delegation (`@delegate`)
+- Layer 3: scoped memory (`memory()`)
+
+```bash
+cd examples/agents
+temir test --module first_helper_template --agent first-helper-starter \
+  --inputs @first_helper_inputs.json
+```
+
+Then deploy:
+
+```bash
+temir deploy --module first_helper_template
+```
+
 ## Catalog
 
 ### Foundation Agents (Stateless Primitives)

@@ -1,0 +1,5 @@
+{
+  "task": "Create a weekly ops update from deployment notes",
+  "context": "Focus on incidents, performance changes, and action items for engineering leadership.",
+  "output_style": "technical"
+}

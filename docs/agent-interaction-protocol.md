@@ -1,7 +1,7 @@
 Status: Active
 Owner: Platform / Architecture
 Created: February 2026
-Last Updated: February 2026
+Last Updated: March 2026
 
 # Agent Interaction Protocol — Architecture Decision Record
 
@@ -81,6 +81,26 @@ The `awaiting_interaction` and `awaiting_sub_agent` run statuses are additive �
 | `MemoryEntry`, `RunFeedback` | `@temir/schemas` | `packages/protocol/src/agent/index.ts` |
 | Interaction/Agent events | `@temir/schemas` | `packages/protocol/src/api/index.ts` |
 | Temporal signals | `@temir/temporal-contracts` | `packages/temporal-contracts/src/index.ts` |
+| **Model Adapter schemas** | `@temir/schemas` | `packages/protocol/src/adapter/index.ts` |
+| **Cost Event schemas** | `@temir/schemas` | `packages/protocol/src/cost/index.ts` |
+
+## Relationship to Universal Model Adapter & Cost Events
+
+The agent evolution layers (1–3) defined above govern **inter-agent** communication. Two additional protocol surfaces complement them for **agent-to-model** communication:
+
+- **Universal Model Adapter (UMA)** — Normalizes how agents invoke external AI models (any protocol, any model type). Adapter invocations produce `ReceiptFragment`s linked to the parent receipt and emit `adapter_*` events that can trigger Layer 1 interaction points (e.g., `adapter_interaction_needed` → interaction request to user). See `docs/universal-model-adapter.md` and `packages/protocol/src/adapter/index.ts`.
+
+- **Live Receipt Stream (Cost Events)** — Streams real-time cost transparency during agent execution. Cost events (`cost_tick`, `cost_warning`, etc.) are delivered via the same SSE channel as run status events and are recorded in receipts. See `docs/live-receipt-stream.md` and `packages/protocol/src/cost/index.ts`.
+
+Together, the five protocol surfaces are:
+
+| Surface | Governs | Schema Location |
+| --- | --- | --- |
+| Layer 1: Interaction | Agent ↔ Human/Agent mid-run I/O | `protocol/src/agent/` |
+| Layer 2: Delegation | Agent ↔ Agent invocation | `protocol/src/agent/` |
+| Layer 3: Memory | Agent persistence across runs | `protocol/src/agent/` |
+| Model Adapter | Agent → External AI model | `protocol/src/adapter/` |
+| Cost Events | Real-time cost streaming | `protocol/src/cost/` |
 
 ## Implementation Sequence
 
@@ -95,6 +115,10 @@ See `docs/engineering-implementation-plan-2026H1.md` for the phased delivery pla
 - [Interaction Streams (Layer 1)](./interaction-streams.md)
 - [Agent Protocol (Layer 2)](./agent-protocol.md)
 - [Agent Memory (Layer 3)](./agent-memory.md)
+- [Universal Model Adapter](./universal-model-adapter.md) — protocol-agnostic model invocation
+- [Render Engine](./render-engine.md) — surface-adaptive output presentation
+- [Live Receipt Stream](./live-receipt-stream.md) — real-time cost transparency
+- [Temir AI Vision](./temir-ai-vision.md) — long-range "One to Rule Them All" vision
 - [Product Principles](./product-principles.md) — updated to reflect agent evolution
 - [Sub-Runs](./sub-runs.md) — evolved into Layer 2 agent protocol
 - [Approvals](./approvals.md) — integrated with interaction streams
@@ -102,4 +126,5 @@ See `docs/engineering-implementation-plan-2026H1.md` for the phased delivery pla
 
 ## Changelog
 
+- March 2026: Added UMA and Cost Event protocol surface references. Updated related documents and schema locations table.
 - February 2026: Initial ADR created. Schema additions across manifest, agent protocol, API types, and Temporal contracts.
