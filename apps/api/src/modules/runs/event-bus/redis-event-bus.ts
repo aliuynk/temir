@@ -5,6 +5,16 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import type { IRunEventBus, RunEventListener, RunStatusEvent } from './run-event-bus.interface';
 
+export function formatRedisEndpointForLogs(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '';
+    return `${parsed.protocol}//${parsed.host}${path}`;
+  } catch {
+    return '<redacted>';
+  }
+}
+
 /**
  * Redis configuration for the event bus.
  */
@@ -112,7 +122,9 @@ export class RedisRunEventBus implements IRunEventBus, OnModuleInit, OnModuleDes
       await Promise.all([this.publisher.connect(), this.subscriber.connect()]);
 
       this.isConnected = true;
-      this.logger.log(`Connected to Redis at ${this.config.url} for event bus`);
+      this.logger.log(
+        `Connected to Redis at ${formatRedisEndpointForLogs(this.config.url)} for event bus`,
+      );
     } catch (error) {
       const message = this.config.required
         ? 'Failed to initialize Redis event bus'
