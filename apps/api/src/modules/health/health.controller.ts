@@ -1,9 +1,18 @@
 import { Controller, Get } from '@nestjs/common';
 
+import { HealthService } from './health.service';
+
 @Controller('health')
 export class HealthController {
+  constructor(private readonly healthService: HealthService) {}
+
   @Get()
   ping() {
-    return { status: 'ok' };
+    return this.healthService.live();
+  }
+
+  @Get('ready')
+  readiness() {
+    return this.healthService.ready();
   }
 }

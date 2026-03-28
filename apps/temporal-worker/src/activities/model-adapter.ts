@@ -131,12 +131,32 @@ export async function dispatchModelAdapter(
   try {
     Context.current().heartbeat({ runId: input.runId, stage: 'adapter_starting' });
 
-    await emitCostEvent(input.runId, input.tenantId, {
-      type: 'cost_milestone',
-      event: 'invocation_started',
-      source_model: adapterConfig.modelId ?? input.helperId,
-      adapter_type: adapterType,
-    }, input.traceContext);
+    await emitCostEvent(
+      input.runId,
+      input.tenantId,
+      {
+        type: 'cost_session_started',
+        cost_minor: 0,
+        metadata: {
+          budget_ceiling_minor: input.budgetCeilingMinor,
+          estimated_total_minor: input.priceMinor,
+          currency: input.currency,
+        },
+      },
+      input.traceContext,
+    );
+
+    await emitCostEvent(
+      input.runId,
+      input.tenantId,
+      {
+        type: 'cost_milestone',
+        event: 'invocation_started',
+        source_model: adapterConfig.modelId ?? input.helperId,
+        adapter_type: adapterType,
+      },
+      input.traceContext,
+    );
 
     let result: {
       outputs: Record<string, unknown>;
@@ -162,13 +182,28 @@ export async function dispatchModelAdapter(
 
     cumulativeCostMinor = result.costMinor;
 
-    await emitCostEvent(input.runId, input.tenantId, {
-      type: 'cost_milestone',
-      event: 'invocation_completed',
-      source_model: adapterConfig.modelId ?? input.helperId,
-      cost_minor: result.costMinor,
-      duration_ms: result.durationMs,
-    }, input.traceContext);
+    await emitCostEvent(
+      input.runId,
+      input.tenantId,
+      {
+        type: 'cost_milestone',
+        event: 'invocation_completed',
+        source_model: adapterConfig.modelId ?? input.helperId,
+        cost_minor: result.costMinor,
+        duration_ms: result.durationMs,
+      },
+      input.traceContext,
+    );
+
+    await emitCostEvent(
+      input.runId,
+      input.tenantId,
+      {
+        type: 'cost_session_completed',
+        cost_minor: result.costMinor,
+      },
+      input.traceContext,
+    );
 
     // Register receipt
     let receiptId: string | undefined;
@@ -202,13 +237,28 @@ export async function dispatchModelAdapter(
   } catch (error) {
     const durationMs = Date.now() - startTime;
 
-    await emitCostEvent(input.runId, input.tenantId, {
-      type: 'cost_milestone',
-      event: 'invocation_failed',
-      source_model: adapterConfig.modelId ?? input.helperId,
-      cost_minor: cumulativeCostMinor,
-      duration_ms: durationMs,
-    }, input.traceContext);
+    await emitCostEvent(
+      input.runId,
+      input.tenantId,
+      {
+        type: 'cost_milestone',
+        event: 'invocation_failed',
+        source_model: adapterConfig.modelId ?? input.helperId,
+        cost_minor: cumulativeCostMinor,
+        duration_ms: durationMs,
+      },
+      input.traceContext,
+    );
+
+    await emitCostEvent(
+      input.runId,
+      input.tenantId,
+      {
+        type: 'cost_session_completed',
+        cost_minor: cumulativeCostMinor,
+      },
+      input.traceContext,
+    );
 
     if ((error as Error).name === 'AbortError') {
       return {
@@ -317,6 +367,8 @@ async function dispatchStreaming(
   const startTime = Date.now();
   let assembledText = '';
   let totalTokens = 0;
+  let emittedCostMinor = 0;
+  let sseBuffer = '';
 
   const response = await withTraceContext(input.traceContext, async () => {
     const hdrs: Record<string, string> = {
@@ -354,16 +406,17 @@ async function dispatchStreaming(
       const { done, value } = await reader.read();
       if (done) break;
 
-      const text = decoder.decode(value, { stream: true });
-      const lines = text.split('\n');
+      sseBuffer += decoder.decode(value, { stream: true });
 
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        const dataStr = line.slice(6).trim();
-        if (dataStr === '[DONE]') continue;
+      for (const frame of parseSseFrames(sseBuffer)) {
+        sseBuffer = frame.remainder;
+
+        if (!frame.data || frame.data === '[DONE]') {
+          continue;
+        }
 
         try {
-          const chunk = JSON.parse(dataStr) as Record<string, unknown>;
+          const chunk = JSON.parse(frame.data) as Record<string, unknown>;
           const delta = extractTextDelta(chunk);
           if (delta) {
             assembledText += delta;
@@ -375,7 +428,7 @@ async function dispatchStreaming(
             totalTokens = (usage.prompt_tokens ?? 0) + (usage.completion_tokens ?? 0);
           }
         } catch {
-          // Skip unparseable chunks
+          // Ignore incomplete or provider-specific non-JSON frames.
         }
       }
 
@@ -383,14 +436,20 @@ async function dispatchStreaming(
       const now = Date.now();
       if (now - lastCostEmitMs > COST_EVENT_INTERVAL_MS) {
         const currentCost = estimateTokenCost(totalTokens);
-        await emitCostEvent(input.runId, input.tenantId, {
-          type: 'cost_tick',
-          source_model: adapterConfig.modelId ?? input.helperId,
-          cumulative_minor: currentCost,
-          delta_minor: currentCost,
-          resource: 'tokens',
-          quantity: totalTokens,
-        }, input.traceContext);
+        await emitCostEvent(
+          input.runId,
+          input.tenantId,
+          {
+            type: 'cost_tick',
+            source_model: adapterConfig.modelId ?? input.helperId,
+            cumulative_minor: currentCost,
+            delta_minor: Math.max(0, currentCost - emittedCostMinor),
+            resource: 'tokens',
+            quantity: totalTokens,
+          },
+          input.traceContext,
+        );
+        emittedCostMinor = currentCost;
         lastCostEmitMs = now;
       }
     }
@@ -400,6 +459,22 @@ async function dispatchStreaming(
 
   const durationMs = Date.now() - startTime;
   const costMinor = estimateTokenCost(totalTokens);
+
+  if (costMinor > emittedCostMinor) {
+    await emitCostEvent(
+      input.runId,
+      input.tenantId,
+      {
+        type: 'cost_tick',
+        source_model: adapterConfig.modelId ?? input.helperId,
+        cumulative_minor: costMinor,
+        delta_minor: costMinor - emittedCostMinor,
+        resource: 'tokens',
+        quantity: totalTokens,
+      },
+      input.traceContext,
+    );
+  }
 
   return {
     outputs: {
@@ -588,6 +663,32 @@ function extractUsage(
   }
 
   return null;
+}
+
+function parseSseFrames(buffer: string): Array<{ data: string; remainder: string }> {
+  const frames: Array<{ data: string; remainder: string }> = [];
+  let working = buffer;
+
+  while (true) {
+    const delimiterIndex = working.indexOf('\n\n');
+    if (delimiterIndex === -1) {
+      break;
+    }
+
+    const rawFrame = working.slice(0, delimiterIndex);
+    working = working.slice(delimiterIndex + 2);
+
+    const data = rawFrame
+      .split('\n')
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trimStart())
+      .join('\n')
+      .trim();
+
+    frames.push({ data, remainder: working });
+  }
+
+  return frames;
 }
 
 function estimateCost(input: ModelAdapterDispatchInput, durationMs: number): number {

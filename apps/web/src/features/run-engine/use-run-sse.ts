@@ -85,6 +85,12 @@ export interface UseRunSseOptions {
    * Reconnect delay in ms (exponential backoff base). Default: 1000.
    */
   reconnectDelayMs?: number;
+
+  /**
+   * Whether the hook should maintain an active SSE connection.
+   * Default: true.
+   */
+  enabled?: boolean;
 }
 
 /**
@@ -157,6 +163,7 @@ export function useRunSse(options: UseRunSseOptions): UseRunSseResult {
     autoReconnect = true,
     maxReconnectAttempts = 5,
     reconnectDelayMs = 1000,
+    enabled = true,
   } = options;
 
   const [connectionState, setConnectionState] = useState<SseConnectionState>('disconnected');
@@ -178,6 +185,11 @@ export function useRunSse(options: UseRunSseOptions): UseRunSseResult {
   }, []);
 
   const connect = useCallback(async () => {
+    if (!enabled) {
+      close();
+      return;
+    }
+
     // Close existing connection
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
@@ -282,7 +294,9 @@ export function useRunSse(options: UseRunSseOptions): UseRunSseResult {
     autoReconnect,
     maxReconnectAttempts,
     reconnectDelayMs,
+    enabled,
     isComplete,
+    close,
   ]);
 
   const reconnect = useCallback(() => {
@@ -295,6 +309,16 @@ export function useRunSse(options: UseRunSseOptions): UseRunSseResult {
   // Connect on mount
   useEffect(() => {
     mountedRef.current = true;
+    if (!enabled) {
+      return () => {
+        mountedRef.current = false;
+        if (eventSourceRef.current) {
+          eventSourceRef.current.close();
+          eventSourceRef.current = null;
+        }
+      };
+    }
+
     connect();
 
     return () => {
@@ -304,7 +328,7 @@ export function useRunSse(options: UseRunSseOptions): UseRunSseResult {
         eventSourceRef.current = null;
       }
     };
-  }, [connect]);
+  }, [connect, enabled]);
 
   return {
     connectionState,

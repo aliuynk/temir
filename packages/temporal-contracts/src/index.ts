@@ -50,6 +50,45 @@ export const dispatchTargetSchema = z.discriminatedUnion('type', [
 export type DispatchTarget = z.infer<typeof dispatchTargetSchema>;
 
 /**
+ * Adapter configuration forwarded from the helper manifest into the workflow.
+ *
+ * This intentionally uses camelCase keys because the control plane normalizes
+ * manifest config before handing it to Temporal.
+ */
+export const runWorkflowAdapterConfigSchema = z.object({
+  type: z.enum([
+    'http',
+    'streaming',
+    'websocket',
+    'grpc',
+    'async_job',
+    'file_exchange',
+    'embedded',
+    'custom',
+  ]),
+  endpoint: z.string().url().optional(),
+  provider: z.string().min(1).optional(),
+  modelId: z.string().min(1).optional(),
+  autoConfig: z.boolean().optional(),
+  auth: z.record(z.unknown()).optional(),
+  inputMapping: z.record(z.string()).optional(),
+  outputMapping: z.record(z.string()).optional(),
+  timeoutMs: z.number().int().min(1000).max(3600000).optional(),
+  retryPolicy: z
+    .object({
+      maxRetries: z.number().int().min(0).max(5).optional(),
+      backoffMs: z.number().int().min(100).max(60000).optional(),
+      backoffMultiplier: z.number().min(1).max(5).optional(),
+      retryableStatusCodes: z.array(z.number().int()).optional(),
+    })
+    .optional(),
+  pollIntervalMs: z.number().int().min(500).max(60000).optional(),
+  callbackUrl: z.string().url().optional(),
+  headers: z.record(z.string()).optional(),
+});
+export type RunWorkflowAdapterConfig = z.infer<typeof runWorkflowAdapterConfigSchema>;
+
+/**
  * Workflow input for run orchestration.
  */
 export const runWorkflowInputSchema = z.object({
@@ -86,6 +125,8 @@ export const runWorkflowInputSchema = z.object({
   dispatchTarget: dispatchTargetSchema.optional(),
   /** Estimated platform cost in minor units */
   estimatedCostMinor: z.number().int().min(0).optional(),
+  /** Normalized model adapter configuration from the helper manifest. */
+  adapterConfig: runWorkflowAdapterConfigSchema.optional(),
 });
 
 export type RunWorkflowInput = z.infer<typeof runWorkflowInputSchema>;

@@ -242,7 +242,7 @@ export class RunsRepository {
         helperVersion: row.helper_version,
         surface: row.surface,
         status: row.status,
-        priceMinor: row.price_minor,
+        priceMinor: Number(row.price_minor),
         currency: row.currency,
         receiptId: row.receipt_id ?? null,
         createdAt: createdAt.toISOString(),
@@ -459,7 +459,7 @@ export class RunsRepository {
       helperVersion: row.helper_version,
       surface: row.surface,
       status: row.status,
-      priceMinor: row.price_minor,
+      priceMinor: Number(row.price_minor),
       currency: row.currency,
       integrationKeyId: row.integration_key_id ?? null,
       inputs: (row.inputs as Record<string, unknown>) ?? {},
@@ -470,7 +470,7 @@ export class RunsRepository {
       hostId: row.host_id ?? null,
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
-      platformCostMinor: row.platform_cost_minor ?? 0,
+      platformCostMinor: Number(row.platform_cost_minor ?? 0),
     };
   }
 }

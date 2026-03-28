@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { RunStatus } from './domain/run-status';
 import { RunEventsEmitter } from './run-events.emitter';
 
 /**
@@ -203,7 +204,7 @@ export class CostTrackerService {
     this.eventsEmitter.emit({
       runId: state.runId,
       tenantId: state.tenantId,
-      status: 'running' as const,
+      status: RunStatus.Running,
       timestamp: new Date(),
       detail: {
         costEvent: {

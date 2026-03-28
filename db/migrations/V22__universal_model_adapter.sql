@@ -114,7 +114,7 @@ CREATE INDEX IF NOT EXISTS idx_adapter_invocations_run
   ON app_control.adapter_invocations(run_id);
 
 CREATE INDEX IF NOT EXISTS idx_adapter_invocations_model
-  ON app_control.adapter_invocations(model_id, created_at)
+  ON app_control.adapter_invocations(model_id, started_at)
   WHERE status = 'succeeded';
 
 COMMENT ON TABLE app_control.adapter_invocations IS

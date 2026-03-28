@@ -8,7 +8,9 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import type { HelperManifest } from '@temir/schemas';
 import { InstallPricingSchema, type InstallPricing } from '@temir/schemas';
+import type { RunWorkflowAdapterConfig } from '@temir/temporal-contracts';
 import type { Kysely, Transaction } from 'kysely';
 import { sql } from 'kysely';
 
@@ -149,6 +151,7 @@ export class RunsService {
       );
     }
     const inputs = dto.inputs ?? {};
+    const adapterConfig = this.buildAdapterConfig(helperVersion.manifest);
     const now = new Date();
     const policySnapshotBase = {
       enforcedMinMinor: pricingDecision.enforcedMinMinor,
@@ -284,6 +287,7 @@ export class RunsService {
         builderTenantId: dispatchResult.builderTenantId,
         dispatchTarget: dispatchResult.target,
         estimatedCostMinor: dispatchResult.estimatedCostMinor,
+        adapterConfig,
       });
     } catch (error) {
       const dispatchError = {
@@ -540,5 +544,33 @@ export class RunsService {
       return { mode: 'paid', currency: 'USD' };
     }
     return parsed.data;
+  }
+
+  private buildAdapterConfig(manifest: HelperManifest): RunWorkflowAdapterConfig | undefined {
+    const adapter = manifest.adapter;
+    if (!adapter) {
+      return undefined;
+    }
+
+    return {
+      type: adapter.type,
+      endpoint: adapter.endpoint,
+      provider: adapter.provider,
+      modelId: adapter.model_id,
+      autoConfig: adapter.auto_config,
+      auth: adapter.auth,
+      inputMapping: adapter.input_mapping,
+      outputMapping: adapter.output_mapping,
+      timeoutMs: adapter.timeout_ms,
+      retryPolicy: adapter.retry_policy
+        ? {
+            maxRetries: adapter.retry_policy.max_retries,
+            backoffMs: adapter.retry_policy.backoff_ms,
+          }
+        : undefined,
+      pollIntervalMs: adapter.poll_interval_ms,
+      callbackUrl: adapter.callback_url,
+      headers: adapter.headers,
+    };
   }
 }

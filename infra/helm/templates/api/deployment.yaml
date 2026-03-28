@@ -39,6 +39,10 @@ spec:
             - name: http
               containerPort: {{ .Values.api.service.targetPort }}
               protocol: TCP
+          {{- with .Values.api.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           livenessProbe:
             {{- toYaml .Values.api.livenessProbe | nindent 12 }}
           readinessProbe:

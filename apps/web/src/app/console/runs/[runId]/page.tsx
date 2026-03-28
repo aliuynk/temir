@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@clerk/nextjs';
 import type { RunStatus } from '@temir/api-client';
 import {
   Alert,
@@ -49,6 +50,7 @@ import { useCostStream } from '@/features/cost-stream';
 import { DirectorRunView } from '@/features/director';
 import type { RenderableOutput } from '@/features/render-engine';
 import { OutputRenderer } from '@/features/render-engine';
+import { useRunSse } from '@/features/run-engine';
 import { useAuthStore } from '@/stores';
 
 // ============================================================================
@@ -130,6 +132,9 @@ function formatPrice(minor: number, currency: string): string {
   }).format(minor / 100);
 }
 
+const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
+const sseApiBaseUrl = rawApiBaseUrl.endsWith('/v1') ? rawApiBaseUrl : `${rawApiBaseUrl}/v1`;
+
 function JsonViewer({ data, title }: { data: unknown; title: string }) {
   const json = JSON.stringify(data, null, 2);
 
@@ -159,6 +164,7 @@ function JsonViewer({ data, title }: { data: unknown; title: string }) {
 // ============================================================================
 
 export default function RunDetailPage() {
+  const { getToken } = useAuth();
   const params = useParams();
   const router = useRouter();
   const runId = params.runId as string;
@@ -171,6 +177,176 @@ export default function RunDetailPage() {
   const { data: run, isLoading, error, refetch, isRefetching } = useActiveRun(runId);
   const cancelMutation = useCancelRun();
   const refundMutation = useRefundRun();
+  const costStream = useCostStream(runId);
+
+  const statusKey = (run?.status ?? 'pending') as RunStatus;
+  const statusInfo = statusConfig[statusKey];
+  const duration =
+    run?.updatedAt && run?.createdAt
+      ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
+      : 0;
+  const isActive = run?.status === 'pending' || run?.status === 'running';
+  const canCancel = isActive && hasPermission('run');
+  const canRefund = run?.status === 'succeeded' && canManageBilling();
+
+  const isDirectorMode = useMemo(() => {
+    const outputs = run?.outputs as Record<string, unknown> | undefined;
+    if (!outputs) return false;
+    return (
+      outputs.mode === 'director' ||
+      Array.isArray(outputs.model_invocations) ||
+      Array.isArray(outputs.rendered_outputs)
+    );
+  }, [run?.outputs]);
+
+  const directorData = useMemo(() => {
+    if (!isDirectorMode || !run?.outputs) return null;
+    const outputs = run.outputs as Record<string, unknown>;
+
+    const modelInvocations = (
+      (outputs.delegated_runs as Array<Record<string, unknown>>) ?? []
+    )
+      .concat((outputs.model_invocations as Array<Record<string, unknown>>) ?? [])
+      .map((inv, i) => ({
+        id: (inv.run_id as string) ?? (inv.model_id as string) ?? `inv-${i}`,
+        modelId: (inv.helper_id as string) ?? (inv.model_id as string) ?? 'unknown',
+        modelName: inv.model_name as string | undefined,
+        status: ((inv.status as string) === 'succeeded' ? 'completed' : (inv.status as string) ?? 'completed') as
+          | 'pending'
+          | 'running'
+          | 'completed'
+          | 'failed',
+        costMinor: (inv.cost_minor as number) ?? 0,
+        durationMs: inv.duration_ms as number | undefined,
+        adapterType: inv.adapter_type as string | undefined,
+        outputType: inv.content_type as string | undefined,
+        builderId: inv.builder_id as string | undefined,
+        builderName: inv.builder_name as string | undefined,
+        receiptId: inv.receipt_id as string | undefined,
+      }));
+
+    const renderedOutputs: RenderableOutput[] = (
+      (outputs.rendered_outputs as Array<Record<string, unknown>>) ?? []
+    ).map((out, i) => ({
+      id: `output-${i}`,
+      contentType: (out.content_type as string) ?? 'text/plain',
+      data: (out.data as RenderableOutput['data']) ?? {
+        kind: 'inline' as const,
+        value: JSON.stringify(out),
+      },
+      label: out.label as string | undefined,
+      sourceModel: out.source_model as string | undefined,
+      metadata: out.metadata as Record<string, unknown> | undefined,
+    }));
+
+    if (renderedOutputs.length === 0 && outputs.response) {
+      renderedOutputs.push({
+        id: 'response-text',
+        contentType: 'text/markdown',
+        data: { kind: 'inline', value: outputs.response as string },
+        label: 'Response',
+        sourceModel: 'temir-ai',
+      });
+    }
+
+    return {
+      modelInvocations,
+      renderedOutputs,
+      responseText: outputs.response as string | undefined,
+      totalCostMinor: (outputs.total_cost_minor as number) ?? 0,
+      mode: (outputs.mode as string) ?? 'standard',
+    };
+  }, [isDirectorMode, run?.outputs]);
+
+  const richOutputs: RenderableOutput[] = useMemo(() => {
+    if (!run?.outputs || isDirectorMode) return [];
+    const outputs = run.outputs as Record<string, unknown>;
+
+    if (typeof outputs.text === 'string') {
+      return [
+        {
+          id: 'text-output',
+          contentType: 'text/markdown',
+          data: { kind: 'inline' as const, value: outputs.text as string },
+          label: 'Result',
+        },
+      ];
+    }
+
+    if (typeof outputs.content_type === 'string') {
+      return [
+        {
+          id: 'typed-output',
+          contentType: outputs.content_type as string,
+          data: (outputs.data as RenderableOutput['data']) ?? {
+            kind: 'inline' as const,
+            value: JSON.stringify(outputs),
+          },
+          label: 'Result',
+          metadata: outputs.metadata as Record<string, unknown> | undefined,
+        },
+      ];
+    }
+
+    return [];
+  }, [run?.outputs, isDirectorMode]);
+
+  const handleSteer = useCallback((feedback: string) => {
+    toast.info(`Steering: "${feedback}" — interaction streams coming soon`);
+  }, []);
+
+  const handleSseStatus = useCallback(
+    (event: { detail?: Record<string, unknown> | null }) => {
+      if (event.detail) {
+        costStream.processCostEvent(event.detail);
+      }
+    },
+    [costStream.processCostEvent],
+  );
+
+  const handleSseComplete = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+
+  useRunSse({
+    apiBaseUrl: sseApiBaseUrl,
+    runId,
+    tenantId: currentTenant?.id ?? '',
+    getAuthToken: getToken,
+    onStatus: handleSseStatus,
+    onComplete: handleSseComplete,
+    enabled: Boolean(currentTenant?.id && runId && isActive),
+  });
+
+  const handleCancel = async () => {
+    try {
+      await cancelMutation.mutateAsync({
+        runId,
+        reason: cancelReason.trim() || undefined,
+      });
+      toast.success('Cancellation requested');
+      setIsCancelDialogOpen(false);
+      setCancelReason('');
+      await refetch();
+    } catch (e) {
+      toast.error((e as Error).message ?? 'Failed to cancel run');
+    }
+  };
+
+  const handleRefund = async () => {
+    try {
+      await refundMutation.mutateAsync({
+        runId,
+        reason: refundReason.trim() || undefined,
+      });
+      toast.success('Refund processed');
+      setIsRefundDialogOpen(false);
+      setRefundReason('');
+      await refetch();
+    } catch (e) {
+      toast.error((e as Error).message ?? 'Failed to refund run');
+    }
+  };
 
   if (!currentTenant) {
     return (
@@ -269,154 +445,6 @@ export default function RunDetailPage() {
       </div>
     );
   }
-
-  const costStream = useCostStream(runId);
-
-  const statusKey = (run.status ?? 'pending') as RunStatus;
-  const statusInfo = statusConfig[statusKey];
-  const duration =
-    run.updatedAt && run.createdAt
-      ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
-      : 0;
-  const isActive = run.status === 'pending' || run.status === 'running';
-  const canCancel = isActive && hasPermission('run');
-  const canRefund = run.status === 'succeeded' && canManageBilling();
-
-  const isDirectorMode = useMemo(() => {
-    const outputs = run.outputs as Record<string, unknown> | undefined;
-    if (!outputs) return false;
-    return (
-      outputs.mode === 'director' ||
-      Array.isArray(outputs.model_invocations) ||
-      Array.isArray(outputs.rendered_outputs)
-    );
-  }, [run.outputs]);
-
-  const directorData = useMemo(() => {
-    if (!isDirectorMode || !run.outputs) return null;
-    const outputs = run.outputs as Record<string, unknown>;
-
-    const modelInvocations = (
-      (outputs.delegated_runs as Array<Record<string, unknown>>) ?? []
-    )
-      .concat((outputs.model_invocations as Array<Record<string, unknown>>) ?? [])
-      .map((inv, i) => ({
-        id: (inv.run_id as string) ?? (inv.model_id as string) ?? `inv-${i}`,
-        modelId: (inv.helper_id as string) ?? (inv.model_id as string) ?? 'unknown',
-        modelName: inv.model_name as string | undefined,
-        status: ((inv.status as string) === 'succeeded' ? 'completed' : (inv.status as string) ?? 'completed') as
-          | 'pending'
-          | 'running'
-          | 'completed'
-          | 'failed',
-        costMinor: (inv.cost_minor as number) ?? 0,
-        durationMs: inv.duration_ms as number | undefined,
-        adapterType: inv.adapter_type as string | undefined,
-        outputType: inv.content_type as string | undefined,
-        builderId: inv.builder_id as string | undefined,
-        builderName: inv.builder_name as string | undefined,
-        receiptId: inv.receipt_id as string | undefined,
-      }));
-
-    const renderedOutputs: RenderableOutput[] = (
-      (outputs.rendered_outputs as Array<Record<string, unknown>>) ?? []
-    ).map((out, i) => ({
-      id: `output-${i}`,
-      contentType: (out.content_type as string) ?? 'text/plain',
-      data: (out.data as RenderableOutput['data']) ?? {
-        kind: 'inline' as const,
-        value: JSON.stringify(out),
-      },
-      label: out.label as string | undefined,
-      sourceModel: out.source_model as string | undefined,
-      metadata: out.metadata as Record<string, unknown> | undefined,
-    }));
-
-    if (renderedOutputs.length === 0 && outputs.response) {
-      renderedOutputs.push({
-        id: 'response-text',
-        contentType: 'text/markdown',
-        data: { kind: 'inline', value: outputs.response as string },
-        label: 'Response',
-        sourceModel: 'temir-ai',
-      });
-    }
-
-    return {
-      modelInvocations,
-      renderedOutputs,
-      responseText: outputs.response as string | undefined,
-      totalCostMinor: (outputs.total_cost_minor as number) ?? 0,
-      mode: (outputs.mode as string) ?? 'standard',
-    };
-  }, [isDirectorMode, run.outputs]);
-
-  const richOutputs: RenderableOutput[] = useMemo(() => {
-    if (!run.outputs || isDirectorMode) return [];
-    const outputs = run.outputs as Record<string, unknown>;
-
-    if (typeof outputs.text === 'string') {
-      return [
-        {
-          id: 'text-output',
-          contentType: 'text/markdown',
-          data: { kind: 'inline' as const, value: outputs.text as string },
-          label: 'Result',
-        },
-      ];
-    }
-
-    if (typeof outputs.content_type === 'string') {
-      return [
-        {
-          id: 'typed-output',
-          contentType: outputs.content_type as string,
-          data: (outputs.data as RenderableOutput['data']) ?? {
-            kind: 'inline' as const,
-            value: JSON.stringify(outputs),
-          },
-          label: 'Result',
-          metadata: outputs.metadata as Record<string, unknown> | undefined,
-        },
-      ];
-    }
-
-    return [];
-  }, [run.outputs, isDirectorMode]);
-
-  const handleSteer = useCallback((feedback: string) => {
-    toast.info(`Steering: "${feedback}" — interaction streams coming soon`);
-  }, []);
-
-  const handleCancel = async () => {
-    try {
-      await cancelMutation.mutateAsync({
-        runId,
-        reason: cancelReason.trim() || undefined,
-      });
-      toast.success('Cancellation requested');
-      setIsCancelDialogOpen(false);
-      setCancelReason('');
-      await refetch();
-    } catch (e) {
-      toast.error((e as Error).message ?? 'Failed to cancel run');
-    }
-  };
-
-  const handleRefund = async () => {
-    try {
-      await refundMutation.mutateAsync({
-        runId,
-        reason: refundReason.trim() || undefined,
-      });
-      toast.success('Refund processed');
-      setIsRefundDialogOpen(false);
-      setRefundReason('');
-      await refetch();
-    } catch (e) {
-      toast.error((e as Error).message ?? 'Failed to refund run');
-    }
-  };
 
   // ──────────────────────────────────────────────────────────────────────────
   // Director Mode — full-screen orchestration experience

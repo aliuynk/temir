@@ -405,6 +405,72 @@ describe('RunsService', () => {
       );
     });
 
+    it('should forward normalized adapter config to the workflow when manifest declares one', async () => {
+      jest.spyOn(helpersRepository, 'findVersionAccessibleOrThrow').mockResolvedValueOnce({
+        ...mockHelperVersion,
+        status: 'published',
+        ownerTenantId: 'builder_tenant',
+        helperStatus: 'active',
+        helperVisibility: 'public',
+        manifest: {
+          ...mockManifest,
+          adapter: {
+            type: 'streaming',
+            endpoint: 'https://api.example.com/v1/chat/completions',
+            provider: 'openai',
+            model_id: 'gpt-4o',
+            timeout_ms: 45000,
+            input_mapping: {
+              messages: 'prompt',
+            },
+            output_mapping: {
+              text: '$.choices.0.message.content',
+            },
+            retry_policy: {
+              max_retries: 3,
+              backoff_ms: 2000,
+            },
+            auth: {
+              type: 'api_key',
+              env_var: 'OPENAI_API_KEY',
+              header: 'Authorization',
+              prefix: 'Bearer',
+            },
+          },
+        } as unknown as HelperManifest,
+      });
+
+      await service.createRun(validDto);
+
+      expect(temporalClient.startRunWorkflow).toHaveBeenCalledWith(
+        expect.objectContaining({
+          adapterConfig: expect.objectContaining({
+            type: 'streaming',
+            endpoint: 'https://api.example.com/v1/chat/completions',
+            provider: 'openai',
+            modelId: 'gpt-4o',
+            timeoutMs: 45000,
+            inputMapping: {
+              messages: 'prompt',
+            },
+            outputMapping: {
+              text: '$.choices.0.message.content',
+            },
+            retryPolicy: {
+              maxRetries: 3,
+              backoffMs: 2000,
+            },
+            auth: {
+              type: 'api_key',
+              env_var: 'OPENAI_API_KEY',
+              header: 'Authorization',
+              prefix: 'Bearer',
+            },
+          }),
+        }),
+      );
+    });
+
     it('should emit SSE event for pending status', async () => {
       await service.createRun(validDto);
 

@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { ControlDbService } from './control-db.service';
 import type { AppControlDatabase } from './control-db.types';
 import { CONTROL_DB_KYSELY, CONTROL_DB_POOL, LEDGER_DB_POOL } from './database.constants';
+import { resolveStartupRetrySettings, verifyPoolConnection } from './database-startup.util';
 import { LedgerDbService } from './ledger-db.service';
 
 /**
@@ -62,6 +63,7 @@ function readOptionalPemFromEnvOrFile(config: ConfigService, key: string): strin
       inject: [ConfigService],
       useFactory: async (config: ConfigService): Promise<Pool> => {
         const logger = new Logger('ControlDbPool');
+        const startupRetrySettings = resolveStartupRetrySettings(config, 'CONTROL_DB');
 
         const connectionString =
           config.get<string>('CONTROL_DB_URL') ??
@@ -100,18 +102,12 @@ function readOptionalPemFromEnvOrFile(config: ConfigService, key: string): strin
           logger.error('Control database pool error', err);
         });
 
-        // Verify connection on startup
-        try {
-          const client = await pool.connect();
-          const result = await client.query('SELECT current_database(), current_user');
-          logger.log(
-            `Control database connected: ${result.rows[0].current_database} as ${result.rows[0].current_user}`,
-          );
-          client.release();
-        } catch (error) {
-          logger.error('Failed to connect to control database', error);
-          throw error;
-        }
+        await verifyPoolConnection({
+          pool,
+          logger,
+          label: 'control',
+          settings: startupRetrySettings,
+        });
 
         return pool;
       },
@@ -137,6 +133,7 @@ function readOptionalPemFromEnvOrFile(config: ConfigService, key: string): strin
       inject: [ConfigService],
       useFactory: async (config: ConfigService): Promise<Pool> => {
         const logger = new Logger('LedgerDbPool');
+        const startupRetrySettings = resolveStartupRetrySettings(config, 'LEDGER_DB');
 
         const connectionString =
           config.get<string>('LEDGER_DB_URL') ??
@@ -175,18 +172,12 @@ function readOptionalPemFromEnvOrFile(config: ConfigService, key: string): strin
           logger.error('Ledger database pool error', err);
         });
 
-        // Verify connection on startup
-        try {
-          const client = await pool.connect();
-          const result = await client.query('SELECT current_database(), current_user');
-          logger.log(
-            `Ledger database connected: ${result.rows[0].current_database} as ${result.rows[0].current_user}`,
-          );
-          client.release();
-        } catch (error) {
-          logger.error('Failed to connect to ledger database', error);
-          throw error;
-        }
+        await verifyPoolConnection({
+          pool,
+          logger,
+          label: 'ledger',
+          settings: startupRetrySettings,
+        });
 
         return pool;
       },
