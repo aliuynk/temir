@@ -9,7 +9,13 @@ export class CatalogController {
 
   @Get('helpers')
   listHelpers(@Query() query: ListCatalogHelpersQueryDto) {
-    return this.catalog.listHelpers(query);
+    return this.catalog.listHelpers({
+      ...query,
+      supportsStreaming:
+        query.supportsStreaming === undefined ? undefined : query.supportsStreaming === 'true',
+      supportsInteraction:
+        query.supportsInteraction === undefined ? undefined : query.supportsInteraction === 'true',
+    });
   }
 
   @Get('helpers/:id')

@@ -1,5 +1,5 @@
-import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 const MODEL_TYPES = [
   'text-to-text',
@@ -27,12 +27,6 @@ const INTERACTION_MODES = [
   'batch',
 ] as const;
 
-const toBoolean = ({ value }: { value: unknown }) => {
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  return value;
-};
-
 export class ListCatalogHelpersQueryDto {
   @IsOptional()
   @IsIn(MODEL_TYPES)
@@ -51,14 +45,12 @@ export class ListCatalogHelpersQueryDto {
   interactionMode?: (typeof INTERACTION_MODES)[number];
 
   @IsOptional()
-  @Transform(toBoolean)
-  @IsBoolean()
-  supportsStreaming?: boolean;
+  @IsIn(['true', 'false'])
+  supportsStreaming?: 'true' | 'false';
 
   @IsOptional()
-  @Transform(toBoolean)
-  @IsBoolean()
-  supportsInteraction?: boolean;
+  @IsIn(['true', 'false'])
+  supportsInteraction?: 'true' | 'false';
 
   @IsOptional()
   @IsString()
