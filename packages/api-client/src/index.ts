@@ -14,6 +14,7 @@ export * from './slack';
 export * from './hosting';
 
 // Catalog discovery API
+export * from './agents';
 export * from './catalog';
 
 // Exports are now handled via generated/api and generated/model

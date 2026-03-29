@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { PolicyModule } from '../policy/policy.module';
 import { RunsModule } from '../runs/runs.module';
 import { TenantModule } from '../tenant';
+import { AgentsController } from './agents.controller';
+import { AgentsService } from './agents.service';
 import {
   InteractionsController,
   PendingInteractionsController,
@@ -15,8 +18,9 @@ import { MemoryRepository } from './repositories/memory.repository';
 import { RunGroupsController } from './run-groups.controller';
 
 @Module({
-  imports: [RunsModule, AuthModule, TenantModule],
+  imports: [RunsModule, AuthModule, TenantModule, PolicyModule],
   controllers: [
+    AgentsController,
     InteractionsController,
     PendingInteractionsController,
     MemoryController,
@@ -24,11 +28,12 @@ import { RunGroupsController } from './run-groups.controller';
     RunGroupsController,
   ],
   providers: [
+    AgentsService,
     InteractionsService,
     MemoryService,
     InteractionsRepository,
     MemoryRepository,
   ],
-  exports: [InteractionsService, MemoryService],
+  exports: [AgentsService, InteractionsService, MemoryService],
 })
 export class AgentEvolutionModule {}
