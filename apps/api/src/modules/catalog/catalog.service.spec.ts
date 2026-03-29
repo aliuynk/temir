@@ -17,6 +17,36 @@ describe('CatalogService', () => {
     publishedAt: new Date('2026-01-03T03:04:05.000Z'),
   };
 
+  const imageHelperVersion = {
+    helperId: 'image_gen',
+    version: '2.0.0',
+    manifest: {
+      name: 'image_gen',
+      description: 'Creates concept art from prompts',
+      model_type: 'text-to-image',
+      adapter: {
+        provider: 'openai',
+      },
+      surfaces: ['api', 'console'],
+      categories: ['image'],
+      model_capabilities: {
+        input_types: ['text'],
+        output_types: ['image'],
+        interaction_modes: ['request_response', 'streaming'],
+        supports_cancellation: true,
+        supports_streaming: true,
+        supports_interaction: false,
+        supports_progress: true,
+      },
+    } as unknown as HelperManifest,
+    status: 'published' as const,
+    ownerTenantId: 'tenant_builder',
+    helperStatus: 'active',
+    helperVisibility: 'public',
+    createdAt: new Date('2026-01-05T03:04:05.000Z'),
+    publishedAt: new Date('2026-01-06T03:04:05.000Z'),
+  };
+
   const helpersRepo = {
     listLatestPublished: jest.fn(),
     findPublishedVersionOrThrow: jest.fn(),
@@ -43,6 +73,56 @@ describe('CatalogService', () => {
         createdAt: '2026-01-02T03:04:05.000Z',
       },
     ]);
+  });
+
+  it('filters helpers by model type and capabilities for discovery', async () => {
+    helpersRepo.listLatestPublished.mockResolvedValue([helperVersion, imageHelperVersion]);
+
+    const result = await service.listHelpers({
+      modelType: 'text-to-image',
+      inputType: 'text',
+      outputType: 'image',
+      interactionMode: 'streaming',
+      supportsStreaming: true,
+      provider: 'openai',
+      surface: 'api',
+    });
+
+    expect(result).toEqual([
+      {
+        helperId: 'image_gen',
+        version: '2.0.0',
+        manifest: imageHelperVersion.manifest,
+        createdAt: '2026-01-05T03:04:05.000Z',
+      },
+    ]);
+  });
+
+  it('supports text query ranking and limit', async () => {
+    helpersRepo.listLatestPublished.mockResolvedValue([
+      {
+        ...helperVersion,
+        helperId: 'ship-drafter',
+        manifest: {
+          name: 'Ship Drafter',
+          description: 'Technical ship drawings and schematics',
+        } as unknown as HelperManifest,
+      },
+      {
+        ...imageHelperVersion,
+        helperId: 'ship-concept',
+        manifest: {
+          ...imageHelperVersion.manifest,
+          name: 'Ship Concept',
+          description: 'Concept art for ships',
+        } as unknown as HelperManifest,
+      },
+    ]);
+
+    const result = await service.listHelpers({ q: 'ship', limit: 1 });
+
+    expect(result).toHaveLength(1);
+    expect(result[0]?.helperId).toBe('ship-concept');
   });
 
   it('getHelper(version) resolves published version only', async () => {

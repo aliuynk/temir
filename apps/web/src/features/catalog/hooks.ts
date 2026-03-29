@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { getCatalogHelpers } from '@temir/api-client';
+import { discoverCatalogHelpers, type CatalogDiscoveryFilters } from '@temir/api-client';
 import type { HelperManifest } from '@temir/types';
 
 export const catalogKeys = {
   all: ['catalog'] as const,
-  helpers: () => [...catalogKeys.all, 'helpers'] as const,
+  helpers: (filters?: CatalogDiscoveryFilters) => [...catalogKeys.all, 'helpers', filters] as const,
 };
 
 export interface CatalogHelperListItem {
@@ -18,11 +18,11 @@ export interface CatalogHelpersResponse {
   helpers: CatalogHelperListItem[];
 }
 
-export function useHelpers() {
+export function useHelpers(filters: CatalogDiscoveryFilters = {}) {
   return useQuery<CatalogHelpersResponse, Error>({
-    queryKey: catalogKeys.helpers(),
+    queryKey: catalogKeys.helpers(filters),
     queryFn: async () => {
-      const { data } = await getCatalogHelpers();
+      const { data } = await discoverCatalogHelpers(filters);
 
       return {
         helpers: data.map((helper) => ({

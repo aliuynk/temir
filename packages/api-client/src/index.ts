@@ -13,6 +13,9 @@ export * from './slack';
 // Hosting Credits API
 export * from './hosting';
 
+// Catalog discovery API
+export * from './catalog';
+
 // Exports are now handled via generated/api and generated/model
 
 // Backward compatibility aliases
