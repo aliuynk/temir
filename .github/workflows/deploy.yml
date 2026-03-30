@@ -349,6 +349,32 @@ jobs:
           echo "file=$VALUES_FILE" >> $GITHUB_OUTPUT
           echo "Using values file: $VALUES_FILE"
 
+      - name: Recover pending Helm release
+        run: |
+          set -euo pipefail
+          NS="temir-${{ needs.setup.outputs.environment }}"
+          RELEASE="temir-platform"
+
+          if ! helm -n "$NS" status "$RELEASE" >/dev/null 2>&1; then
+            echo "No existing Helm release found; nothing to recover."
+            exit 0
+          fi
+
+          current_status="$(helm -n "$NS" status "$RELEASE" 2>/dev/null | awk -F': ' '/^STATUS:/{print $2; exit}')"
+          if [[ "$current_status" != pending-* ]]; then
+            echo "Release status is $current_status; no recovery needed."
+            exit 0
+          fi
+
+          last_deployed_revision="$(helm -n "$NS" history "$RELEASE" | awk 'NR > 1 && $3 == "deployed" { revision = $1 } END { print revision }')"
+          if [[ -z "$last_deployed_revision" ]]; then
+            echo "Release is stuck in $current_status, but no deployed revision is available for rollback."
+            exit 1
+          fi
+
+          echo "Release is stuck in $current_status; rolling back to deployed revision $last_deployed_revision to clear the Helm lock."
+          helm -n "$NS" rollback "$RELEASE" "$last_deployed_revision" --wait --timeout 20m --cleanup-on-fail
+
       - name: Deploy with Helm
         id: helm
         continue-on-error: true
@@ -523,6 +549,32 @@ jobs:
           fi
           echo "file=$VALUES_FILE" >> $GITHUB_OUTPUT
           echo "Using values file: $VALUES_FILE"
+
+      - name: Recover pending Helm release
+        run: |
+          set -euo pipefail
+          NS="temir-${{ needs.setup.outputs.environment }}"
+          RELEASE="temir-platform"
+
+          if ! helm -n "$NS" status "$RELEASE" >/dev/null 2>&1; then
+            echo "No existing Helm release found; nothing to recover."
+            exit 0
+          fi
+
+          current_status="$(helm -n "$NS" status "$RELEASE" 2>/dev/null | awk -F': ' '/^STATUS:/{print $2; exit}')"
+          if [[ "$current_status" != pending-* ]]; then
+            echo "Release status is $current_status; no recovery needed."
+            exit 0
+          fi
+
+          last_deployed_revision="$(helm -n "$NS" history "$RELEASE" | awk 'NR > 1 && $3 == "deployed" { revision = $1 } END { print revision }')"
+          if [[ -z "$last_deployed_revision" ]]; then
+            echo "Release is stuck in $current_status, but no deployed revision is available for rollback."
+            exit 1
+          fi
+
+          echo "Release is stuck in $current_status; rolling back to deployed revision $last_deployed_revision to clear the Helm lock."
+          helm -n "$NS" rollback "$RELEASE" "$last_deployed_revision" --wait --timeout 20m --cleanup-on-fail
 
       - name: Deploy with Helm
         run: |
