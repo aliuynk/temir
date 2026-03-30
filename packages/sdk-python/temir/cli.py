@@ -240,9 +240,9 @@ def _handle_deploy(args: argparse.Namespace) -> None:
             print(manifest_json)
             continue
 
-        api_key = os.environ.get("TEMIR_API_KEY")
+        api_key = os.environ.get("TEMIR_ACCESS_TOKEN") or os.environ.get("TEMIR_API_KEY")
         if not api_key:
-            logger.error("Set TEMIR_API_KEY environment variable to deploy.")
+            logger.error("Set TEMIR_ACCESS_TOKEN (or TEMIR_API_KEY) environment variable to deploy.")
             logger.info("Manifest (dry run):")
             print(manifest_json)
             sys.exit(1)
@@ -255,8 +255,13 @@ def _handle_deploy(args: argparse.Namespace) -> None:
 async def _deploy_agent(manifest: dict, api_key: str) -> None:
     from .client import TemirClient
 
+    tenant_id = os.environ.get("TEMIR_TENANT_ID", "").strip()
+    if not tenant_id:
+        logger.error("Set TEMIR_TENANT_ID environment variable to deploy.")
+        sys.exit(1)
+
     async with TemirClient(api_key=api_key) as client:
-        result = await client.publish_helper(manifest)
+        result = await client.publish_helper(manifest, tenant_id=tenant_id)
         logger.info("  Helper ID: %s", result.get("helperId", "?"))
         logger.info("  Version:   %s", result.get("version", "?"))
 

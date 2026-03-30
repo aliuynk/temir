@@ -34,7 +34,11 @@ class TemirClient:
         base_url: str | None = None,
         timeout: int = DEFAULT_TIMEOUT,
     ) -> None:
-        self.api_key = api_key or os.environ.get("TEMIR_API_KEY", "")
+        self.api_key = (
+            api_key
+            or os.environ.get("TEMIR_ACCESS_TOKEN", "")
+            or os.environ.get("TEMIR_API_KEY", "")
+        )
         self.run_token = run_token or os.environ.get("TEMIR_RUN_TOKEN", "")
         self.base_url = (base_url or os.environ.get("TEMIR_API_URL", DEFAULT_BASE_URL)).rstrip("/")
         self._client = httpx.AsyncClient(
@@ -228,10 +232,48 @@ class TemirClient:
 
     # ─── Catalog ─────────────────────────────────────────────────────────────
 
-    async def publish_helper(self, manifest: dict[str, Any]) -> dict[str, Any]:
-        resp = await self._client.post("/v1/helpers", json=manifest)
-        resp.raise_for_status()
-        return resp.json()
+    async def publish_helper(self, manifest: dict[str, Any], *, tenant_id: str) -> dict[str, Any]:
+        helper_id = str(manifest.get("name") or "").strip()
+        version = str(manifest.get("version") or "").strip()
+
+        if not helper_id:
+            raise ValueError("manifest.name is required to publish a helper")
+        if not version:
+            raise ValueError("manifest.version is required to publish a helper")
+
+        create_resp = await self._client.post(
+            "/v1/builder/helpers",
+            json={
+                "helperId": helper_id,
+                "tenantId": tenant_id,
+                "manifest": manifest,
+                "draft": False,
+            },
+        )
+        if create_resp.status_code not in (409,):
+            create_resp.raise_for_status()
+            return create_resp.json()
+
+        version_resp = await self._client.post(
+            f"/v1/builder/helpers/{helper_id}/versions",
+            params={"tenantId": tenant_id},
+            json={
+                "version": version,
+                "manifest": manifest,
+                "publish": True,
+            },
+        )
+        if version_resp.status_code not in (409,):
+            version_resp.raise_for_status()
+            return version_resp.json()
+
+        publish_resp = await self._client.post(
+            f"/v1/builder/helpers/{helper_id}/versions/{version}/publish",
+            params={"tenantId": tenant_id},
+            json={},
+        )
+        publish_resp.raise_for_status()
+        return publish_resp.json()
 
     async def discover_agents(
         self,

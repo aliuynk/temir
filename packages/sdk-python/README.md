@@ -175,8 +175,10 @@ temir verify receipt.json
 
 | Variable | Description |
 |---|---|
-| `TEMIR_API_KEY` | API key for platform operations |
+| `TEMIR_ACCESS_TOKEN` | Bearer access token for authenticated platform operations such as `temir deploy` |
+| `TEMIR_API_KEY` | Backward-compatible fallback for `TEMIR_ACCESS_TOKEN` |
 | `TEMIR_API_URL` | API base URL (default: `https://api.temir.ai`) |
+| `TEMIR_TENANT_ID` | Tenant ID required by builder endpoints when deploying/publishing helpers |
 
 ## License
 
