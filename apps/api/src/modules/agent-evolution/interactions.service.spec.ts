@@ -38,6 +38,9 @@ describe('InteractionsService', () => {
     outputs: {},
     receiptId: null,
     hostId: null,
+    parentRunId: null,
+    runGroupId: null,
+    runDepth: 0,
     createdAt: new Date('2026-02-01T00:00:00Z'),
     updatedAt: new Date('2026-02-01T00:00:00Z'),
   };
@@ -94,6 +97,7 @@ describe('InteractionsService', () => {
               respondedAt: new Date('2026-02-01T00:02:00Z'),
             }),
             findById: jest.fn().mockResolvedValue(mockInteraction),
+            markTimedOut: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -127,6 +131,38 @@ describe('InteractionsService', () => {
     runsRepo = module.get<RunsRepository>(RunsRepository);
     eventsEmitter = module.get<RunEventsEmitter>(RunEventsEmitter);
     temporal = module.get<TemporalClient>(TemporalClient);
+  });
+
+  describe('markInteractionTimedOut', () => {
+    it('marks the interaction timed out and resumes the run when requested', async () => {
+      await service.markInteractionTimedOut(
+        'run_123',
+        'int_123',
+        'tenant_abc',
+        RunStatus.Running,
+      );
+
+      expect(interactionsRepo.markTimedOut).toHaveBeenCalledWith('int_123', expect.any(Object));
+      expect(runsRepo.updateStatus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runId: 'run_123',
+          status: RunStatus.Running,
+        }),
+        expect.any(Object),
+      );
+      expect(runsRepo.appendEvent).toHaveBeenCalledWith(
+        'run_123',
+        RunStatus.Running,
+        expect.objectContaining({ type: 'interaction_timeout' }),
+        expect.any(Object),
+      );
+      expect(eventsEmitter.emit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runId: 'run_123',
+          status: RunStatus.Running,
+        }),
+      );
+    });
   });
 
   describe('createInteractionRequest', () => {

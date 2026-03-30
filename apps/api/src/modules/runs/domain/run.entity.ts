@@ -18,6 +18,9 @@ export interface Run {
   outputs: Record<string, unknown>;
   receiptId: string | null;
   hostId: string | null;
+  parentRunId: string | null;
+  runGroupId: string | null;
+  runDepth: number;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -113,6 +113,9 @@ describe('RunsService', () => {
     updatedAt: new Date('2024-01-01T00:00:00Z'),
     receiptId: null,
     hostId: null,
+    parentRunId: null,
+    runGroupId: null,
+    runDepth: 0,
     error: null,
   };
 
@@ -150,6 +153,7 @@ describe('RunsService', () => {
         {
           provide: PolicyService,
           useValue: {
+            isBillingEnabled: jest.fn().mockReturnValue(true),
             computeRunPricing: jest.fn().mockReturnValue({
               mode: 'paid',
               chargedPriceMinor: 100,
@@ -666,6 +670,27 @@ describe('RunsService', () => {
           outputs: { result: 'success' },
         }),
       );
+    });
+
+    it('should skip run ledger posting when billing is disabled', async () => {
+      (policyService.isBillingEnabled as jest.Mock).mockReturnValue(false);
+      const succeededRun = {
+        ...mockRun,
+        status: RunStatus.Succeeded,
+        platformCostMinor: 40,
+      };
+      jest.spyOn(runsRepository, 'updateStatus').mockResolvedValue(succeededRun);
+
+      await service.transitionStatus({
+        runId: 'run_test_123',
+        status: RunStatus.Succeeded,
+        outputs: { result: 'success' },
+        platformCostMinor: 40,
+      });
+
+      expect(ledgerService.recordPosting).not.toHaveBeenCalled();
+      expect(helpersRepository.findVersionOrThrow).not.toHaveBeenCalled();
+      expect(helpersRepository.findOwnerTenantId).not.toHaveBeenCalled();
     });
 
     it('should record hosting cost debits when platformCostMinor is set', async () => {

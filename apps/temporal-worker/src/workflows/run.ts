@@ -1,18 +1,27 @@
 import type {
   DispatchTarget,
+  InteractionResponsePayload,
   RunWorkflowDispatchResult,
   RunWorkflowError,
+  RunWorkflowInteractionPoint,
   RunWorkflowInput,
   RunWorkflowResult,
 } from '@temir/temporal-contracts';
-import { CANCEL_RUN_SIGNAL } from '@temir/temporal-contracts';
+import {
+  CANCEL_RUN_SIGNAL,
+  INTERACTION_REQUESTED_QUERY,
+  INTERACTION_RESPONSE_SIGNAL,
+  interactionResponsePayloadSchema,
+} from '@temir/temporal-contracts';
 import {
   ApplicationFailure,
   condition,
+  defineQuery,
   defineSignal,
   proxyActivities,
   setHandler,
   upsertSearchAttributes,
+  uuid4,
   workflowInfo,
 } from '@temporalio/workflow';
 
@@ -26,12 +35,40 @@ import type { ModelAdapterDispatchInput } from '../activities/model-adapter';
  * Signal to request cancellation of a running workflow.
  */
 export const cancelRunSignal = defineSignal(CANCEL_RUN_SIGNAL);
+export const interactionResponseSignal = defineSignal<[InteractionResponsePayload]>(
+  INTERACTION_RESPONSE_SIGNAL,
+);
+export const activeInteractionQuery = defineQuery<Record<string, unknown> | null>(
+  INTERACTION_REQUESTED_QUERY,
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Activity Interface
 // ─────────────────────────────────────────────────────────────────────────────
 interface RunActivities {
   markRunAsRunning(input: RunWorkflowInput): Promise<void>;
+  emitInteractionRequest(args: {
+    runId: string;
+    tenantId: string;
+    interactionId: string;
+    interactionName: string;
+    prompt: string;
+    context: Record<string, unknown> | null;
+    inputsSchema: RunWorkflowInteractionPoint['inputs'];
+    dynamicOptions?: Record<string, unknown[]> | null;
+    priority: 'low' | 'normal' | 'high' | 'critical';
+    requiresApproval: boolean;
+    sequence: number;
+    deadline: string;
+    traceContext?: Record<string, string>;
+  }): Promise<void>;
+  markInteractionTimedOut(args: {
+    runId: string;
+    tenantId: string;
+    interactionId: string;
+    resumeStatus?: 'running';
+    traceContext?: Record<string, string>;
+  }): Promise<void>;
   dispatchRun(input: RunWorkflowInput): Promise<
     | {
         status: 'succeeded';
@@ -82,6 +119,19 @@ interface ModelAdapterActivities {
  * Fast timeout with limited retries for idempotent operations.
  */
 const shortActivities = proxyActivities<Pick<RunActivities, 'markRunAsRunning' | 'finalizeRun'>>({
+  startToCloseTimeout: '30s',
+  retry: {
+    initialInterval: '1s',
+    backoffCoefficient: 2,
+    maximumInterval: '10s',
+    maximumAttempts: 5,
+    nonRetryableErrorTypes: ['BadRequest', 'NotFound'],
+  },
+});
+
+const interactionActivities = proxyActivities<
+  Pick<RunActivities, 'emitInteractionRequest' | 'markInteractionTimedOut'>
+>({
   startToCloseTimeout: '30s',
   retry: {
     initialInterval: '1s',
@@ -390,6 +440,250 @@ async function dispatchWithRetry(
   };
 }
 
+interface ResolvedInteractionRecord {
+  interactionId: string;
+  interactionName: string;
+  action: 'respond' | 'skip' | 'abort';
+  data: Record<string, unknown>;
+  responderType: 'human' | 'agent' | 'system';
+  responderId: string;
+  message?: string;
+  source: 'response' | 'timeout';
+}
+
+function buildPrompt(point: RunWorkflowInteractionPoint): string {
+  return point.label ?? point.description ?? point.name;
+}
+
+function buildDefaultInteractionData(point: RunWorkflowInteractionPoint): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+
+  for (const input of point.inputs) {
+    if ('default' in input && input.default !== undefined) {
+      data[input.name] = input.default;
+      continue;
+    }
+
+    if (point.timeout_action === 'auto_approve' && input.type === 'boolean') {
+      const normalized = input.name.toLowerCase();
+      if (normalized === 'approved' || normalized.endsWith('_approved')) {
+        data[input.name] = true;
+        continue;
+      }
+    }
+
+    const required = 'required' in input ? input.required !== false : false;
+    if (required) {
+      throw ApplicationFailure.nonRetryable(
+        `Interaction ${point.name} timed out and has no defaults for required input ${input.name}`,
+        'InteractionTimeoutDefaultsUnavailable',
+      );
+    }
+  }
+
+  return data;
+}
+
+function withInteractionMetadata(
+  metadata: Record<string, unknown> | undefined,
+  interactions: ResolvedInteractionRecord[],
+): Record<string, unknown> | undefined {
+  if (interactions.length === 0) {
+    return metadata;
+  }
+
+  const nextMetadata = { ...(metadata ?? {}) };
+  const existingTemir =
+    nextMetadata.temir && typeof nextMetadata.temir === 'object' && !Array.isArray(nextMetadata.temir)
+      ? (nextMetadata.temir as Record<string, unknown>)
+      : {};
+
+  nextMetadata.temir = {
+    ...existingTemir,
+    interactionResponses: interactions.map((interaction) => ({
+      interactionId: interaction.interactionId,
+      interactionName: interaction.interactionName,
+      action: interaction.action,
+      data: interaction.data,
+      responderType: interaction.responderType,
+      responderId: interaction.responderId,
+      message: interaction.message,
+      source: interaction.source,
+    })),
+  };
+
+  return nextMetadata;
+}
+
+async function resolveDeclaredInteractions(
+  input: RunWorkflowInput,
+  isCancelled: () => boolean,
+): Promise<
+  | { type: 'continue'; metadata: Record<string, unknown> | undefined }
+  | { type: 'cancelled'; message: string }
+> {
+  const declaredInteractions = (input.interactions ?? []).filter((point) => point.trigger === 'always');
+  if (declaredInteractions.length === 0) {
+    return { type: 'continue', metadata: input.metadata };
+  }
+
+  let activeInteraction: Record<string, unknown> | null = null;
+  let responsePayload: InteractionResponsePayload | null = null;
+  let sequence = 0;
+  const resolved: ResolvedInteractionRecord[] = [];
+
+  setHandler(activeInteractionQuery, () => activeInteraction);
+  setHandler(interactionResponseSignal, (payload) => {
+    const parsed = interactionResponsePayloadSchema.parse(payload);
+    if (
+      activeInteraction &&
+      typeof activeInteraction.interactionId === 'string' &&
+      parsed.interactionId === activeInteraction.interactionId
+    ) {
+      responsePayload = parsed;
+    }
+  });
+
+  for (const point of declaredInteractions) {
+    sequence += 1;
+
+    const interactionId = `int_${uuid4()}`;
+    const deadline = new Date(Date.now() + point.timeout_seconds * 1000).toISOString();
+    activeInteraction = {
+      interactionId,
+      interactionName: point.name,
+      prompt: buildPrompt(point),
+      context: {
+        helper: {
+          id: input.helperId,
+          version: input.helperVersion,
+        },
+        runInputs: input.inputs,
+      },
+      inputs: point.inputs,
+      priority: point.priority,
+      responder: point.responder,
+      requiresApproval: point.requires_approval,
+      deadline,
+      sequence,
+    };
+    responsePayload = null;
+
+    await interactionActivities.emitInteractionRequest({
+      runId: input.runId,
+      tenantId: input.tenantId,
+      interactionId,
+      interactionName: point.name,
+      prompt: buildPrompt(point),
+      context: activeInteraction.context as Record<string, unknown>,
+      inputsSchema: point.inputs,
+      dynamicOptions: null,
+      priority: point.priority,
+      requiresApproval: point.requires_approval,
+      sequence,
+      deadline,
+      traceContext: input.traceContext,
+    });
+
+    const completed = await condition(
+      () => isCancelled() || responsePayload !== null,
+      point.timeout_seconds * 1000,
+    );
+
+    if (isCancelled()) {
+      activeInteraction = null;
+      return { type: 'cancelled', message: 'Run cancelled while awaiting interaction' };
+    }
+
+    if (!completed || !responsePayload) {
+      switch (point.timeout_action) {
+        case 'skip':
+          await interactionActivities.markInteractionTimedOut({
+            runId: input.runId,
+            tenantId: input.tenantId,
+            interactionId,
+            resumeStatus: 'running',
+            traceContext: input.traceContext,
+          });
+          resolved.push({
+            interactionId,
+            interactionName: point.name,
+            action: 'skip',
+            data: {},
+            responderType: 'system',
+            responderId: 'workflow_timeout',
+            source: 'timeout',
+            message: 'Timed out and skipped',
+          });
+          break;
+        case 'use_defaults':
+        case 'auto_approve': {
+          await interactionActivities.markInteractionTimedOut({
+            runId: input.runId,
+            tenantId: input.tenantId,
+            interactionId,
+            resumeStatus: 'running',
+            traceContext: input.traceContext,
+          });
+          resolved.push({
+            interactionId,
+            interactionName: point.name,
+            action: 'respond',
+            data: buildDefaultInteractionData(point),
+            responderType: 'system',
+            responderId: 'workflow_timeout',
+            source: 'timeout',
+            message:
+              point.timeout_action === 'auto_approve'
+                ? 'Timed out and auto-approved'
+                : 'Timed out and applied defaults',
+          });
+          break;
+        }
+        case 'fail':
+        default:
+          await interactionActivities.markInteractionTimedOut({
+            runId: input.runId,
+            tenantId: input.tenantId,
+            interactionId,
+            traceContext: input.traceContext,
+          });
+          throw ApplicationFailure.nonRetryable(
+            `Interaction ${point.name} timed out`,
+            'InteractionTimedOut',
+          );
+      }
+
+      activeInteraction = null;
+      continue;
+    }
+
+    const resolvedResponse = responsePayload as InteractionResponsePayload;
+
+    if (resolvedResponse.action === 'abort') {
+      activeInteraction = null;
+      return { type: 'cancelled', message: `Interaction ${point.name} aborted the run` };
+    }
+
+    resolved.push({
+      interactionId,
+      interactionName: point.name,
+      action: resolvedResponse.action,
+      data: resolvedResponse.action === 'respond' ? (resolvedResponse.data ?? {}) : {},
+      responderType: resolvedResponse.responderType,
+      responderId: resolvedResponse.responderId,
+      message: resolvedResponse.message,
+      source: 'response',
+    });
+    activeInteraction = null;
+  }
+
+  return {
+    type: 'continue',
+    metadata: withInteractionMetadata(input.metadata, resolved),
+  };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Workflow
 // ─────────────────────────────────────────────────────────────────────────────
@@ -474,8 +768,29 @@ export async function runOrchestratorWorkflow(input: RunWorkflowInput): Promise<
       };
     }
 
+    // Step 1b: Resolve declared interaction points before dispatch.
+    const interactionResolution = await resolveDeclaredInteractions(input, isCancelled);
+    if (interactionResolution.type === 'cancelled') {
+      await shortActivities.finalizeRun({
+        runId: input.runId,
+        status: 'cancelled',
+        error: { reason: 'cancelled', message: interactionResolution.message },
+        traceContext: input.traceContext,
+      });
+      return {
+        runId: input.runId,
+        status: 'failed',
+        error: { reason: 'cancelled', message: interactionResolution.message },
+      };
+    }
+
+    const dispatchInput: RunWorkflowInput = {
+      ...input,
+      metadata: interactionResolution.metadata,
+    };
+
     // Step 2: Dispatch to host with retry
-    const dispatchResult = await dispatchWithRetry(input, isCancelled);
+    const dispatchResult = await dispatchWithRetry(dispatchInput, isCancelled);
 
     // Step 3: Handle result
     if (dispatchResult.status === 'cancelled') {

@@ -65,7 +65,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Fragment, type ReactNode, useEffect } from 'react';
+import { Fragment, type ElementType, type ReactNode, useEffect } from 'react';
 
 import { BalanceWidget } from '@/features/billing';
 import { TenantSwitcher } from '@/features/onboarding';
@@ -77,10 +77,18 @@ import { MobileBottomNav } from './mobile-nav';
 
 interface ConsoleLayoutProps {
   children: ReactNode;
+  billingEnabled?: boolean;
+}
+
+interface ConsoleNavItem {
+  title: string;
+  url: string;
+  icon: ElementType;
+  requiresBilling?: boolean;
 }
 
 // Navigation items
-const mainNavItems = [
+const mainNavItems: ConsoleNavItem[] = [
   {
     title: 'Dashboard',
     url: '/console',
@@ -108,7 +116,7 @@ const mainNavItems = [
   },
 ];
 
-const integrationItems = [
+const integrationItems: ConsoleNavItem[] = [
   {
     title: 'Slack',
     url: '/console/integrations/slack',
@@ -116,7 +124,7 @@ const integrationItems = [
   },
 ];
 
-const builderItems = [
+const builderItems: ConsoleNavItem[] = [
   {
     title: 'My Helpers',
     url: '/console/builder',
@@ -126,10 +134,11 @@ const builderItems = [
     title: 'Hosting Credits',
     url: '/console/builder/hosting',
     icon: Server,
+    requiresBilling: true,
   },
 ];
 
-const settingsItems = [
+const settingsItems: ConsoleNavItem[] = [
   {
     title: 'Team',
     url: '/console/settings/team',
@@ -139,6 +148,7 @@ const settingsItems = [
     title: 'Billing',
     url: '/console/settings/billing',
     icon: CreditCard,
+    requiresBilling: true,
   },
   {
     title: 'Earnings',
@@ -178,7 +188,7 @@ const commandItems = [
   },
 ];
 
-export function ConsoleLayout({ children }: ConsoleLayoutProps) {
+export function ConsoleLayout({ children, billingEnabled = true }: ConsoleLayoutProps) {
   const pathname = usePathname();
   const normalizedPathname = normalizeConsolePathname(pathname);
   const router = useRouter();
@@ -204,6 +214,12 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
 
   // Generate breadcrumbs from pathname
   const breadcrumbs = generateBreadcrumbs(normalizedPathname);
+  const visibleBuilderItems = builderItems.filter(
+    (item) => billingEnabled || !item.requiresBilling,
+  );
+  const visibleSettingsItems = settingsItems.filter(
+    (item) => billingEnabled || !item.requiresBilling,
+  );
 
   // Show loading state while initializing tenant
   if (tenantLoading) {
@@ -276,7 +292,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
             <SidebarGroupLabel>Builder</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {builderItems.map((item) => (
+                {visibleBuilderItems.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
@@ -322,7 +338,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
             <SidebarGroupLabel>Settings</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {settingsItems.map((item) => (
+                {visibleSettingsItems.map((item) => (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
@@ -342,9 +358,11 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
         </SidebarContent>
 
         {/* Balance Widget - Shows before user menu */}
-        <div className="border-t">
-          <BalanceWidget variant="sidebar" />
-        </div>
+        {billingEnabled ? (
+          <div className="border-t">
+            <BalanceWidget variant="sidebar" />
+          </div>
+        ) : null}
 
         <SidebarFooter>
           <SidebarMenu>
@@ -472,7 +490,7 @@ export function ConsoleLayout({ children }: ConsoleLayoutProps) {
       </SidebarInset>
 
       {/* Mobile Bottom Navigation */}
-      <MobileBottomNav />
+      <MobileBottomNav billingEnabled={billingEnabled} />
 
       {/* Command Palette */}
       <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>

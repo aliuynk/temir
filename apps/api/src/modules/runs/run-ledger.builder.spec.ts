@@ -34,6 +34,9 @@ describe('buildRunLedgerEntries', () => {
     platformCostMinor: 0,
     error: null,
     ...overrides,
+    parentRunId: overrides.parentRunId ?? null,
+    runGroupId: overrides.runGroupId ?? null,
+    runDepth: overrides.runDepth ?? 0,
   });
 
   const makeManifest = (overrides: Partial<HelperManifest> = {}): HelperManifest =>

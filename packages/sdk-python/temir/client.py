@@ -30,10 +30,12 @@ class TemirClient:
         self,
         *,
         api_key: str | None = None,
+        run_token: str | None = None,
         base_url: str | None = None,
         timeout: int = DEFAULT_TIMEOUT,
     ) -> None:
         self.api_key = api_key or os.environ.get("TEMIR_API_KEY", "")
+        self.run_token = run_token or os.environ.get("TEMIR_RUN_TOKEN", "")
         self.base_url = (base_url or os.environ.get("TEMIR_API_URL", DEFAULT_BASE_URL)).rstrip("/")
         self._client = httpx.AsyncClient(
             base_url=self.base_url,
@@ -45,6 +47,8 @@ class TemirClient:
         headers = {"content-type": "application/json", "user-agent": "temir-sdk-python/0.2.0"}
         if self.api_key:
             headers["authorization"] = f"Bearer {self.api_key}"
+        if self.run_token:
+            headers["x-temir-run-token"] = self.run_token
         return headers
 
     async def __aenter__(self) -> TemirClient:
@@ -252,5 +256,167 @@ class TemirClient:
             f"/v1/run-groups/{run_group_id}",
             params={"tenantId": tenant_id},
         )
+        resp.raise_for_status()
+        return resp.json()
+
+    # ─── Runtime Endpoints ──────────────────────────────────────────────────
+
+    async def request_runtime_interaction(
+        self,
+        run_id: str,
+        *,
+        interaction_name: str,
+        prompt: str,
+        context: dict[str, Any] | None = None,
+        inputs_schema: list[dict[str, Any]] | None = None,
+        dynamic_options: dict[str, list[dict[str, Any]]] | None = None,
+        priority: str = "normal",
+        requires_approval: bool = False,
+        timeout_seconds: int = 300,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "interactionName": interaction_name,
+            "prompt": prompt,
+            "priority": priority,
+            "requiresApproval": requires_approval,
+            "timeoutSeconds": timeout_seconds,
+        }
+        if context is not None:
+            payload["context"] = context
+        if inputs_schema is not None:
+            payload["inputsSchema"] = inputs_schema
+        if dynamic_options is not None:
+            payload["dynamicOptions"] = dynamic_options
+        resp = await self._client.post(f"/v1/runtime/runs/{run_id}/interactions/request", json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    async def get_runtime_interaction(self, run_id: str, interaction_id: str) -> dict[str, Any]:
+        resp = await self._client.get(f"/v1/runtime/runs/{run_id}/interactions/{interaction_id}")
+        resp.raise_for_status()
+        return resp.json()
+
+    async def timeout_runtime_interaction(
+        self,
+        run_id: str,
+        interaction_id: str,
+        *,
+        resume_status: str = "running",
+    ) -> dict[str, Any]:
+        resp = await self._client.post(
+            f"/v1/runtime/runs/{run_id}/interactions/{interaction_id}/timeout",
+            json={"resumeStatus": resume_status},
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    async def create_delegated_run(
+        self,
+        run_id: str,
+        *,
+        target_helper_id: str,
+        inputs: dict[str, Any] | None = None,
+        target_version: str | None = None,
+        budget_ceiling_minor: int | None = None,
+        timeout_ms: int | None = None,
+        await_result: bool = True,
+        instructions: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "targetHelperId": target_helper_id,
+            "awaitResult": await_result,
+        }
+        if inputs is not None:
+            payload["inputs"] = inputs
+        if target_version is not None:
+            payload["targetVersion"] = target_version
+        if budget_ceiling_minor is not None:
+            payload["budgetCeilingMinor"] = budget_ceiling_minor
+        if timeout_ms is not None:
+            payload["timeoutMs"] = timeout_ms
+        if instructions is not None:
+            payload["instructions"] = instructions
+        if metadata is not None:
+            payload["metadata"] = metadata
+        resp = await self._client.post(f"/v1/runtime/runs/{run_id}/delegations", json=payload)
+        resp.raise_for_status()
+        return resp.json()
+
+    async def get_delegated_run(self, run_id: str, child_run_id: str) -> dict[str, Any]:
+        resp = await self._client.get(f"/v1/runtime/runs/{run_id}/delegations/{child_run_id}")
+        resp.raise_for_status()
+        return resp.json()
+
+    async def runtime_memory_get(
+        self,
+        helper_id: str,
+        namespace: str,
+        *,
+        key: str | None = None,
+        scope: str | None = None,
+        prefix: str | None = None,
+        limit: int | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"namespace": namespace}
+        if key is not None:
+            params["key"] = key
+        if scope is not None:
+            params["scope"] = scope
+        if prefix is not None:
+            params["prefix"] = prefix
+        if limit is not None:
+            params["limit"] = limit
+        resp = await self._client.get(f"/v1/runtime/helpers/{helper_id}/memory", params=params)
+        resp.raise_for_status()
+        return resp.json()
+
+    async def runtime_memory_set(
+        self,
+        helper_id: str,
+        namespace: str,
+        key: str,
+        value: Any,
+        *,
+        scope: str | None = None,
+        confidence: float | None = None,
+        ttl_seconds: int | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        if scope is not None:
+            params["scope"] = scope
+        payload: dict[str, Any] = {
+            "namespace": namespace,
+            "key": key,
+            "value": value,
+        }
+        if confidence is not None:
+            payload["confidence"] = confidence
+        if ttl_seconds is not None:
+            payload["ttlSeconds"] = ttl_seconds
+        resp = await self._client.put(
+            f"/v1/runtime/helpers/{helper_id}/memory",
+            params=params,
+            json=payload,
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    async def runtime_memory_delete(
+        self,
+        helper_id: str,
+        *,
+        namespace: str | None = None,
+        key: str | None = None,
+        scope: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {}
+        if namespace is not None:
+            params["namespace"] = namespace
+        if key is not None:
+            params["key"] = key
+        if scope is not None:
+            params["scope"] = scope
+        resp = await self._client.delete(f"/v1/runtime/helpers/{helper_id}/memory", params=params)
         resp.raise_for_status()
         return resp.json()

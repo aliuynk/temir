@@ -26,6 +26,7 @@ interface NavItem {
   href: string;
   icon: React.ElementType;
   label: string;
+  requiresBilling?: boolean;
 }
 
 const primaryNavItems: NavItem[] = [
@@ -38,9 +39,18 @@ const primaryNavItems: NavItem[] = [
 const moreNavItems: NavItem[] = [
   { href: '/console/marketplace', icon: Store, label: 'Marketplace' },
   { href: '/console/builder', icon: Hammer, label: 'Builder' },
-  { href: '/console/settings/billing', icon: CreditCard, label: 'Billing' },
+  {
+    href: '/console/settings/billing',
+    icon: CreditCard,
+    label: 'Billing',
+    requiresBilling: true,
+  },
   { href: '/console/settings', icon: Settings, label: 'Settings' },
 ];
+
+interface MobileBottomNavProps {
+  billingEnabled?: boolean;
+}
 
 interface MobileNavItemProps {
   item: NavItem;
@@ -64,10 +74,13 @@ function MobileNavItem({ item, isActive }: MobileNavItemProps) {
   );
 }
 
-export function MobileBottomNav() {
+export function MobileBottomNav({ billingEnabled = true }: MobileBottomNavProps) {
   const pathname = usePathname();
   const normalizedPathname = normalizeConsolePathname(pathname);
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const visibleMoreNavItems = moreNavItems.filter(
+    (item) => billingEnabled || !item.requiresBilling,
+  );
 
   const isActive = (href: string) => {
     if (href === '/console') {
@@ -109,7 +122,7 @@ export function MobileBottomNav() {
               <SheetTitle className="text-left">More Options</SheetTitle>
             </SheetHeader>
             <div className="grid grid-cols-3 gap-4 py-6">
-              {moreNavItems.map((item) => (
+              {visibleMoreNavItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}

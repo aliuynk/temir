@@ -8,9 +8,12 @@ import {
   SignJWT,
   calculateJwkThumbprint,
   exportJWK,
+  importJWK,
+  jwtVerify,
   importPKCS8,
   type JWK,
   type KeyLike,
+  type JWTPayload,
 } from 'jose';
 
 import type { RunSurface } from './dto/create-run.dto';
@@ -31,6 +34,14 @@ export interface MintRunTokenInput {
 export interface MintRunTokenResult {
   token: string;
   claims: RunTokenClaims;
+}
+
+export interface VerifiedRunToken {
+  claims: RunTokenClaims;
+  protectedHeader: {
+    alg?: string;
+    kid?: string;
+  };
 }
 
 @Injectable()
@@ -79,6 +90,23 @@ export class RunTokenService {
   async getJwks(): Promise<{ keys: JWK[] }> {
     const publicJwk = await this.publicJwkPromise;
     return { keys: [publicJwk] };
+  }
+
+  async verifyToken(token: string): Promise<VerifiedRunToken> {
+    const publicJwk = await this.publicJwkPromise;
+    const verificationKey = await importJWK(publicJwk, this.algorithm);
+    const { payload, protectedHeader } = await jwtVerify(token, verificationKey, {
+      issuer: this.issuer,
+      audience: this.audiences,
+    });
+
+    return {
+      claims: RunTokenSchema.parse(payload as JWTPayload),
+      protectedHeader: {
+        alg: protectedHeader.alg,
+        kid: protectedHeader.kid,
+      },
+    };
   }
 
   private async loadSigningKey(): Promise<KeyLike> {

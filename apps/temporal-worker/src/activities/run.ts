@@ -1,6 +1,8 @@
 import type {
+  RunWorkflowInteractionPoint,
   RunWorkflowDispatchResult,
   RunWorkflowError,
+  InteractionRequestPayload,
   RunWorkflowInput,
 } from '@temir/temporal-contracts';
 import { runWorkflowDispatchResultSchema } from '@temir/temporal-contracts';
@@ -68,6 +70,100 @@ async function postTransition(
   }
 }
 
+async function postInteractionRequest(
+  runId: string,
+  payload: {
+    interactionId: string;
+    tenantId: string;
+    interactionName: string;
+    prompt: string;
+    context: Record<string, unknown> | null;
+    inputsSchema: RunWorkflowInteractionPoint['inputs'];
+    dynamicOptions: Record<string, unknown[]> | null;
+    priority: InteractionRequestPayload['priority'];
+    requiresApproval: boolean;
+    sequence: number;
+    deadline: string;
+  },
+  traceContext?: TraceContextCarrier,
+): Promise<void> {
+  const url = `${API_BASE_URL}/v1/internal/runs/${runId}/interactions/request`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'x-temir-internal-token': INTERNAL_TOKEN,
+      'x-temir-run-id': runId,
+    };
+
+    const response = await withTraceContext(traceContext, async () => {
+      injectActiveTraceContext(headers);
+      return await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    });
+    clearTimeout(timeout);
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(
+        `Failed to create interaction request for ${runId} (status=${response.status}): ${text}`,
+      );
+    }
+  } catch (error) {
+    clearTimeout(timeout);
+    throw error;
+  }
+}
+
+async function postInteractionTimeout(
+  runId: string,
+  interactionId: string,
+  payload: {
+    tenantId: string;
+    resumeStatus?: 'running';
+  },
+  traceContext?: TraceContextCarrier,
+): Promise<void> {
+  const url = `${API_BASE_URL}/v1/internal/runs/${runId}/interactions/${interactionId}/timeout`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'x-temir-internal-token': INTERNAL_TOKEN,
+      'x-temir-run-id': runId,
+    };
+
+    const response = await withTraceContext(traceContext, async () => {
+      injectActiveTraceContext(headers);
+      return await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    });
+    clearTimeout(timeout);
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(
+        `Failed to mark interaction timeout for ${runId}/${interactionId} (status=${response.status}): ${text}`,
+      );
+    }
+  } catch (error) {
+    clearTimeout(timeout);
+    throw error;
+  }
+}
+
 export async function markRunAsRunning(input: RunWorkflowInput): Promise<void> {
   bindRunCorrelation(input);
   const log = withRun(input);
@@ -116,6 +212,96 @@ export async function finalizeRun(args: FinalizeRunArgs): Promise<void> {
       receiptId: args.receiptId,
       hostId: args.hostId,
       platformCostMinor: args.platformCostMinor ?? null,
+    },
+    args.traceContext,
+  );
+}
+
+export interface EmitInteractionRequestArgs {
+  runId: string;
+  tenantId: string;
+  interactionId: string;
+  interactionName: string;
+  prompt: string;
+  context: Record<string, unknown> | null;
+  inputsSchema: RunWorkflowInteractionPoint['inputs'];
+  dynamicOptions?: Record<string, unknown[]> | null;
+  priority: InteractionRequestPayload['priority'];
+  requiresApproval: boolean;
+  sequence: number;
+  deadline: string;
+  traceContext?: TraceContextCarrier;
+}
+
+export async function emitInteractionRequest(args: EmitInteractionRequestArgs): Promise<void> {
+  bindRunCorrelation({ runId: args.runId, tenantId: args.tenantId });
+  withRun({
+    runId: args.runId,
+    installId: '',
+    helperId: '',
+    helperVersion: '',
+    surface: '',
+    tenantId: args.tenantId,
+    priceMinor: 0,
+    currency: 'USD',
+    source: 'n/a',
+    inputs: {},
+    runToken: '',
+  }).info(
+    { interactionId: args.interactionId, interactionName: args.interactionName, sequence: args.sequence },
+    'Emitting interaction request',
+  );
+
+  await postInteractionRequest(
+    args.runId,
+    {
+      interactionId: args.interactionId,
+      tenantId: args.tenantId,
+      interactionName: args.interactionName,
+      prompt: args.prompt,
+      context: args.context,
+      inputsSchema: args.inputsSchema,
+      dynamicOptions: args.dynamicOptions ?? null,
+      priority: args.priority,
+      requiresApproval: args.requiresApproval,
+      sequence: args.sequence,
+      deadline: args.deadline,
+    },
+    args.traceContext,
+  );
+}
+
+export async function markInteractionTimedOut(args: {
+  runId: string;
+  tenantId: string;
+  interactionId: string;
+  resumeStatus?: 'running';
+  traceContext?: TraceContextCarrier;
+}): Promise<void> {
+  bindRunCorrelation({ runId: args.runId, tenantId: args.tenantId });
+  withRun({
+    runId: args.runId,
+    installId: '',
+    helperId: '',
+    helperVersion: '',
+    surface: '',
+    tenantId: args.tenantId,
+    priceMinor: 0,
+    currency: 'USD',
+    source: 'n/a',
+    inputs: {},
+    runToken: '',
+  }).warn(
+    { interactionId: args.interactionId, resumeStatus: args.resumeStatus ?? null },
+    'Interaction timed out',
+  );
+
+  await postInteractionTimeout(
+    args.runId,
+    args.interactionId,
+    {
+      tenantId: args.tenantId,
+      resumeStatus: args.resumeStatus,
     },
     args.traceContext,
   );

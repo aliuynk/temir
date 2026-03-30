@@ -81,6 +81,14 @@ export const queryKeys = {
     details: () => [...queryKeys.runs.all, 'detail'] as const,
     detail: (runId: string) => [...queryKeys.runs.details(), runId] as const,
     events: (runId: string) => [...queryKeys.runs.detail(runId), 'events'] as const,
+    interaction: (runId: string) => [...queryKeys.runs.detail(runId), 'interaction'] as const,
+    interactions: (runId: string) => [...queryKeys.runs.detail(runId), 'interactions'] as const,
+  },
+
+  interactions: {
+    all: ['interactions'] as const,
+    pending: (tenantId: string, limit?: number) =>
+      [...queryKeys.interactions.all, 'pending', tenantId, limit] as const,
   },
 
   // Stats

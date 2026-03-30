@@ -35,7 +35,7 @@ from .interaction import interaction
 from .memory import memory, MemoryAccessor
 from .delegate import delegate
 from .client import TemirClient
-from .runtime import LocalRuntime
+from .runtime import LocalRuntime, PlatformRuntime
 from .manifest import generate_manifest, generate_manifest_json
 from .receipt import verify_receipt, load_receipt, receipt_summary
 
@@ -86,6 +86,7 @@ __all__ = [
     # Runtime
     "TemirClient",
     "LocalRuntime",
+    "PlatformRuntime",
     # Manifest
     "generate_manifest",
     "generate_manifest_json",

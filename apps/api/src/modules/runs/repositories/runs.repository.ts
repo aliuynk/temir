@@ -43,6 +43,13 @@ export interface UpdateRunStatusInput {
   platformCostMinor?: number | null;
 }
 
+export interface UpdateRunLineageInput {
+  runId: string;
+  parentRunId?: string | null;
+  runGroupId?: string | null;
+  runDepth?: number;
+}
+
 @Injectable()
 export class RunsRepository {
   constructor(@Inject(CONTROL_DB_KYSELY) private readonly db: Kysely<AppControlDatabase>) {}
@@ -114,6 +121,36 @@ export class RunsRepository {
 
     if (!row) {
       throw new NotFoundException(`Run ${input.runId} not found for status transition`);
+    }
+
+    return this.mapRunRow(row);
+  }
+
+  async updateLineage(input: UpdateRunLineageInput, executor?: DbOrTx): Promise<Run> {
+    const q = (executor ?? this.db).withSchema('app_control');
+
+    const update: Record<string, unknown> = {
+      updated_at: new Date(),
+    };
+    if (input.parentRunId !== undefined) {
+      update.parent_run_id = input.parentRunId ?? null;
+    }
+    if (input.runGroupId !== undefined) {
+      update.run_group_id = input.runGroupId ?? null;
+    }
+    if (input.runDepth !== undefined) {
+      update.run_depth = input.runDepth;
+    }
+
+    const row = await q
+      .updateTable('runs')
+      .set(update)
+      .where('run_id', '=', input.runId)
+      .returningAll()
+      .executeTakeFirst();
+
+    if (!row) {
+      throw new NotFoundException(`Run ${input.runId} not found for lineage update`);
     }
 
     return this.mapRunRow(row);
@@ -468,6 +505,9 @@ export class RunsRepository {
       outputs: (row.outputs as Record<string, unknown>) ?? {},
       receiptId: row.receipt_id ?? null,
       hostId: row.host_id ?? null,
+      parentRunId: row.parent_run_id ?? null,
+      runGroupId: row.run_group_id ?? null,
+      runDepth: Number(row.run_depth ?? 0),
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
       platformCostMinor: Number(row.platform_cost_minor ?? 0),

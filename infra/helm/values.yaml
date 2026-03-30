@@ -618,6 +618,8 @@ configMap:
     CONTROL_DB_SSL_REJECT_UNAUTHORIZED: 'true'
     LEDGER_DB_SSL: 'false'
     LEDGER_DB_SSL_REJECT_UNAUTHORIZED: 'true'
+    # Global monetization toggle. When disabled, runs stay free and no run ledger postings are emitted.
+    BILLING_ENABLED: 'true'
     # Private preview gate (disabled by default)
     ACCESS_GATE_ENABLED: 'false'
     ACCESS_GATE_PUBLIC_WEB_HOSTS: ''

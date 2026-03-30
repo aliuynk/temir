@@ -10,12 +10,14 @@ import {
   InteractionsController,
   PendingInteractionsController,
 } from './interactions.controller';
+import { InteractionsInternalController } from './interactions.internal.controller';
 import { InteractionsService } from './interactions.service';
 import { FeedbackController, MemoryController } from './memory.controller';
 import { MemoryService } from './memory.service';
 import { InteractionsRepository } from './repositories/interactions.repository';
 import { MemoryRepository } from './repositories/memory.repository';
 import { RunGroupsController } from './run-groups.controller';
+import { RuntimeController } from './runtime.controller';
 
 @Module({
   imports: [RunsModule, AuthModule, TenantModule, PolicyModule],
@@ -23,9 +25,11 @@ import { RunGroupsController } from './run-groups.controller';
     AgentsController,
     InteractionsController,
     PendingInteractionsController,
+    InteractionsInternalController,
     MemoryController,
     FeedbackController,
     RunGroupsController,
+    RuntimeController,
   ],
   providers: [
     AgentsService,

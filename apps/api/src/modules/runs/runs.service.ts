@@ -27,7 +27,7 @@ import type { TenantContextPayload } from '../tenant';
 import { RunStatus } from './domain/run-status';
 import type { Run } from './domain/run.entity';
 import type { CreateRunDto } from './dto/create-run.dto';
-import { RunSurface } from './dto/create-run.dto';
+import { RunSource, RunSurface } from './dto/create-run.dto';
 import { HelpersRepository } from './repositories/helpers.repository';
 import { InstallsRepository } from './repositories/installs.repository';
 import type { CreateRunRecord, UpdateRunStatusInput } from './repositories/runs.repository';
@@ -45,6 +45,19 @@ export interface IntegrationKeyRunContext {
   integrationKeyId: string;
   dailyBudgetMinor: number | null;
   currency: string;
+}
+
+export interface CreateDelegatedRunInput {
+  parentRunId: string;
+  tenantId: string;
+  targetHelperId: string;
+  targetVersion?: string;
+  inputs?: Record<string, unknown>;
+  budgetCeilingMinor?: number;
+  timeoutMs?: number;
+  awaitResult?: boolean;
+  instructions?: string;
+  metadata?: Record<string, unknown>;
 }
 
 @Injectable()
@@ -288,6 +301,7 @@ export class RunsService {
         dispatchTarget: dispatchResult.target,
         estimatedCostMinor: dispatchResult.estimatedCostMinor,
         adapterConfig,
+        interactions: helperVersion.manifest.interactions,
       });
     } catch (error) {
       const dispatchError = {
@@ -400,6 +414,260 @@ export class RunsService {
     };
   }
 
+  async startDelegatedRun(input: CreateDelegatedRunInput) {
+    const parentRun = await this.runsRepository.findById(input.parentRunId);
+    if (!parentRun) {
+      throw new NotFoundException(`Parent run ${input.parentRunId} not found`);
+    }
+    if (parentRun.tenantId !== input.tenantId) {
+      throw new ForbiddenException(
+        `Parent run ${input.parentRunId} does not belong to tenant ${input.tenantId}`,
+      );
+    }
+    if (parentRun.status !== RunStatus.Running && parentRun.status !== RunStatus.AwaitingSubAgent) {
+      throw new BadRequestException(
+        `Parent run ${input.parentRunId} cannot delegate while ${parentRun.status}`,
+      );
+    }
+
+    const parentVersion = await this.helpersRepository.findVersionAccessibleOrThrow(
+      parentRun.helperId,
+      parentRun.helperVersion,
+      input.tenantId,
+    );
+    const delegationPolicy = parentVersion.manifest.agent?.delegation;
+    if (!delegationPolicy?.enabled) {
+      throw new BadRequestException(
+        `Helper ${parentRun.helperId}@${parentRun.helperVersion} is not allowed to delegate`,
+      );
+    }
+
+    const nextDepth = (parentRun.runDepth ?? 0) + 1;
+    if (nextDepth > delegationPolicy.max_depth) {
+      throw new BadRequestException(
+        `Delegation depth exceeded: ${nextDepth} > ${delegationPolicy.max_depth}`,
+      );
+    }
+
+    const childVersion = input.targetVersion
+      ? await this.helpersRepository.findVersionAccessibleOrThrow(
+          input.targetHelperId,
+          input.targetVersion,
+          input.tenantId,
+        )
+      : await this.helpersRepository.findLatestAccessible(input.targetHelperId, input.tenantId);
+
+    const childCategories = new Set(childVersion.manifest.categories ?? []);
+    const helperAllowed =
+      delegationPolicy.runtime_discovery ||
+      delegationPolicy.allowed_helpers.includes(input.targetHelperId) ||
+      delegationPolicy.allowed_categories.some((category) => childCategories.has(category));
+
+    if (!helperAllowed) {
+      throw new ForbiddenException(
+        `Delegation to helper ${input.targetHelperId} is not allowed by manifest policy`,
+      );
+    }
+
+    if (childVersion.manifest.agent?.callable === false) {
+      throw new BadRequestException(
+        `Helper ${input.targetHelperId}@${childVersion.version} is not callable as a sub-agent`,
+      );
+    }
+
+    const install = await this.installsRepository.findByTenantHelperSurface(
+      input.tenantId,
+      input.targetHelperId,
+      parentRun.surface as RunSurface,
+    );
+    if (!install) {
+      throw new NotFoundException(
+        `No install found for helper ${input.targetHelperId} on surface ${parentRun.surface}`,
+      );
+    }
+
+    const runGroupId = parentRun.runGroupId ?? parentRun.runId;
+    const parentBudgetMinor =
+      typeof parentRun.policySnapshot?.runTokenClaims === 'object' &&
+      parentRun.policySnapshot?.runTokenClaims &&
+      typeof (parentRun.policySnapshot.runTokenClaims as Record<string, unknown>).max_budget_minor === 'number'
+        ? Number((parentRun.policySnapshot.runTokenClaims as Record<string, unknown>).max_budget_minor)
+        : Math.max(parentRun.priceMinor, 0);
+    const requestedBudgetMinor = Math.max(0, input.budgetCeilingMinor ?? 0);
+    const budgetCeilingMinor =
+      delegationPolicy.budget_strategy === 'fixed_ceiling'
+        ? Math.min(
+            requestedBudgetMinor || delegationPolicy.per_agent_budget_minor || parentBudgetMinor,
+            delegationPolicy.per_agent_budget_minor || parentBudgetMinor,
+          )
+        : delegationPolicy.budget_strategy === 'unlimited'
+          ? requestedBudgetMinor || parentBudgetMinor
+          : Math.min(requestedBudgetMinor || parentBudgetMinor, parentBudgetMinor);
+    const childMetadata = {
+      ...(input.metadata ?? {}),
+      temir: {
+        ...((input.metadata?.temir as Record<string, unknown> | undefined) ?? {}),
+        delegation: {
+          parentRunId: parentRun.runId,
+          runGroupId,
+          runDepth: nextDepth,
+          budgetCeilingMinor,
+          timeoutMs: input.timeoutMs ?? 60_000,
+          awaitResult: input.awaitResult ?? true,
+          instructions: input.instructions ?? null,
+        },
+      },
+    };
+
+    const created = await this.createRun({
+      tenantId: input.tenantId,
+      installId: install.install_id,
+      helperId: input.targetHelperId,
+      helperVersion: childVersion.version,
+      source: RunSource.ExternalHttp,
+      surface: parentRun.surface as RunSurface,
+      priceMinor: budgetCeilingMinor,
+      currency: parentRun.currency,
+      inputs: input.inputs ?? {},
+      metadata: childMetadata,
+    });
+
+    await this.controlDb.transaction().execute(async (tx: Transaction<AppControlDatabase>) => {
+      await this.runsRepository.updateLineage(
+        {
+          runId: created.runId,
+          parentRunId: parentRun.runId,
+          runGroupId,
+          runDepth: nextDepth,
+        },
+        tx,
+      );
+      await this.runsRepository.updateStatus(
+        {
+          runId: parentRun.runId,
+          status: RunStatus.AwaitingSubAgent,
+        },
+        tx,
+      );
+      await this.runsRepository.appendEvent(
+        parentRun.runId,
+        RunStatus.AwaitingSubAgent,
+        {
+          type: 'sub_agent_requested',
+          childRunId: created.runId,
+          targetHelperId: input.targetHelperId,
+          runGroupId,
+          depth: nextDepth,
+          budgetMinor: budgetCeilingMinor,
+        },
+        tx,
+      );
+    });
+
+    this.eventsEmitter.emit({
+      runId: parentRun.runId,
+      status: RunStatus.AwaitingSubAgent,
+      tenantId: parentRun.tenantId,
+      timestamp: new Date(),
+      detail: {
+        type: 'sub_agent_requested',
+        childRunId: created.runId,
+        targetHelperId: input.targetHelperId,
+        runGroupId,
+        depth: nextDepth,
+        budgetMinor: budgetCeilingMinor,
+      },
+    });
+
+    return {
+      childRunId: created.runId,
+      runGroupId,
+      runDepth: nextDepth,
+      helperId: input.targetHelperId,
+      helperVersion: childVersion.version,
+    };
+  }
+
+  async getDelegatedRun(parentRunId: string, childRunId: string, tenantId: string) {
+    const [parentRun, childRun] = await Promise.all([
+      this.runsRepository.findById(parentRunId),
+      this.runsRepository.findById(childRunId),
+    ]);
+
+    if (!parentRun) {
+      throw new NotFoundException(`Parent run ${parentRunId} not found`);
+    }
+    if (!childRun) {
+      throw new NotFoundException(`Child run ${childRunId} not found`);
+    }
+    if (parentRun.tenantId !== tenantId || childRun.tenantId !== tenantId) {
+      throw new ForbiddenException(`Delegated run does not belong to tenant ${tenantId}`);
+    }
+    if (childRun.parentRunId !== parentRunId) {
+      throw new BadRequestException(
+        `Run ${childRunId} is not a delegated child of parent run ${parentRunId}`,
+      );
+    }
+
+    if (
+      parentRun.status === RunStatus.AwaitingSubAgent &&
+      (childRun.status === RunStatus.Succeeded ||
+        childRun.status === RunStatus.Failed ||
+        childRun.status === RunStatus.Cancelled ||
+        childRun.status === RunStatus.Refunded)
+    ) {
+      await this.controlDb.transaction().execute(async (tx: Transaction<AppControlDatabase>) => {
+        await this.runsRepository.updateStatus(
+          {
+            runId: parentRunId,
+            status: RunStatus.Running,
+          },
+          tx,
+        );
+        await this.runsRepository.appendEvent(
+          parentRunId,
+          RunStatus.Running,
+          {
+            type:
+              childRun.status === RunStatus.Succeeded
+                ? 'sub_agent_succeeded'
+                : childRun.status === RunStatus.Failed
+                  ? 'sub_agent_failed'
+                  : 'sub_agent_timeout',
+            childRunId,
+            targetHelperId: childRun.helperId,
+            runGroupId: childRun.runGroupId,
+            depth: childRun.runDepth,
+            costMinor: childRun.priceMinor,
+          },
+          tx,
+        );
+      });
+
+      this.eventsEmitter.emit({
+        runId: parentRunId,
+        status: RunStatus.Running,
+        tenantId,
+        timestamp: new Date(),
+        detail: {
+          type:
+            childRun.status === RunStatus.Succeeded
+              ? 'sub_agent_succeeded'
+              : childRun.status === RunStatus.Failed
+                ? 'sub_agent_failed'
+                : 'sub_agent_timeout',
+          childRunId,
+          targetHelperId: childRun.helperId,
+          runGroupId: childRun.runGroupId,
+          depth: childRun.runDepth,
+          costMinor: childRun.priceMinor,
+        },
+      });
+    }
+
+    return childRun;
+  }
+
   async requestCancelRun(runId: string, reason: string | undefined, ctx: TenantContextPayload) {
     const run = await this.runsRepository.findById(runId);
     if (!run) {
@@ -491,6 +759,14 @@ export class RunsService {
   }
 
   private async recordLedger(run: Run) {
+    if (!this.policy.isBillingEnabled()) {
+      this.logger.log(
+        { runId: run.runId, helperId: run.helperId },
+        'Skipping run ledger posting because billing is disabled',
+      );
+      return;
+    }
+
     const helperVersion = await this.helpersRepository.findVersionOrThrow(
       run.helperId,
       run.helperVersion,

@@ -88,6 +88,73 @@ export const runWorkflowAdapterConfigSchema = z.object({
 });
 export type RunWorkflowAdapterConfig = z.infer<typeof runWorkflowAdapterConfigSchema>;
 
+const interactionInputSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('string'),
+    name: z.string().min(1),
+    label: z.string().optional(),
+    description: z.string().optional(),
+    required: z.boolean().optional(),
+    default: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('enum'),
+    name: z.string().min(1),
+    label: z.string().optional(),
+    description: z.string().optional(),
+    required: z.boolean().optional(),
+    options: z
+      .array(
+        z.object({
+          value: z.string().min(1),
+          label: z.string().optional(),
+        }),
+      )
+      .min(1),
+    multi: z.boolean().optional(),
+    dynamic: z.boolean().optional(),
+    default: z.union([z.string().min(1), z.array(z.string().min(1))]).optional(),
+  }),
+  z.object({
+    type: z.literal('boolean'),
+    name: z.string().min(1),
+    label: z.string().optional(),
+    description: z.string().optional(),
+    default: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('json'),
+    name: z.string().min(1),
+    label: z.string().optional(),
+    description: z.string().optional(),
+    required: z.boolean().optional(),
+    schema_ref: z.string().url().optional(),
+  }),
+  z.object({
+    type: z.literal('file'),
+    name: z.string().min(1),
+    label: z.string().optional(),
+    description: z.string().optional(),
+    accept: z.array(z.string()).min(1),
+    max_size_mb: z.number().int().min(1).max(512).optional(),
+  }),
+]);
+
+export const runWorkflowInteractionPointSchema = z.object({
+  name: z.string().min(1),
+  label: z.string().optional(),
+  description: z.string().optional(),
+  trigger: z.enum(['always', 'conditional', 'on_ambiguity', 'on_error', 'on_threshold']).default('always'),
+  condition_expr: z.string().optional(),
+  inputs: z.array(interactionInputSchema).min(1),
+  timeout_seconds: z.number().int().min(5).max(86400).default(300),
+  timeout_action: z.enum(['use_defaults', 'skip', 'fail', 'auto_approve']).default('fail'),
+  responder: z.enum(['human', 'agent', 'any']).default('any'),
+  priority: z.enum(['low', 'normal', 'high', 'critical']).default('normal'),
+  requires_approval: z.boolean().default(false),
+});
+export type RunWorkflowInteractionPoint = z.infer<typeof runWorkflowInteractionPointSchema>;
+
 /**
  * Workflow input for run orchestration.
  */
@@ -127,6 +194,8 @@ export const runWorkflowInputSchema = z.object({
   estimatedCostMinor: z.number().int().min(0).optional(),
   /** Normalized model adapter configuration from the helper manifest. */
   adapterConfig: runWorkflowAdapterConfigSchema.optional(),
+  /** Declared interaction points from the helper manifest. */
+  interactions: z.array(runWorkflowInteractionPointSchema).optional(),
 });
 
 export type RunWorkflowInput = z.infer<typeof runWorkflowInputSchema>;

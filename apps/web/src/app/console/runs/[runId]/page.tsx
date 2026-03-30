@@ -27,6 +27,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  Textarea,
   toast,
 } from '@temir/ui';
 import {
@@ -45,7 +46,14 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 
-import { useActiveRun, useCancelRun, useRefundRun } from '@/features/console/hooks/use-runs';
+import {
+  useActiveInteraction,
+  useActiveRun,
+  useCancelRun,
+  useRefundRun,
+  useRespondToInteraction,
+  useRunInteractions,
+} from '@/features/console/hooks/use-runs';
 import { useCostStream } from '@/features/cost-stream';
 import { DirectorRunView } from '@/features/director';
 import type { RenderableOutput } from '@/features/render-engine';
@@ -58,7 +66,7 @@ import { useAuthStore } from '@/stores';
 // ============================================================================
 
 const statusConfig: Record<
-  RunStatus,
+  RunStatus | 'awaiting_interaction' | 'awaiting_sub_agent',
   {
     icon: React.ReactNode;
     variant: 'default' | 'secondary' | 'destructive' | 'outline';
@@ -77,6 +85,18 @@ const statusConfig: Record<
     variant: 'default',
     label: 'Running',
     description: 'Currently executing',
+  },
+  awaiting_interaction: {
+    icon: <AlertCircle className="h-4 w-4" />,
+    variant: 'default',
+    label: 'Awaiting Interaction',
+    description: 'Waiting for human or agent input before execution can continue',
+  },
+  awaiting_sub_agent: {
+    icon: <Clock className="h-4 w-4" />,
+    variant: 'secondary',
+    label: 'Awaiting Sub-Agent',
+    description: 'Waiting for a delegated helper run to complete',
   },
   succeeded: {
     icon: <CheckCircle2 className="h-4 w-4" />,
@@ -104,6 +124,8 @@ const statusConfig: Record<
   },
 };
 
+type ExtendedRunStatus = RunStatus | 'awaiting_interaction' | 'awaiting_sub_agent';
+
 // ============================================================================
 // Helpers
 // ============================================================================
@@ -130,6 +152,20 @@ function formatPrice(minor: number, currency: string): string {
     currency,
     minimumFractionDigits: 2,
   }).format(minor / 100);
+}
+
+function parseInteractionPayload(raw: string): Record<string, unknown> | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const parsed = JSON.parse(trimmed);
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
+    throw new Error('Interaction response data must be a JSON object');
+  }
+
+  return parsed as Record<string, unknown>;
 }
 
 const rawApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000';
@@ -173,19 +209,36 @@ export default function RunDetailPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [isRefundDialogOpen, setIsRefundDialogOpen] = useState(false);
   const [refundReason, setRefundReason] = useState('');
+  const [interactionMessage, setInteractionMessage] = useState('');
+  const [interactionData, setInteractionData] = useState('');
 
   const { data: run, isLoading, error, refetch, isRefetching } = useActiveRun(runId);
   const cancelMutation = useCancelRun();
   const refundMutation = useRefundRun();
+  const interactionMutation = useRespondToInteraction();
   const costStream = useCostStream(runId);
+  const activeStatuses = new Set([
+    'pending',
+    'running',
+    'awaiting_interaction',
+    'awaiting_sub_agent',
+  ]);
+  const currentStatus = run?.status as ExtendedRunStatus | undefined;
+  const isAwaitingInteraction = currentStatus === 'awaiting_interaction';
+  const { data: activeInteraction } = useActiveInteraction(runId, {
+    enabled: isAwaitingInteraction,
+  });
+  const { data: interactionHistory = [] } = useRunInteractions(runId, {
+    enabled: Boolean(isAwaitingInteraction || currentStatus === 'awaiting_sub_agent'),
+  });
 
-  const statusKey = (run?.status ?? 'pending') as RunStatus;
+  const statusKey = (run?.status ?? 'pending') as ExtendedRunStatus;
   const statusInfo = statusConfig[statusKey];
   const duration =
     run?.updatedAt && run?.createdAt
       ? new Date(run.updatedAt).getTime() - new Date(run.createdAt).getTime()
       : 0;
-  const isActive = run?.status === 'pending' || run?.status === 'running';
+  const isActive = activeStatuses.has((run?.status ?? 'pending') as ExtendedRunStatus);
   const canCancel = isActive && hasPermission('run');
   const canRefund = run?.status === 'succeeded' && canManageBilling();
 
@@ -292,8 +345,14 @@ export default function RunDetailPage() {
   }, [run?.outputs, isDirectorMode]);
 
   const handleSteer = useCallback((feedback: string) => {
-    toast.info(`Steering: "${feedback}" — interaction streams coming soon`);
-  }, []);
+    if (activeInteraction) {
+      setInteractionMessage(feedback);
+      toast.info('Interaction request updated below. Review and respond to continue the run.');
+      return;
+    }
+
+    toast.info('This run has no active interaction request.');
+  }, [activeInteraction]);
 
   const handleSseStatus = useCallback(
     (event: { detail?: Record<string, unknown> | null }) => {
@@ -345,6 +404,36 @@ export default function RunDetailPage() {
       await refetch();
     } catch (e) {
       toast.error((e as Error).message ?? 'Failed to refund run');
+    }
+  };
+
+  const handleInteractionResponse = async (action: 'respond' | 'skip' | 'abort') => {
+    if (!activeInteraction) {
+      toast.error('No active interaction request');
+      return;
+    }
+
+    try {
+      await interactionMutation.mutateAsync({
+        runId,
+        interactionId: activeInteraction.interactionId,
+        action,
+        data: action === 'respond' ? parseInteractionPayload(interactionData) : undefined,
+        message: interactionMessage.trim() || undefined,
+      });
+
+      toast.success(
+        action === 'respond'
+          ? 'Interaction response sent'
+          : action === 'skip'
+            ? 'Interaction skipped'
+            : 'Interaction aborted',
+      );
+      setInteractionData('');
+      setInteractionMessage('');
+      await refetch();
+    } catch (e) {
+      toast.error((e as Error).message ?? 'Failed to respond to interaction');
     }
   };
 
@@ -484,7 +573,11 @@ export default function RunDetailPage() {
         />
         <DirectorRunView
           runId={runId}
-          status={statusKey as 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled'}
+          status={
+            (statusKey === 'awaiting_interaction' || statusKey === 'awaiting_sub_agent'
+              ? 'running'
+              : statusKey) as 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+          }
           helperId={run.hostId ?? 'temir-ai'}
           helperName="Temir AI"
           mode={directorData.mode}
@@ -611,6 +704,8 @@ export default function RunDetailPage() {
               ? 'border-l-red-500'
               : run.status === 'running'
                 ? 'border-l-blue-500'
+                : currentStatus === 'awaiting_interaction'
+                  ? 'border-l-amber-500'
                 : run.status === 'refunded'
                   ? 'border-l-purple-500'
                   : 'border-l-muted-foreground'
@@ -705,12 +800,106 @@ export default function RunDetailPage() {
         </Alert>
       )}
 
+      {activeInteraction && (
+        <Card className="border-l-4 border-l-amber-500">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-amber-500" />
+              Action Required
+            </CardTitle>
+            <CardDescription>
+              {activeInteraction.interactionName} • Deadline {formatDateTime(activeInteraction.deadline)}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {activeInteraction.prompt && (
+              <div className="space-y-1">
+                <h4 className="text-sm font-medium">Prompt</h4>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                  {activeInteraction.prompt}
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline">Priority: {activeInteraction.priority}</Badge>
+              {activeInteraction.requiresApproval && (
+                <Badge variant="secondary">Approval required</Badge>
+              )}
+            </div>
+
+            {activeInteraction.context && Object.keys(activeInteraction.context).length > 0 && (
+              <JsonViewer data={activeInteraction.context} title="Interaction Context" />
+            )}
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="interaction-message">Message</Label>
+                <Input
+                  id="interaction-message"
+                  value={interactionMessage}
+                  onChange={(e) => setInteractionMessage(e.target.value)}
+                  placeholder="Optional note for the workflow"
+                  disabled={interactionMutation.isPending}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="interaction-data">Response Data (JSON object)</Label>
+                <Textarea
+                  id="interaction-data"
+                  value={interactionData}
+                  onChange={(e) => setInteractionData(e.target.value)}
+                  placeholder='{"approved": true}'
+                  className="min-h-28 font-mono text-xs"
+                  disabled={interactionMutation.isPending}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => handleInteractionResponse('respond')}
+                disabled={interactionMutation.isPending}
+              >
+                {interactionMutation.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  'Respond'
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => handleInteractionResponse('skip')}
+                disabled={interactionMutation.isPending}
+              >
+                Skip
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => handleInteractionResponse('abort')}
+                disabled={interactionMutation.isPending}
+              >
+                Abort
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Inputs/Outputs Tabs */}
       <Card>
         <Tabs defaultValue="outputs">
           <CardHeader className="pb-0">
             <TabsList>
               <TabsTrigger value="outputs">Outputs</TabsTrigger>
+              {interactionHistory.length > 0 && (
+                <TabsTrigger value="interactions">
+                  Interactions ({interactionHistory.length})
+                </TabsTrigger>
+              )}
               {run.events && run.events.length > 0 && (
                 <TabsTrigger value="events">Events ({run.events.length})</TabsTrigger>
               )}
@@ -737,6 +926,60 @@ export default function RunDetailPage() {
             </TabsContent>
 
             {/* Inputs are not currently returned by the Get Run API; this tab is reserved for future use */}
+
+            {interactionHistory.length > 0 && (
+              <TabsContent value="interactions" className="mt-0">
+                <div className="space-y-4">
+                  {interactionHistory.map((interaction) => (
+                    <Card key={interaction.interactionId}>
+                      <CardHeader className="pb-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <CardTitle className="text-base">{interaction.interactionName}</CardTitle>
+                            <CardDescription>
+                              Created {formatDateTime(interaction.createdAt)}
+                            </CardDescription>
+                          </div>
+                          <div className="flex gap-2">
+                            <Badge variant="outline">{interaction.priority}</Badge>
+                            <Badge variant="secondary">{interaction.status}</Badge>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        {interaction.prompt && (
+                          <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                            {interaction.prompt}
+                          </p>
+                        )}
+                        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                          <div>
+                            <dt className="text-muted-foreground">Deadline</dt>
+                            <dd>{formatDateTime(interaction.deadline)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">Response</dt>
+                            <dd>{interaction.responseAction ?? '-'}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">Responder</dt>
+                            <dd>{interaction.responderType ?? '-'}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">Responded At</dt>
+                            <dd>
+                              {interaction.respondedAt
+                                ? formatDateTime(interaction.respondedAt)
+                                : '-'}
+                            </dd>
+                          </div>
+                        </dl>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </TabsContent>
+            )}
 
             {run.events && run.events.length > 0 && (
               <TabsContent value="events" className="mt-0">

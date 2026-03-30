@@ -14,6 +14,7 @@ export class PolicyService {
     platformMinUsd: Number(process.env.POLICY_PLATFORM_MIN_USD ?? 0.1),
     allowZeroOnPlatformHosted: process.env.POLICY_ALLOW_ZERO_PLATFORM_HOSTED === 'true',
   };
+  private readonly billingEnabled = process.env.BILLING_ENABLED !== 'false';
 
   private readonly containerProfileFloorsMinor: Record<string, number> = {
     container_small: Number(process.env.POLICY_PLATFORM_FLOOR_CONTAINER_SMALL_MINOR ?? 0),
@@ -26,8 +27,15 @@ export class PolicyService {
     return Math.round(this.cfg.platformMinUsd * 100);
   }
 
+  isBillingEnabled(): boolean {
+    return this.billingEnabled;
+  }
+
   // Returns the enforced minimum price (minor units) for this install/helper combination
   getEnforcedMinMinor(args: { surface: PolicySurface; resaleMinMinor?: number }): number {
+    if (!this.billingEnabled) {
+      return 0;
+    }
     const resale = args.resaleMinMinor ?? 0;
     if (args.surface === 'hosted') {
       if (resale === 0 && this.cfg.allowZeroOnPlatformHosted) return 0;
@@ -63,6 +71,17 @@ export class PolicyService {
     const installPricing = input.installPricing ?? { mode: 'paid', currency: 'USD' };
     const mode = installPricing.mode ?? 'paid';
     const listPriceMinor = this.deriveListPriceMinor(input.manifestPricing);
+
+    if (!this.billingEnabled) {
+      return {
+        mode: 'free',
+        chargedPriceMinor: 0,
+        listPriceMinor,
+        enforcedMinMinor: 0,
+        trialApplied: false,
+        trialDeltas: { runsDelta: 0, creditsDeltaMinor: 0 },
+      };
+    }
 
     const platformMinMinor = this.resolvePlatformMinMinor(input.surface, input.hostProfile ?? null);
     const enforcedMinMinor = Math.max(input.resaleMinMinor ?? 0, platformMinMinor);

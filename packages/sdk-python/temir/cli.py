@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import importlib
 import json
 import logging
@@ -69,6 +70,17 @@ def main() -> None:
     # ─── version ─────────────────────────────────────────────────────────
     subparsers.add_parser("version", help="Print SDK version")
 
+    # ─── execute ─────────────────────────────────────────────────────────
+    execute_parser = subparsers.add_parser("execute", help="Execute agent in a container/runtime")
+    execute_parser.add_argument("--module", "-m", default=None, help="Python module containing agent(s)")
+    execute_parser.add_argument("--agent", "-a", default=None, help="Specific agent name to execute")
+    execute_parser.add_argument(
+        "--inputs",
+        "-i",
+        default=os.environ.get("TEMIR_INPUTS_JSON", "{}"),
+        help="JSON string of inputs (defaults to TEMIR_INPUTS_JSON)",
+    )
+
     args = parser.parse_args()
 
     if args.verbose:
@@ -87,6 +99,7 @@ def main() -> None:
         "verify": _handle_verify,
         "agents": _handle_agents,
         "version": _handle_version,
+        "execute": _handle_execute,
     }
 
     handler = handlers.get(args.command)
@@ -379,6 +392,47 @@ def _handle_agents(args: argparse.Namespace) -> None:
 
 def _handle_version(args: argparse.Namespace) -> None:
     print("temir-sdk 0.2.0")
+
+
+def _handle_execute(args: argparse.Namespace) -> None:
+    agents = _load_agents(args.module)
+    target = args.agent
+
+    if not agents:
+        logger.error("No agents found.")
+        sys.exit(1)
+
+    agent_name = target or next(iter(agents))
+    agent_cls = agents.get(agent_name)
+    if not agent_cls:
+        logger.error("Agent '%s' not found. Available: %s", agent_name, list(agents.keys()))
+        sys.exit(1)
+
+    try:
+        inputs = json.loads(args.inputs or "{}")
+    except json.JSONDecodeError as exc:
+        logger.error("Invalid JSON inputs: %s", exc)
+        sys.exit(1)
+
+    from .runtime import LocalRuntime, PlatformRuntime
+
+    if os.environ.get("TEMIR_RUN_TOKEN"):
+        runtime: LocalRuntime | PlatformRuntime = PlatformRuntime()
+    else:
+        runtime = LocalRuntime(auto_approve_interactions=True)
+
+    result = asyncio.run(runtime.run(agent_cls, inputs=inputs))
+
+    if isinstance(runtime, PlatformRuntime):
+        asyncio.run(runtime.close())
+
+    outputs = result.outputs if isinstance(result.outputs, dict) else {}
+    encoded = base64.b64encode(json.dumps(outputs).encode("utf-8")).decode("ascii")
+    print(f"TEMIR_OUTPUTS_JSON={encoded}")
+
+    if result.status.value != "succeeded":
+        logger.error("Execution failed: %s", (result.error or {}).get("message", result.status.value))
+        sys.exit(1)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

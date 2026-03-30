@@ -25,6 +25,7 @@ describe('PolicyService', () => {
   beforeEach(async () => {
     // Reset environment
     process.env = { ...originalEnv };
+    process.env.BILLING_ENABLED = 'true';
     process.env.POLICY_PLATFORM_MIN_USD = '0.10';
     process.env.POLICY_ALLOW_ZERO_PLATFORM_HOSTED = 'false';
 
@@ -164,12 +165,51 @@ describe('PolicyService', () => {
 
       expect(result).toBe(0);
     });
+
+    it('should bypass floors when billing is disabled', async () => {
+      process.env.BILLING_ENABLED = 'false';
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [PolicyService],
+      }).compile();
+      const svc = module.get<PolicyService>(PolicyService);
+
+      const result = svc.getEnforcedMinMinor({
+        surface: 'hosted',
+        resaleMinMinor: 50,
+      });
+
+      expect(result).toBe(0);
+    });
   });
 
   // ─────────────────────────────────────────────────────────────────────────────
   // computeRunPricing - Paid Mode
   // ─────────────────────────────────────────────────────────────────────────────
   describe('computeRunPricing - paid mode', () => {
+    it('should force preview runs to free when billing is disabled', async () => {
+      process.env.BILLING_ENABLED = 'false';
+      const module: TestingModule = await Test.createTestingModule({
+        providers: [PolicyService],
+      }).compile();
+      const svc = module.get<PolicyService>(PolicyService);
+
+      const result = svc.computeRunPricing({
+        surface: 'hosted',
+        manifestPricing: makePerRunPricing(100),
+        resaleMinMinor: 75,
+        installPricing: makePaidInstallPricing(150),
+      });
+
+      expect(result).toEqual({
+        mode: 'free',
+        chargedPriceMinor: 0,
+        listPriceMinor: 100,
+        enforcedMinMinor: 0,
+        trialApplied: false,
+        trialDeltas: { runsDelta: 0, creditsDeltaMinor: 0 },
+      });
+    });
+
     it('should return list price for per_run pricing model', () => {
       const result = service.computeRunPricing({
         surface: 'api',

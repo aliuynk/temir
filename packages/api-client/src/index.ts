@@ -16,6 +16,7 @@ export * from './hosting';
 // Catalog discovery API
 export * from './agents';
 export * from './catalog';
+export * from './interactions';
 
 // Exports are now handled via generated/api and generated/model
 

@@ -219,6 +219,27 @@ export class InteractionsService {
     return this.interactionsRepo.findActiveByRunId(runId);
   }
 
+  async getInteractionById(
+    runId: string,
+    interactionId: string,
+    tenantId: string,
+  ): Promise<InteractionRow> {
+    const run = await this.runsRepo.findById(runId);
+    if (!run) {
+      throw new NotFoundException(`Run ${runId} not found`);
+    }
+    if (run.tenantId !== tenantId) {
+      throw new ForbiddenException(`Run ${runId} does not belong to tenant ${tenantId}`);
+    }
+
+    const interaction = await this.interactionsRepo.findById(interactionId);
+    if (!interaction || interaction.runId !== runId) {
+      throw new NotFoundException(`Interaction ${interactionId} not found for run ${runId}`);
+    }
+
+    return interaction;
+  }
+
   async listInteractionsByRun(runId: string, tenantId: string): Promise<InteractionRow[]> {
     const run = await this.runsRepo.findById(runId);
     if (!run) {
@@ -233,5 +254,73 @@ export class InteractionsService {
 
   async listPendingInteractions(tenantId: string, limit: number = 50): Promise<InteractionRow[]> {
     return this.interactionsRepo.listPendingByTenant(tenantId, limit);
+  }
+
+  async markInteractionTimedOut(
+    runId: string,
+    interactionId: string,
+    tenantId: string,
+    resumeStatus?: RunStatus.Running,
+  ): Promise<void> {
+    const run = await this.runsRepo.findById(runId);
+    if (!run) {
+      throw new NotFoundException(`Run ${runId} not found`);
+    }
+    if (run.tenantId !== tenantId) {
+      throw new ForbiddenException(`Run ${runId} does not belong to tenant ${tenantId}`);
+    }
+    if (TerminalRunStatuses.has(run.status)) {
+      throw new BadRequestException(`Run ${runId} is already terminal (${run.status})`);
+    }
+
+    const interaction = await this.interactionsRepo.findById(interactionId);
+    if (!interaction) {
+      throw new NotFoundException(`Interaction ${interactionId} not found`);
+    }
+    if (interaction.runId !== runId) {
+      throw new BadRequestException(`Interaction ${interactionId} does not belong to run ${runId}`);
+    }
+    if (interaction.status !== 'pending') {
+      throw new BadRequestException(`Interaction ${interactionId} is already ${interaction.status}`);
+    }
+
+    const timestamp = new Date();
+    const detail = {
+      type: 'interaction_timeout',
+      interactionId,
+      interactionName: interaction.interactionName,
+      deadline: interaction.deadline.toISOString(),
+    };
+
+    const nextStatus = resumeStatus ?? run.status;
+
+    await this.db.transaction().execute(async (tx: Transaction<AppControlDatabase>) => {
+      await this.interactionsRepo.markTimedOut(interactionId, tx);
+      if (resumeStatus) {
+        await this.runsRepo.updateStatus(
+          {
+            runId,
+            status: resumeStatus,
+          },
+          tx,
+        );
+      }
+      await this.runsRepo.appendEvent(runId, nextStatus, detail, tx);
+    });
+
+    this.eventsEmitter.emit({
+      runId,
+      status: nextStatus,
+      tenantId,
+      timestamp,
+      detail,
+    });
+
+    this.logger.log({
+      msg: 'Interaction timed out',
+      runId,
+      interactionId,
+      nextStatus,
+    });
   }
 }
