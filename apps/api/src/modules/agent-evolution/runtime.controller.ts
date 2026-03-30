@@ -14,7 +14,18 @@ import {
   Query,
   UnauthorizedException,
 } from '@nestjs/common';
-import { IsArray, IsBoolean, IsInt, IsObject, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  Allow,
+  IsArray,
+  IsBoolean,
+  IsDefined,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 import type { MemoryScope } from '../../database';
 import { RunTokenService, type VerifiedRunToken } from '../runs/run-token.service';
@@ -99,13 +110,15 @@ class RuntimeDelegationRequestDto {
   metadata?: Record<string, unknown>;
 }
 
-class RuntimeMemoryUpsertDto {
+export class RuntimeMemoryUpsertDto {
   @IsString()
   namespace!: string;
 
   @IsString()
   key!: string;
 
+  @IsDefined()
+  @Allow()
   value!: unknown;
 
   @IsOptional()
