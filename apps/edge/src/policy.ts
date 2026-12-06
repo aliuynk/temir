@@ -57,7 +57,9 @@ export function globToRegExp(pattern: string): RegExp {
 export function toolAllowed(policy: AgentPolicy, route: string, tool: string): boolean {
   if (policy.tools === null) return true;
   const name = `${route}:${tool}`;
-  return policy.tools.some((pattern) => globToRegExp(pattern.includes(':') ? pattern : `${route}:${pattern}`).test(name));
+  return policy.tools.some((pattern) =>
+    globToRegExp(pattern.includes(':') ? pattern : `${route}:${pattern}`).test(name),
+  );
 }
 
 export function routeAllowed(policy: AgentPolicy, route: string): boolean {
@@ -84,39 +86,53 @@ export interface DecisionInput {
 }
 
 /** Decide a call. Order matters: the cheapest, clearest reason wins. */
-export function decide(input: DecisionInput): { allow: true } | { allow: false; reason: DenyReason } {
+export function decide(
+  input: DecisionInput,
+): { allow: true } | { allow: false; reason: DenyReason } {
   if (input.status === 'paused') return { allow: false, reason: 'agent_paused' };
-  if (!routeAllowed(input.policy, input.route)) return { allow: false, reason: 'route_not_allowed' };
+  if (!routeAllowed(input.policy, input.route))
+    return { allow: false, reason: 'route_not_allowed' };
   if (input.tool !== undefined && !toolAllowed(input.policy, input.route, input.tool)) {
     return { allow: false, reason: 'tool_not_allowed' };
   }
   const cap = input.policy.per_call_usd_micros;
-  if (cap !== null && (input.maximum ?? input.minimum) > cap) return { allow: false, reason: 'call_cap_exceeded' };
+  if (cap !== null && (input.maximum ?? input.minimum) > cap)
+    return { allow: false, reason: 'call_cap_exceeded' };
 
   const { daily_usd_micros: day, monthly_usd_micros: month } = input.policy;
   const committed = input.budget.reserved + input.minimum;
   if (day !== null && (input.budget.day_spent >= day || input.budget.day_spent + committed > day)) {
     return { allow: false, reason: 'budget_exceeded' };
   }
-  if (month !== null && (input.budget.month_spent >= month || input.budget.month_spent + committed > month)) {
+  if (
+    month !== null &&
+    (input.budget.month_spent >= month || input.budget.month_spent + committed > month)
+  ) {
     return { allow: false, reason: 'budget_exceeded' };
   }
   return { allow: true };
 }
 
-export function normalizePolicy(input: Partial<AgentPolicy> | undefined, base: AgentPolicy = DEFAULT_POLICY): AgentPolicy {
+export function normalizePolicy(
+  input: Partial<AgentPolicy> | undefined,
+  base: AgentPolicy = DEFAULT_POLICY,
+): AgentPolicy {
   const money = (value: unknown, fallback: number | null): number | null => {
     if (value === undefined) return fallback;
     if (value === null) return null;
     const n = Number(value);
-    if (!Number.isFinite(n) || n < 0) throw new Error('budget values must be non-negative micro-dollars');
+    if (!Number.isFinite(n) || n < 0)
+      throw new Error('budget values must be non-negative micro-dollars');
     return Math.round(n);
   };
   const list = (value: unknown, fallback: string[] | null): string[] | null => {
     if (value === undefined) return fallback;
     if (value === null) return null;
     if (!Array.isArray(value)) throw new Error('expected a list of strings');
-    return value.map(String).map((s) => s.trim()).filter(Boolean);
+    return value
+      .map(String)
+      .map((s) => s.trim())
+      .filter(Boolean);
   };
   return {
     daily_usd_micros: money(input?.daily_usd_micros, base.daily_usd_micros),

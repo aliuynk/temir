@@ -114,13 +114,19 @@ export interface PricingContext {
 export function computeCost(ctx: PricingContext): ReceiptCost {
   if (ctx.kind === 'llm') {
     if (!ctx.usage) {
-      return ctx.perCallMicros ? { usd_micros: ctx.perCallMicros, basis: 'per_call' } : { usd_micros: 0, basis: 'none' };
+      return ctx.perCallMicros
+        ? { usd_micros: ctx.perCallMicros, basis: 'per_call' }
+        : { usd_micros: 0, basis: 'none' };
     }
     const price = findPrice(ctx.model, ctx.modelPrices);
-    if (!price) return { usd_micros: ctx.perCallMicros ?? 0, basis: ctx.perCallMicros ? 'per_call' : 'unpriced' };
+    if (!price)
+      return {
+        usd_micros: ctx.perCallMicros ?? 0,
+        basis: ctx.perCallMicros ? 'per_call' : 'unpriced',
+      };
     return { usd_micros: tokenCost(ctx.usage, price), basis: 'tokens' };
   }
-  const toolPrice = ctx.tool ? ctx.toolPrices?.[ctx.tool] : undefined;
+  const toolPrice = ctx.tool ? findToolPrice(ctx.tool, ctx.toolPrices) : undefined;
   const flat = toolPrice ?? ctx.perCallMicros ?? 0;
   return { usd_micros: flat, basis: flat > 0 ? 'per_call' : 'none' };
 }
@@ -147,4 +153,26 @@ export function maximumCost(
   const price = findPrice(ctx.model, ctx.modelPrices);
   if (!price || !ctx.maxOutputTokens) return undefined;
   return Math.round((ctx.requestBytes / 4) * price.input + ctx.maxOutputTokens * price.output);
+}
+
+/** A tool's price: an exact entry wins, then the longest matching `*` pattern (e.g. `search_*`). */
+export function findToolPrice(
+  tool: string,
+  prices: Record<string, number> | undefined,
+): number | undefined {
+  if (!prices) return undefined;
+  if (Object.hasOwn(prices, tool)) return prices[tool];
+  let best: { length: number; price: number } | undefined;
+  for (const [pattern, price] of Object.entries(prices)) {
+    if (!pattern.includes('*')) continue;
+    const re = new RegExp(
+      `^${pattern
+        .split('*')
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*')}$`,
+    );
+    if (re.test(tool) && (!best || pattern.length > best.length))
+      best = { length: pattern.length, price };
+  }
+  return best?.price;
 }

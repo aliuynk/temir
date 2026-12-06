@@ -64,12 +64,20 @@ export function usageFromJson(body: unknown): { usage?: ReceiptUsage; model?: st
   if (!root) return {};
   const nested = obj(root.response) ?? obj(root.message);
   const usage = normalizeUsage(root.usage) ?? normalizeUsage(nested?.usage);
-  const model = typeof root.model === 'string' ? root.model : typeof nested?.model === 'string' ? nested.model : undefined;
+  const model =
+    typeof root.model === 'string'
+      ? root.model
+      : typeof nested?.model === 'string'
+        ? nested.model
+        : undefined;
   return { usage, model };
 }
 
 /** Merge two partial usages by taking the larger count of each field. */
-export function mergeUsage(a: ReceiptUsage | undefined, b: ReceiptUsage | undefined): ReceiptUsage | undefined {
+export function mergeUsage(
+  a: ReceiptUsage | undefined,
+  b: ReceiptUsage | undefined,
+): ReceiptUsage | undefined {
   if (!a) return b;
   if (!b) return a;
   const out: ReceiptUsage = { ...a };

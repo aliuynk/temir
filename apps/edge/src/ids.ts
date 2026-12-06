@@ -33,7 +33,10 @@ export function parseKey(raw: string | null | undefined): ParsedKey | null {
   return { kind: match[1] === 'tma' ? 'admin' : 'agent', workspace: match[2]!, secret: match[3]! };
 }
 
-export function makeKey(kind: KeyKind, workspace: string): { key: string; secret: string; hint: string } {
+export function makeKey(
+  kind: KeyKind,
+  workspace: string,
+): { key: string; secret: string; hint: string } {
   const secret = randomId(32);
   const key = `${kind === 'admin' ? 'tma' : 'tmr'}_${workspace}_${secret}`;
   return { key, secret, hint: `${key.slice(0, 4)}…${secret.slice(-4)}` };
@@ -48,5 +51,7 @@ export async function hashSecret(secret: string): Promise<string> {
 export function keyFromHeaders(headers: Headers, url?: URL): string | null {
   const auth = headers.get('authorization');
   if (auth?.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
-  return headers.get('x-api-key') ?? headers.get('x-temir-key') ?? url?.searchParams.get('key') ?? null;
+  return (
+    headers.get('x-api-key') ?? headers.get('x-temir-key') ?? url?.searchParams.get('key') ?? null
+  );
 }

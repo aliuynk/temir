@@ -53,15 +53,24 @@ async function load(source: string): Promise<string> {
     return Buffer.concat(chunks).toString('utf8');
   }
   if (/^https?:\/\//.test(source)) {
-    const response = await fetch(source);
-    if (!response.ok) throw new Error(`GET ${source} returned ${response.status}`);
+    // A public receipt page (/r/:ws/:id) is HTML; its JSON lives at /api/r/:ws/:id.
+    const url = source.replace(
+      /^(https?:\/\/[^/]+)\/r\/(w[0-9A-Za-z]{11})\/([\w-]+)\/?$/,
+      '$1/api/r/$2/$3',
+    );
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`GET ${url} returned ${response.status}`);
     return response.text();
   }
   return readFile(source, 'utf8');
 }
 
 const color = process.stdout.isTTY
-  ? { green: (s: string) => `\x1b[32m${s}\x1b[0m`, red: (s: string) => `\x1b[31m${s}\x1b[0m`, dim: (s: string) => `\x1b[2m${s}\x1b[0m` }
+  ? {
+      green: (s: string) => `\x1b[32m${s}\x1b[0m`,
+      red: (s: string) => `\x1b[31m${s}\x1b[0m`,
+      dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
+    }
   : { green: (s: string) => s, red: (s: string) => s, dim: (s: string) => s };
 
 async function main(): Promise<void> {
@@ -74,7 +83,9 @@ async function main(): Promise<void> {
   const first = receipts.find(isSignedReceipt) as SignedReceipt | undefined;
   const issuer = args.issuer ?? first?.payload.iss;
   if (args.issuer && first && first.payload.iss !== args.issuer) {
-    throw new Error(`receipts were issued by ${first.payload.iss}, not the pinned issuer ${args.issuer}`);
+    throw new Error(
+      `receipts were issued by ${first.payload.iss}, not the pinned issuer ${args.issuer}`,
+    );
   }
 
   let keys: Jwks;
@@ -96,7 +107,9 @@ async function main(): Promise<void> {
   const ok = chain.ok && (checkpoint?.ok ?? true);
 
   if (args.json) {
-    process.stdout.write(`${JSON.stringify({ ok, chain, checkpoint, keys: keySource }, null, 2)}\n`);
+    process.stdout.write(
+      `${JSON.stringify({ ok, chain, checkpoint, keys: keySource }, null, 2)}\n`,
+    );
   } else {
     const lines = [
       `${ok ? color.green('✓ verified') : color.red('✗ failed')}  ${chain.count} receipt${chain.count === 1 ? '' : 's'}`,
@@ -104,12 +117,18 @@ async function main(): Promise<void> {
       color.dim(`  keys        ${keySource}`),
       color.dim(`  seq         ${chain.first_seq ?? '-'} → ${chain.last_seq ?? '-'}`),
       color.dim(`  head        ${chain.head ?? '-'}`),
-      color.dim(`  total cost  ${formatUsd(chain.totals.usd_micros)}  (${chain.totals.denied} denied)`),
+      color.dim(
+        `  total cost  ${formatUsd(chain.totals.usd_micros)}  (${chain.totals.denied} denied)`,
+      ),
     ];
-    if (checkpoint) lines.push(color.dim(`  checkpoint  ${checkpoint.ok ? 'matches' : 'does not match'}`));
-    for (const problem of [...chain.problems, ...(checkpoint?.problems ?? [])]) lines.push(color.red(`  - ${problem}`));
+    if (checkpoint)
+      lines.push(color.dim(`  checkpoint  ${checkpoint.ok ? 'matches' : 'does not match'}`));
+    for (const problem of [...chain.problems, ...(checkpoint?.problems ?? [])])
+      lines.push(color.red(`  - ${problem}`));
     if (!args.checkpoint && chain.count > 1) {
-      lines.push(color.dim('  note: pass --checkpoint to also prove no receipts were cut off the end'));
+      lines.push(
+        color.dim('  note: pass --checkpoint to also prove no receipts were cut off the end'),
+      );
     }
     process.stdout.write(`${lines.join('\n')}\n`);
   }

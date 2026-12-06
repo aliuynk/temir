@@ -132,6 +132,15 @@ export class Workspace extends DurableObject<Env> {
         reason TEXT, status INTEGER, usd_micros INTEGER NOT NULL, latency_ms INTEGER,
         failover INTEGER NOT NULL DEFAULT 0, model TEXT, tool TEXT, hash TEXT NOT NULL, body TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS receipts_ts ON receipts(ts);
+      -- Hourly rollup per agent and route. The dashboard reads this instead of scanning
+      -- receipts, which keeps Durable Object row reads flat as traffic grows.
+      CREATE TABLE IF NOT EXISTS stats (
+        agent_id TEXT NOT NULL, hour INTEGER NOT NULL, route TEXT NOT NULL,
+        usd_micros INTEGER NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0,
+        denied INTEGER NOT NULL DEFAULT 0, failovers INTEGER NOT NULL DEFAULT 0,
+        errors INTEGER NOT NULL DEFAULT 0, last_ts INTEGER NOT NULL,
+        PRIMARY KEY (agent_id, hour, route));
+      CREATE INDEX IF NOT EXISTS stats_hour ON stats(hour);
     `);
   }
 
@@ -141,7 +150,11 @@ export class Workspace extends DurableObject<Env> {
   }
 
   private setMeta(key: string, value: string): void {
-    this.sql.exec('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', key, value);
+    this.sql.exec(
+      'INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v',
+      key,
+      value,
+    );
   }
 
   // ─────────────────────────── lifecycle ────────────────────────────
@@ -170,6 +183,7 @@ export class Workspace extends DurableObject<Env> {
     const days = Number(this.meta('retention_days') ?? DEFAULT_RETENTION_DAYS);
     this.sql.exec('DELETE FROM receipts WHERE ts < ?', Date.now() - days * DAY);
     this.sql.exec('DELETE FROM spend WHERE day < ?', utcDay(Date.now() - 400 * DAY));
+    this.sql.exec('DELETE FROM stats WHERE hour < ?', Math.floor((Date.now() - days * DAY) / HOUR));
     await this.ctx.storage.setAlarm(Date.now() + DAY);
   }
 
@@ -195,11 +209,16 @@ export class Workspace extends DurableObject<Env> {
   }
 
   private getAgent(id: string): AgentRecord | null {
-    const row = this.sql.exec('SELECT * FROM agents WHERE id = ? AND archived_at IS NULL', id).toArray()[0];
+    const row = this.sql
+      .exec('SELECT * FROM agents WHERE id = ? AND archived_at IS NULL', id)
+      .toArray()[0];
     return row ? this.agentRecord(row) : null;
   }
 
-  private spendFor(agentId: string, now = Date.now()): { day: number; month: number; calls: number; denied: number } {
+  private spendFor(
+    agentId: string,
+    now = Date.now(),
+  ): { day: number; month: number; calls: number; denied: number } {
     const day = this.sql
       .exec<{ usd_micros: number; calls: number; denied: number }>(
         'SELECT usd_micros, calls, denied FROM spend WHERE agent_id = ? AND day = ?',
@@ -248,12 +267,18 @@ export class Workspace extends DurableObject<Env> {
   }
 
   private agentSummaries(now = Date.now()): AgentSummary[] {
-    const rows = this.sql.exec('SELECT * FROM agents WHERE archived_at IS NULL ORDER BY created_at').toArray();
+    const rows = this.sql
+      .exec('SELECT * FROM agents WHERE archived_at IS NULL ORDER BY created_at')
+      .toArray();
     return rows.map((row) => {
       const agent = this.agentRecord(row);
       const spend = this.spendFor(agent.id, now);
       const last = this.sql
-        .exec<{ ts: number }>('SELECT ts FROM receipts WHERE agent_id = ? ORDER BY seq DESC LIMIT 1', agent.id)
+        .exec<{ ts: number | null }>(
+          'SELECT MAX(last_ts) AS ts FROM stats WHERE agent_id = ? AND hour = (SELECT MAX(hour) FROM stats WHERE agent_id = ?)',
+          agent.id,
+          agent.id,
+        )
         .toArray()[0];
       return {
         ...agent,
@@ -261,16 +286,23 @@ export class Workspace extends DurableObject<Env> {
         month_usd_micros: spend.month,
         today_calls: spend.calls,
         today_denied: spend.denied,
-        last_call_at: last ? Number(last.ts) : null,
+        last_call_at: last?.ts ? Number(last.ts) : null,
         keys: this.agentKeys(agent.id),
       };
     });
   }
 
-  private async createAgent(input: { name?: string; description?: string; policy?: Partial<AgentPolicy> }) {
+  private async createAgent(input: {
+    name?: string;
+    description?: string;
+    policy?: Partial<AgentPolicy>;
+  }) {
     const name = String(input.name ?? '').trim();
-    if (!AGENT_NAME.test(name)) throw new HttpError(400, 'agent name: 1-48 letters, digits, spaces, dots, dashes');
-    const taken = this.sql.exec('SELECT 1 FROM agents WHERE name = ? AND archived_at IS NULL', name).toArray();
+    if (!AGENT_NAME.test(name))
+      throw new HttpError(400, 'agent name: 1-48 letters, digits, spaces, dots, dashes');
+    const taken = this.sql
+      .exec('SELECT 1 FROM agents WHERE name = ? AND archived_at IS NULL', name)
+      .toArray();
     if (taken.length) throw new HttpError(409, `an agent named ${name} already exists`);
     const policy = normalizePolicy(input.policy, DEFAULT_POLICY);
     const id = newAgentId();
@@ -315,7 +347,8 @@ export class Workspace extends DurableObject<Env> {
     if (!agent) throw new HttpError(404, 'agent not found');
     const name = input.name === undefined ? agent.name : String(input.name).trim();
     if (!AGENT_NAME.test(name)) throw new HttpError(400, 'invalid agent name');
-    const status = input.status === 'paused' || input.status === 'active' ? input.status : agent.status;
+    const status =
+      input.status === 'paused' || input.status === 'active' ? input.status : agent.status;
     let policy: AgentPolicy;
     try {
       policy = normalizePolicy(input.policy, agent.policy);
@@ -340,7 +373,10 @@ export class Workspace extends DurableObject<Env> {
       id: String(row.id),
       kind: String(row.kind) as RouteKind,
       base_url: String(row.base_url),
-      config: { ...DEFAULT_ROUTE_CONFIG, ...(JSON.parse(String(row.config)) as Partial<RouteConfig>) },
+      config: {
+        ...DEFAULT_ROUTE_CONFIG,
+        ...(JSON.parse(String(row.config)) as Partial<RouteConfig>),
+      },
       auth_header: row.auth_header === null ? null : String(row.auth_header),
       created_at: Number(row.created_at),
     };
@@ -354,7 +390,12 @@ export class Workspace extends DurableObject<Env> {
     const row = this.getRouteRow(id);
     if (!row) return null;
     const record = this.routeRecord(row);
-    const resolved: ResolvedRoute = { id: record.id, kind: record.kind, base_url: record.base_url, config: record.config };
+    const resolved: ResolvedRoute = {
+      id: record.id,
+      kind: record.kind,
+      base_url: record.base_url,
+      config: record.config,
+    };
     if (row.auth && record.auth_header) {
       resolved.auth = {
         header: record.auth_header,
@@ -369,7 +410,9 @@ export class Workspace extends DurableObject<Env> {
     if (!['openai', 'anthropic', 'mcp', 'http'].includes(kind)) {
       throw new HttpError(400, 'kind must be openai, anthropic, mcp or http');
     }
-    const baseUrl = String(input.base_url ?? existing?.base_url ?? '').trim().replace(/\/+$/, '');
+    const baseUrl = String(input.base_url ?? existing?.base_url ?? '')
+      .trim()
+      .replace(/\/+$/, '');
     let parsed: URL;
     try {
       parsed = new URL(baseUrl);
@@ -383,12 +426,22 @@ export class Workspace extends DurableObject<Env> {
     const incoming = (input.config ?? {}) as Partial<RouteConfig>;
     if (incoming.label !== undefined) config.label = String(incoming.label).slice(0, 60);
     if (incoming.fallback !== undefined) {
-      if (!Array.isArray(incoming.fallback)) throw new HttpError(400, 'fallback must be a list of route ids');
-      config.fallback = incoming.fallback.map(String).filter((id) => id !== existing?.id && id !== input.id);
+      if (!Array.isArray(incoming.fallback))
+        throw new HttpError(400, 'fallback must be a list of route ids');
+      config.fallback = incoming.fallback
+        .map(String)
+        .filter((id) => id !== existing?.id && id !== input.id);
     }
-    if (incoming.timeout_ms !== undefined) config.timeout_ms = Math.min(600_000, Math.max(1_000, Number(incoming.timeout_ms) || 120_000));
+    if (incoming.timeout_ms !== undefined)
+      config.timeout_ms = Math.min(
+        600_000,
+        Math.max(1_000, Number(incoming.timeout_ms) || 120_000),
+      );
     if (incoming.per_call_usd_micros !== undefined) {
-      config.per_call_usd_micros = incoming.per_call_usd_micros === null ? null : Math.max(0, Math.round(Number(incoming.per_call_usd_micros)));
+      config.per_call_usd_micros =
+        incoming.per_call_usd_micros === null
+          ? null
+          : Math.max(0, Math.round(Number(incoming.per_call_usd_micros)));
     }
     if (incoming.tool_prices !== undefined) config.tool_prices = incoming.tool_prices ?? {};
     if (incoming.model_prices !== undefined) config.model_prices = incoming.model_prices ?? {};
@@ -400,17 +453,26 @@ export class Workspace extends DurableObject<Env> {
     return kind === 'anthropic' ? 'x-api-key' : 'authorization';
   }
 
-  private async sealAuth(kind: RouteKind, input: Record<string, unknown>): Promise<{ header: string; sealed: string } | null> {
+  private async sealAuth(
+    kind: RouteKind,
+    input: Record<string, unknown>,
+  ): Promise<{ header: string; sealed: string } | null> {
     const secret = typeof input.secret === 'string' ? input.secret.trim() : '';
     if (!secret) return null;
     const header = String(input.auth_header ?? this.defaultAuthHeader(kind)).toLowerCase();
-    const value = header === 'authorization' && !/^(bearer|basic|token) /i.test(secret) ? `Bearer ${secret}` : secret;
+    const value =
+      header === 'authorization' && !/^(bearer|basic|token) /i.test(secret)
+        ? `Bearer ${secret}`
+        : secret;
     return { header, sealed: await encryptSecret(value, this.env.TEMIR_MASTER_KEY) };
   }
 
   private async createRoute(input: Record<string, unknown>) {
-    const id = String(input.id ?? '').trim().toLowerCase();
-    if (!ROUTE_ID.test(id)) throw new HttpError(400, 'route id: lowercase letters, digits and dashes');
+    const id = String(input.id ?? '')
+      .trim()
+      .toLowerCase();
+    if (!ROUTE_ID.test(id))
+      throw new HttpError(400, 'route id: lowercase letters, digits and dashes');
     if (this.getRouteRow(id)) throw new HttpError(409, `a route named ${id} already exists`);
     const { kind, baseUrl, config } = this.validateRouteInput({ ...input, id });
     const auth = await this.sealAuth(kind, input);
@@ -432,7 +494,8 @@ export class Workspace extends DurableObject<Env> {
     if (!row) throw new HttpError(404, 'route not found');
     const existing = this.routeRecord(row);
     const { kind, baseUrl, config } = this.validateRouteInput(input, existing);
-    const auth = input.secret === null ? { header: null, sealed: null } : await this.sealAuth(kind, input);
+    const auth =
+      input.secret === null ? { header: null, sealed: null } : await this.sealAuth(kind, input);
     this.sql.exec(
       'UPDATE routes SET kind = ?, base_url = ?, config = ?, auth = COALESCE(?, auth), auth_header = COALESCE(?, auth_header) WHERE id = ?',
       kind,
@@ -442,19 +505,21 @@ export class Workspace extends DurableObject<Env> {
       auth?.header ?? null,
       existing.id,
     );
-    if (input.secret === null) this.sql.exec('UPDATE routes SET auth = NULL, auth_header = NULL WHERE id = ?', existing.id);
+    if (input.secret === null)
+      this.sql.exec('UPDATE routes SET auth = NULL, auth_header = NULL WHERE id = ?', existing.id);
     return this.routeRecord(this.getRouteRow(existing.id)!);
   }
 
   private routeSummaries(now = Date.now()): RouteSummary[] {
-    const since = startOfUtcDay(now);
-    const stats = new Map<string, { calls: number; usd: number; errors: number; failovers: number }>();
+    const since = Math.floor(startOfUtcDay(now) / HOUR);
+    const stats = new Map<
+      string,
+      { calls: number; usd: number; errors: number; failovers: number }
+    >();
     for (const row of this.sql
       .exec(
-        `SELECT route, COUNT(*) AS calls, SUM(usd_micros) AS usd,
-          SUM(CASE WHEN decision = 'allow' AND (status IS NULL OR status >= 400) THEN 1 ELSE 0 END) AS errors,
-          SUM(failover) AS failovers
-         FROM receipts WHERE ts >= ? GROUP BY route`,
+        `SELECT route, SUM(calls) AS calls, SUM(usd_micros) AS usd, SUM(errors) AS errors, SUM(failovers) AS failovers
+         FROM stats WHERE hour >= ? GROUP BY route`,
         since,
       )
       .toArray()) {
@@ -493,7 +558,10 @@ export class Workspace extends DurableObject<Env> {
   }
 
   /** Resolve a route for pass-through traffic that Temir does not meter (MCP handshake, listing). */
-  async resolve(secret: string, routeId: string): Promise<
+  async resolve(
+    secret: string,
+    routeId: string,
+  ): Promise<
     | { ok: false; status: 401 | 403 | 404; error: string }
     | { ok: true; route: ResolvedRoute; agent: { id: string; name: string }; policy: AgentPolicy }
   > {
@@ -504,7 +572,12 @@ export class Workspace extends DurableObject<Env> {
     if (found.agent.policy.routes !== null && !found.agent.policy.routes.includes(routeId)) {
       return { ok: false, status: 403, error: `agent ${found.agent.name} may not use ${routeId}` };
     }
-    return { ok: true, route, agent: { id: found.agent.id, name: found.agent.name }, policy: found.agent.policy };
+    return {
+      ok: true,
+      route,
+      agent: { id: found.agent.id, name: found.agent.name },
+      policy: found.agent.policy,
+    };
   }
 
   async authorize(input: AuthorizeInput): Promise<AuthorizeResult> {
@@ -540,7 +613,13 @@ export class Workspace extends DurableObject<Env> {
 
     if (!route) {
       const receipt = await this.appendDeny(base, 'unknown_route', input.issuer);
-      return { ok: true, allow: false, reason: 'unknown_route', message: DENY_MESSAGES.unknown_route, receipt };
+      return {
+        ok: true,
+        allow: false,
+        reason: 'unknown_route',
+        message: DENY_MESSAGES.unknown_route,
+        receipt,
+      };
     }
 
     const pricing = {
@@ -560,14 +639,24 @@ export class Workspace extends DurableObject<Env> {
       policy: agent.policy,
       route: route.id,
       tool: input.tool,
-      budget: { day_spent: spend.day, month_spent: spend.month, reserved: this.reservedFor(agent.id, now) },
+      budget: {
+        day_spent: spend.day,
+        month_spent: spend.month,
+        reserved: this.reservedFor(agent.id, now),
+      },
       minimum,
       maximum: maximumCost(pricing),
     });
 
     if (!verdict.allow) {
       const receipt = await this.appendDeny(base, verdict.reason, input.issuer);
-      return { ok: true, allow: false, reason: verdict.reason, message: DENY_MESSAGES[verdict.reason], receipt };
+      return {
+        ok: true,
+        allow: false,
+        reason: verdict.reason,
+        message: DENY_MESSAGES[verdict.reason],
+        receipt,
+      };
     }
 
     const grant: Grant = { ...base, reserved: minimum };
@@ -659,7 +748,9 @@ export class Workspace extends DurableObject<Env> {
   private append(
     grant: Grant,
     issuer: string,
-    build: (budget: ReceiptBudget[]) => Pick<
+    build: (
+      budget: ReceiptBudget[],
+    ) => Pick<
       ReceiptPayload,
       'decision' | 'reason' | 'outcome' | 'usage' | 'cost' | 'budget' | 'action' | 'digests'
     >,
@@ -675,8 +766,18 @@ export class Workspace extends DurableObject<Env> {
       const draft = build([]);
       const cost = draft.cost.usd_micros;
       const budget: ReceiptBudget[] = [
-        { scope: 'day', limit_usd_micros: policy.daily_usd_micros, spent_before: before.day, spent_after: before.day + cost },
-        { scope: 'month', limit_usd_micros: policy.monthly_usd_micros, spent_before: before.month, spent_after: before.month + cost },
+        {
+          scope: 'day',
+          limit_usd_micros: policy.daily_usd_micros,
+          spent_before: before.day,
+          spent_after: before.day + cost,
+        },
+        {
+          scope: 'month',
+          limit_usd_micros: policy.monthly_usd_micros,
+          spent_before: before.month,
+          spent_after: before.month + cost,
+        },
       ];
       const fields = build(budget);
       const payload: ReceiptPayload = {
@@ -690,7 +791,10 @@ export class Workspace extends DurableObject<Env> {
         agent: grant.agent,
         ...fields,
       };
-      const signed = await signReceipt(JSON.parse(JSON.stringify(payload)) as ReceiptPayload, await getSigner(this.env.TEMIR_SIGNING_KEY));
+      const signed = await signReceipt(
+        JSON.parse(JSON.stringify(payload)) as ReceiptPayload,
+        await getSigner(this.env.TEMIR_SIGNING_KEY),
+      );
       const hash = await receiptHash(signed);
 
       this.sql.exec(
@@ -722,9 +826,33 @@ export class Workspace extends DurableObject<Env> {
         cost,
         payload.decision === 'deny' ? 1 : 0,
       );
+      const errored =
+        payload.decision === 'allow' && (!payload.outcome || payload.outcome.status >= 400);
+      this.sql.exec(
+        `INSERT INTO stats (agent_id, hour, route, usd_micros, calls, denied, failovers, errors, last_ts)
+         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)
+         ON CONFLICT(agent_id, hour, route) DO UPDATE SET usd_micros = usd_micros + excluded.usd_micros,
+           calls = calls + 1, denied = denied + excluded.denied, failovers = failovers + excluded.failovers,
+           errors = errors + excluded.errors, last_ts = MAX(last_ts, excluded.last_ts)`,
+        grant.agent.id,
+        Math.floor(now / HOUR),
+        grant.route,
+        cost,
+        payload.decision === 'deny' ? 1 : 0,
+        payload.outcome?.failover ? 1 : 0,
+        errored ? 1 : 0,
+        now,
+      );
       this.head = { seq: payload.seq, hash };
       this.broadcast(this.rowFromPayload(payload, now));
-      this.maybeAlert(grant.agent.id, grant.agent.name, policy, before.day, before.day + cost, payload.decision);
+      this.maybeAlert(
+        grant.agent.id,
+        grant.agent.name,
+        policy,
+        before.day,
+        before.day + cost,
+        payload.decision,
+      );
       return signed;
     };
     const next = this.chainQueue.then(run, run);
@@ -734,9 +862,15 @@ export class Workspace extends DurableObject<Env> {
 
   private chainHead(): { seq: number; hash: string | null } {
     if (this.head) return this.head;
-    const row = this.sql.exec<{ seq: number; hash: string }>('SELECT seq, hash FROM receipts ORDER BY seq DESC LIMIT 1').toArray()[0];
+    const row = this.sql
+      .exec<{ seq: number; hash: string }>(
+        'SELECT seq, hash FROM receipts ORDER BY seq DESC LIMIT 1',
+      )
+      .toArray()[0];
     const lastSeq = Number(this.meta('last_seq') ?? 0);
-    this.head = row ? { seq: Number(row.seq), hash: String(row.hash) } : { seq: lastSeq, hash: this.meta('last_hash') };
+    this.head = row
+      ? { seq: Number(row.seq), hash: String(row.hash) }
+      : { seq: lastSeq, hash: this.meta('last_hash') };
     return this.head;
   }
 
@@ -760,11 +894,20 @@ export class Workspace extends DurableObject<Env> {
     };
   }
 
-  private maybeAlert(agentId: string, name: string, policy: AgentPolicy, before: number, after: number, decision: string) {
+  private maybeAlert(
+    agentId: string,
+    name: string,
+    policy: AgentPolicy,
+    before: number,
+    after: number,
+    decision: string,
+  ) {
     const url = this.meta('alert_webhook');
     const limit = policy.daily_usd_micros;
     if (!url || !limit) return;
-    const crossed = [1, 0.8].find((t) => before < limit * t && after >= limit * t) ?? (decision === 'deny' && before >= limit ? 1 : undefined);
+    const crossed =
+      [1, 0.8].find((t) => before < limit * t && after >= limit * t) ??
+      (decision === 'deny' && before >= limit ? 1 : undefined);
     if (crossed === undefined) return;
     const flag = `alert:${agentId}:${utcDay(Date.now())}:${crossed}`;
     if (this.meta(flag)) return;
@@ -777,7 +920,13 @@ export class Workspace extends DurableObject<Env> {
       fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, agent: name, threshold: crossed, spent_usd_micros: after, limit_usd_micros: limit }),
+        body: JSON.stringify({
+          text,
+          agent: name,
+          threshold: crossed,
+          spent_usd_micros: after,
+          limit_usd_micros: limit,
+        }),
       }).catch(() => undefined),
     );
   }
@@ -786,7 +935,8 @@ export class Workspace extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     const secret = new URL(request.url).searchParams.get('secret') ?? '';
-    if (request.headers.get('upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+    if (request.headers.get('upgrade') !== 'websocket')
+      return new Response('expected websocket', { status: 426 });
     if (!(await this.keyFor(secret, 'admin'))) return new Response('unauthorized', { status: 401 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
@@ -819,12 +969,19 @@ export class Workspace extends DurableObject<Env> {
   // ─────────────────────────── admin API ────────────────────────────
 
   async publicReceipt(id: string): Promise<SignedReceipt | null> {
-    const row = this.sql.exec<{ body: string }>('SELECT body FROM receipts WHERE id = ?', id).toArray()[0];
+    const row = this.sql
+      .exec<{ body: string }>('SELECT body FROM receipts WHERE id = ?', id)
+      .toArray()[0];
     return row ? (JSON.parse(row.body) as SignedReceipt) : null;
   }
 
   /** Admin API entry point. The body comes back as JSON text so any shape crosses the RPC boundary. */
-  async admin(secret: string, op: AdminOp, input: Record<string, unknown> = {}, issuer = ''): Promise<{ status: number; json: string }> {
+  async admin(
+    secret: string,
+    op: AdminOp,
+    input: Record<string, unknown> = {},
+    issuer = '',
+  ): Promise<{ status: number; json: string }> {
     const reply = (status: number, body: unknown) => ({ status, json: JSON.stringify(body) });
     if (!this.meta('id')) return reply(404, { error: 'workspace not found' });
     if (!(await this.keyFor(secret, 'admin'))) return reply(401, { error: 'invalid admin key' });
@@ -836,21 +993,32 @@ export class Workspace extends DurableObject<Env> {
     }
   }
 
-  private async dispatch(op: AdminOp, input: Record<string, unknown>, issuer: string): Promise<unknown> {
+  private async dispatch(
+    op: AdminOp,
+    input: Record<string, unknown>,
+    issuer: string,
+  ): Promise<unknown> {
     switch (op) {
       case 'overview':
         return this.overview();
       case 'workspace.get':
         return this.workspaceInfo();
       case 'workspace.update': {
-        if (typeof input.name === 'string' && input.name.trim()) this.setMeta('name', input.name.trim().slice(0, 60));
+        if (typeof input.name === 'string' && input.name.trim())
+          this.setMeta('name', input.name.trim().slice(0, 60));
         if (input.alert_webhook !== undefined) {
           const url = String(input.alert_webhook ?? '').trim();
-          if (url && !/^https:\/\//.test(url)) throw new HttpError(400, 'webhook must be an https URL');
+          if (url && !/^https:\/\//.test(url))
+            throw new HttpError(400, 'webhook must be an https URL');
           this.setMeta('alert_webhook', url);
         }
         if (input.retention_days !== undefined) {
-          this.setMeta('retention_days', String(Math.min(400, Math.max(1, Number(input.retention_days) || DEFAULT_RETENTION_DAYS))));
+          this.setMeta(
+            'retention_days',
+            String(
+              Math.min(400, Math.max(1, Number(input.retention_days) || DEFAULT_RETENTION_DAYS)),
+            ),
+          );
         }
         return this.workspaceInfo();
       }
@@ -864,13 +1032,21 @@ export class Workspace extends DurableObject<Env> {
         const agent = this.getAgent(String(input.id));
         if (!agent) throw new HttpError(404, 'agent not found');
         this.sql.exec('UPDATE agents SET archived_at = ? WHERE id = ?', Date.now(), agent.id);
-        this.sql.exec('UPDATE keys SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL', Date.now(), agent.id);
+        this.sql.exec(
+          'UPDATE keys SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL',
+          Date.now(),
+          agent.id,
+        );
         return { archived: agent.id };
       }
       case 'keys.create':
         return this.createAgentKey(String(input.agent_id));
       case 'keys.revoke': {
-        this.sql.exec("UPDATE keys SET revoked_at = ? WHERE id = ? AND kind = 'agent'", Date.now(), String(input.id));
+        this.sql.exec(
+          "UPDATE keys SET revoked_at = ? WHERE id = ? AND kind = 'agent'",
+          Date.now(),
+          String(input.id),
+        );
         return { revoked: input.id };
       }
       case 'routes.list':
@@ -894,7 +1070,11 @@ export class Workspace extends DurableObject<Env> {
         const from = Math.max(1, Number(input.from ?? 1));
         const limit = Math.min(5000, Math.max(1, Number(input.limit ?? 5000)));
         return this.sql
-          .exec<{ body: string }>('SELECT body FROM receipts WHERE seq >= ? ORDER BY seq LIMIT ?', from, limit)
+          .exec<{ body: string }>(
+            'SELECT body FROM receipts WHERE seq >= ? ORDER BY seq LIMIT ?',
+            from,
+            limit,
+          )
           .toArray()
           .map((row) => row.body);
       }
@@ -915,7 +1095,10 @@ export class Workspace extends DurableObject<Env> {
     };
   }
 
-  private listReceipts(input: Record<string, unknown>): { rows: ReceiptRow[]; next: number | null } {
+  private listReceipts(input: Record<string, unknown>): {
+    rows: ReceiptRow[];
+    next: number | null;
+  } {
     const where: string[] = [];
     const args: SqlStorageValue[] = [];
     if (input.before) {
@@ -986,7 +1169,11 @@ export class Workspace extends DurableObject<Env> {
         seq: head.seq,
         head: head.hash,
         issued_at: new Date().toISOString(),
-        totals: { calls: Number(totals.calls ?? 0), denied: Number(totals.denied ?? 0), usd_micros: Number(totals.usd ?? 0) },
+        totals: {
+          calls: Number(totals.calls ?? 0),
+          denied: Number(totals.denied ?? 0),
+          usd_micros: Number(totals.usd ?? 0),
+        },
       },
       await getSigner(this.env.TEMIR_SIGNING_KEY),
     );
@@ -996,7 +1183,6 @@ export class Workspace extends DurableObject<Env> {
     const now = Date.now();
     const dayStart = startOfUtcDay(now);
     const today = utcDay(now);
-    const yesterday = utcDay(now - DAY);
     const sumDay = (day: string) =>
       this.sql
         .exec<{ usd: number | null; calls: number | null; denied: number | null }>(
@@ -1005,7 +1191,14 @@ export class Workspace extends DurableObject<Env> {
         )
         .one();
     const t = sumDay(today);
-    const y = sumDay(yesterday);
+    // Yesterday up to the same hour, so the comparison is fair in the morning too.
+    const y = this.sql
+      .exec<{ usd: number | null; calls: number | null }>(
+        'SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls FROM stats WHERE hour >= ? AND hour <= ?',
+        Math.floor((dayStart - DAY) / HOUR),
+        Math.floor(now / HOUR) - 24,
+      )
+      .one();
     const m = this.sql
       .exec<{ usd: number | null; calls: number | null }>(
         'SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls FROM spend WHERE day >= ? AND day <= ?',
@@ -1015,10 +1208,8 @@ export class Workspace extends DurableObject<Env> {
       .one();
     const extra = this.sql
       .exec<{ failovers: number | null; errors: number | null }>(
-        `SELECT SUM(failover) AS failovers,
-          SUM(CASE WHEN decision = 'allow' AND (status IS NULL OR status >= 400) THEN 1 ELSE 0 END) AS errors
-         FROM receipts WHERE ts >= ?`,
-        dayStart,
+        'SELECT SUM(failovers) AS failovers, SUM(errors) AS errors FROM stats WHERE hour >= ?',
+        Math.floor(dayStart / HOUR),
       )
       .one();
 
@@ -1031,10 +1222,9 @@ export class Workspace extends DurableObject<Env> {
     }));
     for (const row of this.sql
       .exec(
-        `SELECT ts / ${HOUR} AS h, agent_id, SUM(usd_micros) AS usd, COUNT(*) AS calls,
-          SUM(CASE WHEN decision = 'deny' THEN 1 ELSE 0 END) AS denied
-         FROM receipts WHERE ts >= ? GROUP BY h, agent_id`,
-        firstHour * HOUR,
+        `SELECT hour AS h, agent_id, SUM(usd_micros) AS usd, SUM(calls) AS calls, SUM(denied) AS denied
+         FROM stats WHERE hour >= ? GROUP BY hour, agent_id`,
+        firstHour,
       )
       .toArray()) {
       const bucket = hourly[Number(row.h) - firstHour];
@@ -1046,7 +1236,11 @@ export class Workspace extends DurableObject<Env> {
 
     const signer = await getSigner(this.env.TEMIR_SIGNING_KEY);
     return {
-      workspace: { id: this.meta('id')!, name: this.meta('name') ?? '', created_at: Number(this.meta('created_at')) },
+      workspace: {
+        id: this.meta('id')!,
+        name: this.meta('name') ?? '',
+        created_at: Number(this.meta('created_at')),
+      },
       now,
       today: {
         usd_micros: Number(t.usd ?? 0),

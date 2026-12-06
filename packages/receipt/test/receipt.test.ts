@@ -15,7 +15,11 @@ import {
   type SignedReceipt,
 } from '../src/index.js';
 
-function payload(seq: number, prev: string | null, overrides: Partial<ReceiptPayload> = {}): ReceiptPayload {
+function payload(
+  seq: number,
+  prev: string | null,
+  overrides: Partial<ReceiptPayload> = {},
+): ReceiptPayload {
   return {
     v: 'temir.receipt/2',
     id: `rcpt_${seq}`,
@@ -25,9 +29,21 @@ function payload(seq: number, prev: string | null, overrides: Partial<ReceiptPay
     prev,
     issued_at: new Date(Date.UTC(2026, 11, 6, 12, 0, seq)).toISOString(),
     agent: { id: 'agt_1', name: 'support-bot' },
-    action: { kind: 'llm', route: 'openai', method: 'POST', target: '/v1/chat/completions', model: 'gpt-5-mini' },
+    action: {
+      kind: 'llm',
+      route: 'openai',
+      method: 'POST',
+      target: '/v1/chat/completions',
+      model: 'gpt-5-mini',
+    },
     decision: 'allow',
-    outcome: { status: 200, ok: true, latency_ms: 420, attempts: [{ route: 'openai', status: 200, ms: 420 }], failover: false },
+    outcome: {
+      status: 200,
+      ok: true,
+      latency_ms: 420,
+      attempts: [{ route: 'openai', status: 200, ms: 420 }],
+      failover: false,
+    },
     usage: { input_tokens: 1200, output_tokens: 300 },
     cost: { usd_micros: 900, basis: 'tokens' },
     budget: [{ scope: 'day', limit_usd_micros: 5_000_000, spent_before: 0, spent_after: 900 }],

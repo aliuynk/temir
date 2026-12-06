@@ -25,7 +25,9 @@ export async function sha256(data: Uint8Array | string): Promise<string> {
 }
 
 /** RFC 7638 thumbprint of an Ed25519 key, base64url. Used as the key id. */
-export async function jwkThumbprint(jwk: Pick<Ed25519PublicJwk, 'crv' | 'kty' | 'x'>): Promise<string> {
+export async function jwkThumbprint(
+  jwk: Pick<Ed25519PublicJwk, 'crv' | 'kty' | 'x'>,
+): Promise<string> {
   const members = `{"crv":"${jwk.crv}","kty":"${jwk.kty}","x":"${jwk.x}"}`;
   const digest = await subtle().digest('SHA-256', toArrayBuffer(utf8(members)));
   return toBase64Url(digest);

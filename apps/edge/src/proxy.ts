@@ -22,7 +22,13 @@ const STRIP_REQUEST = new Set([
   'true-client-ip',
 ]);
 
-const STRIP_RESPONSE = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'connection', 'set-cookie']);
+const STRIP_RESPONSE = new Set([
+  'content-encoding',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+  'set-cookie',
+]);
 
 export interface OutboundRequest {
   method: string;
@@ -74,7 +80,11 @@ export function bodyFor(route: ResolvedRoute, request: OutboundRequest): BodyIni
     json.model = mapped;
     changed = true;
   }
-  if (route.kind === 'openai' && json.stream === true && request.path.split('?')[0]!.endsWith('/chat/completions')) {
+  if (
+    route.kind === 'openai' &&
+    json.stream === true &&
+    request.path.split('?')[0]!.endsWith('/chat/completions')
+  ) {
     const options = (json.stream_options ?? {}) as Record<string, unknown>;
     if (options.include_usage !== true) {
       json.stream_options = { ...options, include_usage: true };
@@ -137,7 +147,8 @@ export class StreamDigest {
   private chunks: Uint8Array[] = [];
 
   constructor() {
-    const Ctor = (crypto as unknown as { DigestStream?: new (alg: string) => DigestStreamLike }).DigestStream;
+    const Ctor = (crypto as unknown as { DigestStream?: new (alg: string) => DigestStreamLike })
+      .DigestStream;
     if (Ctor) {
       this.stream = new Ctor('SHA-256');
       this.writer = this.stream.getWriter();

@@ -30,7 +30,10 @@ function keyList(keys: KeySource): Ed25519PublicJwk[] {
 
 function findKey(keys: KeySource, kid: string): Ed25519PublicJwk | undefined {
   const list = keyList(keys);
-  return list.find((key) => key.kid === kid) ?? (list.length === 1 && !list[0]?.kid ? list[0] : undefined);
+  return (
+    list.find((key) => key.kid === kid) ??
+    (list.length === 1 && !list[0]?.kid ? list[0] : undefined)
+  );
 }
 
 export function isSignedReceipt(value: unknown): value is SignedReceipt {
@@ -52,10 +55,13 @@ function structuralProblems(receipt: SignedReceipt): string[] {
   if (typeof p.id !== 'string' || !p.id) problems.push('missing id');
   if (typeof p.ws !== 'string' || !p.ws) problems.push('missing workspace');
   if (!Number.isInteger(p.seq) || p.seq < 1) problems.push('seq must be a positive integer');
-  if (p.prev !== null && !/^sha256:[0-9a-f]{64}$/.test(String(p.prev))) problems.push('malformed prev hash');
+  if (p.prev !== null && !/^sha256:[0-9a-f]{64}$/.test(String(p.prev)))
+    problems.push('malformed prev hash');
   if (Number.isNaN(Date.parse(p.issued_at))) problems.push('issued_at is not a timestamp');
-  if (!Number.isInteger(p.cost?.usd_micros) || p.cost.usd_micros < 0) problems.push('cost must be non-negative micro-dollars');
-  if (p.decision !== 'allow' && p.decision !== 'deny') problems.push('decision must be allow or deny');
+  if (!Number.isInteger(p.cost?.usd_micros) || p.cost.usd_micros < 0)
+    problems.push('cost must be non-negative micro-dollars');
+  if (p.decision !== 'allow' && p.decision !== 'deny')
+    problems.push('decision must be allow or deny');
   if (p.decision === 'deny' && !p.reason) problems.push('deny receipt without a reason');
   return problems;
 }
@@ -63,7 +69,10 @@ function structuralProblems(receipt: SignedReceipt): string[] {
 /** Check one receipt's structure and signature against the issuer's public keys. */
 export async function verifyReceipt(receipt: unknown, keys: KeySource): Promise<ReceiptCheck> {
   if (!isSignedReceipt(receipt)) {
-    return { ok: false, problems: ['not a Temir receipt (expected {payload, signature} with v = temir.receipt/2)'] };
+    return {
+      ok: false,
+      problems: ['not a Temir receipt (expected {payload, signature} with v = temir.receipt/2)'],
+    };
   }
   const problems = structuralProblems(receipt);
   const key = findKey(keys, receipt.signature.kid);
@@ -117,10 +126,13 @@ export async function verifyChain(
     const p = receipt.payload;
 
     if (workspace === null) workspace = p.ws;
-    else if (p.ws !== workspace) problems.push(`#${index + 1} ${p.id}: belongs to another workspace (${p.ws})`);
+    else if (p.ws !== workspace)
+      problems.push(`#${index + 1} ${p.id}: belongs to another workspace (${p.ws})`);
 
     if (previousSeq !== null && p.seq !== previousSeq + 1) {
-      problems.push(`#${index + 1} ${p.id}: seq ${p.seq} follows ${previousSeq}; receipts are missing or reordered`);
+      problems.push(
+        `#${index + 1} ${p.id}: seq ${p.seq} follows ${previousSeq}; receipts are missing or reordered`,
+      );
     }
     if (previousHash !== undefined && p.prev !== previousHash) {
       problems.push(`#${index + 1} ${p.id}: prev does not match the hash of the receipt before it`);
@@ -157,13 +169,17 @@ export async function verifyCheckpoint(
   }
   const key = findKey(keys, cp.signature.kid);
   if (!key) problems.push(`no public key with kid ${cp.signature.kid}`);
-  else if (!(await verifySignature(cp.payload, cp.signature, key))) problems.push('checkpoint signature does not match');
+  else if (!(await verifySignature(cp.payload, cp.signature, key)))
+    problems.push('checkpoint signature does not match');
 
   if (chain) {
     if (chain.last_seq !== cp.payload.seq) {
-      problems.push(`chain ends at seq ${chain.last_seq ?? 'none'} but the checkpoint says ${cp.payload.seq}; receipts were cut off`);
+      problems.push(
+        `chain ends at seq ${chain.last_seq ?? 'none'} but the checkpoint says ${cp.payload.seq}; receipts were cut off`,
+      );
     }
-    if (chain.head !== cp.payload.head) problems.push('chain head does not match the checkpoint head');
+    if (chain.head !== cp.payload.head)
+      problems.push('chain head does not match the checkpoint head');
   }
   return { ok: problems.length === 0, problems };
 }
@@ -175,7 +191,8 @@ export function keysUrl(issuer: string): string {
 /** Fetch the issuer's published keys. Decide yourself whether you trust that issuer. */
 export async function fetchKeys(issuer: string, fetcher: typeof fetch = fetch): Promise<Jwks> {
   const response = await fetcher(keysUrl(issuer));
-  if (!response.ok) throw new Error(`could not fetch keys from ${keysUrl(issuer)} (${response.status})`);
+  if (!response.ok)
+    throw new Error(`could not fetch keys from ${keysUrl(issuer)} (${response.status})`);
   const body = (await response.json()) as Jwks;
   if (!Array.isArray(body?.keys)) throw new Error('issuer returned a malformed key set');
   return body;

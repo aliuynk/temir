@@ -3,7 +3,13 @@ import { Hono, type Context } from 'hono';
 
 import type { Env } from './env';
 import { keyFromHeaders, newWorkspaceId, parseKey } from './ids';
-import { blockedToolResult, filterToolsList, parseMcpRequest, toolCallOf, toolCallSucceeded } from './mcp';
+import {
+  blockedToolResult,
+  filterToolsList,
+  parseMcpRequest,
+  toolCallOf,
+  toolCallSucceeded,
+} from './mcp';
 import { toolAllowed } from './policy';
 import { downstreamHeaders, forward, isStream, StreamDigest, type OutboundRequest } from './proxy';
 import { PRICES_CHECKED_AT } from './pricing';
@@ -25,7 +31,13 @@ const issuerOf = (c: C) => (c.env.PUBLIC_URL || new URL(c.req.url).origin).repla
 const workspace = (env: Env, id: string) => env.WORKSPACE.get(env.WORKSPACE.idFromName(id));
 const receiptUrl = (issuer: string, ws: string, id: string) => `${issuer}/r/${ws}/${id}`;
 
-function errorJson(status: number, type: string, message: string, extra: Record<string, unknown> = {}, headers: HeadersInit = {}) {
+function errorJson(
+  status: number,
+  type: string,
+  message: string,
+  extra: Record<string, unknown> = {},
+  headers: HeadersInit = {},
+) {
   return new Response(JSON.stringify({ error: { type, message, ...extra } }), {
     status,
     headers: { 'content-type': 'application/json', ...headers },
@@ -53,7 +65,8 @@ app.get('/api/health', async (c) => {
 });
 
 app.post('/api/workspaces', async (c) => {
-  if (c.env.ALLOW_SIGNUP === 'false') return c.json({ error: 'sign-up is closed on this instance' }, 403);
+  if (c.env.ALLOW_SIGNUP === 'false')
+    return c.json({ error: 'sign-up is closed on this instance' }, 403);
   const body = (await c.req.json().catch(() => ({}))) as { name?: string };
   const id = newWorkspaceId();
   const { admin_key } = await workspace(c.env, id).init({ id, name: body.name ?? '' });
@@ -79,7 +92,10 @@ async function admin(c: C, op: AdminOp, input: Record<string, unknown> = {}) {
   const key = adminKey(c);
   if (!key) return c.json({ error: 'missing or malformed admin key (tma_…)' }, 401);
   const result = await workspace(c.env, key.workspace).admin(key.secret, op, input, issuerOf(c));
-  return new Response(result.json, { status: result.status, headers: { 'content-type': 'application/json' } });
+  return new Response(result.json, {
+    status: result.status,
+    headers: { 'content-type': 'application/json' },
+  });
 }
 
 /** Query objects have a null prototype, which the RPC boundary cannot serialize. */
@@ -91,13 +107,19 @@ app.get('/api/v1/workspace', (c) => admin(c, 'workspace.get'));
 app.patch('/api/v1/workspace', async (c) => admin(c, 'workspace.update', await body(c)));
 app.get('/api/v1/agents', (c) => admin(c, 'agents.list'));
 app.post('/api/v1/agents', async (c) => admin(c, 'agents.create', await body(c)));
-app.patch('/api/v1/agents/:id', async (c) => admin(c, 'agents.update', { ...(await body(c)), id: c.req.param('id') }));
+app.patch('/api/v1/agents/:id', async (c) =>
+  admin(c, 'agents.update', { ...(await body(c)), id: c.req.param('id') }),
+);
 app.delete('/api/v1/agents/:id', (c) => admin(c, 'agents.archive', { id: c.req.param('id') }));
-app.post('/api/v1/agents/:id/keys', (c) => admin(c, 'keys.create', { agent_id: c.req.param('id') }));
+app.post('/api/v1/agents/:id/keys', (c) =>
+  admin(c, 'keys.create', { agent_id: c.req.param('id') }),
+);
 app.delete('/api/v1/keys/:id', (c) => admin(c, 'keys.revoke', { id: c.req.param('id') }));
 app.get('/api/v1/routes', (c) => admin(c, 'routes.list'));
 app.post('/api/v1/routes', async (c) => admin(c, 'routes.create', await body(c)));
-app.patch('/api/v1/routes/:id', async (c) => admin(c, 'routes.update', { ...(await body(c)), id: c.req.param('id') }));
+app.patch('/api/v1/routes/:id', async (c) =>
+  admin(c, 'routes.update', { ...(await body(c)), id: c.req.param('id') }),
+);
 app.delete('/api/v1/routes/:id', (c) => admin(c, 'routes.delete', { id: c.req.param('id') }));
 app.get('/api/v1/receipts', (c) => admin(c, 'receipts.list', query(c)));
 app.get('/api/v1/receipts/:id', (c) => admin(c, 'receipts.get', { id: c.req.param('id') }));
@@ -106,9 +128,17 @@ app.get('/api/v1/checkpoint', (c) => admin(c, 'checkpoint'));
 app.get('/api/v1/export', async (c) => {
   const key = adminKey(c);
   if (!key) return c.json({ error: 'missing or malformed admin key (tma_…)' }, 401);
-  const result = await workspace(c.env, key.workspace).admin(key.secret, 'receipts.export', query(c), issuerOf(c));
+  const result = await workspace(c.env, key.workspace).admin(
+    key.secret,
+    'receipts.export',
+    query(c),
+    issuerOf(c),
+  );
   if (result.status !== 200) {
-    return new Response(result.json, { status: result.status, headers: { 'content-type': 'application/json' } });
+    return new Response(result.json, {
+      status: result.status,
+      headers: { 'content-type': 'application/json' },
+    });
   }
   const lines = JSON.parse(result.json) as string[];
   return new Response(lines.length ? `${lines.join('\n')}\n` : '', {
@@ -135,7 +165,12 @@ function agentKey(c: C) {
   return parsed?.kind === 'agent' ? parsed : null;
 }
 
-function temirHeaders(issuer: string, ws: string, id: string, settled?: SettleResult): Record<string, string> {
+function temirHeaders(
+  issuer: string,
+  ws: string,
+  id: string,
+  settled?: SettleResult,
+): Record<string, string> {
   const headers: Record<string, string> = {
     'temir-receipt-id': id,
     'temir-receipt-url': receiptUrl(issuer, ws, id),
@@ -150,7 +185,12 @@ function temirHeaders(issuer: string, ws: string, id: string, settled?: SettleRe
 }
 
 function denied(issuer: string, ws: string, result: Extract<AuthorizeResult, { allow: false }>) {
-  const status = result.reason === 'budget_exceeded' || result.reason === 'call_cap_exceeded' ? 402 : result.reason === 'unknown_route' ? 404 : 403;
+  const status =
+    result.reason === 'budget_exceeded' || result.reason === 'call_cap_exceeded'
+      ? 402
+      : result.reason === 'unknown_route'
+        ? 404
+        : 403;
   const id = result.receipt.payload.id;
   return errorJson(
     status,
@@ -161,7 +201,11 @@ function denied(issuer: string, ws: string, result: Extract<AuthorizeResult, { a
   );
 }
 
-function outcomeOf(result: Awaited<ReturnType<typeof forward>>, ok: boolean, streamed = false): ReceiptOutcome {
+function outcomeOf(
+  result: Awaited<ReturnType<typeof forward>>,
+  ok: boolean,
+  streamed = false,
+): ReceiptOutcome {
   const last = result.attempts.at(-1);
   return {
     status: result.response?.status ?? 502,
@@ -182,11 +226,16 @@ async function readBody(c: C): Promise<ArrayBuffer | null> {
   return buffer;
 }
 
-function parseJson(buffer: ArrayBuffer | null, contentType: string | undefined): Record<string, unknown> | null {
+function parseJson(
+  buffer: ArrayBuffer | null,
+  contentType: string | undefined,
+): Record<string, unknown> | null {
   if (!buffer || !buffer.byteLength || !(contentType ?? '').includes('json')) return null;
   try {
     const value = JSON.parse(new TextDecoder().decode(buffer)) as unknown;
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
@@ -222,7 +271,12 @@ function meterStream(
 
 async function proxyHttp(c: C) {
   const key = agentKey(c);
-  if (!key) return errorJson(401, 'temir_unauthorized', 'Send your Temir agent key (tmr_…) as the API key.');
+  if (!key)
+    return errorJson(
+      401,
+      'temir_unauthorized',
+      'Send your Temir agent key (tmr_…) as the API key.',
+    );
   const issuer = issuerOf(c);
   const routeId = c.req.param('route')!;
   const url = new URL(c.req.url);
@@ -236,9 +290,9 @@ async function proxyHttp(c: C) {
   }
   const json = parseJson(buffer, c.req.header('content-type'));
   const model = typeof json?.model === 'string' ? json.model : undefined;
-  const maxOut = [json?.max_tokens, json?.max_completion_tokens, json?.max_output_tokens].find((v) => typeof v === 'number') as
-    | number
-    | undefined;
+  const maxOut = [json?.max_tokens, json?.max_completion_tokens, json?.max_output_tokens].find(
+    (v) => typeof v === 'number',
+  ) as number | undefined;
 
   const stub = workspace(c.env, key.workspace);
   const auth = await stub.authorize({
@@ -255,7 +309,13 @@ async function proxyHttp(c: C) {
   if (!auth.ok) return errorJson(auth.status, 'temir_unauthorized', auth.error);
   if (!auth.allow) return denied(issuer, key.workspace, auth);
 
-  const request: OutboundRequest = { method: c.req.method, path, headers: c.req.raw.headers, body: buffer, json };
+  const request: OutboundRequest = {
+    method: c.req.method,
+    path,
+    headers: c.req.raw.headers,
+    body: buffer,
+    json,
+  };
   const result = await forward(auth.chain, request);
   const grant: Grant = auth.grant;
 
@@ -274,7 +334,8 @@ async function proxyHttp(c: C) {
   const headers = downstreamHeaders(upstream.headers);
 
   if (isStream(upstream) && upstream.body) {
-    for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id))) headers.set(k, v);
+    for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id)))
+      headers.set(k, v);
     const stream = meterStream(upstream, async (digest, parser) =>
       stub.settle({
         grant,
@@ -305,7 +366,8 @@ async function proxyHttp(c: C) {
     responseDigest: await sha256(bytes),
     issuer,
   });
-  for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id, settled))) headers.set(k, v);
+  for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id, settled)))
+    headers.set(k, v);
   return new Response(bytes, { status: upstream.status, headers });
 }
 
@@ -316,7 +378,12 @@ app.all('/p/:route/*', proxyHttp);
 
 async function proxyMcp(c: C) {
   const key = agentKey(c);
-  if (!key) return errorJson(401, 'temir_unauthorized', 'Send your Temir agent key (tmr_…) as a Bearer token.');
+  if (!key)
+    return errorJson(
+      401,
+      'temir_unauthorized',
+      'Send your Temir agent key (tmr_…) as a Bearer token.',
+    );
   const issuer = issuerOf(c);
   const routeId = c.req.param('route')!;
   const stub = workspace(c.env, key.workspace);
@@ -329,21 +396,34 @@ async function proxyMcp(c: C) {
   const call = parsed && !parsed.batch ? toolCallOf(parsed.messages[0]!) : null;
 
   if (parsed?.batch && parsed.messages.some((m) => m.method === 'tools/call')) {
-    return c.json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Temir: send tool calls one per request' } });
+    return c.json({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32600, message: 'Temir: send tool calls one per request' },
+    });
   }
 
   // Not a tool call: authenticate, pass through, and hide tools the agent may not use.
   if (!call) {
     const resolved = await stub.resolve(key.secret, routeId);
     if (!resolved.ok) return errorJson(resolved.status, 'temir_denied', resolved.error);
-    const result = await forward([resolved.route], { method: c.req.method, path, headers: c.req.raw.headers, body: buffer, json: null });
-    if (!result.response) return errorJson(502, 'temir_upstream_unreachable', `Temir could not reach ${routeId}.`);
+    const result = await forward([resolved.route], {
+      method: c.req.method,
+      path,
+      headers: c.req.raw.headers,
+      body: buffer,
+      json: null,
+    });
+    if (!result.response)
+      return errorJson(502, 'temir_upstream_unreachable', `Temir could not reach ${routeId}.`);
     const headers = downstreamHeaders(result.response.headers);
     const listsTools = parsed?.messages.some((m) => m.method === 'tools/list');
     if (listsTools && resolved.policy.tools !== null) {
       const raw = await result.response.text();
-      const filtered = filterToolsList(raw, result.response.headers.get('content-type') ?? '', (tool) =>
-        toolAllowed(resolved.policy, routeId, tool),
+      const filtered = filterToolsList(
+        raw,
+        result.response.headers.get('content-type') ?? '',
+        (tool) => toolAllowed(resolved.policy, routeId, tool),
       );
       return new Response(filtered, { status: result.response.status, headers });
     }
@@ -366,19 +446,31 @@ async function proxyMcp(c: C) {
     const id = receipt.payload.id;
     const message = `Blocked by Temir: ${auth.message} (tool ${call.name}). Receipt ${receiptUrl(issuer, key.workspace, id)}`;
     return c.json(
-      blockedToolResult(call.id, message, { reason: auth.reason, receipt_id: id, receipt_url: receiptUrl(issuer, key.workspace, id) }),
+      blockedToolResult(call.id, message, {
+        reason: auth.reason,
+        receipt_id: id,
+        receipt_url: receiptUrl(issuer, key.workspace, id),
+      }),
       200,
       temirHeaders(issuer, key.workspace, id),
     );
   }
 
   // MCP sessions belong to one server, so tool calls do not fail over.
-  const result = await forward(auth.chain.slice(0, 1), { method: 'POST', path, headers: c.req.raw.headers, body: buffer, json: null });
+  const result = await forward(auth.chain.slice(0, 1), {
+    method: 'POST',
+    path,
+    headers: c.req.raw.headers,
+    body: buffer,
+    json: null,
+  });
   const grant = auth.grant;
   if (!result.response) {
     const settled = await stub.settle({ grant, outcome: outcomeOf(result, false), issuer });
     return c.json(
-      blockedToolResult(call.id, `Temir could not reach the ${routeId} MCP server.`, { receipt_id: grant.id }),
+      blockedToolResult(call.id, `Temir could not reach the ${routeId} MCP server.`, {
+        receipt_id: grant.id,
+      }),
       200,
       temirHeaders(issuer, key.workspace, grant.id, settled),
     );
@@ -388,7 +480,8 @@ async function proxyMcp(c: C) {
   const contentType = upstream.headers.get('content-type') ?? '';
   const headers = downstreamHeaders(upstream.headers);
   if (isStream(upstream) && upstream.body) {
-    for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id))) headers.set(k, v);
+    for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id)))
+      headers.set(k, v);
     const stream = meterStream(
       upstream,
       async (digest, _parser, seen) =>
@@ -406,11 +499,15 @@ async function proxyMcp(c: C) {
   const raw = new Uint8Array(await upstream.arrayBuffer());
   const settled = await stub.settle({
     grant,
-    outcome: outcomeOf(result, upstream.ok && toolCallSucceeded(new TextDecoder().decode(raw), contentType)),
+    outcome: outcomeOf(
+      result,
+      upstream.ok && toolCallSucceeded(new TextDecoder().decode(raw), contentType),
+    ),
     responseDigest: await sha256(raw),
     issuer,
   });
-  for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id, settled))) headers.set(k, v);
+  for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id, settled)))
+    headers.set(k, v);
   return new Response(raw, { status: upstream.status, headers });
 }
 
@@ -418,7 +515,8 @@ app.all('/mcp/:route', proxyMcp);
 app.all('/mcp/:route/*', proxyMcp);
 
 app.notFound((c) => {
-  if (c.env.ASSETS && !/^\/(api|p|mcp)\//.test(new URL(c.req.url).pathname)) return c.env.ASSETS.fetch(c.req.raw);
+  if (c.env.ASSETS && !/^\/(api|p|mcp)\//.test(new URL(c.req.url).pathname))
+    return c.env.ASSETS.fetch(c.req.raw);
   return c.json({ error: 'not found' }, 404);
 });
 

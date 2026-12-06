@@ -18,14 +18,17 @@ export function parseMcpRequest(text: string): ParsedMcpRequest | null {
   try {
     const parsed = JSON.parse(text) as unknown;
     if (Array.isArray(parsed)) return { messages: parsed as JsonRpcMessage[], batch: true };
-    if (parsed && typeof parsed === 'object') return { messages: [parsed as JsonRpcMessage], batch: false };
+    if (parsed && typeof parsed === 'object')
+      return { messages: [parsed as JsonRpcMessage], batch: false };
   } catch {
     // fall through
   }
   return null;
 }
 
-export function toolCallOf(message: JsonRpcMessage): { id: JsonRpcMessage['id']; name: string } | null {
+export function toolCallOf(
+  message: JsonRpcMessage,
+): { id: JsonRpcMessage['id']; name: string } | null {
   if (message.method !== 'tools/call') return null;
   const name = message.params?.name;
   return typeof name === 'string' ? { id: message.id, name } : null;
@@ -60,7 +63,11 @@ function filterResult(message: JsonRpcMessage, allow: (tool: string) => boolean)
 }
 
 /** Remove tools the agent may not call from a tools/list response (JSON or SSE). */
-export function filterToolsList(body: string, contentType: string, allow: (tool: string) => boolean): string {
+export function filterToolsList(
+  body: string,
+  contentType: string,
+  allow: (tool: string) => boolean,
+): string {
   if (contentType.includes('text/event-stream')) {
     return body
       .split('\n')
@@ -77,7 +84,9 @@ export function filterToolsList(body: string, contentType: string, allow: (tool:
   }
   try {
     const parsed = JSON.parse(body) as JsonRpcMessage | JsonRpcMessage[];
-    const out = Array.isArray(parsed) ? parsed.map((m) => filterResult(m, allow)) : filterResult(parsed, allow);
+    const out = Array.isArray(parsed)
+      ? parsed.map((m) => filterResult(m, allow))
+      : filterResult(parsed, allow);
     return JSON.stringify(out);
   } catch {
     return body;

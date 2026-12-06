@@ -1,14 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseKey, makeKey, randomId } from '../src/ids';
-import { blockedToolResult, filterToolsList, parseMcpRequest, toolCallOf, toolCallSucceeded } from '../src/mcp';
-import { decide, DEFAULT_POLICY, normalizePolicy, toolAllowed, type AgentPolicy } from '../src/policy';
-import { computeCost, findPrice, maximumCost, minimumCost, tokenCost } from '../src/pricing';
+import {
+  blockedToolResult,
+  filterToolsList,
+  parseMcpRequest,
+  toolCallOf,
+  toolCallSucceeded,
+} from '../src/mcp';
+import {
+  decide,
+  DEFAULT_POLICY,
+  normalizePolicy,
+  toolAllowed,
+  type AgentPolicy,
+} from '../src/policy';
+import {
+  computeCost,
+  findPrice,
+  findToolPrice,
+  maximumCost,
+  minimumCost,
+  tokenCost,
+} from '../src/pricing';
 import { bodyFor, forward } from '../src/proxy';
 import type { ResolvedRoute } from '../src/types';
 import { normalizeUsage, StreamUsageParser, usageFromJson } from '../src/usage';
 
-const policy = (overrides: Partial<AgentPolicy> = {}): AgentPolicy => ({ ...DEFAULT_POLICY, ...overrides });
+const policy = (overrides: Partial<AgentPolicy> = {}): AgentPolicy => ({
+  ...DEFAULT_POLICY,
+  ...overrides,
+});
 
 describe('pricing', () => {
   it('finds models through vendor prefixes and dated snapshots', () => {
@@ -26,18 +48,32 @@ describe('pricing', () => {
 
   it('prices tokens exactly in micro-dollars', () => {
     // 1,000 input at $0.25/M = 250 µ$, 500 output at $2/M = 1,000 µ$
-    expect(tokenCost({ input_tokens: 1000, output_tokens: 500 }, { input: 0.25, output: 2 })).toBe(1250);
+    expect(tokenCost({ input_tokens: 1000, output_tokens: 500 }, { input: 0.25, output: 2 })).toBe(
+      1250,
+    );
     // cached tokens default to 10% of input
     expect(tokenCost({ cached_input_tokens: 1000 }, { input: 1, output: 1 })).toBe(100);
   });
 
   it('marks unknown models as unpriced instead of guessing', () => {
-    expect(computeCost({ kind: 'llm', model: 'mystery', usage: { input_tokens: 10 } })).toEqual({ usd_micros: 0, basis: 'unpriced' });
+    expect(computeCost({ kind: 'llm', model: 'mystery', usage: { input_tokens: 10 } })).toEqual({
+      usd_micros: 0,
+      basis: 'unpriced',
+    });
   });
 
   it('charges per tool and per call', () => {
-    expect(computeCost({ kind: 'tool', tool: 'create_refund', toolPrices: { create_refund: 5000 }, perCallMicros: 100 }).usd_micros).toBe(5000);
-    expect(computeCost({ kind: 'tool', tool: 'search', toolPrices: {}, perCallMicros: 100 }).usd_micros).toBe(100);
+    expect(
+      computeCost({
+        kind: 'tool',
+        tool: 'create_refund',
+        toolPrices: { create_refund: 5000 },
+        perCallMicros: 100,
+      }).usd_micros,
+    ).toBe(5000);
+    expect(
+      computeCost({ kind: 'tool', tool: 'search', toolPrices: {}, perCallMicros: 100 }).usd_micros,
+    ).toBe(100);
   });
 
   it('estimates the least and most a call can cost', () => {
@@ -48,9 +84,29 @@ describe('pricing', () => {
   });
 });
 
+describe('tool prices', () => {
+  it('prefers an exact entry, then the longest pattern', () => {
+    const prices = { create_refund: 20_000, 'search_*': 1_000, 'search_code*': 3_000, '*': 10 };
+    expect(findToolPrice('create_refund', prices)).toBe(20_000);
+    expect(findToolPrice('search_issues', prices)).toBe(1_000);
+    expect(findToolPrice('search_code_v2', prices)).toBe(3_000);
+    expect(findToolPrice('list_repos', prices)).toBe(10);
+    expect(findToolPrice('x', {})).toBeUndefined();
+    expect(
+      computeCost({ kind: 'tool', tool: 'search_issues', toolPrices: prices, perCallMicros: 5 }),
+    ).toEqual({ usd_micros: 1_000, basis: 'per_call' });
+  });
+});
+
 describe('usage', () => {
   it('normalizes OpenAI chat usage, subtracting cached tokens', () => {
-    expect(normalizeUsage({ prompt_tokens: 1000, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 400 } })).toEqual({
+    expect(
+      normalizeUsage({
+        prompt_tokens: 1000,
+        completion_tokens: 50,
+        prompt_tokens_details: { cached_tokens: 400 },
+      }),
+    ).toEqual({
       input_tokens: 600,
       output_tokens: 50,
       cached_input_tokens: 400,
@@ -59,12 +115,27 @@ describe('usage', () => {
 
   it('normalizes Anthropic usage with cache fields', () => {
     expect(
-      normalizeUsage({ input_tokens: 20, output_tokens: 300, cache_read_input_tokens: 1000, cache_creation_input_tokens: 50 }),
-    ).toEqual({ input_tokens: 20, output_tokens: 300, cached_input_tokens: 1000, cache_write_input_tokens: 50 });
+      normalizeUsage({
+        input_tokens: 20,
+        output_tokens: 300,
+        cache_read_input_tokens: 1000,
+        cache_creation_input_tokens: 50,
+      }),
+    ).toEqual({
+      input_tokens: 20,
+      output_tokens: 300,
+      cached_input_tokens: 1000,
+      cache_write_input_tokens: 50,
+    });
   });
 
   it('reads the Responses API shape', () => {
-    expect(usageFromJson({ model: 'gpt-5', response: { usage: { input_tokens: 10, output_tokens: 5 } } })).toEqual({
+    expect(
+      usageFromJson({
+        model: 'gpt-5',
+        response: { usage: { input_tokens: 10, output_tokens: 5 } },
+      }),
+    ).toEqual({
       model: 'gpt-5',
       usage: { input_tokens: 10, output_tokens: 5 },
     });
@@ -103,11 +174,21 @@ describe('policy', () => {
   const budget = { day_spent: 0, month_spent: 0, reserved: 0 };
 
   it('allows a call inside the budget', () => {
-    expect(decide({ status: 'active', policy: policy(), route: 'openai', budget, minimum: 100 })).toEqual({ allow: true });
+    expect(
+      decide({ status: 'active', policy: policy(), route: 'openai', budget, minimum: 100 }),
+    ).toEqual({ allow: true });
   });
 
   it('blocks paused agents first', () => {
-    expect(decide({ status: 'paused', policy: policy({ routes: [] }), route: 'openai', budget, minimum: 0 })).toEqual({
+    expect(
+      decide({
+        status: 'paused',
+        policy: policy({ routes: [] }),
+        route: 'openai',
+        budget,
+        minimum: 0,
+      }),
+    ).toEqual({
       allow: false,
       reason: 'agent_paused',
     });
@@ -137,9 +218,24 @@ describe('policy', () => {
 
   it('enforces the monthly limit and the per-call cap', () => {
     expect(
-      decide({ status: 'active', policy: policy({ daily_usd_micros: null, monthly_usd_micros: 10 }), route: 'x', budget: { ...budget, month_spent: 10 }, minimum: 0 }),
+      decide({
+        status: 'active',
+        policy: policy({ daily_usd_micros: null, monthly_usd_micros: 10 }),
+        route: 'x',
+        budget: { ...budget, month_spent: 10 },
+        minimum: 0,
+      }),
     ).toEqual({ allow: false, reason: 'budget_exceeded' });
-    expect(decide({ status: 'active', policy: policy({ per_call_usd_micros: 100 }), route: 'x', budget, minimum: 10, maximum: 500 })).toEqual({
+    expect(
+      decide({
+        status: 'active',
+        policy: policy({ per_call_usd_micros: 100 }),
+        route: 'x',
+        budget,
+        minimum: 10,
+        maximum: 500,
+      }),
+    ).toEqual({
       allow: false,
       reason: 'call_cap_exceeded',
     });
@@ -151,7 +247,16 @@ describe('policy', () => {
     expect(toolAllowed(p, 'github', 'delete_repo')).toBe(false);
     expect(toolAllowed(p, 'stripe', 'create_refund')).toBe(false);
     expect(toolAllowed(p, 'brave', 'search')).toBe(true);
-    expect(decide({ status: 'active', policy: p, route: 'github', tool: 'delete_repo', budget, minimum: 0 })).toEqual({
+    expect(
+      decide({
+        status: 'active',
+        policy: p,
+        route: 'github',
+        tool: 'delete_repo',
+        budget,
+        minimum: 0,
+      }),
+    ).toEqual({
       allow: false,
       reason: 'tool_not_allowed',
     });
@@ -166,23 +271,40 @@ describe('policy', () => {
 
 describe('mcp', () => {
   it('finds a tool call', () => {
-    const parsed = parseMcpRequest('{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get_issue","arguments":{}}}');
+    const parsed = parseMcpRequest(
+      '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get_issue","arguments":{}}}',
+    );
     expect(toolCallOf(parsed!.messages[0]!)).toEqual({ id: 7, name: 'get_issue' });
   });
 
   it('filters tools/list in JSON and SSE', () => {
-    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'get_issue' }, { name: 'delete_repo' }] } });
+    const body = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      result: { tools: [{ name: 'get_issue' }, { name: 'delete_repo' }] },
+    });
     const allow = (tool: string) => tool.startsWith('get_');
-    expect(JSON.parse(filterToolsList(body, 'application/json', allow)).result.tools).toEqual([{ name: 'get_issue' }]);
+    expect(JSON.parse(filterToolsList(body, 'application/json', allow)).result.tools).toEqual([
+      { name: 'get_issue' },
+    ]);
     const sse = `event: message\ndata: ${body}\n\n`;
     expect(filterToolsList(sse, 'text/event-stream', allow)).toContain('get_issue');
     expect(filterToolsList(sse, 'text/event-stream', allow)).not.toContain('delete_repo');
   });
 
   it('reads tool success and errors', () => {
-    expect(toolCallSucceeded('{"jsonrpc":"2.0","id":1,"result":{"content":[]}}', 'application/json')).toBe(true);
-    expect(toolCallSucceeded('{"jsonrpc":"2.0","id":1,"result":{"isError":true}}', 'application/json')).toBe(false);
-    expect(toolCallSucceeded('data: {"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"x"}}\n', 'text/event-stream')).toBe(false);
+    expect(
+      toolCallSucceeded('{"jsonrpc":"2.0","id":1,"result":{"content":[]}}', 'application/json'),
+    ).toBe(true);
+    expect(
+      toolCallSucceeded('{"jsonrpc":"2.0","id":1,"result":{"isError":true}}', 'application/json'),
+    ).toBe(false);
+    expect(
+      toolCallSucceeded(
+        'data: {"jsonrpc":"2.0","id":1,"error":{"code":1,"message":"x"}}\n',
+        'text/event-stream',
+      ),
+    ).toBe(false);
   });
 
   it('returns blocked calls as readable tool errors', () => {
@@ -207,23 +329,37 @@ describe('forward', () => {
     id,
     kind: 'openai',
     base_url: `https://${id}.test/v1`,
-    config: { fallback: [], timeout_ms: 5000, per_call_usd_micros: null, tool_prices: {}, model_prices: {}, model_map: { 'gpt-5': `${id}/gpt-5` } },
+    config: {
+      fallback: [],
+      timeout_ms: 5000,
+      per_call_usd_micros: null,
+      tool_prices: {},
+      model_prices: {},
+      model_map: { 'gpt-5': `${id}/gpt-5` },
+    },
     auth: { header: 'authorization', value: `Bearer ${id}-secret` },
   });
 
   it('fails over on 503 and records every attempt', async () => {
     const seen: { url: string; auth: string | null; body: string }[] = [];
     const fetcher = (async (url: string, init: RequestInit) => {
-      seen.push({ url, auth: new Headers(init.headers).get('authorization'), body: String(init.body) });
+      seen.push({
+        url,
+        auth: new Headers(init.headers).get('authorization'),
+        body: String(init.body),
+      });
       return new Response('{}', { status: url.includes('primary') ? 503 : 200 });
     }) as unknown as typeof fetch;
-    const body = new TextEncoder().encode('{"model":"gpt-5"}').buffer;
+    const body = new TextEncoder().encode('{"model":"gpt-5"}').buffer as ArrayBuffer;
     const result = await forward(
       [route('primary'), route('backup')],
       {
         method: 'POST',
         path: '/chat/completions',
-        headers: new Headers({ authorization: 'Bearer tmr_agent_key', 'content-type': 'application/json' }),
+        headers: new Headers({
+          authorization: 'Bearer tmr_agent_key',
+          'content-type': 'application/json',
+        }),
         body,
         json: { model: 'gpt-5' },
       },
@@ -237,7 +373,13 @@ describe('forward', () => {
 
   it('asks OpenAI streams to report usage', () => {
     const r = route('openai');
-    const out = bodyFor(r, { method: 'POST', path: '/chat/completions', headers: new Headers(), body: new ArrayBuffer(1), json: { model: 'x', stream: true } });
+    const out = bodyFor(r, {
+      method: 'POST',
+      path: '/chat/completions',
+      headers: new Headers(),
+      body: new ArrayBuffer(1),
+      json: { model: 'x', stream: true },
+    });
     expect(JSON.parse(String(out)).stream_options).toEqual({ include_usage: true });
   });
 });
