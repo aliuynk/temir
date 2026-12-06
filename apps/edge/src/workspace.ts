@@ -64,6 +64,11 @@ export const DENY_MESSAGES: Record<DenyReason, string> = {
 const utcDay = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const utcMonth = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 const startOfUtcDay = (ts: number) => Date.parse(`${utcDay(ts)}T00:00:00.000Z`);
+const startOfUtcMonth = (ts: number) => Date.parse(`${utcMonth(ts)}-01T00:00:00.000Z`);
+/** The hourly rollup outlives receipts so monthly budgets and charts stay exact. */
+const STATS_RETENTION_DAYS = 400;
+/** "Last used" on a key is shown to the minute; writing it on every call would double the cost. */
+const KEY_TOUCH_INTERVAL = 60_000;
 
 class HttpError extends Error {
   constructor(
@@ -100,11 +105,30 @@ export class Workspace extends DurableObject<Env> {
   private reservations = new Map<string, { agent: string; micros: number; at: number }>();
   private head: { seq: number; hash: string | null } | null = null;
   private chainQueue: Promise<unknown> = Promise.resolve();
+  /** Today's and this month's spend per agent, loaded from the rollup once and kept in step. */
+  private spendCache = new Map<
+    string,
+    { day: string; dayUsd: number; calls: number; denied: number; monthUsd: number }
+  >();
+  /** Spend this month before today, for the overview. Recomputed once a day. */
+  private monthBase: { day: string; usd: number; calls: number } | null = null;
+  private keyTouched = new Map<string, number>();
+  /**
+   * False until init() runs. A request for a workspace that does not exist must not create
+   * tables, or anyone could make us store empty databases by guessing ids.
+   */
+  private ready: boolean;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.migrate();
+    this.ready =
+      this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").toArray()
+        .length > 0;
+    if (this.ready) this.migrate();
+    // The dashboard pings its live socket. Answering here keeps a hibernated object asleep,
+    // so an open dashboard costs no Durable Object time.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
   // ───────────────────────────── schema ─────────────────────────────
@@ -122,18 +146,17 @@ export class Workspace extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS routes (
         id TEXT PRIMARY KEY, kind TEXT NOT NULL, base_url TEXT NOT NULL, auth TEXT,
         auth_header TEXT, config TEXT NOT NULL, created_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS spend (
-        agent_id TEXT NOT NULL, day TEXT NOT NULL, usd_micros INTEGER NOT NULL DEFAULT 0,
-        calls INTEGER NOT NULL DEFAULT 0, denied INTEGER NOT NULL DEFAULT 0,
-        PRIMARY KEY (agent_id, day));
       CREATE TABLE IF NOT EXISTS receipts (
         seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, ts INTEGER NOT NULL,
         agent_id TEXT NOT NULL, route TEXT NOT NULL, kind TEXT NOT NULL, decision TEXT NOT NULL,
         reason TEXT, status INTEGER, usd_micros INTEGER NOT NULL, latency_ms INTEGER,
         failover INTEGER NOT NULL DEFAULT 0, model TEXT, tool TEXT, hash TEXT NOT NULL, body TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS receipts_ts ON receipts(ts);
-      -- Hourly rollup per agent and route. The dashboard reads this instead of scanning
-      -- receipts, which keeps Durable Object row reads flat as traffic grows.
+      -- Every index is an extra row written per receipt, so receipts keep only the id index
+      -- the public receipt page needs. Lists page by seq; retention walks seq from the start.
+      DROP INDEX IF EXISTS receipts_ts;
+      DROP TABLE IF EXISTS spend;
+      -- Hourly rollup per agent and route. Budgets, the dashboard and route health read this
+      -- instead of scanning receipts, which keeps row reads flat as traffic grows.
       CREATE TABLE IF NOT EXISTS stats (
         agent_id TEXT NOT NULL, hour INTEGER NOT NULL, route TEXT NOT NULL,
         usd_micros INTEGER NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0,
@@ -160,6 +183,10 @@ export class Workspace extends DurableObject<Env> {
   // ─────────────────────────── lifecycle ────────────────────────────
 
   async init(input: { id: string; name: string }): Promise<{ admin_key: string }> {
+    if (!this.ready) {
+      this.migrate();
+      this.ready = true;
+    }
     if (this.meta('id')) throw new Error('workspace already exists');
     const name = input.name.trim().slice(0, 60) || 'My workspace';
     this.setMeta('id', input.id);
@@ -180,11 +207,28 @@ export class Workspace extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    if (!this.ready) return;
+    const now = Date.now();
     const days = Number(this.meta('retention_days') ?? DEFAULT_RETENTION_DAYS);
-    this.sql.exec('DELETE FROM receipts WHERE ts < ?', Date.now() - days * DAY);
-    this.sql.exec('DELETE FROM spend WHERE day < ?', utcDay(Date.now() - 400 * DAY));
-    this.sql.exec('DELETE FROM stats WHERE hour < ?', Math.floor((Date.now() - days * DAY) / HOUR));
-    await this.ctx.storage.setAlarm(Date.now() + DAY);
+    // Remember the head, so the chain continues even if retention empties the table.
+    const head = this.chainHead();
+    if (head.seq > 0) {
+      this.setMeta('last_seq', String(head.seq));
+      if (head.hash) this.setMeta('last_hash', head.hash);
+    }
+    // seq grows with time, so the expired receipts are a prefix: find where it ends by walking
+    // seq from the start (reads only what is about to be deleted) instead of indexing ts.
+    this.sql.exec(
+      `DELETE FROM receipts WHERE seq < COALESCE(
+         (SELECT seq FROM receipts WHERE ts >= ? ORDER BY seq LIMIT 1),
+         (SELECT MAX(seq) + 1 FROM receipts))`,
+      now - days * DAY,
+    );
+    this.sql.exec(
+      'DELETE FROM stats WHERE hour < ?',
+      Math.floor((now - STATS_RETENTION_DAYS * DAY) / HOUR),
+    );
+    await this.ctx.storage.setAlarm(now + DAY);
   }
 
   private async keyFor(secret: string, kind: 'agent' | 'admin'): Promise<Row | null> {
@@ -215,31 +259,57 @@ export class Workspace extends DurableObject<Env> {
     return row ? this.agentRecord(row) : null;
   }
 
+  /** Spend comes from the hourly rollup once per agent and day, then stays in memory. */
   private spendFor(
     agentId: string,
     now = Date.now(),
   ): { day: number; month: number; calls: number; denied: number } {
-    const day = this.sql
-      .exec<{ usd_micros: number; calls: number; denied: number }>(
-        'SELECT usd_micros, calls, denied FROM spend WHERE agent_id = ? AND day = ?',
-        agentId,
-        utcDay(now),
-      )
-      .toArray()[0];
-    const month = this.sql
-      .exec<{ total: number | null }>(
-        'SELECT SUM(usd_micros) AS total FROM spend WHERE agent_id = ? AND day >= ? AND day <= ?',
-        agentId,
-        `${utcMonth(now)}-01`,
-        `${utcMonth(now)}-31`,
-      )
-      .toArray()[0];
+    const today = utcDay(now);
+    let cached = this.spendCache.get(agentId);
+    if (!cached || cached.day !== today) {
+      const day = this.sql
+        .exec<{ usd: number | null; calls: number | null; denied: number | null }>(
+          'SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls, SUM(denied) AS denied FROM stats WHERE agent_id = ? AND hour >= ?',
+          agentId,
+          Math.floor(startOfUtcDay(now) / HOUR),
+        )
+        .one();
+      const month = this.sql
+        .exec<{ usd: number | null }>(
+          'SELECT SUM(usd_micros) AS usd FROM stats WHERE agent_id = ? AND hour >= ?',
+          agentId,
+          Math.floor(startOfUtcMonth(now) / HOUR),
+        )
+        .one();
+      cached = {
+        day: today,
+        dayUsd: Number(day.usd ?? 0),
+        calls: Number(day.calls ?? 0),
+        denied: Number(day.denied ?? 0),
+        monthUsd: Number(month.usd ?? 0),
+      };
+      this.spendCache.set(agentId, cached);
+    }
     return {
-      day: Number(day?.usd_micros ?? 0),
-      month: Number(month?.total ?? 0),
-      calls: Number(day?.calls ?? 0),
-      denied: Number(day?.denied ?? 0),
+      day: cached.dayUsd,
+      month: cached.monthUsd,
+      calls: cached.calls,
+      denied: cached.denied,
     };
+  }
+
+  /** Keep the cache in step with a receipt that was just written to the rollup. */
+  private recordSpend(agentId: string, now: number, usdMicros: number, denied: boolean): void {
+    const cached = this.spendCache.get(agentId);
+    if (!cached) return;
+    if (cached.day !== utcDay(now)) {
+      this.spendCache.delete(agentId);
+      return;
+    }
+    cached.dayUsd += usdMicros;
+    cached.monthUsd += usdMicros;
+    cached.calls += 1;
+    if (denied) cached.denied += 1;
   }
 
   private reservedFor(agentId: string, now = Date.now()): number {
@@ -553,8 +623,13 @@ export class Workspace extends DurableObject<Env> {
     if (!key) return null;
     const agent = this.getAgent(String(key.agent_id));
     if (!agent) return null;
-    this.sql.exec('UPDATE keys SET last_used_at = ? WHERE id = ?', Date.now(), key.id);
-    return { agent, keyId: String(key.id) };
+    const now = Date.now();
+    const keyId = String(key.id);
+    if (now - (this.keyTouched.get(keyId) ?? 0) >= KEY_TOUCH_INTERVAL) {
+      this.keyTouched.set(keyId, now);
+      this.sql.exec('UPDATE keys SET last_used_at = ? WHERE id = ?', now, keyId);
+    }
+    return { agent, keyId };
   }
 
   /** Resolve a route for pass-through traffic that Temir does not meter (MCP handshake, listing). */
@@ -565,6 +640,7 @@ export class Workspace extends DurableObject<Env> {
     | { ok: false; status: 401 | 403 | 404; error: string }
     | { ok: true; route: ResolvedRoute; agent: { id: string; name: string }; policy: AgentPolicy }
   > {
+    if (!this.ready) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
     const found = await this.agentForKey(secret);
     if (!found) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
     const route = await this.resolveRoute(routeId);
@@ -581,6 +657,7 @@ export class Workspace extends DurableObject<Env> {
   }
 
   async authorize(input: AuthorizeInput): Promise<AuthorizeResult> {
+    if (!this.ready) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
     const found = await this.agentForKey(input.secret);
     if (!found) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
     const { agent } = found;
@@ -673,6 +750,7 @@ export class Workspace extends DurableObject<Env> {
   }
 
   async settle(input: SettleInput): Promise<SettleResult> {
+    if (!this.ready) throw new Error('workspace not found');
     this.reservations.delete(input.grant.id);
     const served = input.outcome.attempts.at(-1)?.route ?? input.grant.route;
     const routeRow = this.getRouteRow(served) ?? this.getRouteRow(input.grant.route);
@@ -817,15 +895,6 @@ export class Workspace extends DurableObject<Env> {
         hash,
         JSON.stringify(signed),
       );
-      this.sql.exec(
-        `INSERT INTO spend (agent_id, day, usd_micros, calls, denied) VALUES (?, ?, ?, 1, ?)
-         ON CONFLICT(agent_id, day) DO UPDATE SET usd_micros = usd_micros + excluded.usd_micros,
-           calls = calls + 1, denied = denied + excluded.denied`,
-        grant.agent.id,
-        utcDay(now),
-        cost,
-        payload.decision === 'deny' ? 1 : 0,
-      );
       const errored =
         payload.decision === 'allow' && (!payload.outcome || payload.outcome.status >= 400);
       this.sql.exec(
@@ -843,6 +912,7 @@ export class Workspace extends DurableObject<Env> {
         errored ? 1 : 0,
         now,
       );
+      this.recordSpend(grant.agent.id, now, cost, payload.decision === 'deny');
       this.head = { seq: payload.seq, hash };
       this.broadcast(this.rowFromPayload(payload, now));
       this.maybeAlert(
@@ -937,6 +1007,7 @@ export class Workspace extends DurableObject<Env> {
     const secret = new URL(request.url).searchParams.get('secret') ?? '';
     if (request.headers.get('upgrade') !== 'websocket')
       return new Response('expected websocket', { status: 426 });
+    if (!this.ready) return new Response('unauthorized', { status: 401 });
     if (!(await this.keyFor(secret, 'admin'))) return new Response('unauthorized', { status: 401 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
@@ -969,6 +1040,7 @@ export class Workspace extends DurableObject<Env> {
   // ─────────────────────────── admin API ────────────────────────────
 
   async publicReceipt(id: string): Promise<SignedReceipt | null> {
+    if (!this.ready) return null;
     const row = this.sql
       .exec<{ body: string }>('SELECT body FROM receipts WHERE id = ?', id)
       .toArray()[0];
@@ -983,7 +1055,7 @@ export class Workspace extends DurableObject<Env> {
     issuer = '',
   ): Promise<{ status: number; json: string }> {
     const reply = (status: number, body: unknown) => ({ status, json: JSON.stringify(body) });
-    if (!this.meta('id')) return reply(404, { error: 'workspace not found' });
+    if (!this.ready || !this.meta('id')) return reply(404, { error: 'workspace not found' });
     if (!(await this.keyFor(secret, 'admin'))) return reply(401, { error: 'invalid admin key' });
     try {
       return reply(200, await this.dispatch(op, input, issuer));
@@ -1183,14 +1255,19 @@ export class Workspace extends DurableObject<Env> {
     const now = Date.now();
     const dayStart = startOfUtcDay(now);
     const today = utcDay(now);
-    const sumDay = (day: string) =>
-      this.sql
-        .exec<{ usd: number | null; calls: number | null; denied: number | null }>(
-          'SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls, SUM(denied) AS denied FROM spend WHERE day = ?',
-          day,
-        )
-        .one();
-    const t = sumDay(today);
+    const t = this.sql
+      .exec<{
+        usd: number | null;
+        calls: number | null;
+        denied: number | null;
+        failovers: number | null;
+        errors: number | null;
+      }>(
+        `SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls, SUM(denied) AS denied,
+           SUM(failovers) AS failovers, SUM(errors) AS errors FROM stats WHERE hour >= ?`,
+        Math.floor(dayStart / HOUR),
+      )
+      .one();
     // Yesterday up to the same hour, so the comparison is fair in the morning too.
     const y = this.sql
       .exec<{ usd: number | null; calls: number | null }>(
@@ -1199,19 +1276,21 @@ export class Workspace extends DurableObject<Env> {
         Math.floor(now / HOUR) - 24,
       )
       .one();
-    const m = this.sql
-      .exec<{ usd: number | null; calls: number | null }>(
-        'SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls FROM spend WHERE day >= ? AND day <= ?',
-        `${utcMonth(now)}-01`,
-        `${utcMonth(now)}-31`,
-      )
-      .one();
-    const extra = this.sql
-      .exec<{ failovers: number | null; errors: number | null }>(
-        'SELECT SUM(failovers) AS failovers, SUM(errors) AS errors FROM stats WHERE hour >= ?',
-        Math.floor(dayStart / HOUR),
-      )
-      .one();
+    // Earlier days of the month do not change, so sum them once a day.
+    if (this.monthBase?.day !== today) {
+      const base = this.sql
+        .exec<{ usd: number | null; calls: number | null }>(
+          'SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls FROM stats WHERE hour >= ? AND hour < ?',
+          Math.floor(startOfUtcMonth(now) / HOUR),
+          Math.floor(dayStart / HOUR),
+        )
+        .one();
+      this.monthBase = { day: today, usd: Number(base.usd ?? 0), calls: Number(base.calls ?? 0) };
+    }
+    const m = {
+      usd: this.monthBase.usd + Number(t.usd ?? 0),
+      calls: this.monthBase.calls + Number(t.calls ?? 0),
+    };
 
     const firstHour = Math.floor(now / HOUR) - 23;
     const hourly = Array.from({ length: 24 }, (_, i) => ({
@@ -1246,11 +1325,11 @@ export class Workspace extends DurableObject<Env> {
         usd_micros: Number(t.usd ?? 0),
         calls: Number(t.calls ?? 0),
         denied: Number(t.denied ?? 0),
-        failovers: Number(extra.failovers ?? 0),
-        errors: Number(extra.errors ?? 0),
+        failovers: Number(t.failovers ?? 0),
+        errors: Number(t.errors ?? 0),
       },
       yesterday: { usd_micros: Number(y.usd ?? 0), calls: Number(y.calls ?? 0) },
-      month: { usd_micros: Number(m.usd ?? 0), calls: Number(m.calls ?? 0) },
+      month: { usd_micros: m.usd, calls: m.calls },
       hourly,
       agents: this.agentSummaries(now),
       routes: this.routeSummaries(now),

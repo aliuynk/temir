@@ -89,6 +89,8 @@ Optional variables in `apps/edge/wrangler.jsonc`:
 - `PUBLIC_URL`: the URL receipts name as issuer (defaults to the request origin). Set it when you add a custom domain.
 - `ALLOW_SIGNUP: "false"`: close workspace creation once you have yours.
 
+To serve it from your own domain, see [docs/deploy.md](docs/deploy.md). `pnpm deploy:temir-ai` is the hosted temir.ai deploy.
+
 Without the two secrets Temir runs with built-in development keys and the dashboard says so. Never rely on receipts signed with the development key: its private half is in this repository.
 
 ## API
@@ -128,11 +130,13 @@ Or paste them into the verifier page at `/verify`. Both fetch the public key fro
 
 ## Costs and limits
 
-- Each call writes about five Durable Object rows (receipt and its indexes, daily spend, hourly rollup). The free plan's 100,000 rows written a day covers roughly 20,000 calls a day.
-- The dashboard reads the hourly rollup, not raw receipts, so reads stay flat as traffic grows.
+There is no fixed infrastructure cost. The Workers Free plan carries about 30,000 metered calls a day at $0; on Workers Paid ($5 a month) usage costs about $4 per million calls plus storage. Full model, example bills and scaling limits: [docs/costs.md](docs/costs.md).
+
+- Each call writes three Durable Object rows: the receipt, its id index and the hourly rollup. Budgets and the dashboard read the rollup, so reads stay flat as traffic grows.
+- Workspaces scale out without limit; one workspace serves a few hundred metered calls a second.
+- Requests for a workspace that does not exist create no storage. Sign-ups and per-workspace traffic are rate limited before they reach a Durable Object.
 - If a client disconnects in the middle of a stream, the worker may not see the end of it and writes no receipt; the reservation expires after 15 minutes.
-- Requests naming a workspace that does not exist still wake a Durable Object. Add a Cloudflare rate limiting rule in front of `/p/*`, `/mcp/*` and `/api/r/*` before opening the instance to the internet.
-- Receipts older than the retention period (90 days by default) are deleted nightly. Export first if you need them longer.
+- Receipts older than the retention period (90 days by default) are deleted nightly. Export first if you need them longer. Spend totals are kept for 400 days.
 
 ## Repository
 
@@ -140,14 +144,14 @@ Or paste them into the verifier page at `/verify`. Both fetch the public key fro
 apps/edge        Cloudflare Worker + Durable Object: proxy, policy, pricing, receipts, admin API
 apps/web         Dashboard, landing page, verifier and public receipt pages (React, Vite, Tailwind)
 packages/receipt Receipt format, signing and the verifier library + CLI (MIT, zero dependencies)
-docs/            Decision record, receipt format
+docs/            Decision record, receipt format, costs, deploying temir.ai
 scripts/         Key generation
 ```
 
 ```bash
 pnpm test        # unit tests (receipt library and edge)
 pnpm typecheck
-pnpm e2e         # boots wrangler and a mock upstream, runs 28 end-to-end checks
+pnpm e2e         # boots wrangler and a mock upstream, runs 31 end-to-end checks
 ```
 
 The previous version of Temir (helper marketplace, Temporal, Kubernetes) is in the git history at `3832329`.

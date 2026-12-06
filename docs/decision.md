@@ -40,15 +40,28 @@ Pazaryeri ve gelir paylaşımı, Slack/Notion/embed yüzeyleri, çoklu host, ork
 
 ## Maliyet
 
-- Ücretsiz plan günde yaklaşık 20.000 çağrıyı karşılar. Sınırlayıcı olan Durable Object'in günlük 100.000 satır yazma hakkı; her çağrı makbuz, indeksler, günlük harcama ve saatlik özet için yaklaşık 5 satır yazar.
-- Panel artık ham makbuzları taramıyor; saatlik özet tablosundan okuyor. Böylece okuma maliyeti trafik arttıkça düz kalıyor.
-- Temporal gerekmiyor: vekil eşzamanlı çalışıyor, zamanlanmış tek iş (saklama süresi temizliği) Durable Object alarmıyla yapılıyor.
+Ayrıntılı model, örnek faturalar ve ölçek sınırları: [costs.md](costs.md). Kısaca:
+
+- **Sabit altyapı maliyeti yok.** Sunucu, veritabanı kümesi, kuyruk veya Temporal yok. Tek Worker, çalışma alanı başına bir Durable Object ve statik panel. Kimse kullanmazken fatura 0 $.
+- **Ücretsiz plan günde yaklaşık 30.000 çağrı taşır** (ayda ~900.000). Sınırlayıcı olan günlük 100.000 satır yazma hakkı; her çağrı artık 3 satır yazıyor (makbuz, kimlik indeksi, saatlik özet). Önceki sürüm 6 satır yazıyordu.
+- **Ücretli plan ayda 5 $.** Bunun üstünde milyon çağrı başına yaklaşık 4 $ ve depolama. Ayda 10 milyon çağrıda fatura 16–52 $, 100 milyonda 410–810 $. Planlanan fiyatla (1.000 makbuz başına 0,50 $) bu gelirin %2'sinin altında.
+- **Tanıtım trafiği bedava.** Açılış sayfası, demo ve doğrulayıcı statik dosya ve tarayıcıda çalışıyor; Cloudflare statik dosya isteklerini her planda ücretsiz ve sınırsız sunuyor.
+- **Ücretsiz planda limit aşılırsa fatura çıkmaz, çağrılar 00:00 UTC'ye kadar durur.** Bu yüzden ilk ücretli müşteriden önce ücretli plana geçilmeli.
+
+Bu tur maliyeti düşürmek için yapılanlar:
+
+- Günlük harcama tablosu ve ikinci makbuz indeksi kaldırıldı. Bütçeler saatlik özetten okunup bellekte tutuluyor; anahtarın "son kullanım" zamanı her çağrıda değil dakikada en fazla bir kez yazılıyor.
+- Var olmayan bir çalışma alanına gelen istek artık depolama açmıyor; Durable Object tablo olup olmadığına bakıp yazmadan 401/404 dönüyor.
+- Kayıt (IP başına dakikada 5) ve çalışma alanı başına trafik (10 saniyede 2.000 istek) Workers rate limiting ile sınırlı; taşkın depolamaya ulaşmadan geri çevriliyor.
+- Panelin canlı akış bağlantısındaki ping'leri Cloudflare uyandırmadan yanıtlıyor; açık duran panel Durable Object süresi harcamıyor.
+
+Performans ve ölçek: her müşteri kendi Durable Object'inde, yani müşteri eklemek ortak bir veritabanına yük eklemiyor; yatayda sınırsız büyüyor. Tek bir çalışma alanı saniyede birkaç yüz çağrı kaldırır; daha fazlası gereken müşteri olursa çalışma alanı ajan bazında bölünür. Temir her çağrıya iki kısa gidiş-dönüş ekler; model çağrıları saniyeler sürdüğü için payı küçük.
 
 ## Bilinen sınırlar
 
 - İstemci bir akışı ortasında keserse Worker akışı kapatamayabilir ve o çağrı için makbuz yazılmaz; ayrılan bütçe 15 dakika sonra serbest kalır.
 - Bütçeyi aşan çağrı, son çağrının çıktısı kadar taşabilir. Çağrı başı tavan (max_tokens'a göre) bunu sınırlar.
-- Var olmayan bir çalışma alanı kimliğiyle gelen istekler boş bir Durable Object açar. Ücretli plana geçmeden önce Cloudflare rate limiting eklenmeli.
+- Hız sınırları Cloudflare lokasyonu başına sayılır, dünya çapında tek bir sınır değildir. Küresel sınır için ücretsiz plandaki tek WAF kuralı kayıt uç noktasına konabilir.
 - Yayında geliştirme imzalama anahtarı kullanılmamalı: `pnpm keys` ile üretip secret olarak koymak gerekiyor.
 
 ## Sonraki 8 hafta
@@ -66,5 +79,5 @@ Pazaryeri ve gelir paylaşımı, Slack/Notion/embed yüzeyleri, çoklu host, ork
 ## Senden beklenenler
 
 - Repoyu açık kaynak yapmak (doğrulayıcının "açık kaynak" iddiası için şart; şu an repo private).
-- Cloudflare hesabında kurulum için onay ve alan adı.
+- temir.ai'yi Cloudflare'e almak (nameserver değişikliği yeterli, registrar transferi sonra da olur) ve yayın için onay. Adımlar: [deploy.md](deploy.md).
 - `@temir/receipt` paketini npm'e yayımlamak için npm hesabı.

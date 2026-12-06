@@ -317,6 +317,13 @@ async function main() {
     'agents show their last call',
     overview.agents.every((a) => a.today_calls === 0 || a.last_call_at > 0),
   );
+  check(
+    'month total includes today',
+    overview.month.usd_micros === overview.today.usd_micros &&
+      overview.month.calls === overview.today.calls &&
+      overview.agents.every((a) => a.month_usd_micros === a.today_usd_micros),
+    JSON.stringify({ month: overview.month, today: overview.today }),
+  );
 
   const pub = await fetch(
     `${EDGE}/api/r/${created.workspace.id}/${chat.headers.get('temir-receipt-id')}`,
@@ -347,6 +354,29 @@ async function main() {
     'dropping a receipt is detected',
     !(await verifyCheckpoint(checkpoint, keys, await verifyChain(receipts.slice(0, -1), keys))).ok,
   );
+
+  // ── workspaces that do not exist, abuse limits ──
+  const ghost = `w${'Z'.repeat(11)}`;
+  const ghostAdmin = await fetch(`${EDGE}/api/v1/overview`, {
+    headers: { authorization: `Bearer tma_${ghost}_${'a'.repeat(32)}` },
+  });
+  const ghostAgent = await fetch(`${EDGE}/p/openai/chat/completions`, {
+    method: 'POST',
+    headers: { authorization: `Bearer tmr_${ghost}_${'a'.repeat(32)}` },
+    body: '{}',
+  });
+  const ghostReceipt = await fetch(`${EDGE}/api/r/${ghost}/rcpt_x`);
+  check(
+    'unknown workspace is refused',
+    ghostAdmin.status === 404 && ghostAgent.status === 401 && ghostReceipt.status === 404,
+    `${ghostAdmin.status} ${ghostAgent.status} ${ghostReceipt.status}`,
+  );
+  let signupLimited = false;
+  for (let i = 0; i < 8 && !signupLimited; i++) {
+    const res = await fetch(`${EDGE}/api/workspaces`, { method: 'POST', body: '{}' });
+    signupLimited = res.status === 429;
+  }
+  check('sign-ups are rate limited per address', signupLimited);
 }
 
 main()

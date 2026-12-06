@@ -142,7 +142,7 @@ export function SettingsPage() {
 
         <Section
           title="Retention"
-          description="Receipts older than this are deleted every night. Export them first if you need them for longer: the chain stays verifiable from any point."
+          description="Receipts older than this are deleted every night. Export them first if you need them for longer: the chain stays verifiable from any point. Spend totals are kept for 400 days, so budgets and charts are not affected."
         >
           <div className="max-w-[200px]">
             <Field label="Keep receipts for">

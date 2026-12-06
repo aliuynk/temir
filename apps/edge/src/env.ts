@@ -11,4 +11,8 @@ export interface Env {
   PUBLIC_URL?: string;
   /** Set to "false" to stop anyone from creating a workspace. */
   ALLOW_SIGNUP?: string;
+  /** Workspaces created per IP address. Optional: without the binding there is no limit. */
+  SIGNUP_LIMIT?: RateLimit;
+  /** Requests per workspace, so a flood cannot pile up on one Durable Object. Optional. */
+  WORKSPACE_LIMIT?: RateLimit;
 }

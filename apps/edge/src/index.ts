@@ -44,6 +44,47 @@ function errorJson(
   });
 }
 
+// ────────────────────────── rate limits ───────────────────────────
+
+/**
+ * Cheap guards in front of the Durable Objects. Counts are kept per Cloudflare location and
+ * cost nothing to check, so a flood is turned away before it reaches storage.
+ */
+app.use('*', async (c, next) => {
+  const url = new URL(c.req.url);
+  if (c.req.method === 'POST' && url.pathname === '/api/workspaces') {
+    const ip = c.req.header('cf-connecting-ip') ?? 'local';
+    const outcome = await c.env.SIGNUP_LIMIT?.limit({ key: `signup:${ip}` });
+    if (outcome && !outcome.success)
+      return errorJson(
+        429,
+        'rate_limited',
+        'Too many new workspaces from this address.',
+        {},
+        { 'retry-after': '60' },
+      );
+    return next();
+  }
+  const ws =
+    /^\/api\/r\/(w[0-9A-Za-z]{11})\//.exec(url.pathname)?.[1] ??
+    parseKey(keyFromHeaders(c.req.raw.headers, url))?.workspace;
+  if (!ws) return next();
+  const outcome = await c.env.WORKSPACE_LIMIT?.limit({ key: ws });
+  if (outcome && !outcome.success) {
+    const cors: Record<string, string> = url.pathname.startsWith('/api/r/')
+      ? { 'access-control-allow-origin': '*' }
+      : {};
+    return errorJson(
+      429,
+      'rate_limited',
+      'Temir is receiving more requests for this workspace than it accepts per second. Retry shortly.',
+      {},
+      { 'retry-after': '10', ...cors },
+    );
+  }
+  return next();
+});
+
 // ───────────────────────────── public ─────────────────────────────
 
 app.get('/.well-known/temir-keys.json', async (c) => {
