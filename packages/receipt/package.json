@@ -1,19 +1,42 @@
 {
   "name": "@temir/receipt",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
+  "description": "Create and verify Temir receipts: Ed25519-signed, JCS-canonical, hash-chained records of what an AI agent did and what it cost. Zero dependencies, runs anywhere WebCrypto does.",
+  "license": "MIT",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts --tsconfig tsconfig.json",
-    "dev": "tsup src/index.ts --watch --format esm,cjs --dts --tsconfig tsconfig.json"
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "dependencies": {
-    "jose": "^5.9.2"
+  "bin": {
+    "temir-verify": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "ai-agents",
+    "receipts",
+    "audit",
+    "ed25519",
+    "jcs",
+    "mcp",
+    "verifiable"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "tsup": "^8.3.0",
-    "@types/node": "^20.16.5"
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
   }
 }

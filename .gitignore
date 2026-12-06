@@ -64,3 +64,7 @@ apps/host-agent/host-agent.exe
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Cloudflare
+.wrangler/
+.dev.vars

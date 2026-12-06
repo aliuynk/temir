@@ -1,12 +1,9 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "lib": ["ES2022"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "useDefineForClassFields": false,
     "resolveJsonModule": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -14,16 +11,8 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "baseUrl": ".",
-    "paths": {
-      "@temir/*": ["packages/*/src"],
-      "@temir/ui/*": ["packages/ui/src/*"],
-      "@temir/types": ["packages/types/src/index.ts"],
-      "@temir/config": ["packages/config/src/index.ts"],
-      "@temir/receipt": ["packages/receipt/src/index.ts"],
-      "@temir/schemas": ["packages/schemas/src/index.ts"],
-      "@temir/temporal-contracts": ["packages/temporal-contracts/src/index.ts"]
-    }
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true
   }
 }
