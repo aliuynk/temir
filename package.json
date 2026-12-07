@@ -18,6 +18,7 @@
     "deploy:temir-ai": "TEMIR_ANALYTICS_TOKEN=31f5684a2cf54635b99b576c0f92a46b pnpm build && pnpm --filter @temir/edge run deploy:temir-ai",
     "keys": "node scripts/generate-keys.mjs",
     "smoke": "pnpm --filter temir-receipt build && node scripts/smoke.mjs",
+    "ops": "node scripts/ops.mjs",
     "format": "prettier --write ."
   },
   "devDependencies": {

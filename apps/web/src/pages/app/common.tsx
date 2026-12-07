@@ -7,7 +7,7 @@ import { Badge, Button, CopyButton, Drawer, Spinner, cx } from '../../components
 import { clock, ms, REASONS, usd } from '../../lib/format';
 import { navigate } from '../../lib/router';
 import { useSource } from '../../lib/source';
-import type { ReceiptRow } from '../../lib/types';
+import { MANAGED_ROUTE, type ReceiptRow } from '../../lib/types';
 
 export function DecisionBadge({
   row,
@@ -37,6 +37,11 @@ export function DecisionBadge({
 
 export function actionLabel(row: Pick<ReceiptRow, 'route' | 'model' | 'tool' | 'kind'>) {
   if (row.tool) return { main: row.tool, sub: row.route };
+  if (row.route === MANAGED_ROUTE)
+    return {
+      main: row.model ?? 'model',
+      sub: row.kind === 'generation' ? 'temir · generation' : 'temir',
+    };
   if (row.model) return { main: row.model, sub: row.route };
   return { main: row.kind === 'http' ? 'HTTP call' : 'call', sub: row.route };
 }

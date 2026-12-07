@@ -38,6 +38,7 @@ export default defineConfig({
       '/api': { target: edge, ws: true },
       '/p': edge,
       '/mcp': edge,
+      '/v1': edge,
       '/.well-known': edge,
     },
   },

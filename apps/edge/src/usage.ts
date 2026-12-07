@@ -81,8 +81,14 @@ export function mergeUsage(
   if (!a) return b;
   if (!b) return a;
   const out: ReceiptUsage = { ...a };
-  for (const key of Object.keys(b) as (keyof ReceiptUsage)[]) {
-    out[key] = Math.max(a[key] ?? 0, b[key] ?? 0);
+  const counts = [
+    'input_tokens',
+    'output_tokens',
+    'cached_input_tokens',
+    'cache_write_input_tokens',
+  ] as const;
+  for (const key of counts) {
+    if (a[key] !== undefined || b[key] !== undefined) out[key] = Math.max(a[key] ?? 0, b[key] ?? 0);
   }
   return out;
 }

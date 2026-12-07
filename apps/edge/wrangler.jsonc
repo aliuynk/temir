@@ -12,13 +12,20 @@
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/p/*", "/mcp/*", "/.well-known/*"],
+    "run_worker_first": ["/api/*", "/p/*", "/mcp/*", "/v1/*", "/.well-known/*"],
   },
-  // One SQLite-backed Durable Object per workspace: budgets, keys and the receipt chain.
+  // One SQLite-backed Durable Object per workspace: budgets, keys, credit and the receipt chain.
+  // PLATFORM is a single object for instance-wide state: the payment index and product id.
   "durable_objects": {
-    "bindings": [{ "name": "WORKSPACE", "class_name": "Workspace" }],
+    "bindings": [
+      { "name": "WORKSPACE", "class_name": "Workspace" },
+      { "name": "PLATFORM", "class_name": "Platform" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Workspace"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Workspace"] },
+    { "tag": "v2", "new_sqlite_classes": ["Platform"] },
+  ],
   // Abuse guards, counted per Cloudflare location. One workspace's Durable Object serves a few
   // hundred calls a second, so the workspace limit sits just under that. Raise it if you shard.
   "ratelimits": [
@@ -30,6 +37,9 @@
     },
   ],
   // Secrets (set with `wrangler secret put`): TEMIR_SIGNING_KEY, TEMIR_MASTER_KEY
+  // Models Temir sells (optional secrets): OPENROUTER_API_KEY, FAL_KEY, and for card top-ups
+  // DODO_API_KEY (the webhook registers itself; DODO_WEBHOOK_SECRET only for one made by hand).
+  // Without them those parts stay switched off.
   // Optional vars: PUBLIC_URL, ALLOW_SIGNUP
   // temir.ai is deployed with `pnpm deploy:temir-ai`, which adds the custom domain and issuer.
   // Plain `pnpm run deploy` stays usable for self-hosting on a workers.dev address.

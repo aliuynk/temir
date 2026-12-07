@@ -1,7 +1,28 @@
-import { sha256, type ReceiptOutcome, type SignedReceipt } from 'temir-receipt';
-import { Hono, type Context } from 'hono';
+import { sha256, type SignedReceipt } from 'temir-receipt';
+import { Hono } from 'hono';
 
 import type { Env } from './env';
+import {
+  admin,
+  adminKey,
+  agentKey,
+  body,
+  denied,
+  errorJson,
+  issuerOf,
+  meterStream,
+  outcomeOf,
+  parseJson,
+  PUBLIC_CORS,
+  query,
+  readBody,
+  receiptUrl,
+  temirHeaders,
+  upfrontCost,
+  workspace,
+  type C,
+} from './http';
+import { billingRoutes } from './billing';
 import { keyFromHeaders, newWorkspaceId, parseKey } from './ids';
 import {
   blockedToolResult,
@@ -10,41 +31,21 @@ import {
   toolCallOf,
   toolCallSucceeded,
 } from './mcp';
+import { modelRoutes } from './models';
+import { paymentsReady } from './payments';
 import { toolAllowed } from './policy';
-import { downstreamHeaders, forward, isStream, StreamDigest, type OutboundRequest } from './proxy';
-import { computeCost, PRICES_CHECKED_AT } from './pricing';
+import { downstreamHeaders, forward, isStream, type OutboundRequest } from './proxy';
+import { PRICES_CHECKED_AT } from './pricing';
 import { usingDevMasterKey } from './secrets';
 import { getSigner, usingDevSigningKey } from './signing';
-import type { AuthorizeResult, Grant, ResolvedRoute, SettleResult } from './types';
-import { StreamUsageParser, usageFromJson } from './usage';
-import type { AdminOp } from './workspace';
+import type { Grant } from './types';
+import { upstreamReady } from './upstream';
+import { usageFromJson } from './usage';
 
 export { Workspace } from './workspace';
-
-type C = Context<{ Bindings: Env }>;
+export { Platform } from './platform';
 
 const app = new Hono<{ Bindings: Env }>();
-const MAX_BODY = 32 * 1024 * 1024;
-const PUBLIC_CORS = { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' };
-
-const issuerOf = (c: C) => (c.env.PUBLIC_URL || new URL(c.req.url).origin).replace(/\/+$/, '');
-const workspace = (env: Env, id: string) => env.WORKSPACE.get(env.WORKSPACE.idFromName(id));
-const receiptUrl = (issuer: string, ws: string, id: string) => `${issuer}/r/${ws}/${id}`;
-
-function errorJson(
-  status: number,
-  type: string,
-  message: string,
-  extra: Record<string, unknown> = {},
-  headers: HeadersInit = {},
-) {
-  return new Response(JSON.stringify({ error: { type, message, ...extra } }), {
-    status,
-    headers: { 'content-type': 'application/json', ...headers },
-  });
-}
-
-// ─────────────────────────── headers ──────────────────────────────
 
 app.use('/api/*', async (c, next) => {
   await next();
@@ -116,6 +117,7 @@ app.get('/api/health', async (c) => {
     dev_master_key: usingDevMasterKey(c.env.TEMIR_MASTER_KEY),
     signup: c.env.ALLOW_SIGNUP !== 'false',
     prices_checked_at: PRICES_CHECKED_AT,
+    models: { ...upstreamReady(c.env), payments: paymentsReady(c.env) },
     version: c.env.VERSION
       ? {
           id: c.env.VERSION.id,
@@ -144,25 +146,6 @@ app.get('/api/r/:ws/:id', async (c) => {
 });
 
 // ───────────────────────────── admin ──────────────────────────────
-
-function adminKey(c: C) {
-  const parsed = parseKey(keyFromHeaders(c.req.raw.headers));
-  return parsed?.kind === 'admin' ? parsed : null;
-}
-
-async function admin(c: C, op: AdminOp, input: Record<string, unknown> = {}) {
-  const key = adminKey(c);
-  if (!key) return c.json({ error: 'missing or malformed admin key (tma_…)' }, 401);
-  const result = await workspace(c.env, key.workspace).admin(key.secret, op, input, issuerOf(c));
-  return new Response(result.json, {
-    status: result.status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
-/** Query objects have a null prototype, which the RPC boundary cannot serialize. */
-const query = (c: C) => ({ ...c.req.query() }) as Record<string, unknown>;
-const body = async (c: C) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
 app.get('/api/v1/overview', (c) => admin(c, 'overview'));
 app.get('/api/v1/workspace', (c) => admin(c, 'workspace.get'));
@@ -221,130 +204,6 @@ app.get('/api/v1/live', async (c) => {
 });
 
 // ───────────────────────────── proxy ──────────────────────────────
-
-function agentKey(c: C) {
-  const parsed = parseKey(keyFromHeaders(c.req.raw.headers));
-  return parsed?.kind === 'agent' ? parsed : null;
-}
-
-function temirHeaders(
-  issuer: string,
-  ws: string,
-  id: string,
-  settled?: SettleResult,
-): Record<string, string> {
-  const headers: Record<string, string> = {
-    'temir-receipt-id': id,
-    'temir-receipt-url': receiptUrl(issuer, ws, id),
-  };
-  if (settled) {
-    headers['temir-cost-usd'] = (settled.usd_micros / 1e6).toFixed(6);
-    if (settled.day_remaining_usd_micros !== null) {
-      headers['temir-budget-remaining-usd'] = (settled.day_remaining_usd_micros / 1e6).toFixed(6);
-    }
-  }
-  return headers;
-}
-
-/**
- * Tool calls and plain HTTP calls have a flat price, so a streamed answer can carry its cost
- * up front. Model calls are priced from token usage, which only arrives at the end.
- */
-function upfrontCost(grant: Grant, served: ResolvedRoute | null): Record<string, string> {
-  if (grant.kind === 'llm' || !served) return {};
-  const cost = computeCost({
-    kind: grant.kind,
-    tool: grant.tool,
-    perCallMicros: served.config.per_call_usd_micros,
-    toolPrices: served.config.tool_prices,
-  });
-  return { 'temir-cost-usd': (cost.usd_micros / 1e6).toFixed(6) };
-}
-
-function denied(issuer: string, ws: string, result: Extract<AuthorizeResult, { allow: false }>) {
-  const status =
-    result.reason === 'budget_exceeded' || result.reason === 'call_cap_exceeded'
-      ? 402
-      : result.reason === 'unknown_route'
-        ? 404
-        : 403;
-  const id = result.receipt.payload.id;
-  return errorJson(
-    status,
-    `temir_${result.reason}`,
-    `Temir blocked this call: ${result.message}.`,
-    { receipt_id: id, receipt_url: receiptUrl(issuer, ws, id) },
-    temirHeaders(issuer, ws, id),
-  );
-}
-
-function outcomeOf(
-  result: Awaited<ReturnType<typeof forward>>,
-  ok: boolean,
-  streamed = false,
-): ReceiptOutcome {
-  const last = result.attempts.at(-1);
-  return {
-    status: result.response?.status ?? 502,
-    ok,
-    latency_ms: Date.now() - result.startedAt,
-    attempts: result.attempts,
-    failover: result.attempts.length > 1 && !!result.response && (last?.status ?? 0) < 400,
-    ...(streamed ? { streamed: true } : {}),
-  };
-}
-
-async function readBody(c: C): Promise<ArrayBuffer | null> {
-  if (c.req.method === 'GET' || c.req.method === 'HEAD') return null;
-  const length = Number(c.req.header('content-length') ?? 0);
-  if (length > MAX_BODY) throw new Error('request body too large');
-  const buffer = await c.req.arrayBuffer();
-  if (buffer.byteLength > MAX_BODY) throw new Error('request body too large');
-  return buffer;
-}
-
-function parseJson(
-  buffer: ArrayBuffer | null,
-  contentType: string | undefined,
-): Record<string, unknown> | null {
-  if (!buffer || !buffer.byteLength || !(contentType ?? '').includes('json')) return null;
-  try {
-    const value = JSON.parse(new TextDecoder().decode(buffer)) as unknown;
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Settle a streamed response at its end: hash the bytes, read usage from the events,
- * then write the receipt. The client gets the stream immediately.
- */
-function meterStream(
-  upstream: Response,
-  onDone: (digest: string, parser: StreamUsageParser, text: string) => Promise<unknown>,
-  keepText = false,
-): ReadableStream<Uint8Array> {
-  const digest = new StreamDigest();
-  const parser = new StreamUsageParser();
-  const decoder = new TextDecoder();
-  let text = '';
-  const transform = new TransformStream<Uint8Array, Uint8Array>({
-    async transform(chunk, controller) {
-      controller.enqueue(chunk);
-      parser.push(chunk);
-      if (keepText && text.length < 1_000_000) text += decoder.decode(chunk, { stream: true });
-      await digest.update(chunk);
-    },
-    async flush() {
-      parser.finish();
-      await onDone(await digest.hex(), parser, text);
-    },
-  });
-  return upstream.body!.pipeThrough(transform);
-}
 
 async function proxyHttp(c: C) {
   const key = agentKey(c);
@@ -597,8 +456,11 @@ async function proxyMcp(c: C) {
 app.all('/mcp/:route', proxyMcp);
 app.all('/mcp/:route/*', proxyMcp);
 
+modelRoutes(app);
+billingRoutes(app);
+
 app.notFound((c) => {
-  if (c.env.ASSETS && !/^\/(api|p|mcp)\//.test(new URL(c.req.url).pathname))
+  if (c.env.ASSETS && !/^\/(api|p|mcp|v1)\//.test(new URL(c.req.url).pathname))
     return c.env.ASSETS.fetch(c.req.raw);
   return c.json({ error: 'not found' }, 404);
 });

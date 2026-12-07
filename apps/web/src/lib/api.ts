@@ -3,6 +3,9 @@ import type { Jwks, SignedCheckpoint, SignedReceipt } from 'temir-receipt';
 import type {
   AgentInput,
   AgentRecord,
+  Billing,
+  Catalog,
+  Generation,
   Overview,
   ReceiptQuery,
   ReceiptRow,
@@ -64,6 +67,20 @@ export async function fetchJwks(issuer = ''): Promise<Jwks> {
   const res = await fetch(`${issuer}/.well-known/temir-keys.json`);
   if (!res.ok) throw new ApiError(res.status, 'Could not load signing keys');
   return (await res.json()) as Jwks;
+}
+
+let catalogCache: Promise<Catalog> | undefined;
+
+/** The catalogue of models Temir sells. Public, and the same for every workspace. */
+export function fetchCatalog(): Promise<Catalog> {
+  catalogCache ??= fetch('/api/catalog').then(async (res) => {
+    if (!res.ok) {
+      catalogCache = undefined;
+      throw new ApiError(res.status, 'Could not load the model catalogue');
+    }
+    return (await res.json()) as Catalog;
+  });
+  return catalogCache;
 }
 
 export class ApiSource implements Source {
@@ -131,6 +148,12 @@ export class ApiSource implements Source {
     this.call<WorkspaceInfo>('PATCH', '/workspace', input);
   checkpoint = () => this.call<SignedCheckpoint>('GET', '/checkpoint');
   keys = () => fetchJwks();
+  catalog = () => fetchCatalog();
+  billing = () => this.call<Billing>('GET', '/billing');
+  checkout = (amountUsd: number) =>
+    this.call<{ checkout_url: string }>('POST', '/billing/checkout', { amount_usd: amountUsd });
+  generations = async () =>
+    (await this.call<{ data: Generation[] }>('GET', '/generations?limit=50')).data;
   exportReceipts = async () => {
     const res = await fetch('/api/v1/export', {
       headers: { authorization: `Bearer ${this.adminKey}` },

@@ -2,7 +2,10 @@
 import type { DenyReason, Jwks, SignedCheckpoint, SignedReceipt } from 'temir-receipt';
 
 export type RouteKind = 'openai' | 'anthropic' | 'mcp' | 'http';
-export type ActionKind = 'llm' | 'tool' | 'http';
+export type ActionKind = 'llm' | 'tool' | 'http' | 'generation';
+
+/** The route id of the models Temir sells itself, billed to prepaid credit. */
+export const MANAGED_ROUTE = 'temir';
 
 export interface AgentPolicy {
   daily_usd_micros: number | null;
@@ -10,6 +13,8 @@ export interface AgentPolicy {
   per_call_usd_micros: number | null;
   routes: string[] | null;
   tools: string[] | null;
+  /** Temir-sold models the agent may use, as globs like `anthropic/*`. null allows all. */
+  models?: string[] | null;
 }
 
 export interface KeySummary {
@@ -95,6 +100,82 @@ export interface Overview {
   routes: RouteSummary[];
   recent: ReceiptRow[];
   signing: { kid: string; dev: boolean };
+  /** Prepaid credit for the models Temir sells. */
+  credit: { balance_usd_micros: number; today_usd_micros: number };
+}
+
+// ───────────────────────────── models Temir sells ─────────────────────────────
+
+interface CatalogBase {
+  id: string;
+  name: string;
+  vendor: string;
+  summary: string;
+  available: boolean;
+}
+
+export interface TextCatalogModel extends CatalogBase {
+  kind: 'text';
+  context: number | null;
+  pricing: {
+    unit: 'token';
+    input_per_million_usd: number;
+    output_per_million_usd: number;
+    cached_input_per_million_usd: number;
+  };
+}
+
+export interface MediaCatalogModel extends CatalogBase {
+  kind: 'image' | 'video';
+  mode: 'sync' | 'queue';
+  params: { name: string; values: string; default: string }[];
+  pricing: { unit: 'image' | 'second'; variants: { variant: string; usd: number }[] };
+}
+
+export type CatalogModel = TextCatalogModel | MediaCatalogModel;
+
+export interface Catalog {
+  checked_at: string;
+  markup_bps: number;
+  base_url: string;
+  payments: { enabled: boolean; min_usd: number; max_usd: number };
+  models: CatalogModel[];
+}
+
+export interface CreditRow {
+  id: string;
+  ts: number;
+  kind: 'topup' | 'refund' | 'dispute' | 'grant' | 'adjust';
+  usd_micros: number;
+  note: string;
+}
+
+export interface Billing {
+  balance_usd_micros: number;
+  held_usd_micros: number;
+  credits: CreditRow[];
+  month: { model: string; usd_micros: number; calls: number }[];
+  today: { usd_micros: number; calls: number };
+  payments: { enabled: boolean; min_usd: number; max_usd: number };
+  upstreams: { openrouter: boolean; fal: boolean };
+}
+
+export interface Generation {
+  id: string;
+  object: 'generation';
+  model: string;
+  status: 'processing' | 'succeeded' | 'failed';
+  created_at: string;
+  completed_at: string | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  output: Record<string, any> | null;
+  error: string | null;
+  usd: number;
+  units: number;
+  unit: 'image' | 'second';
+  agent: { id: string; name: string };
+  receipt_id: string;
+  receipt_url: string | null;
 }
 
 export interface WorkspaceInfo {
@@ -155,6 +236,14 @@ export interface Source {
   exportReceipts(): Promise<string>;
   checkpoint(): Promise<SignedCheckpoint>;
   keys(): Promise<Jwks>;
+  /** Public catalogue of the models Temir sells, with prices. */
+  catalog(): Promise<Catalog>;
+  /** Prepaid credit: balance, top-ups and refunds, spend by model. */
+  billing(): Promise<Billing>;
+  /** Start a card payment; resolves to the payment page to send the browser to. */
+  checkout(amountUsd: number): Promise<{ checkout_url: string }>;
+  /** Recent image and video generations. */
+  generations(): Promise<Generation[]>;
   /** Live receipts as they are signed. Returns an unsubscribe function. */
   subscribe(listener: (row: ReceiptRow) => void): () => void;
 }

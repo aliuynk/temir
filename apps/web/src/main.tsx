@@ -13,13 +13,16 @@ import { match, navigate, RouterProvider, useLocation } from './lib/router';
 import { SourceProvider } from './lib/source';
 import type { Source } from './lib/types';
 import { AgentsPage } from './pages/app/agents';
+import { BillingPage } from './pages/app/billing';
 import { ConnectPage } from './pages/app/connect';
+import { ModelsPage } from './pages/app/models';
 import { OverviewPage } from './pages/app/overview';
 import { ProvidersPage } from './pages/app/providers';
 import { ReceiptsPage } from './pages/app/receipts';
 import { SettingsPage } from './pages/app/settings';
 import { Shell } from './pages/app/shell';
 import { LandingPage } from './pages/landing';
+import { PublicModelsPage } from './pages/models';
 import { PublicReceiptPage } from './pages/receipt-public';
 import { SignInPage } from './pages/signin';
 import { StartPage } from './pages/start';
@@ -29,8 +32,10 @@ const TITLES: Record<string, string> = {
   '': 'Overview',
   '/agents': 'Agents',
   '/receipts': 'Receipts',
+  '/models': 'Models',
   '/providers': 'Providers',
   '/connect': 'Connect',
+  '/billing': 'Billing',
   '/settings': 'Settings',
 };
 
@@ -50,6 +55,12 @@ function Dashboard({ base, source }: { base: string; source: Source }) {
       break;
     case '/receipts':
       page = <ReceiptsPage />;
+      break;
+    case '/models':
+      page = <ModelsPage />;
+      break;
+    case '/billing':
+      page = <BillingPage />;
       break;
     case '/providers':
       page = <ProvidersPage />;
@@ -106,6 +117,7 @@ const PUBLIC_TITLES: Record<string, string> = {
   '/verify': 'Verify receipts',
   '/start': 'Get started',
   '/signin': 'Sign in',
+  '/models': 'Models and prices',
 };
 
 function Routes() {
@@ -122,6 +134,7 @@ function Routes() {
   if (path === '/verify') return <VerifyPage />;
   if (path === '/start') return <StartPage />;
   if (path === '/signin') return <SignInPage />;
+  if (path === '/models') return <PublicModelsPage />;
   const receipt = match('/r/:ws/:id', path);
   if (receipt) return <PublicReceiptPage ws={receipt.ws!} id={receipt.id!} />;
   if (path === '/demo' || path.startsWith('/demo/'))

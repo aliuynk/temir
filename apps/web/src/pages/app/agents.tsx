@@ -20,7 +20,12 @@ import {
 import { ago, count, dollarsToMicros, microsToDollars, usd } from '../../lib/format';
 import { navigate, useLocation } from '../../lib/router';
 import { useAsync, useSource } from '../../lib/source';
-import type { AgentPolicy, AgentSummary, RouteSummary } from '../../lib/types';
+import {
+  MANAGED_ROUTE,
+  type AgentPolicy,
+  type AgentSummary,
+  type RouteSummary,
+} from '../../lib/types';
 import { ReceiptDrawer, ReceiptsTable } from './common';
 import { PageHeader, useBase } from './shell';
 
@@ -176,7 +181,7 @@ function AgentCard({
         <Badge>
           {agent.policy.routes === null
             ? 'All providers'
-            : `${agent.policy.routes.length} providers`}
+            : `${agent.policy.routes.length} provider${agent.policy.routes.length === 1 ? '' : 's'}`}
         </Badge>
         {agent.policy.per_call_usd_micros !== null && (
           <Badge>Cap {usd(agent.policy.per_call_usd_micros)}/call</Badge>
@@ -220,6 +225,8 @@ function AgentDrawer({
   const [allowedRoutes, setAllowedRoutes] = useState<string[]>(agent?.policy.routes ?? []);
   const [allTools, setAllTools] = useState(agent ? agent.policy.tools === null : false);
   const [tools, setTools] = useState((agent?.policy.tools ?? []).join('\n'));
+  const [allModels, setAllModels] = useState(!agent?.policy.models);
+  const [models, setModels] = useState((agent?.policy.models ?? []).join('\n'));
   const [paused, setPaused] = useState(agent?.status === 'paused');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -242,6 +249,12 @@ function AgentDrawer({
       tools: allTools
         ? null
         : tools
+            .split(/[\n,]/)
+            .map((t) => t.trim())
+            .filter(Boolean),
+      models: allModels
+        ? null
+        : models
             .split(/[\n,]/)
             .map((t) => t.trim())
             .filter(Boolean),
@@ -418,14 +431,17 @@ function AgentDrawer({
             </div>
             {!allRoutes && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {routes.map((r) => {
-                  const on = allowedRoutes.includes(r.id);
+                {[...routes.map((r) => r.id), MANAGED_ROUTE].map((id) => {
+                  const on = allowedRoutes.includes(id);
                   return (
                     <button
-                      key={r.id}
+                      key={id}
+                      title={
+                        id === MANAGED_ROUTE ? 'Models Temir sells, paid from credit' : undefined
+                      }
                       onClick={() =>
                         setAllowedRoutes(
-                          on ? allowedRoutes.filter((x) => x !== r.id) : [...allowedRoutes, r.id],
+                          on ? allowedRoutes.filter((x) => x !== id) : [...allowedRoutes, id],
                         )
                       }
                       className={cx(
@@ -435,13 +451,41 @@ function AgentDrawer({
                           : 'border-line bg-surface text-ink-2 hover:border-line-strong',
                       )}
                     >
-                      {r.id}
+                      {id}
                     </button>
                   );
                 })}
-                {routes.length === 0 && (
-                  <p className="text-[13px] text-ink-3">Add a provider first.</p>
-                )}
+              </div>
+            )}
+          </section>
+
+          <section>
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-semibold">Temir models</h4>
+                <p className="mt-0.5 text-[13px] text-ink-3">
+                  Which of the models Temir sells this agent may use, paid from credit.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                All <Switch checked={allModels} onChange={setAllModels} label="Allow all models" />
+              </label>
+            </div>
+            {!allModels && (
+              <div className="mt-3">
+                <textarea
+                  value={models}
+                  onChange={(e) => setModels(e.target.value)}
+                  rows={3}
+                  spellCheck={false}
+                  placeholder={'anthropic/claude-haiku-5.5\nblack-forest-labs/*'}
+                  className="w-full rounded-[10px] border border-line bg-surface p-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
+                />
+                <p className="mt-1.5 text-xs text-ink-3">
+                  Model ids from the Models page, one per line, with{' '}
+                  <span className="font-mono">*</span> as a wildcard. An empty list blocks every
+                  Temir model.
+                </p>
               </div>
             )}
           </section>

@@ -36,7 +36,16 @@ Eski kod git geçmişinde duruyor (`3832329`); geri getirmek gerekirse oradan al
 
 ### Bilerek kapsam dışı
 
-Pazaryeri ve gelir paylaşımı, Slack/Notion/embed yüzeyleri, çoklu host, orkestratör, model kataloğu, prompt saklama, n8n. Hepsi ayrı birer şirket; ilk 10 ücretli müşteriden önce hiçbiri gerekmiyor.
+Pazaryeri ve gelir paylaşımı, Slack/Notion/embed yüzeyleri, çoklu host, orkestratör, prompt saklama, n8n. Hepsi ayrı birer şirket; ilk 10 ücretli müşteriden önce hiçbiri gerekmiyor. (Model kataloğu 7 Aralık'ta kapsama alındı, aşağıya bakın.)
+
+## Ek karar (7 Aralık 2026): Temir modelleri
+
+Temir artık model erişimini de kendisi satıyor: 15 metin, görsel ve video modeli tek Temir anahtarıyla, önceden yüklenen krediden, sağlayıcının liste fiyatı + %20 ile. Ajan bütçesi, model listesi ve imzalı makbuz bu çağrılarda da aynen geçerli. Gerekçe: rakip toplayıcılar (ör. each::labs) tek anahtar ve tek fatura sunuyor ama makbuz ve sert bütçe sunmuyor; ikisini bir arada sunmak, kendi sağlayıcı hesabı olmayan küçük ekipleri de müşteri yapıyor.
+
+- Model çalıştırmıyoruz: metin OpenRouter'dan, görsel ve video fal'dan çağrı başına alınıyor. Sabit maliyet yok; kullanıcının önceden ödediği krediyle alınıyor.
+- Ödeme: Dodo Payments (satıcı kaydı onlarda, Türkiye'den bireysel hesap ve ödeme alınabiliyor, aylık ücret yok). Lemon Squeezy yeni kayıt almıyor, Paddle yapay zekâ görsel üretimini kabul etmiyor. Başkasının Stripe hesabı kullanılmıyor: hesap sahibi yasal satıcı olur, vergi ve itiraz sorumluluğu ondadır, hesap kapanırsa para orada kalır.
+- Açık risk: OpenRouter ve fal'ın kullanım şartları API erişimini yeniden satmayı yasaklıyor. Modeller, ikisinden yazılı izin gelene kadar kapalı ("Soon") kalıyor. Kod sağlayıcıya bağlı değil; izin gelmezse başka bir sağlayıcı aynı katalogun arkasına konabilir.
+- Ayrıntı: [models.md](models.md), maliyet ve marj: [costs.md](costs.md).
 
 ## Maliyet
 
@@ -71,13 +80,13 @@ Performans ve ölçek: her müşteri kendi Durable Object'inde, yani müşteri e
 | 1     | Kendi Cloudflare hesabına kurulum, gerçek anahtarlar, alan adı | Demo ve doğrulayıcı herkese açık                                          |
 | 1–3   | Ajan çalıştıran 10 ekiple 30 dakikalık görüşme                 | "Geçen ay bir ajan beklenmedik harcama yaptı mı?" sorusuna en az 5 "evet" |
 | 2–4   | Bu 10 ekipten 3'ü gerçek trafikle kullanıyor                   | Haftada 1.000+ makbuz                                                     |
-| 3–5   | npm'e `temir-receipt` yayını, MCP dizinlerine kayıt           | Doğrulayıcıya dışarıdan gelen ziyaret                                     |
+| 3–5   | npm'e `temir-receipt` yayını, MCP dizinlerine kayıt            | Doğrulayıcıya dışarıdan gelen ziyaret                                     |
 | 5–8   | Barındırılan sürüm için ödeme                                  | İlk 3 ücretli müşteri; 8. haftada 10 hedefi için gidişat                  |
 
 8. haftada 3 ücretli müşteri yoksa yön tekrar konuşulur: ya alıcı yanlış (örneğin denetim/uyum ekipleri daha iyi alıcı olabilir) ya da iş yanlış.
 
 ## Senden beklenenler
 
-- Repoyu açık kaynak yapmak (doğrulayıcının "açık kaynak" iddiası için şart; şu an repo private).
-- temir.ai'yi Cloudflare'e almak (nameserver değişikliği yeterli, registrar transferi sonra da olur) ve yayın için onay. Adımlar: [deploy.md](deploy.md).
-- `temir-receipt` paketini npm'e yayımlamak için npm hesabı.
+- ~~Repoyu açık kaynak yapmak~~, ~~temir.ai'yi Cloudflare'e almak~~, ~~`temir-receipt`'i npm'e yayımlamak~~: 7 Aralık'ta yapıldı.
+- Dodo Payments hesabını ve kimlik doğrulamasını tamamlamak; sonra API anahtarı ve webhook sırrını Cloudflare'e secret olarak eklemek ([deploy.md](deploy.md), 5. adım).
+- OpenRouter ve fal'dan yeniden satış için yazılı izin. İzin gelince iki sağlayıcıya birer anahtar ve başlangıç bakiyesi.

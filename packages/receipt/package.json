@@ -1,6 +1,6 @@
 {
   "name": "temir-receipt",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Create and verify Temir receipts: Ed25519-signed, JCS-canonical, hash-chained records of what an AI agent did and what it cost. Zero dependencies, runs anywhere WebCrypto does.",
   "license": "MIT",
   "author": "Temir",

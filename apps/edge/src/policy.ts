@@ -15,6 +15,11 @@ export interface AgentPolicy {
   routes: string[] | null;
   /** MCP tools the agent may call, as "route:tool" patterns with * wildcards. null = all. */
   tools: string[] | null;
+  /**
+   * Models the agent may ask for, as patterns with * wildcards (e.g. "anthropic/*",
+   * "gpt-5-mini"). null = all. Missing on agents made before this field existed.
+   */
+  models?: string[] | null;
 }
 
 export const DEFAULT_POLICY: AgentPolicy = {
@@ -23,6 +28,7 @@ export const DEFAULT_POLICY: AgentPolicy = {
   per_call_usd_micros: null,
   routes: null,
   tools: null,
+  models: null,
 };
 
 export interface RouteConfig {
@@ -62,6 +68,12 @@ export function toolAllowed(policy: AgentPolicy, route: string, tool: string): b
   );
 }
 
+export function modelAllowed(policy: AgentPolicy, model: string): boolean {
+  if (!policy.models) return true;
+  const name = model.trim().toLowerCase();
+  return policy.models.some((pattern) => globToRegExp(pattern.trim().toLowerCase()).test(name));
+}
+
 export function routeAllowed(policy: AgentPolicy, route: string): boolean {
   return policy.routes === null || policy.routes.includes(route);
 }
@@ -78,6 +90,7 @@ export interface DecisionInput {
   policy: AgentPolicy;
   route: string;
   tool?: string;
+  model?: string;
   budget: BudgetState;
   /** Least the call will cost. */
   minimum: number;
@@ -95,6 +108,8 @@ export function decide(
   if (input.tool !== undefined && !toolAllowed(input.policy, input.route, input.tool)) {
     return { allow: false, reason: 'tool_not_allowed' };
   }
+  if (input.model !== undefined && !modelAllowed(input.policy, input.model))
+    return { allow: false, reason: 'model_not_allowed' };
   const cap = input.policy.per_call_usd_micros;
   if (cap !== null && (input.maximum ?? input.minimum) > cap)
     return { allow: false, reason: 'call_cap_exceeded' };
@@ -140,5 +155,6 @@ export function normalizePolicy(
     per_call_usd_micros: money(input?.per_call_usd_micros, base.per_call_usd_micros),
     routes: list(input?.routes, base.routes),
     tools: list(input?.tools, base.tools),
+    models: list(input?.models, base.models ?? null),
   };
 }

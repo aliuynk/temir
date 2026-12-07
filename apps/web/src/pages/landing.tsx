@@ -24,6 +24,7 @@ import {
   Repeat,
   ShieldCheck,
   Siren,
+  Sparkles,
   SquareTerminal,
   Wallet,
 } from 'lucide-react';
@@ -431,6 +432,27 @@ const FEATURES = [
   },
 ];
 
+const MODEL_GROUPS = [
+  {
+    label: 'Text',
+    names: [
+      'Claude Opus 5.5',
+      'Claude Sonnet 5.5',
+      'Claude Haiku 5.5',
+      'GPT-6.2 Sol',
+      'GPT-6 Luna',
+      'Gemini 4 Neon',
+      'Gemini 3.8 Flash',
+      'DeepSeek V4.1 Flash',
+    ],
+  },
+  {
+    label: 'Image',
+    names: ['FLUX.1 [schnell]', 'FLUX.2 [pro]', 'Nano Banana 2', 'Seedream 5.0 Lite'],
+  },
+  { label: 'Video', names: ['Kling 3 Pro', 'Wan 3.0', 'MiniMax H3 Max'] },
+];
+
 const FAQ = [
   {
     q: 'Does Temir see or store my prompts?',
@@ -442,7 +464,11 @@ const FAQ = [
   },
   {
     q: 'How is this different from an LLM gateway?',
-    a: 'Gateways route and cache model calls for a team. Temir does one narrower job across LLMs, MCP tools and paid APIs alike: it limits what each agent may spend and do, and gives you a receipt that someone outside your company can check.',
+    a: 'Gateways route and cache model calls for a team. Temir limits what each agent may spend and do across LLMs, MCP tools and paid APIs alike, and gives you a receipt that someone outside your company can check.',
+  },
+  {
+    q: 'Can I buy model access from Temir instead of opening provider accounts?',
+    a: 'Yes. Temir sells 15 text, image and video models on the same agent key, paid from prepaid credit at the provider’s list price plus 20%. Budgets and receipts work the same as with your own keys.',
   },
   {
     q: 'Can I verify receipts without Temir?',
@@ -588,13 +614,13 @@ export function LandingPage() {
         <div className="relative mx-auto grid grid-cols-1 max-w-[1200px] items-center gap-14 px-5 pt-14 pb-28 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,640px)] lg:pt-20 lg:pb-28">
           <div className="animate-rise">
             <Link
-              href="/verify"
+              href="/models"
               className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-1 text-[13px] text-[#c9c5ba] transition-colors hover:border-white/20 hover:text-white"
             >
               <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">
                 New
               </span>
-              Open-source receipt verifier
+              15 models on one Temir key
               <ArrowRight className="size-3.5" />
             </Link>
             <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.04em] text-balance text-white sm:text-[60px]">
@@ -737,6 +763,48 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* Temir models */}
+      <section className="border-y border-line bg-surface">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-center">
+          <div>
+            <SectionTitle eyebrow="Temir models" title="No provider accounts? Use ours.">
+              Text, image and video models on the same agent key, paid from prepaid credit at the
+              provider’s list price plus 20%. Budgets, model lists and receipts work exactly as they
+              do with your own keys.
+            </SectionTitle>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button
+                size="lg"
+                variant="primary"
+                icon={<Sparkles className="size-4" />}
+                onClick={() => navigate('/models')}
+              >
+                Models and prices
+              </Button>
+            </div>
+          </div>
+          <div className="space-y-5">
+            {MODEL_GROUPS.map(({ label, names }) => (
+              <div key={label}>
+                <div className="mb-2 text-xs font-semibold tracking-[0.06em] text-ink-3 uppercase">
+                  {label}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {names.map((name) => (
+                    <span
+                      key={name}
+                      className="rounded-lg border border-line bg-page px-3 py-1.5 text-[13.5px] font-medium"
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Verify */}
       <section className="dark bg-[#0e0e0d] text-ink">
         <div className="mx-auto grid grid-cols-1 max-w-[1200px] gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-center">
@@ -805,6 +873,13 @@ export function LandingPage() {
           Self-host it for free. Or let us run it and pay only for the calls your agents make.
         </SectionTitle>
         <Pricing />
+        <p className="mt-6 text-[14px] text-ink-3">
+          Temir models are paid separately, from prepaid credit at the provider’s list price plus
+          20%.{' '}
+          <Link href="/models" className="font-medium text-accent-ink hover:underline">
+            See models and prices
+          </Link>
+        </p>
       </section>
 
       {/* FAQ */}
