@@ -10,17 +10,23 @@
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#0e0e0d" />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem('temir.theme');
-          var dark =
-            t === 'dark' ||
-            ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches);
-          if (dark) document.documentElement.classList.add('dark');
-        } catch (e) {}
-      })();
-    </script>
+    <link rel="canonical" href="https://temir.ai/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Temir" />
+    <meta property="og:url" content="https://temir.ai/" />
+    <meta property="og:title" content="Temir — spend limits and signed receipts for AI agents" />
+    <meta
+      property="og:description"
+      content="Put a budget on every agent and get a signed receipt for every call to LLMs, MCP tools and paid APIs."
+    />
+    <meta property="og:image" content="https://temir.ai/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://temir.ai/og.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Sets the theme before first paint. External so the CSP can forbid inline scripts. -->
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

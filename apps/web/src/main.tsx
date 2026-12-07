@@ -102,11 +102,20 @@ function NotFound({ inside }: { inside?: boolean }) {
   return inside ? body : <PublicPage>{body}</PublicPage>;
 }
 
+const PUBLIC_TITLES: Record<string, string> = {
+  '/verify': 'Verify receipts',
+  '/start': 'Get started',
+  '/signin': 'Sign in',
+};
+
 function Routes() {
   const { path } = useLocation();
   useEffect(() => {
-    if (!path.startsWith('/app') && !path.startsWith('/demo'))
-      document.title = 'Temir · spend limits and signed receipts for AI agents';
+    if (path.startsWith('/app') || path.startsWith('/demo')) return;
+    const page = PUBLIC_TITLES[path] ?? (path.startsWith('/r/') ? 'Receipt' : null);
+    document.title = page
+      ? `${page} · Temir`
+      : 'Temir · spend limits and signed receipts for AI agents';
   }, [path]);
 
   if (path === '/') return <LandingPage />;

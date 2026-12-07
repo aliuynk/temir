@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /p/
+Disallow: /mcp/
+Disallow: /r/
+Disallow: /signin
+
+Sitemap: https://temir.ai/sitemap.xml

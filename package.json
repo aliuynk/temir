@@ -17,6 +17,7 @@
     "deploy": "pnpm build && pnpm --filter @temir/edge run deploy",
     "deploy:temir-ai": "pnpm build && pnpm --filter @temir/edge run deploy:temir-ai",
     "keys": "node scripts/generate-keys.mjs",
+    "smoke": "pnpm --filter @temir/receipt build && node scripts/smoke.mjs",
     "format": "prettier --write ."
   },
   "devDependencies": {
