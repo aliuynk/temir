@@ -83,6 +83,8 @@ export interface ManagedGrant {
   unit?: 'image' | 'second';
   unit_cost?: number;
   variant?: string;
+  /** Text only: the output limit Temir set because the request had none. */
+  max_output_tokens?: number;
 }
 
 export interface ManagedAuthorizeInput {
@@ -91,6 +93,12 @@ export interface ManagedAuthorizeInput {
   method: string;
   target: string;
   requestBytes: number;
+  /** Text only: the most input tokens the request can be billed for (see inputTokenBound). */
+  inputTokens?: number;
+  /** Text only: choices asked for (`n`); each can use all of the output limit. */
+  choices?: number;
+  /** Text only: the output limit Temir sets when the request has none. */
+  defaultOutputTokens?: number;
   maxOutputTokens?: number;
   requestDigest?: string;
   issuer: string;
@@ -130,6 +138,8 @@ export interface SettleInput {
   issuer: string;
   /** Media only: units actually produced. */
   units?: number;
+  /** Text only: what the upstream itself charged for the call, micro-dollars. */
+  upstreamCostMicros?: number;
 }
 
 export interface SettleResult {
@@ -168,10 +178,23 @@ export interface Generation {
   receipt_url: string | null;
 }
 
+/** Ledger row kinds. test_* rows come from Dodo's test mode: shown, never spendable. */
+export type CreditKind =
+  | 'topup'
+  | 'refund'
+  | 'dispute'
+  | 'grant'
+  | 'adjust'
+  | 'test_topup'
+  | 'test_refund'
+  | 'test_dispute';
+
+export const isTestCredit = (kind: string) => kind.startsWith('test_');
+
 export interface CreditRow {
   id: string;
   ts: number;
-  kind: 'topup' | 'refund' | 'dispute' | 'grant' | 'adjust';
+  kind: CreditKind;
   usd_micros: number;
   note: string;
 }
@@ -179,6 +202,8 @@ export interface CreditRow {
 export interface Billing {
   balance_usd_micros: number;
   held_usd_micros: number;
+  /** Credit from test-mode payments: shown, never spendable. */
+  test_usd_micros: number;
   credits: CreditRow[];
   month: { model: string; usd_micros: number; calls: number }[];
   today: { usd_micros: number; calls: number };

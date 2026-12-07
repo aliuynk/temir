@@ -20,6 +20,11 @@ import {
   findModel,
   textCharge,
   textMaximum,
+  markup,
+  affordableOutput,
+  DEFAULT_MAX_OUTPUT,
+  MIN_OUTPUT,
+  PROMPT_OVERHEAD_TOKENS,
   textMinimum,
   unitPrice,
   type CatalogModel,
@@ -44,6 +49,7 @@ import type {
   AuthorizeInput,
   AuthorizeResult,
   Billing,
+  CreditKind,
   CreditRow,
   Generation,
   GenerationStatus,
@@ -60,11 +66,17 @@ import type {
   SettleInput,
   SettleResult,
 } from './types';
+import { isTestCredit } from './types';
 import { falPoll, MANAGED_ROUTE, type FalJob, type FalOutcome } from './upstream';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const RESERVATION_TTL = 15 * 60_000;
+/**
+ * How long credit stays held for a call that never settled (its Worker was stopped). Longer
+ * than any stream runs, so calls side by side cannot spend past the credit.
+ */
+const HOLD_TTL = 2 * 60 * 60_000;
 const DEFAULT_RETENTION_DAYS = 90;
 
 const ROUTE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -212,6 +224,14 @@ export class Workspace extends DurableObject<Env> {
         status TEXT NOT NULL, price INTEGER NOT NULL, grant_json TEXT NOT NULL, job TEXT,
         issuer TEXT NOT NULL, output TEXT, error TEXT, webhook TEXT, done_at INTEGER) WITHOUT ROWID;
     `);
+    // Payment rows from before test and live were told apart are test payments: no live
+    // payment had been taken on temir.ai then. As test credit they stay visible but buy nothing.
+    if (this.meta('credit_modes') !== '1') {
+      this.sql.exec(
+        "UPDATE credits SET kind = 'test_' || kind WHERE kind IN ('topup', 'refund', 'dispute')",
+      );
+      this.setMeta('credit_modes', '1');
+    }
   }
 
   private meta(key: string): string | null {
@@ -840,7 +860,9 @@ export class Workspace extends DurableObject<Env> {
   private credit(): { topups: number; billed: number } {
     if (!this.creditState) {
       const topups = this.sql
-        .exec<{ usd: number | null }>('SELECT SUM(usd_micros) AS usd FROM credits')
+        .exec<{ usd: number | null }>(
+          "SELECT SUM(usd_micros) AS usd FROM credits WHERE kind NOT LIKE 'test\\_%' ESCAPE '\\'",
+        )
         .one();
       const billed = this.sql
         .exec<{ usd: number | null }>(
@@ -875,7 +897,7 @@ export class Workspace extends DurableObject<Env> {
     }
     let total = 0;
     for (const [id, hold] of this.holds) {
-      if (!hold.persistent && now - hold.at > RESERVATION_TTL) this.holds.delete(id);
+      if (!hold.persistent && now - hold.at > HOLD_TTL) this.holds.delete(id);
       else total += hold.micros;
     }
     return total;
@@ -910,11 +932,25 @@ export class Workspace extends DurableObject<Env> {
       managed: { hold: 0 },
     };
 
+    // Credit not already held by calls in flight. Every call holds the most it can cost, so
+    // calls running side by side can never spend more than the workspace has.
+    const available = this.balance() - this.held(now);
     let minimum: number;
-    let maximum: number | undefined;
+    let maximum: number;
+    let capOutput: number | undefined;
     if (model.kind === 'text') {
+      const choices = input.choices ?? 1;
+      const inputTokens = input.inputTokens ?? input.requestBytes + PROMPT_OVERHEAD_TOKENS;
       minimum = textMinimum(model, input.requestBytes);
-      maximum = textMaximum(model, input.requestBytes, input.maxOutputTokens);
+      let output = input.maxOutputTokens;
+      if (!output) {
+        // No limit in the request: Temir sets one, no larger than the credit can pay for.
+        const wanted = input.defaultOutputTokens ?? DEFAULT_MAX_OUTPUT;
+        output = Math.min(wanted, affordableOutput(model, inputTokens, available, choices));
+        if (output < Math.min(MIN_OUTPUT, wanted)) output = wanted;
+        else capOutput = output;
+      }
+      maximum = textMaximum(model, inputTokens, output, choices);
     } else {
       const quote = input.quote ?? { units: 0, unit_cost: 0, variant: '' };
       minimum = maximum = quote.units * unitPrice(quote.unit_cost);
@@ -948,8 +984,7 @@ export class Workspace extends DurableObject<Env> {
     });
     if (!verdict.allow) return deny(verdict.reason);
 
-    const available = this.balance() - this.held(now);
-    const required = maximum ?? minimum;
+    const required = maximum;
     if (available <= 0 || required > available) {
       const usd = (m: number) => `$${(Math.max(0, m) / 1e6).toFixed(4)}`;
       return deny(
@@ -963,7 +998,11 @@ export class Workspace extends DurableObject<Env> {
     const grant: Grant = {
       ...base,
       reserved: minimum,
-      managed: { ...base.managed!, hold: required },
+      managed: {
+        ...base.managed!,
+        hold: required,
+        ...(capOutput ? { max_output_tokens: capOutput } : {}),
+      },
     };
     this.reservations.set(grant.id, { agent: agent.id, micros: minimum, at: now });
     this.holds.set(grant.id, { micros: required, at: now, persistent: false });
@@ -973,7 +1012,7 @@ export class Workspace extends DurableObject<Env> {
   /** Add or remove credit: a paid top-up, a refund, a dispute, or an operator grant. Idempotent on id. */
   async applyCredit(input: {
     id: string;
-    kind: CreditRow['kind'];
+    kind: CreditKind;
     usd_micros: number;
     note?: string;
   }): Promise<{ ok: boolean; applied: boolean; balance_usd_micros: number }> {
@@ -993,7 +1032,8 @@ export class Workspace extends DurableObject<Env> {
         micros,
         String(input.note ?? '').slice(0, 200),
       );
-      totals.topups += micros;
+      // Test rows are shown in the ledger and never counted as spendable credit.
+      if (!isTestCredit(input.kind)) totals.topups += micros;
       const message = JSON.stringify({
         type: 'credit',
         balance_usd_micros: this.balance(),
@@ -1011,6 +1051,49 @@ export class Workspace extends DurableObject<Env> {
     return { ok: true, applied: !exists, balance_usd_micros: this.balance() };
   }
 
+  /** The amount of one ledger row, or null when there is none. */
+  async creditEntry(id: string): Promise<number | null> {
+    if (!this.ready) return null;
+    const row = this.sql
+      .exec<{ usd_micros: number }>('SELECT usd_micros FROM credits WHERE id = ?', id)
+      .toArray()[0];
+    return row ? Number(row.usd_micros) : null;
+  }
+
+  /**
+   * The balance this object serves from memory next to one recomputed from storage. They must
+   * always agree; the operator API exposes this so a drift is caught, not guessed at.
+   */
+  async creditAudit(): Promise<{
+    ok: boolean;
+    cached_usd_micros: number | null;
+    stored_usd_micros: number;
+    test_usd_micros: number;
+  }> {
+    if (!this.ready || !this.meta('id'))
+      return { ok: false, cached_usd_micros: null, stored_usd_micros: 0, test_usd_micros: 0 };
+    const cached = this.creditState ? this.creditState.topups - this.creditState.billed : null;
+    const saved = this.creditState;
+    this.creditState = null;
+    const stored = this.balance();
+    this.creditState = saved ?? this.creditState;
+    return {
+      ok: cached === null || cached === stored,
+      cached_usd_micros: cached,
+      stored_usd_micros: stored,
+      test_usd_micros: this.testCredit(),
+    };
+  }
+
+  private testCredit(): number {
+    const row = this.sql
+      .exec<{ usd: number | null }>(
+        "SELECT SUM(usd_micros) AS usd FROM credits WHERE kind LIKE 'test\\_%' ESCAPE '\\'",
+      )
+      .one();
+    return Number(row.usd ?? 0);
+  }
+
   private billing(): Billing {
     const now = Date.now();
     const credits = this.sql
@@ -1019,7 +1102,7 @@ export class Workspace extends DurableObject<Env> {
       .map((row): CreditRow => ({
         id: String(row.id),
         ts: Number(row.ts),
-        kind: String(row.kind) as CreditRow['kind'],
+        kind: String(row.kind) as CreditKind,
         usd_micros: Number(row.usd_micros),
         note: String(row.note ?? ''),
       }));
@@ -1044,6 +1127,7 @@ export class Workspace extends DurableObject<Env> {
     return {
       balance_usd_micros: this.balance(),
       held_usd_micros: this.held(now),
+      test_usd_micros: this.testCredit(),
       credits,
       month,
       today: { usd_micros: Number(today.usd ?? 0), calls: Number(today.calls ?? 0) },
@@ -1337,8 +1421,22 @@ export class Workspace extends DurableObject<Env> {
     const model = findModel(grant.model) as CatalogModel | undefined;
     if (!model) return { cost: { usd_micros: 0, basis: 'unpriced' }, usage: input.usage };
     if (model.kind === 'text') {
-      // A failed call that reports no usage costs nothing; one that does is billed for it.
-      return { cost: textCharge(model, input.usage), usage: input.usage };
+      if (!input.usage) {
+        // An answer that started but never said what it used (the stream broke, or its usage
+        // could not be looked up): the provider may bill it in full, so it is charged its hold.
+        const answered = input.outcome.status >= 200 && input.outcome.status < 300;
+        return answered
+          ? { cost: { usd_micros: grant.managed?.hold ?? 0, basis: 'per_call' } }
+          : { cost: { usd_micros: 0, basis: 'none' } };
+      }
+      // Billed by the published token prices, and never under what the upstream itself
+      // charged plus the markup (cache writes, for one, cost more than plain input).
+      const charge = textCharge(model, input.usage);
+      const floor = input.upstreamCostMicros ? Math.ceil(markup(input.upstreamCostMicros)) : 0;
+      return {
+        cost: { usd_micros: Math.max(charge.usd_micros, floor), basis: charge.basis },
+        usage: input.usage,
+      };
     }
     const units = Math.max(0, Math.min(input.units ?? 0, grant.managed?.units ?? 0));
     const usage: ReceiptUsage = { units, unit: model.unit };

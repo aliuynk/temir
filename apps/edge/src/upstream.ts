@@ -1,3 +1,5 @@
+import type { ReceiptUsage } from 'temir-receipt';
+
 import type { TextModel } from './catalog';
 import type { Env } from './env';
 import type { JsonObject, ResolvedRoute } from './types';
@@ -38,10 +40,13 @@ const STRIPPED = ['models', 'route', 'plugins', 'web_search_options', 'provider'
 export function openRouterBody(
   model: TextModel,
   json: Record<string, unknown>,
+  maxTokens?: number,
 ): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(json)) if (!STRIPPED.includes(key)) body[key] = value;
   body.model = model.upstream_model;
+  // The limit Temir set because the request had none: the call can cost no more than its hold.
+  if (maxTokens) body.max_tokens = maxTokens;
   body.usage = { include: true };
   body.provider = {
     max_price: { prompt: model.cost.input, completion: model.cost.output },
@@ -52,6 +57,46 @@ export function openRouterBody(
     body.stream_options = { ...options, include_usage: true };
   }
   return body;
+}
+
+/**
+ * What OpenRouter billed for one generation, for a stream that ended before its usage
+ * arrived (the client hung up). OpenRouter records a generation a few seconds after it
+ * ends, so this asks a few times; null when it never answers.
+ */
+export async function openRouterGeneration(
+  env: Env,
+  id: string,
+  waits = [1_500, 3_000, 5_000, 8_000],
+): Promise<{ usage: ReceiptUsage; costMicros?: number } | null> {
+  const base = openRouterRoute(env).base_url;
+  for (const wait of waits) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    try {
+      const response = await fetch(`${base}/generation?id=${encodeURIComponent(id)}`, {
+        headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY ?? ''}` },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (response.status === 404) continue;
+      if (!response.ok) continue;
+      const data = ((await response.json()) as { data?: Record<string, unknown> }).data ?? {};
+      const count = (...keys: string[]) => {
+        for (const key of keys) if (typeof data[key] === 'number') return data[key] as number;
+        return 0;
+      };
+      const input = count('native_tokens_prompt', 'tokens_prompt');
+      const output = count('native_tokens_completion', 'tokens_completion');
+      const cost = typeof data.total_cost === 'number' ? data.total_cost : 0;
+      if (!input && !output && !cost) continue;
+      return {
+        usage: { input_tokens: input, output_tokens: output },
+        ...(cost > 0 ? { costMicros: Math.ceil(cost * 1e6) } : {}),
+      };
+    } catch {
+      // try again
+    }
+  }
+  return null;
 }
 
 /** Put Temir's model id back where the upstream wrote its own, so agents see what they asked for. */

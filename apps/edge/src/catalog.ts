@@ -570,15 +570,75 @@ export function textMinimum(model: TextModel, requestBytes: number): number {
   return Math.round((requestBytes / 4) * textPrice(model).input);
 }
 
-/** The most a text call costs, when the request caps its output. */
+/** Output a Temir-sold text call may produce when the request sets no limit: Temir sets it. */
+export const DEFAULT_MAX_OUTPUT = 16_384;
+/** A call whose credit cannot pay for this much output is refused rather than cut to nothing. */
+export const MIN_OUTPUT = 256;
+/** Tokens counted for each image: more than any listed model bills for one. */
+export const IMAGE_TOKENS = 5_000;
+/** Provider-side prompt overhead (chat template, tool-use instructions) counted on every call. */
+export const PROMPT_OVERHEAD_TOKENS = 1_000;
+const UNBOUNDED_PARTS = new Set([
+  'input_audio',
+  'audio',
+  'file',
+  'input_file',
+  'video_url',
+  'input_video',
+]);
+const IMAGE_PARTS = new Set(['image_url', 'image', 'input_image']);
+
+/**
+ * The most input tokens a request can be billed for. A token covers at least one byte of text,
+ * so the request's text bytes bound it; each image counts IMAGE_TOKENS whatever its size; audio,
+ * files and video have no bound short of the model's context window.
+ */
+export function inputTokenBound(json: unknown, context = 1_000_000): number {
+  const encoder = new TextEncoder();
+  let bytes = PROMPT_OVERHEAD_TOKENS;
+  let unbounded = false;
+  const walk = (value: unknown): void => {
+    if (unbounded) return;
+    if (typeof value === 'string') bytes += encoder.encode(value).byteLength;
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === 'object') {
+      const type = (value as { type?: unknown }).type;
+      if (typeof type === 'string' && IMAGE_PARTS.has(type)) bytes += IMAGE_TOKENS;
+      else if (typeof type === 'string' && UNBOUNDED_PARTS.has(type)) unbounded = true;
+      else
+        for (const [key, inner] of Object.entries(value)) {
+          bytes += key.length;
+          walk(inner);
+        }
+    }
+  };
+  walk(json);
+  return unbounded ? context : Math.min(bytes, context);
+}
+
+/**
+ * The most a text call can be charged: every input token billed as a cache write at twice the
+ * input price (the dearest rate any listed provider has), and every choice using all its output.
+ */
 export function textMaximum(
   model: TextModel,
-  requestBytes: number,
-  maxOutputTokens: number | undefined,
-): number | undefined {
-  if (!maxOutputTokens) return undefined;
+  inputTokens: number,
+  outputTokens: number,
+  choices = 1,
+): number {
   const price = textPrice(model);
-  return Math.round((requestBytes / 4) * price.input + maxOutputTokens * price.output);
+  return Math.round(inputTokens * price.input * 2 + choices * outputTokens * price.output);
+}
+
+/** How many output tokens `credit` pays for once the input is covered. */
+export function affordableOutput(
+  model: TextModel,
+  inputTokens: number,
+  credit: number,
+  choices = 1,
+): number {
+  const spare = credit - textMaximum(model, inputTokens, 0, choices);
+  return Math.max(0, Math.floor(spare / (choices * textPrice(model).output)));
 }
 
 /** The catalogue as the public API and the pages show it. */

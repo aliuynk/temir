@@ -145,7 +145,16 @@ export interface Catalog {
 export interface CreditRow {
   id: string;
   ts: number;
-  kind: 'topup' | 'refund' | 'dispute' | 'grant' | 'adjust';
+  /** test_* rows come from Dodo's test mode: shown, never spendable. */
+  kind:
+    | 'topup'
+    | 'refund'
+    | 'dispute'
+    | 'grant'
+    | 'adjust'
+    | 'test_topup'
+    | 'test_refund'
+    | 'test_dispute';
   usd_micros: number;
   note: string;
 }
@@ -153,6 +162,8 @@ export interface CreditRow {
 export interface Billing {
   balance_usd_micros: number;
   held_usd_micros: number;
+  /** Credit from test-mode payments: shown, never spendable. */
+  test_usd_micros: number;
   credits: CreditRow[];
   month: { model: string; usd_micros: number; calls: number }[];
   today: { usd_micros: number; calls: number };

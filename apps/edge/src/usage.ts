@@ -59,7 +59,14 @@ function clean(usage: ReceiptUsage): ReceiptUsage | undefined {
 }
 
 /** Pull usage and the served model out of a JSON response body. */
-export function usageFromJson(body: unknown): { usage?: ReceiptUsage; model?: string } {
+export function usageFromJson(body: unknown): {
+  usage?: ReceiptUsage;
+  model?: string;
+  /** OpenRouter only: what the call cost upstream, in micro-dollars (`usage.cost` is USD). */
+  costMicros?: number;
+  /** The upstream's id for the response, e.g. OpenRouter's `gen-…`. */
+  id?: string;
+} {
   const root = obj(body);
   if (!root) return {};
   const nested = obj(root.response) ?? obj(root.message);
@@ -70,7 +77,13 @@ export function usageFromJson(body: unknown): { usage?: ReceiptUsage; model?: st
       : typeof nested?.model === 'string'
         ? nested.model
         : undefined;
-  return { usage, model };
+  const cost = num(obj(root.usage)?.cost);
+  return {
+    usage,
+    model,
+    ...(cost !== undefined && cost > 0 ? { costMicros: Math.ceil(cost * 1e6) } : {}),
+    ...(typeof root.id === 'string' ? { id: root.id } : {}),
+  };
 }
 
 /** Merge two partial usages by taking the larger count of each field. */
@@ -102,6 +115,8 @@ export class StreamUsageParser {
   private decoder = new TextDecoder();
   usage: ReceiptUsage | undefined;
   model: string | undefined;
+  costMicros: number | undefined;
+  id: string | undefined;
 
   push(chunk: Uint8Array): void {
     this.buffer += this.decoder.decode(chunk, { stream: true });
@@ -126,12 +141,15 @@ export class StreamUsageParser {
     if (!line.startsWith('data:')) return;
     const data = line.slice(5).trim();
     if (!data || data === '[DONE]') return;
-    const interesting = data.includes('usage') || (!this.model && data.includes('"model"'));
+    const interesting =
+      data.includes('usage') || (!(this.model && this.id) && data.includes('"model"'));
     if (!interesting) return;
     try {
       const parsed = usageFromJson(JSON.parse(data));
       this.usage = mergeUsage(this.usage, parsed.usage);
       this.model ??= parsed.model;
+      this.id ??= parsed.id;
+      if (parsed.costMicros) this.costMicros = Math.max(this.costMicros ?? 0, parsed.costMicros);
     } catch {
       // Not JSON; ignore.
     }

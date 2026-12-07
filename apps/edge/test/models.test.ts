@@ -50,8 +50,9 @@ describe('catalogue', () => {
       basis: 'tokens',
     });
     expect(textCharge(haiku, undefined)).toEqual({ usd_micros: 0, basis: 'none' });
-    expect(textMaximum(haiku, 4000, 1000)).toBe(Math.round(1000 * 0.12 + 1000 * 0.6));
-    expect(textMaximum(haiku, 4000, undefined)).toBeUndefined();
+    // Input at twice its price (a cache write is the dearest rate), every choice at full output.
+    expect(textMaximum(haiku, 1000, 1000)).toBe(Math.round(1000 * 0.12 * 2 + 1000 * 0.6));
+    expect(textMaximum(haiku, 1000, 1000, 3)).toBe(Math.round(1000 * 0.12 * 2 + 3000 * 0.6));
   });
 
   it('makes priced fields explicit and refuses inputs it cannot price', () => {

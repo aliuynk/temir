@@ -38,6 +38,9 @@ const KINDS: Record<CreditRow['kind'], { label: string; tone: 'good' | 'neutral'
   refund: { label: 'Refund', tone: 'neutral' },
   dispute: { label: 'Dispute', tone: 'bad' },
   adjust: { label: 'Adjustment', tone: 'neutral' },
+  test_topup: { label: 'Test payment', tone: 'neutral' },
+  test_refund: { label: 'Test refund', tone: 'neutral' },
+  test_dispute: { label: 'Test dispute', tone: 'neutral' },
 };
 
 /** The first file a generation produced, for a quick look. */
@@ -150,6 +153,7 @@ function TopUp({ billing }: { billing: Billing }) {
             Payments run in test mode: no money moves. Pay with card{' '}
             <span className="font-mono">4242 4242 4242 4242</span>, expiry{' '}
             <span className="font-mono">06/32</span>, CVV <span className="font-mono">123</span>.
+            Test payments show up as test credit, which buys no model calls.
           </p>
         )}
         <p className="text-xs leading-relaxed text-ink-3">
@@ -258,7 +262,9 @@ export function BillingPage() {
                 <Stat label="Balance" value={usd(data.balance_usd_micros)}>
                   {data.held_usd_micros > 0
                     ? `${usd(data.held_usd_micros)} held for running jobs`
-                    : 'Available now'}
+                    : data.test_usd_micros > 0
+                      ? `Plus ${usd(data.test_usd_micros)} from test payments, which buys no calls`
+                      : 'Available now'}
                 </Stat>
                 <Stat label="Spent today" value={usd(data.today.usd_micros)}>
                   {count(data.today.calls)} calls

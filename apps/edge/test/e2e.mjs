@@ -559,7 +559,8 @@ async function models() {
       seen.openrouter.provider?.max_price?.completion === 0.5 &&
       seen.openrouter.usage?.include === true &&
       seen.openrouter.plugins === undefined &&
-      seen.openrouter.models === undefined,
+      seen.openrouter.models === undefined &&
+      seen.openrouter.max_tokens === 16_384,
     JSON.stringify(seen.openrouter),
   );
 
@@ -788,28 +789,76 @@ async function models() {
   await signedWebhook('payment.succeeded', payment);
   const afterPay = await admin('GET', '/api/v1/billing');
   check(
-    'a paid top-up adds credit exactly once',
-    paid.status === 200 && afterPay.balance_usd_micros === 25_183_592,
-    afterPay.balance_usd_micros,
+    'a test payment adds test credit once, and nothing spendable',
+    paid.status === 200 &&
+      afterPay.test_usd_micros === 25_000_000 &&
+      afterPay.balance_usd_micros === 183_592,
+    `${afterPay.test_usd_micros} ${afterPay.balance_usd_micros}`,
   );
-  // A payment into a workspace nobody has opened yet: its credit totals load after the payment.
-  const fresh = await (
-    await fetch(`${EDGE}/api/workspaces`, {
-      method: 'POST',
-      body: JSON.stringify({ name: 'Fresh' }),
+  check(
+    'the ledger says no money moved for a test payment',
+    afterPay.credits.some((c) => c.kind === 'test_topup' && c.note.includes('no money moved')),
+  );
+
+  // Credit follows what Dodo's API reports for the payment, never what the event says.
+  const fixture = (p) =>
+    fetch(`${MOCK}/fixtures/dodo-payment`, { method: 'POST', body: JSON.stringify(p) });
+  const meta = seenPay.dodoCheckout.metadata;
+  check('the checkout records test mode', meta.temir_mode === 'test', JSON.stringify(meta));
+  await fixture({
+    payment_id: 'pay_failed',
+    status: 'failed',
+    total_amount: 2500,
+    currency: 'USD',
+    metadata: meta,
+  });
+  const failed = await (
+    await signedWebhook('payment.succeeded', { ...payment, payment_id: 'pay_failed' })
+  ).json();
+  await fixture({
+    payment_id: 'pay_short',
+    status: 'succeeded',
+    total_amount: 600,
+    tax: 0,
+    currency: 'USD',
+    metadata: meta,
+  });
+  await signedWebhook('payment.succeeded', { ...payment, payment_id: 'pay_short' });
+  const unknownPay = await (
+    await signedWebhook('payment.succeeded', { ...payment, payment_id: 'pay_unknown_1' })
+  ).json();
+  const inflated = await (
+    await signedWebhook('payment.succeeded', {
+      ...payment,
+      payment_id: 'pay_e2e_2',
+      metadata: { ...meta, temir_credit_cents: '100000' },
     })
   ).json();
-  const freshPaid = await signedWebhook('payment.succeeded', {
-    ...payment,
-    payment_id: 'pay_e2e_fresh',
-    metadata: { temir_workspace: fresh.workspace.id, temir_credit_cents: '1000' },
-  });
-  const freshBilling = await api(fresh.admin_key)('GET', '/api/v1/billing');
+  await fixture({ payment_id: 'pay_outage', answer_status: 500 });
+  const outage = await signedWebhook('payment.succeeded', { ...payment, payment_id: 'pay_outage' });
+  const afterChecks = await admin('GET', '/api/v1/billing');
   check(
-    'a first payment into an unopened workspace is credited once',
-    freshPaid.status === 200 && freshBilling.balance_usd_micros === 10_000_000,
-    freshBilling.balance_usd_micros,
+    'a payment Dodo reports as failed adds nothing',
+    failed.handled === false,
+    JSON.stringify(failed),
   );
+  check(
+    'a payment Dodo does not know adds nothing',
+    unknownPay.handled === false,
+    JSON.stringify(unknownPay),
+  );
+  check(
+    'an event claiming more than the checkout asked adds nothing',
+    inflated.handled === false,
+    JSON.stringify(inflated),
+  );
+  check('when Dodo cannot be asked, the webhook is retried later', outage.status === 503);
+  check(
+    'a payment for less than asked credits only what was paid',
+    afterChecks.test_usd_micros === 31_000_000 && afterChecks.balance_usd_micros === 183_592,
+    `${afterChecks.test_usd_micros} ${afterChecks.balance_usd_micros}`,
+  );
+
   await signedWebhook('refund.succeeded', {
     payload_type: 'Refund',
     refund_id: 'rfd_1',
@@ -820,12 +869,206 @@ async function models() {
   const afterRefund = await admin('GET', '/api/v1/billing');
   check(
     'a refund takes back no more than was credited',
-    afterRefund.balance_usd_micros === 183_592,
-    afterRefund.balance_usd_micros,
+    afterRefund.test_usd_micros === 6_000_000 && afterRefund.balance_usd_micros === 183_592,
+    `${afterRefund.test_usd_micros} ${afterRefund.balance_usd_micros}`,
   );
   check(
-    'the ledger shows top-ups and refunds',
-    ['grant', 'topup', 'refund'].every((k) => afterRefund.credits.some((c) => c.kind === k)),
+    'the ledger shows grants, test top-ups and test refunds',
+    ['grant', 'test_topup', 'test_refund'].every((k) =>
+      afterRefund.credits.some((c) => c.kind === k),
+    ),
+  );
+  const dispute = (type) =>
+    signedWebhook(type, {
+      payload_type: 'Dispute',
+      dispute_id: 'dsp_1',
+      payment_id: 'pay_short',
+      amount: 600,
+      currency: 'USD',
+    }).then((r) => r.json());
+  const earlyWin = await dispute('dispute.won');
+  const opened = await dispute('dispute.opened');
+  const afterOpen = await admin('GET', '/api/v1/billing');
+  await dispute('dispute.won');
+  await dispute('dispute.won');
+  const afterWin = await admin('GET', '/api/v1/billing');
+  check(
+    'a won dispute gives back only what the dispute took',
+    earlyWin.handled === false &&
+      opened.handled === true &&
+      afterOpen.test_usd_micros === 0 &&
+      afterWin.test_usd_micros === 6_000_000,
+    `${JSON.stringify(earlyWin)} ${afterOpen.test_usd_micros} ${afterWin.test_usd_micros}`,
+  );
+  const audit = await (
+    await fetch(`${EDGE}/api/ops/credit-audit?workspace=${ws.workspace.id}`, {
+      headers: { authorization: `Bearer ${OPERATOR}` },
+    })
+  ).json();
+  check(
+    'the balance in memory matches the ledger',
+    audit.ok && audit.cached_usd_micros === audit.stored_usd_micros,
+    JSON.stringify(audit),
+  );
+
+  // ── spending never runs past the credit ──
+  const ops = (path, payload) =>
+    fetch(`${EDGE}${path}`, {
+      method: payload ? 'POST' : 'GET',
+      headers: { authorization: `Bearer ${OPERATOR}` },
+      body: payload ? JSON.stringify(payload) : undefined,
+    }).then((r) => r.json());
+  const fresh = await (
+    await fetch(`${EDGE}/api/workspaces`, {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Fresh' }),
+    })
+  ).json();
+  const freshAdmin = api(fresh.admin_key);
+  // Credit lands before anything has read the workspace's balance since it woke.
+  await ops('/api/ops/credits', { workspace: fresh.workspace.id, usd: 0.005, note: 'e2e' });
+  const freshStart = await freshAdmin('GET', '/api/v1/billing');
+  check(
+    'credit into a workspace nobody has opened is counted once',
+    freshStart.balance_usd_micros === 5_000,
+    freshStart.balance_usd_micros,
+  );
+  const { key: freshKey } = await freshAdmin('POST', '/api/v1/agents', { name: 'tight' });
+  const freshCall = (payload) =>
+    fetch(`${EDGE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${freshKey.key}`, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  await freshCall(chatReq('anthropic/claude-haiku-5.5'));
+  const capped = (await (await fetch(`${MOCK}/seen`)).json()).openrouter;
+  check(
+    'with no limit in the request, Temir limits output to what the credit pays for',
+    capped.max_tokens >= 256 && capped.max_tokens < 16_384,
+    capped.max_tokens,
+  );
+  const tooMany = await freshCall(chatReq('anthropic/claude-haiku-5.5', { n: 20 }));
+  check('more than 8 choices is refused', tooMany.status === 400);
+
+  await ops('/api/ops/credits', { workspace: fresh.workspace.id, usd: 0.05, note: 'e2e' });
+  const dear = await freshCall(
+    chatReq('anthropic/claude-haiku-5.5', { messages: [{ role: 'user', content: 'cachewrite' }] }),
+  );
+  check(
+    'a call is never billed under what the upstream charged plus the markup',
+    dear.headers.get('temir-cost-usd') === '0.003600',
+    dear.headers.get('temir-cost-usd'),
+  );
+
+  const hangUp = new AbortController();
+  const slow = await fetch(`${EDGE}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${freshKey.key}`, 'content-type': 'application/json' },
+    body: JSON.stringify(
+      chatReq('openai/gpt-6-luna', { stream: true, messages: [{ role: 'user', content: 'slow' }] }),
+    ),
+    signal: hangUp.signal,
+  });
+  const slowId = slow.headers.get('temir-receipt-id');
+  await slow.body.getReader().read();
+  hangUp.abort();
+  let slowReceipt = null;
+  for (let i = 0; i < 40 && !slowReceipt; i++) {
+    await wait(500);
+    const r = await fetch(`${EDGE}/api/v1/receipts/${slowId}`, {
+      headers: { authorization: `Bearer ${fresh.admin_key}` },
+    });
+    if (r.ok) slowReceipt = await r.json();
+  }
+  // OpenRouter's record of the call: 3,000 × 0.12 + 700 × 0.6 = 780 µ$
+  check(
+    'a stream the client hangs up on is billed for what it used',
+    slowReceipt?.payload.cost.usd_micros === 780,
+    JSON.stringify(slowReceipt?.payload.cost),
+  );
+
+  // Calls side by side: each holds the most it can cost (2,500 µ$ here) until it settles,
+  // so $0.006 of credit lets two of five through, however they interleave.
+  const before = (await freshAdmin('GET', '/api/v1/billing')).balance_usd_micros;
+  await ops('/api/ops/credits', {
+    workspace: fresh.workspace.id,
+    usd: (6_000 - before) / 1e6,
+    note: 'e2e',
+  });
+  const together = await Promise.all(
+    Array.from({ length: 5 }, () =>
+      freshCall(chatReq('anthropic/claude-haiku-5.5', { max_tokens: 3_740 })),
+    ),
+  );
+  const afterTogether = await freshAdmin('GET', '/api/v1/billing');
+  check(
+    'calls made at once never spend more than the credit',
+    together.filter((r) => r.status === 200).length === 2 &&
+      together.filter((r) => r.status === 402).length === 3 &&
+      afterTogether.balance_usd_micros === 6_000 - 2 * 1_968,
+    `${together.map((r) => r.status).join(',')} ${afterTogether.balance_usd_micros}`,
+  );
+
+  const left = (await freshAdmin('GET', '/api/v1/billing')).balance_usd_micros;
+  await ops('/api/ops/credits', { workspace: fresh.workspace.id, usd: -left / 1e6, note: 'e2e' });
+  await fixture({
+    payment_id: 'pay_fresh',
+    status: 'succeeded',
+    total_amount: 1000,
+    currency: 'USD',
+    metadata: {
+      temir_workspace: fresh.workspace.id,
+      temir_credit_cents: '1000',
+      temir_mode: 'test',
+    },
+  });
+  await signedWebhook('payment.succeeded', {
+    ...payment,
+    payment_id: 'pay_fresh',
+    metadata: {
+      temir_workspace: fresh.workspace.id,
+      temir_credit_cents: '1000',
+      temir_mode: 'test',
+    },
+  });
+  const onlyTest = await freshAdmin('GET', '/api/v1/billing');
+  const noSpend = await freshCall(chatReq('anthropic/claude-haiku-5.5'));
+  check(
+    'test credit buys no calls',
+    onlyTest.balance_usd_micros === 0 &&
+      onlyTest.test_usd_micros === 10_000_000 &&
+      noSpend.status === 402,
+    `${onlyTest.balance_usd_micros} ${onlyTest.test_usd_micros} ${noSpend.status}`,
+  );
+  // The same payment event delivered three times at once is credited once.
+  const twice = {
+    payment_id: 'pay_fresh_2',
+    status: 'succeeded',
+    total_amount: 1000,
+    currency: 'USD',
+    metadata: {
+      temir_workspace: fresh.workspace.id,
+      temir_credit_cents: '1000',
+      temir_mode: 'test',
+    },
+  };
+  await fixture(twice);
+  await Promise.all(
+    [1, 2, 3].map(() =>
+      signedWebhook('payment.succeeded', { ...payment, ...twice, metadata: twice.metadata }),
+    ),
+  );
+  const afterRepeat = await freshAdmin('GET', '/api/v1/billing');
+  check(
+    'a payment event delivered three times at once is credited once',
+    afterRepeat.test_usd_micros === 20_000_000,
+    afterRepeat.test_usd_micros,
+  );
+  const freshAudit = await ops(`/api/ops/credit-audit?workspace=${fresh.workspace.id}`);
+  check(
+    'after all of it, the balance in memory still matches the ledger',
+    freshAudit.ok && freshAudit.cached_usd_micros === 0,
+    JSON.stringify(freshAudit),
   );
 
   // ── policy, verification, operator ──
