@@ -44,6 +44,20 @@ function errorJson(
   });
 }
 
+// ─────────────────────────── headers ──────────────────────────────
+
+app.use('/api/*', async (c, next) => {
+  await next();
+  try {
+    c.res.headers.set('x-content-type-options', 'nosniff');
+    c.res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+    // Admin answers carry keys, spend and receipts: never cache them anywhere.
+    if (c.req.path.startsWith('/api/v1/')) c.res.headers.set('cache-control', 'no-store');
+  } catch {
+    // A response handed back from a Durable Object (the live socket) keeps its own headers.
+  }
+});
+
 // ────────────────────────── rate limits ───────────────────────────
 
 /**
