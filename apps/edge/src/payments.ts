@@ -19,17 +19,32 @@ export const PRODUCT_NAME = 'Temir credit';
  * the signing secret through the API (see provisionWebhook). DODO_WEBHOOK_SECRET is still read
  * when set, for an endpoint created by hand.
  */
-export const paymentsReady = (env: Env) => !!env.DODO_API_KEY;
+export const paymentsReady = (env: Env) => !!dodoKey(env);
+
+/** The API key as pasted, without the spaces or quotes a copy can bring along. */
+export const dodoKey = (env: Env) => (env.DODO_API_KEY ?? '').trim().replace(/^["']|["']$/g, '');
 
 /** Dodo keys say which mode they belong to; keys from before the prefixes count as live. */
 export function dodoMode(env: Env): 'test' | 'live' | null {
-  if (!env.DODO_API_KEY) return null;
-  return env.DODO_API_KEY.startsWith('dodo_test_') ? 'test' : 'live';
+  const key = dodoKey(env);
+  if (!key) return null;
+  return key.startsWith('dodo_test_') ? 'test' : 'live';
+}
+
+/** What went wrong at Dodo, in one line: its status and its own message. */
+export class DodoError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+    where: string,
+  ) {
+    super(`Dodo ${where} answered ${status}: ${detail}`);
+  }
 }
 
 export function dodoBase(env: Env): string {
   if (env.DODO_BASE_URL) return env.DODO_BASE_URL.replace(/\/+$/, '');
-  return env.DODO_API_KEY?.startsWith('dodo_test_')
+  return dodoMode(env) === 'test'
     ? 'https://test.dodopayments.com'
     : 'https://live.dodopayments.com';
 }
@@ -44,15 +59,29 @@ async function dodo<T>(
   const response = await fetcher(`${dodoBase(env)}${path}`, {
     method,
     headers: {
-      authorization: `Bearer ${env.DODO_API_KEY ?? ''}`,
+      authorization: `Bearer ${dodoKey(env)}`,
       'content-type': 'application/json',
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   });
   const text = await response.text();
-  if (!response.ok)
-    throw new Error(`Dodo ${method} ${path} answered ${response.status}: ${text.slice(0, 300)}`);
+  if (!response.ok) {
+    let detail = text;
+    try {
+      const parsed = JSON.parse(text) as { message?: unknown; code?: unknown };
+      if (typeof parsed.message === 'string')
+        detail =
+          typeof parsed.code === 'string' ? `${parsed.code}: ${parsed.message}` : parsed.message;
+    } catch {
+      // not JSON: keep the text
+    }
+    throw new DodoError(
+      response.status,
+      detail.replace(/\s+/g, ' ').trim().slice(0, 300) || '(no message)',
+      `${method} ${path.split('?')[0]}`,
+    );
+  }
   return (text ? JSON.parse(text) : {}) as T;
 }
 

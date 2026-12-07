@@ -752,6 +752,20 @@ async function models() {
       seenPay.dodoProduct.price.pay_what_you_want === true,
     JSON.stringify(seenPay.dodoCheckout),
   );
+  const refusedCheckout = await fetch(`${EDGE}/api/v1/billing/checkout`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${ws.admin_key}` },
+    body: JSON.stringify({ amount_usd: 13 }),
+  });
+  const dodoRefusal = await refusedCheckout.json();
+  check(
+    "a checkout Dodo refuses shows Dodo's reason",
+    refusedCheckout.status === 502 &&
+      dodoRefusal.error.includes('Live payments need a verified business'),
+    JSON.stringify(dodoRefusal),
+  );
+  const billingMode = await admin('GET', '/api/v1/billing');
+  check('billing says payments run in test mode', billingMode.payments.mode === 'test');
   const payment = {
     payload_type: 'Payment',
     payment_id: 'pay_e2e_1',
