@@ -162,28 +162,61 @@ export function parseJson(
 
 /**
  * Settle a streamed response at its end: hash the bytes, read usage from the events,
- * then write the receipt. The client gets the stream immediately.
+ * then write the receipt. The client gets the stream immediately. When the client hangs up
+ * or the upstream breaks, the call is still settled (with `complete` false), kept alive by
+ * `waitUntil`: a call that was streamed is never left unbilled.
  */
 export function meterStream(
   upstream: Response,
-  onDone: (digest: string, parser: StreamUsageParser, text: string) => Promise<unknown>,
+  onDone: (
+    digest: string,
+    parser: StreamUsageParser,
+    text: string,
+    complete: boolean,
+  ) => Promise<unknown>,
   keepText = false,
+  waitUntil?: (promise: Promise<unknown>) => void,
 ): ReadableStream<Uint8Array> {
   const digest = new StreamDigest();
   const parser = new StreamUsageParser();
   const decoder = new TextDecoder();
+  const reader = upstream.body!.getReader();
   let text = '';
-  const transform = new TransformStream<Uint8Array, Uint8Array>({
-    async transform(chunk, controller) {
-      controller.enqueue(chunk);
+  let cancelled = false;
+  let settled: Promise<unknown> | null = null;
+  const settle = (complete: boolean) => {
+    settled ??= (async () => {
+      parser.finish();
+      await onDone(await digest.hex(), parser, text, complete);
+    })().catch((error: unknown) => console.error('settling a stream failed', error));
+    waitUntil?.(settled);
+    return settled;
+  };
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let next: ReadableStreamReadResult<Uint8Array>;
+      try {
+        next = await reader.read();
+      } catch (error) {
+        controller.error(error);
+        await settle(false);
+        return;
+      }
+      if (next.done) {
+        await settle(!cancelled);
+        controller.close();
+        return;
+      }
+      const chunk = next.value;
       parser.push(chunk);
       if (keepText && text.length < 1_000_000) text += decoder.decode(chunk, { stream: true });
       await digest.update(chunk);
+      controller.enqueue(chunk);
     },
-    async flush() {
-      parser.finish();
-      await onDone(await digest.hex(), parser, text);
+    async cancel(reason) {
+      cancelled = true;
+      await reader.cancel(reason).catch(() => undefined);
+      await settle(false);
     },
   });
-  return upstream.body!.pipeThrough(transform);
 }

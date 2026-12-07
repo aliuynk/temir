@@ -8,6 +8,10 @@ const base = `http://localhost:${port}`;
 const jobs = new Map();
 /** The last body each upstream received, so the test can check what Temir sent. */
 const seen = { dodoWebhooks: [] };
+/** Payments as the mock Dodo API reports them, set by the test: id → payment. */
+const payments = new Map();
+/** What the mock OpenRouter billed for each generation, for GET /generation. */
+const generations = new Map();
 /** The signing secret the mock Dodo hands out for webhook endpoints. */
 const DODO_WEBHOOK_SECRET = process.env.MOCK_DODO_WEBHOOK_SECRET ?? 'whsec_bW9jaw==';
 
@@ -36,6 +40,11 @@ const server = createServer(async (req, res) => {
 
   if (url.pathname === '/health') return json(200, { ok: true });
   if (url.pathname === '/seen') return json(200, seen);
+  // The test says how Dodo will report a payment when Temir asks for it.
+  if (url.pathname === '/fixtures/dodo-payment' && req.method === 'POST') {
+    payments.set(body.payment_id, body);
+    return json(200, { ok: true });
+  }
 
   // ── OpenRouter ──
   if (url.pathname === '/openrouter/models') {
@@ -53,16 +62,27 @@ const server = createServer(async (req, res) => {
     if (req.headers.authorization !== 'Bearer sk-or-upstream')
       return json(401, { error: { message: 'bad upstream key' } });
     seen.openrouter = body;
+    const said = JSON.stringify(body.messages ?? '');
     if (body.stream) {
+      // "slow" streams for seconds, so the test can hang up before the usage arrives.
+      const slow = said.includes('slow');
+      const id = `gen-stream-${Date.now()}`;
+      if (slow)
+        generations.set(id, {
+          native_tokens_prompt: 3_000,
+          native_tokens_completion: 700,
+          total_cost: 0.0004,
+        });
       res.writeHead(200, { 'content-type': 'text/event-stream' });
-      for (const word of ['One', 'key,', 'many', 'models.']) {
+      for (const word of slow ? Array(40).fill('slow') : ['One', 'key,', 'many', 'models.']) {
+        if (res.destroyed) return;
         res.write(
-          `data: ${JSON.stringify({ id: 'or1', model: body.model, choices: [{ delta: { content: `${word} ` } }] })}\n\n`,
+          `data: ${JSON.stringify({ id, model: body.model, choices: [{ delta: { content: `${word} ` } }] })}\n\n`,
         );
-        await new Promise((r) => setTimeout(r, 10));
+        await new Promise((r) => setTimeout(r, slow ? 250 : 10));
       }
       res.write(
-        `data: ${JSON.stringify({ id: 'or1', model: body.model, choices: [], usage: { prompt_tokens: 2000, completion_tokens: 1000 } })}\n\n`,
+        `data: ${JSON.stringify({ id, model: body.model, choices: [], usage: { prompt_tokens: 2000, completion_tokens: 1000 } })}\n\n`,
       );
       res.end('data: [DONE]\n\n');
       return;
@@ -77,9 +97,14 @@ const server = createServer(async (req, res) => {
         prompt_tokens: 10_000,
         completion_tokens: 2_000,
         prompt_tokens_details: { cached_tokens: 4_000 },
-        cost: 0.0019,
+        // What OpenRouter billed; "cachewrite" makes it dearer than the list price.
+        cost: said.includes('cachewrite') ? 0.003 : 0.00164,
       },
     });
+  }
+  if (url.pathname === '/openrouter/generation') {
+    const stats = generations.get(url.searchParams.get('id'));
+    return stats ? json(200, { data: stats }) : json(404, { error: { message: 'not found yet' } });
   }
 
   // ── fal: run (images) ──
@@ -169,8 +194,15 @@ const server = createServer(async (req, res) => {
       return json(200, { session_id: 'cks_mock', checkout_url: `${base}/pay/cks_mock` });
     }
     if (url.pathname.startsWith('/dodo/payments/')) {
+      const id = url.pathname.split('/').pop();
+      const fixture = payments.get(id);
+      if (fixture?.answer_status) return json(fixture.answer_status, { message: 'mock outage' });
+      if (fixture) return json(200, fixture);
+      if (id.startsWith('pay_unknown'))
+        return json(404, { code: 'NOT_FOUND', message: 'no payment' });
       return json(200, {
-        payment_id: url.pathname.split('/').pop(),
+        payment_id: id,
+        status: 'succeeded',
         total_amount: 2500,
         currency: 'USD',
         metadata: seen.dodoCheckout?.metadata ?? {},

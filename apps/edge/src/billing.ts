@@ -12,10 +12,12 @@ import {
   getPayment,
   MAX_TOPUP_USD,
   MIN_TOPUP_USD,
+  paymentCredit,
   paymentsReady,
   verifyWebhook,
 } from './payments';
 import { usingDevMasterKey } from './secrets';
+import type { CreditKind } from './types';
 import { upstreamReady } from './upstream';
 
 const platform = (env: Env) => env.PLATFORM.get(env.PLATFORM.idFromName('platform'));
@@ -127,8 +129,14 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
     } catch {
       return c.json({ error: 'body is not JSON' }, 400);
     }
-    const outcome = await handlePaymentEvent(c.env, event.type ?? '', event.data ?? {});
-    return c.json({ ok: true, ...outcome });
+    try {
+      const outcome = await handlePaymentEvent(c.env, event.type ?? '', event.data ?? {});
+      return c.json({ ok: true, ...outcome });
+    } catch (error) {
+      if (!(error instanceof RetryLater)) throw error;
+      console.error(`Payment webhook deferred: ${error.message}`);
+      return c.json({ error: 'try again later' }, 503);
+    }
   });
 
   // ── operator API: the instance owner, authenticated with a token derived from the master key ──
@@ -173,6 +181,15 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
     });
     if (!result.ok) return c.json({ error: 'no such workspace' }, 404);
     return c.json({ id, ...result });
+  });
+
+  // The balance a workspace serves from memory against the one its ledger adds up to.
+  app.get('/api/ops/credit-audit', async (c) => {
+    const denied = await operatorDenied(c);
+    if (denied) return denied;
+    const ws = c.req.query('workspace') ?? '';
+    if (!/^w[0-9A-Za-z]{11}$/.test(ws)) return c.json({ error: 'send ?workspace=w…' }, 400);
+    return c.json(await workspace(c.env, ws).creditAudit());
   });
 
   app.get('/api/ops/catalog-check', async (c) => {
@@ -224,10 +241,22 @@ async function workspaceOfPayment(env: Env, paymentId: string) {
   const ws = payment?.metadata?.temir_workspace;
   const credited = cents(payment?.metadata?.temir_credit_cents);
   if (typeof ws !== 'string' || !credited) return null;
-  return { workspace: ws, usd_micros: credited * 10_000, refunded_micros: 0 };
+  return {
+    workspace: ws,
+    usd_micros: credited * 10_000,
+    refunded_micros: 0,
+    test: (payment?.metadata?.temir_mode ?? 'test') !== 'live',
+  };
 }
 
-/** Apply one verified payment event. Every step is idempotent, so retries are safe. */
+/** The provider could not be asked right now; the webhook answers 503 so Dodo sends it again. */
+export class RetryLater extends Error {}
+
+/**
+ * Apply one verified payment event. Credit comes only from a payment Dodo's own API reports
+ * as succeeded, for no more than was paid; test payments add test credit, which buys nothing.
+ * Every step is idempotent, so a webhook sent twice changes nothing the second time.
+ */
 export async function handlePaymentEvent(
   env: Env,
   type: string,
@@ -238,16 +267,39 @@ export async function handlePaymentEvent(
   if (type === 'payment.succeeded') {
     const metadata = (data.metadata ?? {}) as Record<string, unknown>;
     const ws = metadata.temir_workspace;
-    const credit = cents(metadata.temir_credit_cents);
-    if (typeof ws !== 'string' || !/^w[0-9A-Za-z]{11}$/.test(ws) || !credit || !paymentId)
+    const asked = cents(metadata.temir_credit_cents);
+    if (typeof ws !== 'string' || !/^w[0-9A-Za-z]{11}$/.test(ws) || !asked || !paymentId)
       return { handled: false, detail: 'not a Temir credit payment' };
-    const usd_micros = credit * 10_000;
-    await platform(env).recordPayment({ id: paymentId, workspace: ws, usd_micros });
+    const mode = dodoMode(env);
+    if (!mode) return { handled: false, detail: 'payments are off' };
+    // The event is signed, but the amount is still read back from Dodo itself.
+    let confirmed;
+    try {
+      confirmed = await getPayment(env, paymentId);
+    } catch (error) {
+      if (error instanceof DodoError && error.status === 404) {
+        console.error(`Payment ${paymentId} not credited: Dodo (${mode}) does not know it`);
+        return { handled: false, detail: 'Dodo does not know this payment' };
+      }
+      throw new RetryLater(`could not confirm payment ${paymentId}: ${(error as Error).message}`);
+    }
+    const credit = paymentCredit(confirmed, { workspace: ws, cents: asked, mode });
+    if (!credit.ok) {
+      console.error(`Payment ${paymentId} not credited: ${credit.problem}`);
+      return { handled: false, detail: credit.problem };
+    }
+    if (credit.short)
+      console.error(
+        `Payment ${paymentId} paid less than asked: credited ${credit.cents} of ${asked} cents`,
+      );
+    const usd_micros = credit.cents * 10_000;
+    const test = credit.kind === 'test_topup';
+    await platform(env).recordPayment({ id: paymentId, workspace: ws, usd_micros, test });
     const applied = await workspace(env, ws).applyCredit({
       id: `pay_${paymentId}`,
-      kind: 'topup',
+      kind: credit.kind,
       usd_micros,
-      note: `Card payment ${paymentId}`,
+      note: test ? `Test payment ${paymentId}, no money moved` : `Card payment ${paymentId}`,
     });
     return { handled: applied.ok, detail: applied.applied ? 'credited' : 'already credited' };
   }
@@ -256,26 +308,30 @@ export async function handlePaymentEvent(
     if (!paymentId) return { handled: false, detail: 'no payment id' };
     const payment = await workspaceOfPayment(env, paymentId);
     if (!payment) return { handled: false, detail: 'payment not found' };
+    const prefix = payment.test ? 'test_' : '';
     const amount = cents(data.amount) * 10_000;
-    // Never take back more than the payment added: a refund can include sales tax.
-    const remaining = Math.max(0, payment.usd_micros - payment.refunded_micros);
     const isRefund = type === 'refund.succeeded';
     const ref = String((isRefund ? data.refund_id : data.dispute_id) ?? paymentId);
+    const ledger = workspace(env, payment.workspace);
     if (type === 'dispute.won') {
-      const back = Math.min(amount || payment.usd_micros, payment.usd_micros);
-      await workspace(env, payment.workspace).applyCredit({
+      // Give back exactly what this dispute took, and nothing for a dispute that took nothing.
+      const taken = -((await ledger.creditEntry(`dispute_${ref}`)) ?? 0);
+      if (taken <= 0) return { handled: false, detail: 'the dispute took no credit' };
+      const applied = await ledger.applyCredit({
         id: `dispute_${ref}_won`,
-        kind: 'dispute',
-        usd_micros: back,
+        kind: `${prefix}dispute` as CreditKind,
+        usd_micros: taken,
         note: `Dispute ${ref} won, credit restored`,
       });
-      await platform(env).markPayment(paymentId, 'paid', -back);
-      return { handled: true, detail: 'credit restored' };
+      if (applied.applied) await platform(env).markPayment(paymentId, 'paid', -taken);
+      return { handled: true, detail: applied.applied ? 'credit restored' : 'already restored' };
     }
+    // Never take back more than the payment added: a refund can include sales tax.
+    const remaining = Math.max(0, payment.usd_micros - payment.refunded_micros);
     const take = Math.min(amount || remaining, remaining);
-    const applied = await workspace(env, payment.workspace).applyCredit({
+    const applied = await ledger.applyCredit({
       id: isRefund ? `refund_${ref}` : `dispute_${ref}`,
-      kind: isRefund ? 'refund' : 'dispute',
+      kind: `${prefix}${isRefund ? 'refund' : 'dispute'}` as CreditKind,
       usd_micros: -take,
       note: isRefund
         ? `Refund ${ref} of payment ${paymentId}`

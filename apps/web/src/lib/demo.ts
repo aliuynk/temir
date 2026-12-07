@@ -1011,6 +1011,7 @@ export class DemoSource implements Source {
     return {
       balance_usd_micros: this.balance(),
       held_usd_micros: 0,
+      test_usd_micros: 0,
       credits: [...this.credits].sort((a, b) => b.ts - a.ts),
       month: [...month]
         .map(([model, v]) => ({ model, ...v }))

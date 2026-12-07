@@ -275,15 +275,19 @@ async function proxyHttp(c: C) {
       ...upfrontCost(grant, result.served),
     }))
       headers.set(k, v);
-    const stream = meterStream(upstream, async (digest, parser) =>
-      stub.settle({
-        grant,
-        outcome: outcomeOf(result, upstream.ok, true),
-        usage: parser.usage,
-        model: parser.model,
-        responseDigest: digest,
-        issuer,
-      }),
+    const stream = meterStream(
+      upstream,
+      async (digest, parser) =>
+        stub.settle({
+          grant,
+          outcome: outcomeOf(result, upstream.ok, true),
+          usage: parser.usage,
+          model: parser.model,
+          responseDigest: digest,
+          issuer,
+        }),
+      false,
+      (promise) => c.executionCtx.waitUntil(promise),
     );
     return new Response(stream, { status: upstream.status, headers });
   }
@@ -434,6 +438,7 @@ async function proxyMcp(c: C) {
           issuer,
         }),
       true,
+      (promise) => c.executionCtx.waitUntil(promise),
     );
     return new Response(stream, { status: upstream.status, headers });
   }

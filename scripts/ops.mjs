@@ -4,6 +4,7 @@
 //   pnpm ops status                       upstream keys, payments, ledger totals
 //   pnpm ops credit <workspace> <usd> [note]   add (or with a negative amount, take back) credit
 //   pnpm ops check                        compare catalogue prices with the upstream's list
+//   pnpm ops audit <workspace>            the balance a workspace serves against its ledger
 //
 // The operator token is derived from TEMIR_MASTER_KEY, so the key never leaves this machine.
 // It is read from the TEMIR_MASTER_KEY environment variable, or from the JSON file that
@@ -75,6 +76,20 @@ switch (command) {
     );
     break;
   }
+  case 'audit': {
+    const [workspace] = rest;
+    if (!workspace) {
+      console.error('usage: pnpm ops audit <workspace id>');
+      process.exit(1);
+    }
+    const result = await call(
+      'GET',
+      `/api/ops/credit-audit?workspace=${encodeURIComponent(workspace)}`,
+    );
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.ok) process.exit(2);
+    break;
+  }
   case 'check': {
     const result = await call('GET', '/api/ops/catalog-check');
     console.log(JSON.stringify(result, null, 2));
@@ -85,6 +100,8 @@ switch (command) {
     break;
   }
   default:
-    console.error('usage: pnpm ops <status | credit <workspace> <usd> [note] | check> [--url …]');
+    console.error(
+      'usage: pnpm ops <status | credit <workspace> <usd> [note] | audit <workspace> | check> [--url …]',
+    );
     process.exit(1);
 }

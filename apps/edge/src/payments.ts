@@ -127,7 +127,11 @@ export async function createCheckout(
       product_cart: [{ product_id: input.productId, quantity: 1, amount: cents }],
       ...(input.email ? { customer: { email: input.email } } : {}),
       return_url: input.returnUrl,
-      metadata: { temir_workspace: input.workspace, temir_credit_cents: String(cents) },
+      metadata: {
+        temir_workspace: input.workspace,
+        temir_credit_cents: String(cents),
+        temir_mode: dodoMode(env) ?? 'test',
+      },
     },
     fetcher,
   );
@@ -187,12 +191,60 @@ export async function provisionWebhook(
 
 export interface DodoPayment {
   payment_id: string;
+  /** What the customer was charged, tax included, in the smallest unit of `currency`. */
   total_amount: number;
   tax?: number | null;
   currency: string;
+  /** What reached the Dodo balance, in `settlement_currency`; differs when the customer paid in another currency. */
+  settlement_amount?: number | null;
+  settlement_tax?: number | null;
+  settlement_currency?: string | null;
   status?: string | null;
   metadata?: Record<string, unknown>;
   customer?: { email?: string };
+}
+
+/** Kinds of ledger row a payment makes. Test payments move no money, so they never buy calls. */
+export type PaymentKind = 'topup' | 'test_topup';
+
+/**
+ * How much credit a payment buys, decided from the payment as Dodo's own API reports it, never
+ * from the webhook body. Credit is the smaller of what Temir asked for at checkout and what was
+ * actually paid, tax excluded, in US dollars. Anything else is refused and logged for a person.
+ */
+export function paymentCredit(
+  payment: DodoPayment,
+  expected: { workspace: string; cents: number; mode: 'test' | 'live' },
+): { ok: true; cents: number; kind: PaymentKind; short: boolean } | { ok: false; problem: string } {
+  if (payment.status !== 'succeeded')
+    return { ok: false, problem: `payment status is ${payment.status ?? 'unknown'}` };
+  const metadata = payment.metadata ?? {};
+  if (metadata.temir_workspace !== expected.workspace)
+    return { ok: false, problem: 'payment belongs to another workspace' };
+  if (String(metadata.temir_credit_cents ?? '') !== String(expected.cents))
+    return { ok: false, problem: 'payment metadata does not match the event' };
+  // Checkouts made before the mode was written down were all test payments on temir.ai.
+  const mode = metadata.temir_mode ?? 'test';
+  if (mode !== expected.mode)
+    return { ok: false, problem: `a ${String(mode)} payment reached a ${expected.mode} instance` };
+  const whole = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : 0);
+  let paid: number;
+  if (payment.currency === 'USD') paid = whole(payment.total_amount) - whole(payment.tax);
+  else if (payment.settlement_currency === 'USD')
+    paid = whole(payment.settlement_amount) - whole(payment.settlement_tax);
+  else
+    return {
+      ok: false,
+      problem: `paid in ${payment.currency}, settled in ${payment.settlement_currency ?? 'unknown'}`,
+    };
+  if (paid <= 0) return { ok: false, problem: 'nothing was paid' };
+  const cents = Math.min(expected.cents, paid);
+  return {
+    ok: true,
+    cents,
+    kind: expected.mode === 'test' ? 'test_topup' : 'topup',
+    short: cents < expected.cents,
+  };
 }
 
 export function getPayment(env: Env, id: string, fetcher?: typeof fetch): Promise<DodoPayment> {

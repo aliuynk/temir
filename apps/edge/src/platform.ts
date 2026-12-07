@@ -28,6 +28,11 @@ export class Platform extends DurableObject<Env> {
         usd_micros INTEGER NOT NULL, refunded_micros INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL) WITHOUT ROWID;
     `);
+    // Whether a payment came from Dodo's test mode. Rows from before this column are test
+    // payments: no live payment had been taken on temir.ai when it was added.
+    const columns = this.sql.exec<{ name: string }>('PRAGMA table_info(payments)').toArray();
+    if (!columns.some((c) => c.name === 'test'))
+      this.sql.exec('ALTER TABLE payments ADD COLUMN test INTEGER NOT NULL DEFAULT 1');
   }
 
   /** One registration at a time, so two first checkouts do not create two endpoints. */
@@ -94,30 +99,35 @@ export class Platform extends DurableObject<Env> {
     id: string;
     workspace: string;
     usd_micros: number;
+    test: boolean;
   }): Promise<boolean> {
     const before = this.sql.exec('SELECT 1 FROM payments WHERE id = ?', input.id).toArray().length;
     if (before) return false;
     this.sql.exec(
-      'INSERT INTO payments (id, ts, workspace, usd_micros, status) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO payments (id, ts, workspace, usd_micros, status, test) VALUES (?, ?, ?, ?, ?, ?)',
       input.id,
       Date.now(),
       input.workspace,
       input.usd_micros,
       'paid',
+      input.test ? 1 : 0,
     );
     return true;
   }
 
-  async payment(
-    id: string,
-  ): Promise<{ workspace: string; usd_micros: number; refunded_micros: number } | null> {
+  async payment(id: string): Promise<{
+    workspace: string;
+    usd_micros: number;
+    refunded_micros: number;
+    test: boolean;
+  } | null> {
     const row = this.sql
-      .exec<{ workspace: string; usd_micros: number; refunded_micros: number }>(
-        'SELECT workspace, usd_micros, refunded_micros FROM payments WHERE id = ?',
+      .exec<{ workspace: string; usd_micros: number; refunded_micros: number; test: number }>(
+        'SELECT workspace, usd_micros, refunded_micros, test FROM payments WHERE id = ?',
         id,
       )
       .toArray()[0];
-    return row ?? null;
+    return row ? { ...row, test: row.test === 1 } : null;
   }
 
   async markPayment(id: string, status: string, refundedMicros = 0): Promise<void> {
@@ -129,29 +139,61 @@ export class Platform extends DurableObject<Env> {
     );
   }
 
+  /** Ledger totals for the operator. Test payments are counted apart: no money moved. */
   async summary(): Promise<{
     payments: number;
     paid_usd_micros: number;
     refunded_usd_micros: number;
     workspaces: number;
-    recent: { id: string; ts: number; workspace: string; usd_micros: number; status: string }[];
+    test_payments: number;
+    test_usd_micros: number;
+    recent: {
+      id: string;
+      ts: number;
+      workspace: string;
+      usd_micros: number;
+      status: string;
+      test: boolean;
+    }[];
   }> {
     const totals = this.sql
-      .exec<{ n: number; paid: number | null; refunded: number | null; ws: number }>(
-        'SELECT COUNT(*) AS n, SUM(usd_micros) AS paid, SUM(refunded_micros) AS refunded, COUNT(DISTINCT workspace) AS ws FROM payments',
+      .exec<{
+        n: number | null;
+        paid: number | null;
+        refunded: number | null;
+        ws: number;
+        tn: number | null;
+        tpaid: number | null;
+      }>(
+        `SELECT SUM(test = 0) AS n,
+           SUM(CASE WHEN test = 0 THEN usd_micros ELSE 0 END) AS paid,
+           SUM(CASE WHEN test = 0 THEN refunded_micros ELSE 0 END) AS refunded,
+           COUNT(DISTINCT CASE WHEN test = 0 THEN workspace END) AS ws,
+           SUM(test = 1) AS tn,
+           SUM(CASE WHEN test = 1 THEN usd_micros ELSE 0 END) AS tpaid
+         FROM payments`,
       )
       .one();
     const recent = this.sql
-      .exec<{ id: string; ts: number; workspace: string; usd_micros: number; status: string }>(
-        'SELECT id, ts, workspace, usd_micros, status FROM payments ORDER BY ts DESC LIMIT 25',
+      .exec<{
+        id: string;
+        ts: number;
+        workspace: string;
+        usd_micros: number;
+        status: string;
+        test: number;
+      }>(
+        'SELECT id, ts, workspace, usd_micros, status, test FROM payments ORDER BY ts DESC LIMIT 25',
       )
       .toArray()
-      .map((r) => ({ ...r }));
+      .map((r) => ({ ...r, test: r.test === 1 }));
     return {
       payments: Number(totals.n ?? 0),
       paid_usd_micros: Number(totals.paid ?? 0),
       refunded_usd_micros: Number(totals.refunded ?? 0),
       workspaces: Number(totals.ws ?? 0),
+      test_payments: Number(totals.tn ?? 0),
+      test_usd_micros: Number(totals.tpaid ?? 0),
       recent,
     };
   }

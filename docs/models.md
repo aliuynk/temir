@@ -54,7 +54,8 @@ Refusals from policy or credit get a signed receipt, like every other refusal.
 
 Each model costs the upstream's list price plus 20% (`MARKUP_BPS` in `apps/edge/src/catalog.ts`). Prices are integer micro-dollars and the catalogue records the date they were checked.
 
-- **Text** is billed per token from the usage the upstream reports. Cached input is billed at the cached rate where the model has one. Before a call, Temir holds the most it can cost (prompt size and `max_tokens`) against the credit, and sends OpenRouter a `max_price` so the upstream can never charge more than Temir's list price.
+- **Text** is billed per token from the usage the upstream reports, and never under what OpenRouter itself charged (`usage.cost`) plus the markup, so dearer cache writes are covered. Cached input is billed at the cached rate where the model has one. Before a call, Temir holds the most it can cost against the credit: every byte of text counted as a token (a token is at least one byte), 5,000 tokens per image, the whole context window for audio, files or video, input priced as a cache write, and all of the output limit for every choice (`n`, at most 8). A request without `max_tokens` gets one from Temir: 16,384 (plus any reasoning budget), or less if the credit cannot pay for that. Temir also sends OpenRouter a `max_price` so the upstream can never charge more than the list price.
+- A stream the client hangs up on is still settled: Temir asks OpenRouter what the generation cost. If that cannot be found out, the call is charged its hold, because the provider may bill it in full.
 - **Images** are billed per image that comes back, by resolution where the price depends on it.
 - **Video** is billed per second, by resolution or audio where the price depends on it.
 - A refused prompt, a failed job or an upstream error costs nothing, and its hold is released.
@@ -65,7 +66,9 @@ Each model costs the upstream's list price plus 20% (`MARKUP_BPS` in `apps/edge/
 
 A workspace's balance is everything credited (top-ups, grants) minus everything Temir-sold calls have cost. It is computed from the same hourly rollup that budgets use, so a call writes no extra row for billing. Calls in flight hold their maximum until they settle; video holds stay in the generation row until the job finishes.
 
-Top-ups go through [Dodo Payments](https://dodopayments.com), the merchant of record: Dodo takes the card, charges the tax that applies, sends the invoice and pays out to the operator. A pay-what-you-want product named "Temir credit" is created on the first checkout. Temir credits the workspace when Dodo's signed `payment.succeeded` webhook arrives, once per payment, takes credit back on `refund.succeeded` and when a dispute opens (never more than the payment added), and gives it back if the dispute is won.
+Top-ups go through [Dodo Payments](https://dodopayments.com), the merchant of record: Dodo takes the card, charges the tax that applies, sends the invoice and pays out to the operator. A pay-what-you-want product named "Temir credit" is created on the first checkout. Temir credits the workspace when Dodo's signed `payment.succeeded` webhook arrives, once per payment, and only after reading the payment back from Dodo's API: it must be `succeeded`, for this workspace and amount, and the credit is never more than was paid, tax excluded (in dollars, or what settled in dollars). If Dodo cannot be asked, the webhook answers 503 and Dodo sends it again. Temir takes credit back on `refund.succeeded` and when a dispute opens (never more than the payment added), and gives back exactly what a dispute took if it is won.
+
+Payments made with a test key become **test credit**: listed in the ledger and on Billing, never spendable, because no money moved. Use `pnpm ops credit` to give credit for trying models. `pnpm ops audit <workspace>` compares the balance a workspace serves from memory with the one its ledger adds up to.
 
 ## Switching it on (operator)
 

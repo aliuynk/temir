@@ -3,7 +3,9 @@ import type { Hono } from 'hono';
 
 import {
   CATALOG_CHECKED_AT,
+  DEFAULT_MAX_OUTPUT,
   findModel,
+  inputTokenBound,
   MARKUP_BPS,
   publicCatalog,
   type MediaModel,
@@ -33,6 +35,7 @@ import {
   falSubmit,
   hookToken,
   openRouterBody,
+  openRouterGeneration,
   openRouterRoute,
   renameModel,
   upstreamReady,
@@ -147,9 +150,16 @@ async function chatCompletions(c: C) {
   if (!model || model.kind !== 'text') return unknownModel(json.model, 'text');
   if (!c.env.OPENROUTER_API_KEY) return unavailable('text');
 
-  const maxOut = [json.max_tokens, json.max_completion_tokens].find(
-    (v) => typeof v === 'number',
-  ) as number | undefined;
+  const maxOut = [json.max_tokens, json.max_completion_tokens].find((v) => v !== undefined);
+  if (maxOut !== undefined && !(Number.isInteger(maxOut) && (maxOut as number) >= 1))
+    return errorJson(400, 'temir_invalid_request', '"max_tokens" must be a whole number above 0.');
+  const choices = json.n ?? 1;
+  if (!(Number.isInteger(choices) && (choices as number) >= 1 && (choices as number) <= 8))
+    return errorJson(400, 'temir_invalid_request', '"n" must be a whole number from 1 to 8.');
+  // A reasoning budget comes out of the output limit, so the limit Temir sets leaves room for it.
+  const reasoning = (json.reasoning ?? {}) as Record<string, unknown>;
+  const budget = Number.isInteger(reasoning.max_tokens) ? (reasoning.max_tokens as number) : 0;
+  const text = model as TextModel;
   const stub = workspace(c.env, key.workspace);
   const auth = await stub.authorizeManaged({
     secret: key.secret,
@@ -157,7 +167,10 @@ async function chatCompletions(c: C) {
     method: 'POST',
     target: '/v1/chat/completions',
     requestBytes: buffer?.byteLength ?? 0,
-    maxOutputTokens: maxOut,
+    inputTokens: inputTokenBound(json, text.context),
+    choices: choices as number,
+    defaultOutputTokens: DEFAULT_MAX_OUTPUT + budget,
+    maxOutputTokens: maxOut as number | undefined,
     requestDigest: buffer?.byteLength ? await sha256(new Uint8Array(buffer)) : undefined,
     issuer,
   });
@@ -165,7 +178,7 @@ async function chatCompletions(c: C) {
   if (!auth.allow) return denied(issuer, key.workspace, auth);
   const grant: Grant = auth.grant;
 
-  const outbound = JSON.stringify(openRouterBody(model as TextModel, json));
+  const outbound = JSON.stringify(openRouterBody(text, json, grant.managed?.max_output_tokens));
   const result = await forward([openRouterRoute(c.env)], {
     method: 'POST',
     path: '/chat/completions',
@@ -195,24 +208,38 @@ async function chatCompletions(c: C) {
   if (isStream(upstream) && upstream.body) {
     for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id)))
       headers.set(k, v);
-    const stream = meterStream(upstream, async (digest, parser) =>
-      stub.settle({
-        grant,
-        outcome: outcomeOf(result, upstream.ok, true),
-        usage: parser.usage,
-        model: parser.model,
-        responseDigest: digest,
-        issuer,
-      }),
+    const stream = meterStream(
+      upstream,
+      async (digest, parser) => {
+        let usage = parser.usage;
+        let costMicros = parser.costMicros;
+        // The stream ended before its usage did (the client hung up): ask OpenRouter what it
+        // billed. Without an answer the call is charged its hold.
+        if (!usage && upstream.ok && parser.id) {
+          const billed = await openRouterGeneration(c.env, parser.id);
+          if (billed) ({ usage, costMicros } = billed);
+        }
+        return stub.settle({
+          grant,
+          outcome: outcomeOf(result, upstream.ok, true),
+          usage,
+          upstreamCostMicros: costMicros,
+          model: parser.model,
+          responseDigest: digest,
+          issuer,
+        });
+      },
+      false,
+      (promise) => c.executionCtx.waitUntil(promise),
     );
     return new Response(stream, { status: upstream.status, headers });
   }
 
-  const text = renameModel(await upstream.text(), model.upstream_model, model.id);
-  const bytes = new TextEncoder().encode(text);
+  const answer = renameModel(await upstream.text(), model.upstream_model, model.id);
+  const bytes = new TextEncoder().encode(answer);
   let parsed: ReturnType<typeof usageFromJson> = {};
   try {
-    parsed = usageFromJson(JSON.parse(text));
+    parsed = usageFromJson(JSON.parse(answer));
   } catch {
     // not JSON
   }
@@ -220,6 +247,7 @@ async function chatCompletions(c: C) {
     grant,
     outcome: outcomeOf(result, upstream.ok),
     usage: parsed.usage,
+    upstreamCostMicros: parsed.costMicros,
     model: parsed.model,
     responseDigest: await sha256(bytes),
     issuer,
