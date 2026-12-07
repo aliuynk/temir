@@ -1,61 +1,26 @@
 {
-  "name": "temir-monorepo",
-  "version": "0.1.0",
+  "name": "temir",
+  "version": "0.2.0",
   "private": true,
-  "description": "Monorepo for Temir: The ironclad infrastructure for AI agents.",
+  "description": "Spend limits and signed receipts for AI agents.",
   "license": "MIT",
   "packageManager": "pnpm@10.22.0",
-  "workspaces": [
-    "apps/*",
-    "apps/proxies/*",
-    "packages/*",
-    "db",
-    "infra/*",
-    "openapi",
-    "docs"
-  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev --parallel",
-    "lint": "turbo run lint",
-    "test": "turbo run test",
-    "typecheck": "turbo run typecheck",
-    "openapi:lint": "spectral lint openapi/openapi.yaml --ruleset .spectral.yaml --fail-severity error",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "clean": "rimraf **/node_modules **/dist **/.turbo && rimraf .turbo",
-    "ci:check": "turbo run typecheck lint test"
+    "dev": "pnpm --filter @temir/receipt build && pnpm --parallel --filter @temir/web --filter @temir/edge dev",
+    "build": "pnpm --filter @temir/receipt build && pnpm --filter @temir/web build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm --filter @temir/receipt build && pnpm -r --if-present typecheck",
+    "e2e": "pnpm build && pnpm --filter @temir/edge e2e",
+    "deploy": "pnpm build && pnpm --filter @temir/edge run deploy",
+    "deploy:temir-ai": "pnpm build && pnpm --filter @temir/edge run deploy:temir-ai",
+    "keys": "node scripts/generate-keys.mjs",
+    "format": "prettier --write ."
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.1",
-    "@stoplight/spectral-cli": "^6.15.0",
-    "@typescript-eslint/eslint-plugin": "^8.7.0",
-    "@typescript-eslint/parser": "^8.7.0",
-    "eslint": "^9.11.1",
-    "eslint-config-prettier": "^9.1.0",
-    "eslint-import-resolver-typescript": "^3.6.1",
-    "eslint-plugin-import": "^2.29.1",
-    "eslint-plugin-storybook": "^10.0.8",
-    "eslint-plugin-unused-imports": "^4.1.4",
-    "globals": "^15.11.0",
     "prettier": "^3.6.2",
-    "rimraf": "^6.0.1",
-    "turbo": "^2.1.3",
     "typescript": "^5.9.3"
-  },
-  "dependencies": {
-    "@radix-ui/react-avatar": "^1.1.11",
-    "@radix-ui/react-dialog": "^1.1.15",
-    "@radix-ui/react-dropdown-menu": "^2.1.16",
-    "@radix-ui/react-label": "^2.1.8",
-    "@radix-ui/react-scroll-area": "^1.2.10",
-    "@radix-ui/react-separator": "^1.1.8",
-    "@radix-ui/react-slot": "^1.2.4",
-    "@radix-ui/react-toast": "^1.2.15",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "lucide-react": "^0.554.0",
-    "tailwind-merge": "^2.6.0",
-    "tailwindcss-animate": "^1.0.7"
   }
 }

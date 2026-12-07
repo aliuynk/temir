@@ -1,8 +1,7 @@
 packages:
   - 'apps/*'
-  - 'apps/proxies/*'
   - 'packages/*'
-  - 'db'
-  - 'infra/*'
-  - 'openapi'
-  - 'docs'
+
+onlyBuiltDependencies:
+  - esbuild
+  - workerd

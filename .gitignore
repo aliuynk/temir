@@ -1,66 +1,21 @@
-# Node / pnpm / Turbo / Next
+# Dependencies and builds
 node_modules/
 .pnpm-store/
-.pnp.cjs
-.pnp.loader.mjs
-.pnp.*
-.turbo/
-.next/
-out/
 dist/
-build/
-.eslintcache
 *.tsbuildinfo
 
-# Logs
-*.log
-logs/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+# Cloudflare
+.wrangler/
+.dev.vars
 
-# Env & local config
-.tmp/
+# Env and local files
 .env
 .env.*
-!.env.example
-.envrc
-.direnv
 .DS_Store
 Thumbs.db
-.vercel/
-
-# Tests & coverage artifacts
-coverage/
-test-results/
-blob-report/
-**/.nyc_output/
-
-# Storybook / docs builds
-storybook-static/
-
-# Generated
-openapi/generated/
+*.log
 
 # Editors
 .idea/
 .vscode/
-*.iml
 *.swp
-*.swo
-
-# Python
-**/__pycache__/
-**/*.pyc
-
-# Go
-**/bin/
-**/vendor/
-apps/host-agent/host-agent
-apps/host-agent/host-agent.exe
-
-# Terraform
-.terraform/
-*.tfstate
-*.tfstate.*

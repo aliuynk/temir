@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Temir — spend limits and signed receipts for AI agents</title>
+    <meta
+      name="description"
+      content="Put a budget on every agent and get a receipt for every call. Temir sits in front of LLMs, MCP tools and paid APIs, enforces limits at the edge and signs receipts anyone can verify."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0e0e0d" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('temir.theme');
+          var dark =
+            t === 'dark' ||
+            ((!t || t === 'system') && matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
