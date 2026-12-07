@@ -71,6 +71,31 @@ export interface Grant {
   policy_digest: string;
   request_digest?: string;
   started_at: number;
+  /** Set on calls to a model Temir sells: billed to the workspace's prepaid credit. */
+  managed?: ManagedGrant;
+}
+
+export interface ManagedGrant {
+  /** Credit held for the call until it settles, micro-dollars. */
+  hold: number;
+  /** Media only: the priced request. */
+  units?: number;
+  unit?: 'image' | 'second';
+  unit_cost?: number;
+  variant?: string;
+}
+
+export interface ManagedAuthorizeInput {
+  secret: string;
+  model: string;
+  method: string;
+  target: string;
+  requestBytes: number;
+  maxOutputTokens?: number;
+  requestDigest?: string;
+  issuer: string;
+  /** Media only: the quote for the request. */
+  quote?: { units: number; unit_cost: number; variant: string };
 }
 
 export interface AuthorizeInput {
@@ -91,6 +116,11 @@ export type AuthorizeResult =
   | { ok: true; allow: false; reason: DenyReason; message: string; receipt: SignedReceipt }
   | { ok: true; allow: true; grant: Grant; chain: ResolvedRoute[]; policy: AgentPolicy };
 
+export type ManagedAuthorizeResult =
+  | { ok: false; status: 401 | 404; error: string }
+  | { ok: true; allow: false; reason: DenyReason; message: string; receipt: SignedReceipt }
+  | { ok: true; allow: true; grant: Grant; balance_usd_micros: number };
+
 export interface SettleInput {
   grant: Grant;
   outcome: ReceiptOutcome;
@@ -98,12 +128,60 @@ export interface SettleInput {
   model?: string;
   responseDigest?: string;
   issuer: string;
+  /** Media only: units actually produced. */
+  units?: number;
 }
 
 export interface SettleResult {
   id: string;
   usd_micros: number;
   day_remaining_usd_micros: number | null;
+  /** Workspace credit left after a Temir-sold call. */
+  balance_usd_micros?: number;
+}
+
+export type GenerationStatus = 'processing' | 'succeeded' | 'failed';
+
+/**
+ * A parsed JSON object from an upstream. `any` rather than `unknown`, because Durable Object
+ * RPC types refuse `unknown` and a recursive JSON type is too deep for them to follow.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type JsonObject = Record<string, any>;
+
+/** A generation as the API returns it. */
+export interface Generation {
+  id: string;
+  object: 'generation';
+  model: string;
+  status: GenerationStatus;
+  created_at: string;
+  completed_at: string | null;
+  output: JsonObject | null;
+  error: string | null;
+  /** What it costs: the quote while processing, the charge once done (0 when it failed). */
+  usd: number;
+  units: number;
+  unit: 'image' | 'second';
+  agent: { id: string; name: string };
+  receipt_id: string;
+  receipt_url: string | null;
+}
+
+export interface CreditRow {
+  id: string;
+  ts: number;
+  kind: 'topup' | 'refund' | 'dispute' | 'grant' | 'adjust';
+  usd_micros: number;
+  note: string;
+}
+
+export interface Billing {
+  balance_usd_micros: number;
+  held_usd_micros: number;
+  credits: CreditRow[];
+  month: { model: string; usd_micros: number; calls: number }[];
+  today: { usd_micros: number; calls: number };
 }
 
 export interface ReceiptRow {
@@ -135,4 +213,6 @@ export interface Overview {
   routes: RouteSummary[];
   recent: ReceiptRow[];
   signing: { kid: string; dev: boolean };
+  /** Prepaid credit for the models Temir sells. */
+  credit: { balance_usd_micros: number; today_usd_micros: number };
 }

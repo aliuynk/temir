@@ -67,7 +67,15 @@ async function main() {
     typeof health?.version?.id === 'string',
     JSON.stringify(health?.version),
   );
-  for (const path of ['/', '/verify', '/start', '/signin', '/demo', '/r/wAAAAAAAAAAA/rcpt_x']) {
+  for (const path of [
+    '/',
+    '/verify',
+    '/start',
+    '/signin',
+    '/models',
+    '/demo',
+    '/r/wAAAAAAAAAAA/rcpt_x',
+  ]) {
     const res = await fetch(`${BASE}${path}`);
     const html = await res.text();
     check(`page ${path}`, res.status === 200 && html.includes('<div id="root">'), res.status);
@@ -86,6 +94,12 @@ async function main() {
     'security headers on pages',
     (home.headers.get('content-security-policy') ?? '').includes("default-src 'self'") &&
       home.headers.get('x-frame-options') === 'DENY',
+  );
+  const models = await json(await fetch(`${BASE}/v1/models`));
+  check(
+    'model catalogue published',
+    models?.object === 'list' && models.data.length >= 15,
+    `${models?.data?.length} models`,
   );
   const keys = await json(await fetch(`${BASE}/.well-known/temir-keys.json`));
   check(

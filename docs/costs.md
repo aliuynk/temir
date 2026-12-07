@@ -31,6 +31,20 @@ The three rows are the receipt, its id index (for public receipt links) and the 
 
 MCP handshake and tool listing pass through with one Durable Object request and write nothing.
 
+Temir models (see [models.md](models.md)) write the same three rows per text call: the credit balance is computed from the hourly rollup, so billing adds no row. An image generation adds one row and a video two (created, finished). A credit top-up writes two rows, once per payment. While a workspace has a video job running, a 30-second alarm checks on it in case fal's webhook never arrives; it stops when nothing is running.
+
+## Temir models: margin
+
+Temir buys each call from the upstream at list price and charges list price plus 20%. Out of that 20%, per dollar of credit sold:
+
+| Item                                     | Cost                                           |
+| ---------------------------------------- | ---------------------------------------------- |
+| Dodo Payments (merchant of record)       | 4% + $0.40 per payment, +1.5% for non-US cards |
+| OpenRouter credit purchase (text models) | 5.5%, at least $0.80 per purchase              |
+| fal (image and video models)             | no purchase fee; credits expire after a year   |
+
+On a $25 top-up spent on text models that leaves roughly 5 to 7% of the top-up as margin, more on image and video. Larger top-ups keep more, because the $0.40 is fixed. Payouts from Dodo cost $5 below $1,000 (free above) or $25 by SWIFT. Prices change: check them before relying on these numbers.
+
 ## Free plan capacity
 
 | Daily free limit                   | Calls it covers                                |

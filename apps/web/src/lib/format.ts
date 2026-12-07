@@ -79,6 +79,8 @@ export const REASONS: Record<DenyReason, { label: string; short: string }> = {
   tool_not_allowed: { label: 'Tool not allowed', short: 'tool' },
   agent_paused: { label: 'Agent paused', short: 'paused' },
   unknown_route: { label: 'Unknown provider', short: 'unknown' },
+  insufficient_credit: { label: 'Out of credit', short: 'credit' },
+  model_not_allowed: { label: 'Model not allowed', short: 'model' },
 };
 
 export function pct(part: number, whole: number | null): number {

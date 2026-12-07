@@ -102,7 +102,8 @@ export function tokenCost(usage: ReceiptUsage, price: ModelPrice): number {
 }
 
 export interface PricingContext {
-  kind: 'llm' | 'tool' | 'http';
+  /** Generations are priced by the catalogue, never here; they count as flat-priced calls. */
+  kind: 'llm' | 'tool' | 'http' | 'generation';
   model?: string;
   tool?: string;
   usage?: ReceiptUsage;

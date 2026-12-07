@@ -13,7 +13,7 @@ import { Button, Callout, Card, Empty, Segmented, Select, Spinner } from '../../
 import { count, usd } from '../../lib/format';
 import { navigate, useLocation } from '../../lib/router';
 import { useAsync, useLive, useSource } from '../../lib/source';
-import type { ReceiptQuery, ReceiptRow } from '../../lib/types';
+import { MANAGED_ROUTE, type ReceiptQuery, type ReceiptRow } from '../../lib/types';
 import { ReceiptDrawer, ReceiptsTable } from './common';
 import { PageHeader, useBase } from './shell';
 
@@ -266,6 +266,7 @@ export function ReceiptsPage() {
               {r.config.label ? `${r.config.label} (${r.id})` : r.id}
             </option>
           ))}
+          <option value={MANAGED_ROUTE}>Temir models (temir)</option>
         </Select>
         <Segmented<Decision>
           value={decision}

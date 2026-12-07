@@ -71,7 +71,12 @@ export function ReceiptPaper({
       <Line label="Agent">{p.agent.name}</Line>
       <Line label="Action">{target}</Line>
       {p.action.model && <Line label="Model">{p.action.model}</Line>}
-      {p.usage && (
+      {p.usage?.units !== undefined && (
+        <Line label={p.usage.unit === 'second' ? 'Seconds' : 'Images'}>
+          {p.usage.units.toLocaleString('en-US')}
+        </Line>
+      )}
+      {p.usage && (p.usage.input_tokens !== undefined || p.usage.output_tokens !== undefined) && (
         <Line label="Tokens in/out">
           {(p.usage.input_tokens ?? 0).toLocaleString('en-US')}
           {p.usage.cached_input_tokens

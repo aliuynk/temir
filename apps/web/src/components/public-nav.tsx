@@ -29,6 +29,9 @@ export function PublicNav({
           <a href="/#how" className={linkClass}>
             How it works
           </a>
+          <Link href="/models" className={linkClass}>
+            Models
+          </Link>
           <Link href="/verify" className={linkClass}>
             Verifier
           </Link>
@@ -87,6 +90,9 @@ export function PublicFooter() {
         <nav className="flex flex-wrap gap-5 text-[13px] text-ink-2">
           <Link href="/demo" className="hover:text-ink">
             Live demo
+          </Link>
+          <Link href="/models" className="hover:text-ink">
+            Models and prices
           </Link>
           <Link href="/verify" className="hover:text-ink">
             Verify a receipt

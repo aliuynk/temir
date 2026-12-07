@@ -9,11 +9,21 @@ import {
   type ActionKind,
   type DenyReason,
   type ReceiptBudget,
+  type ReceiptCost,
+  type ReceiptUsage,
   type ReceiptPayload,
   type SignedCheckpoint,
   type SignedReceipt,
 } from 'temir-receipt';
 
+import {
+  findModel,
+  textCharge,
+  textMaximum,
+  textMinimum,
+  unitPrice,
+  type CatalogModel,
+} from './catalog';
 import type { Env } from './env';
 import { hashSecret, makeKey, newAgentId, newKeyId, newReceiptId } from './ids';
 import {
@@ -33,8 +43,15 @@ import type {
   AgentSummary,
   AuthorizeInput,
   AuthorizeResult,
+  Billing,
+  CreditRow,
+  Generation,
+  GenerationStatus,
   Grant,
+  JsonObject,
   KeySummary,
+  ManagedAuthorizeInput,
+  ManagedAuthorizeResult,
   Overview,
   ReceiptRow,
   ResolvedRoute,
@@ -43,6 +60,7 @@ import type {
   SettleInput,
   SettleResult,
 } from './types';
+import { falPoll, MANAGED_ROUTE, type FalJob, type FalOutcome } from './upstream';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -59,6 +77,8 @@ export const DENY_MESSAGES: Record<DenyReason, string> = {
   tool_not_allowed: 'this agent may not call this tool',
   agent_paused: 'this agent is paused',
   unknown_route: 'no provider route with this name',
+  insufficient_credit: 'the workspace credit does not cover this call',
+  model_not_allowed: 'this agent may not use this model',
 };
 
 const utcDay = (ts: number) => new Date(ts).toISOString().slice(0, 10);
@@ -69,6 +89,14 @@ const startOfUtcMonth = (ts: number) => Date.parse(`${utcMonth(ts)}-01T00:00:00.
 const STATS_RETENTION_DAYS = 400;
 /** "Last used" on a key is shown to the minute; writing it on every call would double the cost. */
 const KEY_TOUCH_INTERVAL = 60_000;
+/** A queued generation is checked this often while nobody asks about it. */
+const GENERATION_POLL = 30_000;
+/** A generation still not done after this is given up on and not charged. */
+const GENERATION_TIMEOUT = 2 * HOUR;
+/** Clients polling a generation make Temir ask the upstream at most this often. */
+const GENERATION_RECHECK = 3_000;
+/** Rollup rows of Temir-sold calls are keyed `temir/<model>`, so usage per model is cheap. */
+const managedStatsRoute = (model: string | undefined) => `${MANAGED_ROUTE}/${model ?? 'unknown'}`;
 
 class HttpError extends Error {
   constructor(
@@ -96,7 +124,9 @@ export type AdminOp =
   | 'receipts.list'
   | 'receipts.get'
   | 'receipts.export'
-  | 'checkpoint';
+  | 'checkpoint'
+  | 'billing.get'
+  | 'generations.list';
 
 type Row = Record<string, SqlStorageValue>;
 
@@ -113,6 +143,13 @@ export class Workspace extends DurableObject<Env> {
   /** Spend this month before today, for the overview. Recomputed once a day. */
   private monthBase: { day: string; usd: number; calls: number } | null = null;
   private keyTouched = new Map<string, number>();
+  /** Credit bought and credit used, loaded once and kept in step. */
+  private creditState: { topups: number; billed: number } | null = null;
+  /** Credit held by Temir-sold calls in flight. Queued generations are reloaded from storage. */
+  private holds = new Map<string, { micros: number; at: number; persistent: boolean }>();
+  private holdsLoaded = false;
+  private lastPoll = new Map<string, number>();
+  private polling = new Set<string>();
   /**
    * False until init() runs. A request for a workspace that does not exist must not create
    * tables, or anyone could make us store empty databases by guessing ids.
@@ -164,6 +201,16 @@ export class Workspace extends DurableObject<Env> {
         errors INTEGER NOT NULL DEFAULT 0, last_ts INTEGER NOT NULL,
         PRIMARY KEY (agent_id, hour, route));
       CREATE INDEX IF NOT EXISTS stats_hour ON stats(hour);
+      -- Prepaid credit for the models Temir sells: top-ups, refunds and grants. Spending is
+      -- not written here; it is the rollup of 'temir/<model>' rows, so a call writes no extra row.
+      CREATE TABLE IF NOT EXISTS credits (
+        id TEXT PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL,
+        usd_micros INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
+      -- Images and videos made through Temir. Video jobs wait here while the upstream works.
+      CREATE TABLE IF NOT EXISTS generations (
+        id TEXT PRIMARY KEY, ts INTEGER NOT NULL, agent_id TEXT NOT NULL, model TEXT NOT NULL,
+        status TEXT NOT NULL, price INTEGER NOT NULL, grant_json TEXT NOT NULL, job TEXT,
+        issuer TEXT NOT NULL, output TEXT, error TEXT, webhook TEXT, done_at INTEGER) WITHOUT ROWID;
     `);
   }
 
@@ -202,13 +249,37 @@ export class Workspace extends DurableObject<Env> {
       admin.hint,
       Date.now(),
     );
+    this.setMeta('retention_at', String(Date.now() + DAY));
     await this.ctx.storage.setAlarm(Date.now() + DAY);
     return { admin_key: admin.key };
   }
 
+  /**
+   * One alarm serves two jobs: the daily retention run, and checking queued generations
+   * every GENERATION_POLL while there are any.
+   */
   override async alarm(): Promise<void> {
     if (!this.ready) return;
     const now = Date.now();
+    if (now >= Number(this.meta('retention_at') ?? 0)) {
+      this.applyRetention(now);
+      this.setMeta('retention_at', String(now + DAY));
+    }
+    for (const id of this.pendingGenerationIds()) await this.refreshGeneration(id, true);
+    await this.scheduleAlarm();
+  }
+
+  private async scheduleAlarm(): Promise<void> {
+    const retention = Number(this.meta('retention_at') ?? 0) || Date.now() + DAY;
+    const next = this.pendingGenerationIds().length
+      ? Math.min(retention, Date.now() + GENERATION_POLL)
+      : retention;
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > next || current < Date.now())
+      await this.ctx.storage.setAlarm(next);
+  }
+
+  private applyRetention(now: number): void {
     const days = Number(this.meta('retention_days') ?? DEFAULT_RETENTION_DAYS);
     // Remember the head, so the chain continues even if retention empties the table.
     const head = this.chainHead();
@@ -224,11 +295,25 @@ export class Workspace extends DurableObject<Env> {
          (SELECT MAX(seq) + 1 FROM receipts))`,
       now - days * DAY,
     );
+    const oldestHour = Math.floor((now - STATS_RETENTION_DAYS * DAY) / HOUR);
+    // Credit spent is read from the rollup, so carry what is about to be dropped.
+    const pruned = this.sql
+      .exec<{ usd: number | null }>(
+        "SELECT SUM(usd_micros) AS usd FROM stats WHERE hour < ? AND route LIKE 'temir/%'",
+        oldestHour,
+      )
+      .one();
+    if (pruned.usd) {
+      this.setMeta(
+        'billed_pruned',
+        String(Number(this.meta('billed_pruned') ?? 0) + Number(pruned.usd)),
+      );
+    }
+    this.sql.exec('DELETE FROM stats WHERE hour < ?', oldestHour);
     this.sql.exec(
-      'DELETE FROM stats WHERE hour < ?',
-      Math.floor((now - STATS_RETENTION_DAYS * DAY) / HOUR),
+      "DELETE FROM generations WHERE status != 'processing' AND ts < ?",
+      now - days * DAY,
     );
-    await this.ctx.storage.setAlarm(now + DAY);
   }
 
   private async keyFor(secret: string, kind: 'agent' | 'admin'): Promise<Row | null> {
@@ -716,6 +801,7 @@ export class Workspace extends DurableObject<Env> {
       policy: agent.policy,
       route: route.id,
       tool: input.tool,
+      model: input.model,
       budget: {
         day_spent: spend.day,
         month_spent: spend.month,
@@ -749,21 +835,460 @@ export class Workspace extends DurableObject<Env> {
     return { ok: true, allow: true, grant, chain, policy: agent.policy };
   }
 
+  // ───────────────────── models Temir sells ─────────────────────────
+
+  private credit(): { topups: number; billed: number } {
+    if (!this.creditState) {
+      const topups = this.sql
+        .exec<{ usd: number | null }>('SELECT SUM(usd_micros) AS usd FROM credits')
+        .one();
+      const billed = this.sql
+        .exec<{ usd: number | null }>(
+          "SELECT SUM(usd_micros) AS usd FROM stats WHERE route LIKE 'temir/%'",
+        )
+        .one();
+      this.creditState = {
+        topups: Number(topups.usd ?? 0),
+        billed: Number(billed.usd ?? 0) + Number(this.meta('billed_pruned') ?? 0),
+      };
+    }
+    return this.creditState;
+  }
+
+  private balance(): number {
+    const { topups, billed } = this.credit();
+    return topups - billed;
+  }
+
+  /** Credit held by calls in flight. Queued generations survive restarts through storage. */
+  private held(now = Date.now()): number {
+    if (!this.holdsLoaded) {
+      this.holdsLoaded = true;
+      for (const row of this.sql
+        .exec<{ id: string; price: number; ts: number; agent_id: string }>(
+          "SELECT id, price, ts, agent_id FROM generations WHERE status = 'processing'",
+        )
+        .toArray()) {
+        this.holds.set(row.id, { micros: Number(row.price), at: Number(row.ts), persistent: true });
+        this.reservations.set(row.id, { agent: row.agent_id, micros: Number(row.price), at: now });
+      }
+    }
+    let total = 0;
+    for (const [id, hold] of this.holds) {
+      if (!hold.persistent && now - hold.at > RESERVATION_TTL) this.holds.delete(id);
+      else total += hold.micros;
+    }
+    return total;
+  }
+
+  /**
+   * Authorize a call to a model Temir sells. Same checks as a provider route (agent, policy,
+   * budgets), plus the workspace's prepaid credit.
+   */
+  async authorizeManaged(input: ManagedAuthorizeInput): Promise<ManagedAuthorizeResult> {
+    if (!this.ready) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
+    const found = await this.agentForKey(input.secret);
+    if (!found) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
+    const { agent } = found;
+    const model = findModel(input.model);
+    if (!model) return { ok: false, status: 404, error: `no model named ${input.model}` };
+    const now = Date.now();
+    const kind: ActionKind = model.kind === 'text' ? 'llm' : 'generation';
+    const policyDigest = await sha256(canonicalize({ status: agent.status, policy: agent.policy }));
+    const base: Grant = {
+      id: newReceiptId(),
+      agent: { id: agent.id, name: agent.name },
+      kind,
+      route: MANAGED_ROUTE,
+      method: input.method,
+      target: input.target,
+      model: model.id,
+      reserved: 0,
+      policy_digest: policyDigest,
+      request_digest: input.requestDigest,
+      started_at: now,
+      managed: { hold: 0 },
+    };
+
+    let minimum: number;
+    let maximum: number | undefined;
+    if (model.kind === 'text') {
+      minimum = textMinimum(model, input.requestBytes);
+      maximum = textMaximum(model, input.requestBytes, input.maxOutputTokens);
+    } else {
+      const quote = input.quote ?? { units: 0, unit_cost: 0, variant: '' };
+      minimum = maximum = quote.units * unitPrice(quote.unit_cost);
+      base.managed = {
+        hold: 0,
+        units: quote.units,
+        unit: model.unit,
+        unit_cost: quote.unit_cost,
+        variant: quote.variant,
+      };
+    }
+
+    const deny = async (reason: DenyReason, message = DENY_MESSAGES[reason]) => {
+      const receipt = await this.appendDeny(base, reason, input.issuer);
+      return { ok: true as const, allow: false as const, reason, message, receipt };
+    };
+
+    const spend = this.spendFor(agent.id, now);
+    const verdict = decide({
+      status: agent.status,
+      policy: agent.policy,
+      route: MANAGED_ROUTE,
+      model: model.id,
+      budget: {
+        day_spent: spend.day,
+        month_spent: spend.month,
+        reserved: this.reservedFor(agent.id, now),
+      },
+      minimum,
+      maximum,
+    });
+    if (!verdict.allow) return deny(verdict.reason);
+
+    const available = this.balance() - this.held(now);
+    const required = maximum ?? minimum;
+    if (available <= 0 || required > available) {
+      const usd = (m: number) => `$${(Math.max(0, m) / 1e6).toFixed(4)}`;
+      return deny(
+        'insufficient_credit',
+        available <= 0
+          ? `the workspace has no credit left (${usd(available)}); add credit in the dashboard`
+          : `this call could cost up to ${usd(required)} and the workspace has ${usd(available)} of credit`,
+      );
+    }
+
+    const grant: Grant = {
+      ...base,
+      reserved: minimum,
+      managed: { ...base.managed!, hold: required },
+    };
+    this.reservations.set(grant.id, { agent: agent.id, micros: minimum, at: now });
+    this.holds.set(grant.id, { micros: required, at: now, persistent: false });
+    return { ok: true, allow: true, grant, balance_usd_micros: available - required };
+  }
+
+  /** Add or remove credit: a paid top-up, a refund, a dispute, or an operator grant. Idempotent on id. */
+  async applyCredit(input: {
+    id: string;
+    kind: CreditRow['kind'];
+    usd_micros: number;
+    note?: string;
+  }): Promise<{ ok: boolean; applied: boolean; balance_usd_micros: number }> {
+    if (!this.ready || !this.meta('id'))
+      return { ok: false, applied: false, balance_usd_micros: 0 };
+    const exists = this.sql.exec('SELECT 1 FROM credits WHERE id = ?', input.id).toArray().length;
+    if (!exists) {
+      const micros = Math.round(input.usd_micros);
+      this.sql.exec(
+        'INSERT INTO credits (id, ts, kind, usd_micros, note) VALUES (?, ?, ?, ?, ?)',
+        input.id,
+        Date.now(),
+        input.kind,
+        micros,
+        String(input.note ?? '').slice(0, 200),
+      );
+      this.credit().topups += micros;
+      const message = JSON.stringify({
+        type: 'credit',
+        balance_usd_micros: this.balance(),
+        change_usd_micros: micros,
+        kind: input.kind,
+      });
+      for (const ws of this.ctx.getWebSockets()) {
+        try {
+          ws.send(message);
+        } catch {
+          // socket went away
+        }
+      }
+    }
+    return { ok: true, applied: !exists, balance_usd_micros: this.balance() };
+  }
+
+  private billing(): Billing {
+    const now = Date.now();
+    const credits = this.sql
+      .exec('SELECT * FROM credits ORDER BY ts DESC LIMIT 100')
+      .toArray()
+      .map((row): CreditRow => ({
+        id: String(row.id),
+        ts: Number(row.ts),
+        kind: String(row.kind) as CreditRow['kind'],
+        usd_micros: Number(row.usd_micros),
+        note: String(row.note ?? ''),
+      }));
+    const month = this.sql
+      .exec<{ route: string; usd: number | null; calls: number | null }>(
+        `SELECT route, SUM(usd_micros) AS usd, SUM(calls) AS calls FROM stats
+         WHERE hour >= ? AND route LIKE 'temir/%' GROUP BY route ORDER BY usd DESC`,
+        Math.floor(startOfUtcMonth(now) / HOUR),
+      )
+      .toArray()
+      .map((row) => ({
+        model: String(row.route).slice(MANAGED_ROUTE.length + 1),
+        usd_micros: Number(row.usd ?? 0),
+        calls: Number(row.calls ?? 0),
+      }));
+    const today = this.sql
+      .exec<{ usd: number | null; calls: number | null }>(
+        "SELECT SUM(usd_micros) AS usd, SUM(calls) AS calls FROM stats WHERE hour >= ? AND route LIKE 'temir/%'",
+        Math.floor(startOfUtcDay(now) / HOUR),
+      )
+      .one();
+    return {
+      balance_usd_micros: this.balance(),
+      held_usd_micros: this.held(now),
+      credits,
+      month,
+      today: { usd_micros: Number(today.usd ?? 0), calls: Number(today.calls ?? 0) },
+    };
+  }
+
+  // ─────────────────────────── generations ──────────────────────────
+
+  private pendingGenerationIds(): string[] {
+    return this.sql
+      .exec<{ id: string }>("SELECT id FROM generations WHERE status = 'processing'")
+      .toArray()
+      .map((row) => String(row.id));
+  }
+
+  private generationFromRow(row: Row): Generation {
+    const grant = JSON.parse(String(row.grant_json)) as Grant;
+    const status = String(row.status) as GenerationStatus;
+    const issuer = String(row.issuer);
+    const ws = this.meta('id') ?? '';
+    return {
+      id: String(row.id),
+      object: 'generation',
+      model: String(row.model),
+      status,
+      created_at: new Date(Number(row.ts)).toISOString(),
+      completed_at: row.done_at === null ? null : new Date(Number(row.done_at)).toISOString(),
+      output: row.output === null ? null : (JSON.parse(String(row.output)) as JsonObject),
+      error: row.error === null ? null : String(row.error),
+      usd: Number(row.price) / 1e6,
+      units: grant.managed?.units ?? 0,
+      unit: grant.managed?.unit ?? 'image',
+      agent: grant.agent,
+      receipt_id: grant.id,
+      receipt_url: status === 'processing' ? null : `${issuer}/r/${ws}/${grant.id}`,
+    };
+  }
+
+  /**
+   * Record a finished generation: settle its receipt and keep the output for
+   * GET /v1/generations/:id. Used for images (one request) and for video jobs that end.
+   */
+  async finishGeneration(input: {
+    grant: Grant;
+    issuer: string;
+    outcome: SettleInput['outcome'];
+    result: FalOutcome;
+    units: number;
+    responseDigest?: string;
+  }): Promise<{ generation: Generation; settled: SettleResult }> {
+    if (!this.ready) throw new Error('workspace not found');
+    const ok = input.result.ok;
+    const settled = await this.settle({
+      grant: input.grant,
+      outcome: input.outcome,
+      issuer: input.issuer,
+      units: ok ? input.units : 0,
+      responseDigest: input.responseDigest,
+    });
+    const now = Date.now();
+    const status: GenerationStatus = ok ? 'succeeded' : 'failed';
+    const output = ok && input.result.output ? JSON.stringify(input.result.output) : null;
+    const error = ok ? null : (input.result.error ?? 'generation failed').slice(0, 500);
+    const existing = this.sql
+      .exec('SELECT 1 FROM generations WHERE id = ?', input.grant.id)
+      .toArray().length;
+    if (existing) {
+      this.sql.exec(
+        'UPDATE generations SET status = ?, price = ?, output = ?, error = ?, done_at = ? WHERE id = ?',
+        status,
+        settled.usd_micros,
+        output,
+        error,
+        now,
+        input.grant.id,
+      );
+    } else {
+      this.sql.exec(
+        `INSERT INTO generations (id, ts, agent_id, model, status, price, grant_json, job, issuer, output, error, webhook, done_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL, ?)`,
+        input.grant.id,
+        input.grant.started_at,
+        input.grant.agent.id,
+        input.grant.model ?? '',
+        status,
+        settled.usd_micros,
+        JSON.stringify(input.grant),
+        input.issuer,
+        output,
+        error,
+        now,
+      );
+    }
+    const row = this.sql.exec('SELECT * FROM generations WHERE id = ?', input.grant.id).one();
+    const generation = this.generationFromRow(row);
+    const webhook = row.webhook === null ? null : String(row.webhook);
+    if (webhook) {
+      this.ctx.waitUntil(
+        fetch(webhook, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'user-agent': 'Temir-Webhook/1' },
+          body: JSON.stringify(generation),
+          signal: AbortSignal.timeout(10_000),
+        }).catch(() => undefined),
+      );
+    }
+    return { generation, settled };
+  }
+
+  /** Keep a queued video job until the upstream finishes it. Its credit stays held. */
+  async startGeneration(input: {
+    grant: Grant;
+    issuer: string;
+    job: FalJob;
+    webhook?: string;
+  }): Promise<Generation> {
+    if (!this.ready) throw new Error('workspace not found');
+    const price = input.grant.managed?.hold ?? 0;
+    this.sql.exec(
+      `INSERT INTO generations (id, ts, agent_id, model, status, price, grant_json, job, issuer, output, error, webhook, done_at)
+       VALUES (?, ?, ?, ?, 'processing', ?, ?, ?, ?, NULL, NULL, ?, NULL)`,
+      input.grant.id,
+      input.grant.started_at,
+      input.grant.agent.id,
+      input.grant.model ?? '',
+      price,
+      JSON.stringify(input.grant),
+      JSON.stringify(input.job),
+      input.issuer,
+      input.webhook ?? null,
+    );
+    // From here the hold lives in storage, so it survives the object being evicted.
+    this.holds.set(input.grant.id, { micros: price, at: Date.now(), persistent: true });
+    await this.scheduleAlarm();
+    return this.generationFromRow(
+      this.sql.exec('SELECT * FROM generations WHERE id = ?', input.grant.id).one(),
+    );
+  }
+
+  /** Ask the upstream about a queued job and settle it when it is done. */
+  private async refreshGeneration(id: string, force = false): Promise<void> {
+    const now = Date.now();
+    if (this.polling.has(id)) return;
+    if (!force && now - (this.lastPoll.get(id) ?? 0) < GENERATION_RECHECK) return;
+    const row = this.sql.exec('SELECT * FROM generations WHERE id = ?', id).toArray()[0];
+    if (!row || row.status !== 'processing' || row.job === null) return;
+    this.polling.add(id);
+    this.lastPoll.set(id, now);
+    try {
+      const grant = JSON.parse(String(row.grant_json)) as Grant;
+      const job = JSON.parse(String(row.job)) as FalJob;
+      let result: FalOutcome | null = null;
+      const polled = await falPoll(this.env, job);
+      if (polled.state === 'done') result = polled.outcome;
+      else if (now - Number(row.ts) > GENERATION_TIMEOUT)
+        result = { ok: false, status: 504, error: 'the upstream did not finish in 2 hours', ms: 0 };
+      if (!result) return;
+      // Another path may have settled it while we waited on the upstream.
+      const again = this.sql.exec('SELECT status FROM generations WHERE id = ?', id).one();
+      if (again.status !== 'processing') return;
+      const model = findModel(grant.model);
+      const units =
+        result.ok && result.output && model && model.kind !== 'text'
+          ? model.produced(result.output, {
+              input: {},
+              units: grant.managed?.units ?? 0,
+              unit_cost: grant.managed?.unit_cost ?? 0,
+              variant: grant.managed?.variant ?? '',
+            })
+          : 0;
+      await this.finishGeneration({
+        grant,
+        issuer: String(row.issuer),
+        outcome: {
+          status: result.ok ? 200 : result.status || 502,
+          ok: result.ok,
+          latency_ms: now - Number(row.ts),
+          attempts: [{ route: MANAGED_ROUTE, status: result.status, ms: now - Number(row.ts) }],
+          failover: false,
+        },
+        result,
+        units,
+        responseDigest: result.output ? await sha256(canonicalize(result.output)) : undefined,
+      });
+      this.lastPoll.delete(id);
+    } finally {
+      this.polling.delete(id);
+    }
+  }
+
+  /** The upstream says a job changed. The body is not trusted: Temir asks the upstream itself. */
+  async poke(id: string): Promise<void> {
+    if (!this.ready) return;
+    await this.refreshGeneration(id, true);
+  }
+
+  /** A generation, for an agent key or the admin key of this workspace. */
+  async generation(
+    secret: string,
+    kind: 'agent' | 'admin',
+    id: string,
+  ): Promise<
+    { ok: false; status: 401 | 404; error: string } | { ok: true; generation: Generation }
+  > {
+    if (!this.ready) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
+    const key = await this.keyFor(secret, kind);
+    if (!key) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
+    let row = this.sql.exec('SELECT * FROM generations WHERE id = ?', id).toArray()[0];
+    // An agent sees only its own generations; the admin key sees all of them.
+    if (!row || (kind === 'agent' && row.agent_id !== key.agent_id))
+      return { ok: false, status: 404, error: 'no generation with this id' };
+    if (row.status === 'processing') {
+      await this.refreshGeneration(id);
+      row = this.sql.exec('SELECT * FROM generations WHERE id = ?', id).one();
+    }
+    return { ok: true, generation: this.generationFromRow(row) };
+  }
+
+  private listGenerations(input: Record<string, unknown>): Generation[] {
+    const limit = Math.min(100, Math.max(1, Number(input.limit ?? 50)));
+    return this.sql
+      .exec('SELECT * FROM generations ORDER BY ts DESC LIMIT ?', limit)
+      .toArray()
+      .map((row) => this.generationFromRow(row));
+  }
+
   async settle(input: SettleInput): Promise<SettleResult> {
     if (!this.ready) throw new Error('workspace not found');
     this.reservations.delete(input.grant.id);
-    const served = input.outcome.attempts.at(-1)?.route ?? input.grant.route;
-    const routeRow = this.getRouteRow(served) ?? this.getRouteRow(input.grant.route);
-    const config = routeRow ? this.routeRecord(routeRow).config : DEFAULT_ROUTE_CONFIG;
-    const cost = computeCost({
-      kind: input.grant.kind,
-      model: input.model ?? input.grant.model,
-      tool: input.grant.tool,
-      usage: input.usage,
-      modelPrices: config.model_prices,
-      perCallMicros: config.per_call_usd_micros,
-      toolPrices: config.tool_prices,
-    });
+    this.holds.delete(input.grant.id);
+    let cost: ReceiptCost;
+    let usage = input.usage;
+    if (input.grant.managed) {
+      ({ cost, usage } = this.managedCharge(input));
+    } else {
+      const served = input.outcome.attempts.at(-1)?.route ?? input.grant.route;
+      const routeRow = this.getRouteRow(served) ?? this.getRouteRow(input.grant.route);
+      const config = routeRow ? this.routeRecord(routeRow).config : DEFAULT_ROUTE_CONFIG;
+      cost = computeCost({
+        kind: input.grant.kind,
+        model: input.model ?? input.grant.model,
+        tool: input.grant.tool,
+        usage: input.usage,
+        modelPrices: config.model_prices,
+        perCallMicros: config.per_call_usd_micros,
+        toolPrices: config.tool_prices,
+      });
+    }
     // Nothing reached the upstream: do not charge a flat price for it.
     if (input.outcome.attempts.every((a) => a.status === 0)) {
       cost.usd_micros = 0;
@@ -773,7 +1298,7 @@ export class Workspace extends DurableObject<Env> {
     const receipt = await this.append(input.grant, input.issuer, (budget) => ({
       decision: 'allow',
       outcome: input.outcome,
-      usage: input.usage,
+      usage,
       cost,
       budget,
       action: {
@@ -781,7 +1306,8 @@ export class Workspace extends DurableObject<Env> {
         route: input.grant.route,
         method: input.grant.method,
         target: input.grant.target,
-        model: input.model ?? input.grant.model,
+        // A Temir-sold call names the model as sold, not the upstream's own name for it.
+        model: input.grant.managed ? input.grant.model : (input.model ?? input.grant.model),
         tool: input.grant.tool,
       },
       digests: {
@@ -798,6 +1324,25 @@ export class Workspace extends DurableObject<Env> {
       id: receipt.payload.id,
       usd_micros: cost.usd_micros,
       day_remaining_usd_micros: limit === null ? null : Math.max(0, limit - spent),
+      ...(input.grant.managed ? { balance_usd_micros: this.balance() } : {}),
+    };
+  }
+
+  /** What a Temir-sold call costs: published token prices, or units produced times the unit price. */
+  private managedCharge(input: SettleInput): { cost: ReceiptCost; usage?: ReceiptUsage } {
+    const grant = input.grant;
+    const model = findModel(grant.model) as CatalogModel | undefined;
+    if (!model) return { cost: { usd_micros: 0, basis: 'unpriced' }, usage: input.usage };
+    if (model.kind === 'text') {
+      // A failed call that reports no usage costs nothing; one that does is billed for it.
+      return { cost: textCharge(model, input.usage), usage: input.usage };
+    }
+    const units = Math.max(0, Math.min(input.units ?? 0, grant.managed?.units ?? 0));
+    const usage: ReceiptUsage = { units, unit: model.unit };
+    if (!units) return { cost: { usd_micros: 0, basis: 'none' }, usage };
+    return {
+      cost: { usd_micros: units * unitPrice(grant.managed?.unit_cost ?? 0), basis: 'units' },
+      usage,
     };
   }
 
@@ -905,7 +1450,7 @@ export class Workspace extends DurableObject<Env> {
            errors = errors + excluded.errors, last_ts = MAX(last_ts, excluded.last_ts)`,
         grant.agent.id,
         Math.floor(now / HOUR),
-        grant.route,
+        grant.managed ? managedStatsRoute(grant.model) : grant.route,
         cost,
         payload.decision === 'deny' ? 1 : 0,
         payload.outcome?.failover ? 1 : 0,
@@ -913,6 +1458,7 @@ export class Workspace extends DurableObject<Env> {
         now,
       );
       this.recordSpend(grant.agent.id, now, cost, payload.decision === 'deny');
+      if (grant.managed && this.creditState) this.creditState.billed += cost;
       this.head = { seq: payload.seq, hash };
       this.broadcast(this.rowFromPayload(payload, now));
       this.maybeAlert(
@@ -1152,6 +1698,10 @@ export class Workspace extends DurableObject<Env> {
       }
       case 'checkpoint':
         return this.checkpoint(issuer);
+      case 'billing.get':
+        return this.billing();
+      case 'generations.list':
+        return this.listGenerations(input);
     }
   }
 
@@ -1335,6 +1885,17 @@ export class Workspace extends DurableObject<Env> {
       routes: this.routeSummaries(now),
       recent: this.listReceipts({ limit: 40 }).rows,
       signing: { kid: signer.kid, dev: usingDevSigningKey(this.env.TEMIR_SIGNING_KEY) },
+      credit: {
+        balance_usd_micros: this.balance(),
+        today_usd_micros: Number(
+          this.sql
+            .exec<{ usd: number | null }>(
+              "SELECT SUM(usd_micros) AS usd FROM stats WHERE hour >= ? AND route LIKE 'temir/%'",
+              Math.floor(dayStart / HOUR),
+            )
+            .one().usd ?? 0,
+        ),
+      },
     };
   }
 }

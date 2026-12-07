@@ -17,20 +17,25 @@ import {
   type Signer,
 } from 'temir-receipt';
 
-import type {
-  AgentInput,
-  AgentPolicy,
-  AgentRecord,
-  AgentSummary,
-  Overview,
-  ReceiptQuery,
-  ReceiptRow,
-  RouteConfig,
-  RouteInput,
-  RouteKind,
-  RouteSummary,
-  Source,
-  WorkspaceInfo,
+import { fetchCatalog } from './api';
+import {
+  MANAGED_ROUTE,
+  type AgentInput,
+  type AgentPolicy,
+  type AgentRecord,
+  type AgentSummary,
+  type Billing,
+  type CreditRow,
+  type Generation,
+  type Overview,
+  type ReceiptQuery,
+  type ReceiptRow,
+  type RouteConfig,
+  type RouteInput,
+  type RouteKind,
+  type RouteSummary,
+  type Source,
+  type WorkspaceInfo,
 } from './types';
 
 export const DEMO_ISSUER = 'https://demo.temir.invalid';
@@ -44,6 +49,24 @@ const PRICES: Record<string, { input: number; output: number }> = {
   'openai/gpt-5-mini': { input: 0.25, output: 2 },
   'claude-sonnet-5-5': { input: 2, output: 10 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
+  // Models Temir sells: list price plus 20%.
+  'anthropic/claude-haiku-5.5': { input: 0.12, output: 0.6 },
+  'openai/gpt-6-luna': { input: 0.12, output: 0.6 },
+};
+
+/** Price per image or second of the image and video models Temir sells, list price plus 20%. */
+const UNIT_PRICES: Record<string, { usd_micros: number; unit: 'image' | 'second' }> = {
+  'black-forest-labs/flux-schnell': { usd_micros: 3_600, unit: 'image' },
+  'google/nano-banana-2': { usd_micros: 96_000, unit: 'image' },
+  'kling/kling-3-pro': { usd_micros: 134_400, unit: 'second' },
+};
+
+/** Spend on Temir-sold models before the generated 24 hours: all time, and this month by model. */
+const MANAGED_BEFORE = 61_250_000;
+const MANAGED_MONTH_BEFORE: Record<string, { usd_micros: number; calls: number }> = {
+  'google/nano-banana-2': { usd_micros: 25_344_000, calls: 264 },
+  'anthropic/claude-haiku-5.5': { usd_micros: 9_812_400, calls: 4_120 },
+  'black-forest-labs/flux-schnell': { usd_micros: 6_141_600, calls: 803 },
 };
 
 interface DemoRoute {
@@ -64,6 +87,8 @@ interface Script {
     target: string;
     input?: number;
     output?: number;
+    /** Images or seconds asked for, for the image and video models Temir sells. */
+    units?: number;
   }[];
 }
 
@@ -84,6 +109,16 @@ const randomHex = () =>
   [...crypto.getRandomValues(new Uint8Array(32))]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+const glob = (pattern: string, flags = '') =>
+  new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, flags);
+const MANAGED: DemoRoute = {
+  id: MANAGED_ROUTE,
+  kind: 'openai',
+  base_url: 'https://temir.ai/v1',
+  config: config({ label: 'Temir models' }),
+  auth_header: null,
+  created_at: 0,
+};
 const rid = (prefix: string, n = 22) =>
   `${prefix}${[...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[b % 56]).join('')}`;
 
@@ -109,6 +144,8 @@ export class DemoSource implements Source {
   private listeners = new Set<(row: ReceiptRow) => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private scripts: Record<string, Script> = {};
+  private credits: CreditRow[] = [];
+  private generationsList: Generation[] = [];
 
   constructor() {
     this.ready = this.seed();
@@ -223,6 +260,17 @@ export class DemoSource implements Source {
         routes: ['openai', 'openrouter'],
       }),
       agent(
+        'agt_studio',
+        'content-studio',
+        'Product copy and images on Temir’s own models, paid from credit',
+        {
+          daily_usd_micros: 8_000_000,
+          routes: [MANAGED_ROUTE],
+          tools: [],
+          models: ['anthropic/claude-haiku-5.5', 'black-forest-labs/*', 'google/nano-banana-2'],
+        },
+      ),
+      agent(
         'agt_sales',
         'sales-copilot',
         'Drafts outbound emails. Paused after a loop on Tuesday.',
@@ -245,8 +293,25 @@ export class DemoSource implements Source {
       agt_research: 212_900_000,
       agt_billing: 38_200_000,
       agt_etl: 31_700_000,
+      agt_studio: 41_298_000,
       agt_sales: 9_800_000,
     };
+    this.credits = [
+      {
+        id: 'pay_demo_2',
+        ts: now - 9 * DAY,
+        kind: 'topup',
+        usd_micros: 100_000_000,
+        note: 'Card payment',
+      },
+      {
+        id: 'pay_demo_1',
+        ts: created + 3 * DAY,
+        kind: 'topup',
+        usd_micros: 50_000_000,
+        note: 'Card payment',
+      },
+    ];
 
     this.scripts = {
       agt_support: {
@@ -324,6 +389,49 @@ export class DemoSource implements Source {
           },
         ],
       },
+      agt_studio: {
+        weight: 12,
+        calls: () => {
+          const r = Math.random();
+          if (r < 0.55)
+            return [
+              {
+                route: MANAGED_ROUTE,
+                model: 'anthropic/claude-haiku-5.5',
+                target: '/v1/chat/completions',
+                input: rand(900, 4000),
+                output: rand(200, 900),
+              },
+            ];
+          if (r < 0.85)
+            return [
+              {
+                route: MANAGED_ROUTE,
+                model: 'black-forest-labs/flux-schnell',
+                target: '/v1/generations',
+                units: rand(1, 4),
+              },
+            ];
+          if (r < 0.97)
+            return [
+              {
+                route: MANAGED_ROUTE,
+                model: 'google/nano-banana-2',
+                target: '/v1/generations',
+                units: 1,
+              },
+            ];
+          // Not on the agent's model list: blocked before it costs anything.
+          return [
+            {
+              route: MANAGED_ROUTE,
+              model: 'kling/kling-3-pro',
+              target: '/v1/generations',
+              units: 8,
+            },
+          ];
+        },
+      },
       agt_sales: {
         weight: 3,
         calls: () => [
@@ -350,6 +458,7 @@ export class DemoSource implements Source {
         agt_research: Math.round(rand(2, 5) * business),
         agt_billing: Math.round(rand(2, 4) * business),
         agt_etl: utcHour >= 1 && utcHour <= 4 ? rand(14, 22) : 0,
+        agt_studio: Math.round(rand(1, 3) * business),
         agt_sales: utcHour === 9 && h < 20 ? 2 : 0,
       };
       for (const [id, n] of Object.entries(plan)) {
@@ -405,29 +514,55 @@ export class DemoSource implements Source {
 
   private toolAllowed(policy: AgentPolicy, route: string, tool: string) {
     if (policy.tools === null) return true;
-    return policy.tools.some((pattern) => {
-      const full = pattern.includes(':') ? pattern : `${route}:${pattern}`;
-      return new RegExp(
-        `^${full.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`,
-      ).test(`${route}:${tool}`);
-    });
+    return policy.tools.some((pattern) =>
+      glob(pattern.includes(':') ? pattern : `${route}:${pattern}`).test(`${route}:${tool}`),
+    );
+  }
+
+  private modelAllowed(policy: AgentPolicy, model: string) {
+    if (!policy.models) return true;
+    return policy.models.some((pattern) => glob(pattern, 'i').test(model));
+  }
+
+  /** Credit left for Temir-sold models: top-ups minus everything they have cost. */
+  private balance() {
+    const credited = this.credits.reduce((n, c) => n + c.usd_micros, 0);
+    const spent = this.receiptsList.reduce(
+      (n, { row }) => (row.route === MANAGED_ROUTE ? n + row.usd_micros : n),
+      MANAGED_BEFORE,
+    );
+    return credited - spent;
   }
 
   private async run(agentId: string, ts: number, live: boolean) {
     const agent = this.agents.find((a) => a.id === agentId);
     if (!agent) return;
     for (const call of this.scripts[agentId]?.calls() ?? []) {
-      const route = this.routes.find((r) => r.id === call.route);
+      const managed = call.route === MANAGED_ROUTE;
+      const route = managed ? MANAGED : this.routes.find((r) => r.id === call.route);
       if (!route) continue;
-      const kind = route.kind === 'mcp' ? 'tool' : route.kind === 'http' ? 'http' : 'llm';
+      const unit = call.units !== undefined ? UNIT_PRICES[call.model ?? ''] : undefined;
+      const kind = unit
+        ? 'generation'
+        : route.kind === 'mcp'
+          ? 'tool'
+          : route.kind === 'http'
+            ? 'http'
+            : 'llm';
       const usage: ReceiptUsage | undefined =
-        kind === 'llm' ? { input_tokens: call.input, output_tokens: call.output } : undefined;
+        kind === 'llm'
+          ? { input_tokens: call.input, output_tokens: call.output }
+          : unit
+            ? { units: call.units, unit: unit.unit }
+            : undefined;
       const cost =
         kind === 'llm'
           ? this.price(call.model, usage!)
-          : ((call.tool ? route.config.tool_prices[call.tool] : undefined) ??
-            route.config.per_call_usd_micros ??
-            0);
+          : unit
+            ? unit.usd_micros * (call.units ?? 0)
+            : ((call.tool ? route.config.tool_prices[call.tool] : undefined) ??
+              route.config.per_call_usd_micros ??
+              0);
       const spend = this.spend(agentId, ts);
       const minimum =
         kind === 'llm'
@@ -438,6 +573,8 @@ export class DemoSource implements Source {
       if (agent.status === 'paused') reason = 'agent_paused';
       else if (agent.policy.routes && !agent.policy.routes.includes(route.id))
         reason = 'route_not_allowed';
+      else if (managed && call.model && !this.modelAllowed(agent.policy, call.model))
+        reason = 'model_not_allowed';
       else if (call.tool && !this.toolAllowed(agent.policy, route.id, call.tool))
         reason = 'tool_not_allowed';
       else if (agent.policy.per_call_usd_micros !== null && cost > agent.policy.per_call_usd_micros)
@@ -452,9 +589,11 @@ export class DemoSource implements Source {
         spend.month + minimum > agent.policy.monthly_usd_micros
       )
         reason = 'budget_exceeded';
+      else if (managed && this.balance() < minimum) reason = 'insufficient_credit';
 
       const failover = !reason && route.id === 'openai' && Math.random() < 0.06;
-      const latency = kind === 'llm' ? rand(380, 2600) : rand(60, 420);
+      const latency =
+        kind === 'generation' ? rand(900, 4200) : kind === 'llm' ? rand(380, 2600) : rand(60, 420);
       const attempts = failover
         ? [
             { route: 'openai', status: pick([503, 429, 500]), ms: rand(40, 900) },
@@ -502,7 +641,7 @@ export class DemoSource implements Source {
         ...(usage && !reason ? { usage } : {}),
         cost: {
           usd_micros: charged,
-          basis: reason ? 'none' : kind === 'llm' ? 'tokens' : 'per_call',
+          basis: reason ? 'none' : kind === 'llm' ? 'tokens' : unit ? 'units' : 'per_call',
         },
         budget: [
           {
@@ -544,6 +683,23 @@ export class DemoSource implements Source {
         tool: call.tool ?? null,
       };
       this.receiptsList.push({ row, signed });
+      if (unit && !reason)
+        this.generationsList.push({
+          id: rid('gen_', 16),
+          object: 'generation',
+          model: call.model!,
+          status: 'succeeded',
+          created_at: new Date(ts).toISOString(),
+          completed_at: new Date(ts + latency).toISOString(),
+          output: null,
+          error: null,
+          usd: charged / 1e6,
+          units: call.units ?? 0,
+          unit: unit.unit,
+          agent: { id: agent.id, name: agent.name },
+          receipt_id: payload.id,
+          receipt_url: null,
+        });
       const keys = this.keysByAgent.get(agent.id);
       if (keys?.[0]) keys[0].last_used_at = ts;
       if (live) for (const listener of this.listeners) listener(row);
@@ -652,6 +808,12 @@ export class DemoSource implements Source {
         .reverse()
         .map((x) => x.row),
       signing: { kid: this.signer.kid, dev: false },
+      credit: {
+        balance_usd_micros: this.balance(),
+        today_usd_micros: today
+          .filter((r) => r.route === MANAGED_ROUTE)
+          .reduce((n, r) => n + r.usd_micros, 0),
+      },
     };
   }
 
@@ -817,6 +979,63 @@ export class DemoSource implements Source {
   async keys(): Promise<Jwks> {
     await this.ready;
     return { keys: [this.signer.publicJwk] };
+  }
+
+  catalog() {
+    return fetchCatalog();
+  }
+
+  async billing(): Promise<Billing> {
+    await this.ready;
+    const now = Date.now();
+    const dayStart = startOfDay(now);
+    const monthStart = Date.parse(`${new Date(now).toISOString().slice(0, 7)}-01T00:00:00.000Z`);
+    const month = new Map(
+      Object.entries(MANAGED_MONTH_BEFORE).map(([model, v]) => [model, { ...v }]),
+    );
+    let todayUsd = 0;
+    let todayCalls = 0;
+    for (const { row } of this.receiptsList) {
+      if (row.route !== MANAGED_ROUTE || row.decision === 'deny' || !row.model) continue;
+      if (row.ts >= monthStart) {
+        const m = month.get(row.model) ?? { usd_micros: 0, calls: 0 };
+        m.usd_micros += row.usd_micros;
+        m.calls += 1;
+        month.set(row.model, m);
+      }
+      if (row.ts >= dayStart) {
+        todayUsd += row.usd_micros;
+        todayCalls += 1;
+      }
+    }
+    return {
+      balance_usd_micros: this.balance(),
+      held_usd_micros: 0,
+      credits: [...this.credits].sort((a, b) => b.ts - a.ts),
+      month: [...month]
+        .map(([model, v]) => ({ model, ...v }))
+        .sort((a, b) => b.usd_micros - a.usd_micros),
+      today: { usd_micros: todayUsd, calls: todayCalls },
+      payments: { enabled: true, min_usd: 10, max_usd: 1000 },
+      upstreams: { openrouter: true, fal: true },
+    };
+  }
+
+  /** The demo has no payment page: the top-up lands at once. */
+  async checkout(amountUsd: number) {
+    this.credits.push({
+      id: rid('pay_demo_', 10),
+      ts: Date.now(),
+      kind: 'topup',
+      usd_micros: Math.round(amountUsd * 1e6),
+      note: 'Card payment (demo)',
+    });
+    return { checkout_url: '/demo/billing?topup=done' };
+  }
+
+  async generations() {
+    await this.ready;
+    return [...this.generationsList].reverse().slice(0, 50);
   }
 
   subscribe(listener: (row: ReceiptRow) => void) {

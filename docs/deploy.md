@@ -36,6 +36,15 @@ Check https://temir.ai/api/health afterwards. It should show `"issuer": "https:/
 - **Turn on a usage notification** in Cloudflare (Notifications, usage-based billing) so a traffic spike cannot surprise you.
 - **Optionally add one WAF rate limiting rule** (included in the Free plan) on `POST /api/workspaces` by IP address. The Worker already limits sign-ups per location; this makes the limit global.
 
+## 5. Temir models and card top-ups
+
+They ship switched off: models show **Soon** and card payments stay off until their keys exist. Add each as a Worker secret in Cloudflare (Workers & Pages → temir → Settings → Variables and Secrets, type **Secret**), so the key never passes through a chat, a file or GitHub:
+
+- `OPENROUTER_API_KEY` switches on the text models, `FAL_KEY` the image and video models.
+- `DODO_API_KEY` and `DODO_WEBHOOK_SECRET` switch on card top-ups. Create the webhook in Dodo for `https://temir.ai/api/billing/dodo` with the payment, refund and dispute events.
+
+Secrets take effect at once; no deploy is needed. `pnpm ops status` shows what is on. Read [models.md](models.md) first: OpenRouter and fal need to agree in writing before their models are resold.
+
 ## Deploys from GitHub
 
 Every push to `main` that passes CI deploys itself. The **Deploy** workflow runs `pnpm deploy:temir-ai`, tags the new Worker version with the commit, then waits until https://temir.ai/api/health reports that tag with the production keys in use. A run can also be started by hand from the Actions tab. Actions minutes are free for public repositories.

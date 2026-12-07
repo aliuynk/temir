@@ -8,6 +8,7 @@ import {
   Pause,
   Plus,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -444,6 +445,23 @@ function ProvidersCard({ data }: { data: OverviewData }) {
         }
       />
       <div className="divide-y divide-line border-t border-line">
+        <Link
+          href={`${base}/billing`}
+          className="flex items-center justify-between gap-3 px-5 py-2.5 transition-colors hover:bg-surface-2"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 font-mono text-[13px] font-medium">
+              <Sparkles className="size-3.5 text-accent" /> temir
+            </div>
+            <div className="truncate text-xs text-ink-3">
+              Temir models · {usd(data.credit.balance_usd_micros)} credit left
+            </div>
+          </div>
+          <div className="num shrink-0 text-right text-xs">
+            <div className="font-medium text-ink">{usd(data.credit.today_usd_micros)}</div>
+            <div className="text-ink-3">today</div>
+          </div>
+        </Link>
         {data.routes.map((route) => (
           <div key={route.id} className="flex items-center justify-between gap-3 px-5 py-2.5">
             <div className="min-w-0">

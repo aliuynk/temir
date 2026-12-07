@@ -4,7 +4,8 @@ export const CHECKPOINT_VERSION = 'temir.checkpoint/1' as const;
 /** All money is integer micro-dollars: 1 USD = 1_000_000. */
 export type UsdMicros = number;
 
-export type ActionKind = 'llm' | 'tool' | 'http';
+/** `generation` is an image or video made by a model Temir sells on its own account. */
+export type ActionKind = 'llm' | 'tool' | 'http' | 'generation';
 export type Decision = 'allow' | 'deny';
 
 export type DenyReason =
@@ -13,7 +14,11 @@ export type DenyReason =
   | 'route_not_allowed'
   | 'tool_not_allowed'
   | 'agent_paused'
-  | 'unknown_route';
+  | 'unknown_route'
+  /** The workspace's prepaid credit would not cover the call (Temir-sold models only). */
+  | 'insufficient_credit'
+  /** The agent's policy does not list this model. */
+  | 'model_not_allowed';
 
 export interface ReceiptAction {
   kind: ActionKind;
@@ -52,12 +57,19 @@ export interface ReceiptUsage {
   cached_input_tokens?: number;
   /** Input tokens written to the provider's prompt cache. */
   cache_write_input_tokens?: number;
+  /** For priced-per-unit generations: how many units were produced. */
+  units?: number;
+  /** What one unit is: an image, or a second of video. */
+  unit?: 'image' | 'second';
 }
 
 export interface ReceiptCost {
   usd_micros: UsdMicros;
-  /** How the cost was computed. "unpriced" means Temir had no price for this model. */
-  basis: 'tokens' | 'per_call' | 'none' | 'unpriced';
+  /**
+   * How the cost was computed. "unpriced" means Temir had no price for this model; "units"
+   * means a published price per image or per second of video.
+   */
+  basis: 'tokens' | 'per_call' | 'none' | 'unpriced' | 'units';
 }
 
 export interface ReceiptBudget {

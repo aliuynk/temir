@@ -12,6 +12,7 @@ Temir sits between your agents and the APIs they pay for: LLMs, MCP servers, any
 - **Failover** across OpenAI-compatible providers, with model name mapping. Still one call, one receipt.
 - **Live dashboard**: spend by agent by hour, budgets, a live receipt feed, a pause switch per agent.
 - **Open verifier**: [`temir-receipt`](packages/receipt) (MIT) checks single receipts, whole exports and checkpoints, in the browser or on the command line.
+- **Temir models**: 15 text, image and video models on the same agent key, paid from prepaid credit at the provider's list price plus 20%, with the same budgets and receipts. See [docs/models.md](docs/models.md).
 - **Runs on Cloudflare**: one Worker plus one SQLite Durable Object per workspace. No database, queue or container to run.
 
 Why this and not a general AI gateway: see [docs/decision.md](docs/decision.md) (Turkish).
@@ -39,6 +40,8 @@ const client = new OpenAI({
 ```
 
 Anthropic works the same way (`baseURL: …/p/anthropic`). MCP clients point at `https://temir.example.com/mcp/<route>` with `Authorization: Bearer <agent key>`.
+
+No provider account? Use `baseURL: 'https://temir.ai/v1'` with the same agent key and any model from the catalogue, such as `anthropic/claude-sonnet-5.5`. Images and video go to `POST /v1/generations`. The calls are paid from the workspace's credit: [docs/models.md](docs/models.md).
 
 Every response carries:
 
@@ -117,6 +120,11 @@ All admin endpoints take the workspace admin key: `Authorization: Bearer tma_…
 | `GET`            | `/.well-known/temir-keys.json` | Public: signing keys (JWKS)                                        |
 | any              | `/p/:route/*`                  | Proxy for OpenAI-compatible, Anthropic and HTTP routes (agent key) |
 | `POST`           | `/mcp/:route`                  | Proxy for remote MCP servers over Streamable HTTP (agent key)      |
+| `GET`            | `/v1/models`                   | Public: the models Temir sells, with prices                        |
+| `POST`           | `/v1/chat/completions`         | Temir text models, OpenAI-compatible (agent key)                   |
+| `POST` `GET`     | `/v1/generations[/:id]`        | Temir image and video models (agent key)                           |
+| `GET`            | `/api/v1/billing`              | Credit balance, ledger, spend by model                             |
+| `POST`           | `/api/v1/billing/checkout`     | Start a card top-up, returns the payment page                      |
 
 ## Verify receipts
 
@@ -144,14 +152,14 @@ There is no fixed infrastructure cost. The Workers Free plan carries about 30,00
 apps/edge        Cloudflare Worker + Durable Object: proxy, policy, pricing, receipts, admin API
 apps/web         Dashboard, landing page, verifier and public receipt pages (React, Vite, Tailwind)
 packages/receipt Receipt format, signing and the verifier library + CLI (MIT, zero dependencies)
-docs/            Decision record, receipt format, costs, deploying temir.ai
-scripts/         Key generation
+docs/            Decision record, receipt format, Temir models, costs, deploying temir.ai
+scripts/         Key generation, live smoke test, operator commands (pnpm ops)
 ```
 
 ```bash
 pnpm test        # unit tests (receipt library and edge)
 pnpm typecheck
-pnpm e2e         # boots wrangler and a mock upstream, runs 34 end-to-end checks
+pnpm e2e         # boots wrangler and mock upstreams, runs the end-to-end checks
 ```
 
 The previous version of Temir (helper marketplace, Temporal, Kubernetes) is in the git history at `3832329`.

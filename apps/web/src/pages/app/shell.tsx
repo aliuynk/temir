@@ -2,6 +2,7 @@ import {
   BookOpen,
   Bot,
   Cable,
+  CreditCard,
   Gauge,
   LogOut,
   Menu,
@@ -9,6 +10,7 @@ import {
   Moon,
   ReceiptText,
   Settings,
+  Sparkles,
   Sun,
   Waypoints,
   X,
@@ -29,8 +31,10 @@ const NAV = [
   { href: '', label: 'Overview', icon: Gauge },
   { href: '/agents', label: 'Agents', icon: Bot },
   { href: '/receipts', label: 'Receipts', icon: ReceiptText },
+  { href: '/models', label: 'Models', icon: Sparkles },
   { href: '/providers', label: 'Providers', icon: Waypoints },
   { href: '/connect', label: 'Connect', icon: Cable },
+  { href: '/billing', label: 'Billing', icon: CreditCard },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
