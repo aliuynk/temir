@@ -2,8 +2,14 @@ import type { ReceiptAttempt } from '@temir/receipt';
 
 import type { ResolvedRoute } from './types';
 
-/** Statuses after which the next route in the failover chain is tried. */
-export const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504, 529]);
+/**
+ * Statuses after which the next route in the failover chain is tried. 520–527 and 530 are
+ * Cloudflare's origin errors: on Cloudflare a fetch to a host that is down or does not resolve
+ * answers 530 instead of throwing, so these mean "the provider is unreachable".
+ */
+export const RETRYABLE = new Set([
+  408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 529, 530,
+]);
 
 const STRIP_REQUEST = new Set([
   'host',

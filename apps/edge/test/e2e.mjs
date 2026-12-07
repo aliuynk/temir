@@ -97,6 +97,13 @@ async function main() {
     config: { fallback: ['openai'] },
   });
   await admin('POST', '/api/v1/routes', {
+    id: 'cfdown',
+    kind: 'openai',
+    base_url: `${MOCK}/cfdown`,
+    secret: 'x',
+    config: { fallback: ['openai'] },
+  });
+  await admin('POST', '/api/v1/routes', {
     id: 'anthropic',
     kind: 'anthropic',
     base_url: MOCK,
@@ -195,6 +202,18 @@ async function main() {
     'both attempts recorded',
     foReceipt.payload.outcome.attempts.map((a) => a.status).join(',') === '503,200',
   );
+  const cf = await fetch(`${EDGE}/p/cfdown/chat/completions`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${agentKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'gpt-5-mini', messages: [{ role: 'user', content: 'hi' }] }),
+  });
+  await cf.text();
+  const cfReceipt = await admin('GET', `/api/v1/receipts/${cf.headers.get('temir-receipt-id')}`);
+  check(
+    'fails over on a Cloudflare origin error (530)',
+    cf.status === 200 &&
+      cfReceipt.payload.outcome.attempts.map((a) => a.status).join(',') === '530,200',
+  );
 
   // ── MCP ──
   const mcp = (body) =>
@@ -237,6 +256,20 @@ async function main() {
     'allowed tool call runs and is priced',
     allowedBody.result?.content?.[0]?.text === 'ran create_issue' &&
       allowed.headers.get('temir-cost-usd') === '0.020000',
+  );
+  const streamedTool = await mcp({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'tools/call',
+    params: { name: 'get_issue', arguments: {} },
+  });
+  const streamedText = await streamedTool.text();
+  check(
+    'streamed tool call carries its price up front',
+    (streamedTool.headers.get('content-type') ?? '').includes('text/event-stream') &&
+      streamedText.includes('ran get_issue') &&
+      streamedTool.headers.get('temir-cost-usd') === '0.001000',
+    streamedTool.headers.get('temir-cost-usd'),
   );
   const blocked = await (
     await mcp({
@@ -305,7 +338,7 @@ async function main() {
     overview.today.calls >= 9 && overview.today.denied >= 3,
     JSON.stringify(overview.today),
   );
-  check('overview lists the failover', overview.today.failovers === 1);
+  check('overview lists the failovers', overview.today.failovers === 2);
   const hourlyCalls = overview.hourly.reduce((n, h) => n + h.calls, 0);
   const routeCalls = overview.routes.reduce((n, r) => n + r.today_calls, 0);
   check(

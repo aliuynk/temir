@@ -371,6 +371,20 @@ describe('forward', () => {
     expect(JSON.parse(seen[1]!.body).model).toBe('backup/gpt-5');
   });
 
+  it('fails over when Cloudflare reports the origin unreachable (530)', async () => {
+    const fetcher = (async (url: string) =>
+      new Response('{}', {
+        status: url.includes('primary') ? 530 : 200,
+      })) as unknown as typeof fetch;
+    const result = await forward(
+      [route('primary'), route('backup')],
+      { method: 'POST', path: '/x', headers: new Headers(), body: null, json: null },
+      fetcher,
+    );
+    expect(result.served?.id).toBe('backup');
+    expect(result.attempts.map((a) => a.status)).toEqual([530, 200]);
+  });
+
   it('asks OpenAI streams to report usage', () => {
     const r = route('openai');
     const out = bodyFor(r, {

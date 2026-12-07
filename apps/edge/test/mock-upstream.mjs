@@ -28,6 +28,8 @@ const server = createServer(async (req, res) => {
 
   if (url.pathname === '/health') return json(200, { ok: true });
   if (url.pathname.startsWith('/down')) return json(503, { error: { message: 'overloaded' } });
+  // What a Worker's fetch returns when the host is down or does not resolve on Cloudflare.
+  if (url.pathname.startsWith('/cfdown')) return json(530, { error: { message: 'origin error' } });
 
   // OpenAI chat completions
   if (url.pathname.endsWith('/chat/completions')) {
@@ -104,6 +106,14 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream', ...session });
       res.end(
         `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { tools: TOOLS } })}\n\n`,
+      );
+      return;
+    }
+    if (body.method === 'tools/call' && body.params.name.startsWith('get_')) {
+      // Some servers answer tool calls as a one-event stream.
+      res.writeHead(200, { 'content-type': 'text/event-stream', ...session });
+      res.end(
+        `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { content: [{ type: 'text', text: `ran ${body.params.name}` }] } })}\n\n`,
       );
       return;
     }
