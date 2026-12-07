@@ -151,7 +151,7 @@ scripts/         Key generation
 ```bash
 pnpm test        # unit tests (receipt library and edge)
 pnpm typecheck
-pnpm e2e         # boots wrangler and a mock upstream, runs 31 end-to-end checks
+pnpm e2e         # boots wrangler and a mock upstream, runs 33 end-to-end checks
 ```
 
 The previous version of Temir (helper marketplace, Temporal, Kubernetes) is in the git history at `3832329`.

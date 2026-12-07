@@ -12,10 +12,10 @@ import {
 } from './mcp';
 import { toolAllowed } from './policy';
 import { downstreamHeaders, forward, isStream, StreamDigest, type OutboundRequest } from './proxy';
-import { PRICES_CHECKED_AT } from './pricing';
+import { computeCost, PRICES_CHECKED_AT } from './pricing';
 import { usingDevMasterKey } from './secrets';
 import { getSigner, usingDevSigningKey } from './signing';
-import type { AuthorizeResult, Grant, SettleResult } from './types';
+import type { AuthorizeResult, Grant, ResolvedRoute, SettleResult } from './types';
 import { StreamUsageParser, usageFromJson } from './usage';
 import type { AdminOp } from './workspace';
 
@@ -239,6 +239,21 @@ function temirHeaders(
   return headers;
 }
 
+/**
+ * Tool calls and plain HTTP calls have a flat price, so a streamed answer can carry its cost
+ * up front. Model calls are priced from token usage, which only arrives at the end.
+ */
+function upfrontCost(grant: Grant, served: ResolvedRoute | null): Record<string, string> {
+  if (grant.kind === 'llm' || !served) return {};
+  const cost = computeCost({
+    kind: grant.kind,
+    tool: grant.tool,
+    perCallMicros: served.config.per_call_usd_micros,
+    toolPrices: served.config.tool_prices,
+  });
+  return { 'temir-cost-usd': (cost.usd_micros / 1e6).toFixed(6) };
+}
+
 function denied(issuer: string, ws: string, result: Extract<AuthorizeResult, { allow: false }>) {
   const status =
     result.reason === 'budget_exceeded' || result.reason === 'call_cap_exceeded'
@@ -389,7 +404,10 @@ async function proxyHttp(c: C) {
   const headers = downstreamHeaders(upstream.headers);
 
   if (isStream(upstream) && upstream.body) {
-    for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id)))
+    for (const [k, v] of Object.entries({
+      ...temirHeaders(issuer, key.workspace, grant.id),
+      ...upfrontCost(grant, result.served),
+    }))
       headers.set(k, v);
     const stream = meterStream(upstream, async (digest, parser) =>
       stub.settle({
@@ -535,7 +553,10 @@ async function proxyMcp(c: C) {
   const contentType = upstream.headers.get('content-type') ?? '';
   const headers = downstreamHeaders(upstream.headers);
   if (isStream(upstream) && upstream.body) {
-    for (const [k, v] of Object.entries(temirHeaders(issuer, key.workspace, grant.id)))
+    for (const [k, v] of Object.entries({
+      ...temirHeaders(issuer, key.workspace, grant.id),
+      ...upfrontCost(grant, result.served),
+    }))
       headers.set(k, v);
     const stream = meterStream(
       upstream,
