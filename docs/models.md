@@ -80,6 +80,8 @@ Everything ships switched off. Models show **Soon** and answer `503`, and card p
 
 With the API key alone, Temir registers its webhook endpoint (`https://temir.ai/api/billing/dodo`) at Dodo the first time someone opens Billing or pays, reads the endpoint's signing secret through the API and stores it encrypted with the master key. A test key and a live key each get their own endpoint and product, so moving to live mode is replacing the key.
 
+When a top-up fails, Billing shows Dodo's own reason and the Worker log has one line: `Checkout failed (live mode): Dodo POST /checkouts answered 4xx: CODE: message`. A key made in live mode works only after Dodo has verified the business; until then use a key made in test mode. Billing shows a "Test mode" badge and the test card while a test key is set.
+
 `pnpm ops status` shows what is on, whether payments run in test or live mode, and the ledger totals. `pnpm ops credit <workspace> <usd> [note]` grants credit by hand (a negative amount takes it back). Both derive the operator token from `TEMIR_MASTER_KEY` locally; the key never leaves the machine.
 
 Keep enough prepaid balance at OpenRouter and fal to cover the credit customers hold. OpenRouter charges 5.5% (at least $0.80) on credit purchases; fal credits expire after a year.
