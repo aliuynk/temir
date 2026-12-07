@@ -116,6 +116,13 @@ app.get('/api/health', async (c) => {
     dev_master_key: usingDevMasterKey(c.env.TEMIR_MASTER_KEY),
     signup: c.env.ALLOW_SIGNUP !== 'false',
     prices_checked_at: PRICES_CHECKED_AT,
+    version: c.env.VERSION
+      ? {
+          id: c.env.VERSION.id,
+          tag: c.env.VERSION.tag || null,
+          deployed_at: c.env.VERSION.timestamp || null,
+        }
+      : null,
   });
 });
 

@@ -36,12 +36,18 @@ Check https://temir.ai/api/health afterwards. It should show `"issuer": "https:/
 - **Turn on a usage notification** in Cloudflare (Notifications, usage-based billing) so a traffic spike cannot surprise you.
 - **Optionally add one WAF rate limiting rule** (included in the Free plan) on `POST /api/workspaces` by IP address. The Worker already limits sign-ups per location; this makes the limit global.
 
-## Later deploys from GitHub
+## Deploys from GitHub
 
-The **Deploy** workflow in the Actions tab runs the type checks and tests, then `pnpm deploy:temir-ai`. It runs only when started by hand. It needs two repository secrets:
+Every push to `main` that passes CI deploys itself. The **Deploy** workflow runs `pnpm deploy:temir-ai`, tags the new Worker version with the commit, then waits until https://temir.ai/api/health reports that tag with the production keys in use. A run can also be started by hand from the Actions tab. Actions minutes are free for public repositories.
+
+It needs two repository secrets. Without them the workflow skips the deploy with a notice instead of failing.
 
 - `CLOUDFLARE_ACCOUNT_ID`: shown on the account's Workers overview page.
-- `CLOUDFLARE_API_TOKEN`: create it from the "Edit Cloudflare Workers" template and include the `temir.ai` zone. If the deploy reports that it cannot attach the domain, add the Zone, DNS, Edit permission for `temir.ai` to the token.
+- `CLOUDFLARE_API_TOKEN`: an **account** API token on the Temir account, so it cannot reach any other account. [This link](https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&name=temir%20GitHub%20deploy) opens the form with the permissions filled in: Workers Scripts edit, Account Settings read, and on the `temir.ai` zone Workers Routes edit, Zone read and DNS edit (Cloudflare needs the last two to keep `temir.ai` attached as a custom domain). Pick the Temir account if asked, then create the token.
+
+Store the token straight into GitHub, never in chat or a file: `gh secret set CLOUDFLARE_API_TOKEN --repo aliuynk/temir` asks for it without echoing it.
+
+To roll back, open Workers & Pages → temir → Deployments in Cloudflare and deploy an earlier version, or revert the commit on `main`.
 
 ## Self-hosting elsewhere
 

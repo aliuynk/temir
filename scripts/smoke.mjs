@@ -62,6 +62,11 @@ async function main() {
     'production keys in use',
     health?.dev_signing_key === false && health?.dev_master_key === false,
   );
+  check(
+    'health names the live version',
+    typeof health?.version?.id === 'string',
+    JSON.stringify(health?.version),
+  );
   for (const path of ['/', '/verify', '/start', '/signin', '/demo', '/r/wAAAAAAAAAAA/rcpt_x']) {
     const res = await fetch(`${BASE}${path}`);
     const html = await res.text();

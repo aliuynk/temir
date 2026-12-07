@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Lets /api/health say which version is live; deploys from GitHub tag it with the commit.
+  "version_metadata": { "binding": "VERSION" },
   // The dashboard is a static build served from Cloudflare's edge for free.
   "assets": {
     "directory": "../web/dist",
