@@ -65,7 +65,7 @@ export function PublicReceiptPage({ ws, id }: { ws: string; id: string }) {
           <div className="inline-flex items-center gap-2 text-[13px] font-medium text-ink-3">
             <ShieldCheck className="size-4 text-accent" /> Signed receipt from {new URL(p.iss).host}
           </div>
-          <h1 className="mt-3 text-[32px] leading-[1.15] font-semibold tracking-[-0.03em] text-balance">
+          <h1 className="mt-4 text-[36px] leading-[1.08] font-semibold tracking-[-0.04em] text-balance sm:text-[42px]">
             {p.decision === 'deny' ? (
               <>
                 Temir blocked a call by <span className="text-accent-ink">{p.agent.name}</span>

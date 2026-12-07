@@ -299,10 +299,12 @@ export function VerifyPage() {
         <Badge tone="accent" icon={<Lock className="size-3" />}>
           Runs entirely in your browser
         </Badge>
-        <h1 className="mt-4 text-[36px] leading-[1.1] font-semibold tracking-[-0.03em] sm:text-[44px]">
-          Verify Temir receipts
+        <h1 className="display mt-5 text-[44px] sm:text-[60px]">
+          Verify Temir receipts.
+          <br />
+          <span className="serif text-[1.06em] text-ink-3">Trust the math, not us.</span>
         </h1>
-        <p className="mt-3 text-[17px] leading-relaxed text-ink-2">
+        <p className="mt-6 text-[17px] leading-relaxed text-ink-2">
           Paste a receipt, a receipt URL or a whole export. The verifier fetches the issuer’s public
           key and checks every signature, every link in the chain, and, if you add one, that the
           export ends at the signed checkpoint.

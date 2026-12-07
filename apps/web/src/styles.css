@@ -1,28 +1,29 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens. Warm paper and ink, one molten accent used sparingly
- * (primary action, live signal, brand). Chart series and status colors are the
+ * Temir means iron. The system is two materials and one heat:
+ *   paper  - warm, quiet surfaces where people read and decide
+ *   iron   - deep graphite where things run (the night shift, the terminal)
+ *   molten - the single accent, used for heat: live signals, spend, the brand
+ * Everything else is ink at three strengths. Chart series and status colors are the
  * validated data-viz palette, stepped separately for each mode.
  */
 :root {
   color-scheme: light;
-  --page: #f6f5f1;
+  --page: #f7f6f2;
   --surface: #ffffff;
-  --surface-2: #f3f1ec;
-  --surface-3: #ebe8e1;
-  --line: #e6e3dc;
-  --line-strong: #d4d0c6;
-  --ink: #17160f;
-  --ink-2: #5d594e;
-  --ink-3: #8a8679;
+  --surface-2: #f2f1ec;
+  --surface-3: #e9e7e1;
+  --line: #e7e5df;
+  --line-strong: #d5d2ca;
+  --ink: #121211;
+  --ink-2: #55534d;
+  --ink-3: #8b8982;
   --accent: #ff5a1f;
-  --accent-ink: #c73f0c;
-  --accent-wash: #fff0e8;
+  --accent-ink: #c2410c;
+  --accent-wash: #fff1e9;
   --good: #0aac23;
   --good-ink: #006c10;
   --good-wash: #e8f6ea;
@@ -36,6 +37,8 @@
   --axis: #c9c6bd;
   --paper: #fffdf7;
   --paper-ink: #1d1b14;
+  --shadow-card: 0 1px 2px rgb(18 18 17 / 0.04), 0 8px 24px -12px rgb(18 18 17 / 0.08);
+  --shadow-pop: 0 1px 2px rgb(18 18 17 / 0.06), 0 24px 48px -16px rgb(18 18 17 / 0.22);
   --s1: #257de0;
   --s2: #f47230;
   --s3: #00b894;
@@ -48,31 +51,33 @@
 
 .dark {
   color-scheme: dark;
-  --page: #0e0e0d;
-  --surface: #191919;
-  --surface-2: #211f1d;
-  --surface-3: #2a2825;
-  --line: #2c2a27;
-  --line-strong: #3b3935;
-  --ink: #f0eee8;
-  --ink-2: #a8a498;
-  --ink-3: #7a766c;
+  --page: #0c0c0d;
+  --surface: #151516;
+  --surface-2: #1c1c1e;
+  --surface-3: #252527;
+  --line: #242426;
+  --line-strong: #343437;
+  --ink: #f4f3ef;
+  --ink-2: #a6a59f;
+  --ink-3: #737270;
   --accent: #ff6a2c;
-  --accent-ink: #ff8a57;
-  --accent-wash: #2b1a12;
+  --accent-ink: #ff8f5e;
+  --accent-wash: #2a1810;
   --good: #0aac23;
   --good-ink: #53c556;
-  --good-wash: #12261a;
+  --good-wash: #102418;
   --warn: #fbb315;
   --warn-ink: #f5c04a;
-  --warn-wash: #2b2310;
+  --warn-wash: #29210f;
   --bad: #dc3c3d;
   --bad-ink: #ff7b7b;
-  --bad-wash: #2e1414;
-  --grid: #262624;
-  --axis: #474747;
+  --bad-wash: #2c1414;
+  --grid: #222224;
+  --axis: #444446;
   --paper: #fbf8ef;
   --paper-ink: #1d1b14;
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.02);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.04), 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --s1: #338ced;
   --s2: #e76624;
   --s3: #00a888;
@@ -86,6 +91,7 @@
 @theme inline {
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -109,19 +115,30 @@
   --color-bad-wash: var(--bad-wash);
   --color-paper: var(--paper);
   --color-paper-ink: var(--paper-ink);
-  --animate-rise: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --color-iron: #0c0c0d;
+  --color-iron-2: #151516;
+  --color-iron-3: #1f1f21;
+  --color-steel: #c8ccd2;
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-rise: rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-flash: flash 1600ms ease-out both;
-  --animate-print: print 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-print: print 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shake: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
+    filter: blur(4px);
   }
   to {
     opacity: 1;
     transform: none;
+    filter: none;
   }
 }
 
@@ -137,11 +154,31 @@
 @keyframes print {
   from {
     clip-path: inset(0 0 100% 0);
-    transform: translateY(-12px);
+    transform: translateY(-14px);
   }
   to {
     clip-path: inset(0 0 0 0);
     transform: none;
+  }
+}
+
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(3px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-5px);
+  }
+  40%,
+  60% {
+    transform: translateX(5px);
   }
 }
 
@@ -154,24 +191,50 @@
   }
 }
 
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
 @layer base {
   html {
     background: var(--page);
     color: var(--ink);
     font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
   body {
     min-height: 100dvh;
   }
   ::selection {
-    background: color-mix(in oklab, var(--accent) 30%, transparent);
+    background: color-mix(in oklab, var(--accent) 28%, transparent);
   }
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-radius: 6px;
+    border-radius: 8px;
   }
 }
 
@@ -179,12 +242,62 @@
   .num {
     font-variant-numeric: tabular-nums;
   }
+  /* The emotional word in a headline: Instrument Serif italic, a touch larger. */
+  .serif {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  /* Mono micro label above a headline. */
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .display {
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+  }
+  .molten-text {
+    background: linear-gradient(100deg, #ffc27a 0%, #ff7a3d 38%, #ff4d1f 70%, #e8301c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .molten-fill {
+    background: linear-gradient(90deg, #ffb057 0%, #ff6a2c 55%, #f0391d 100%);
+  }
+  .steel-text {
+    background: linear-gradient(180deg, #ffffff 0%, #d9dce1 55%, #9ea3ab 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
   .live-dot {
     width: 8px;
     height: 8px;
     border-radius: 999px;
     background: var(--accent);
     animation: pulse-ring 1.6s ease-out infinite;
+  }
+  /* Frosted glass, for floating chrome over moving backgrounds. */
+  .glass {
+    background: color-mix(in oklab, var(--surface) 78%, transparent);
+    backdrop-filter: saturate(1.6) blur(18px);
+  }
+  .glass-dark {
+    background: rgb(22 22 24 / 0.62);
+    backdrop-filter: saturate(1.5) blur(18px);
+  }
+  /* A hairline that catches light on its top edge, for dark cards. */
+  .edge-light {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 0 0 1px rgb(255 255 255 / 0.07);
   }
   /* Torn-paper edges for receipts. */
   .receipt-paper {
@@ -223,6 +336,53 @@
       );
     background-size: 44px 44px;
   }
+  .dot-bg {
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--ink) 11%, transparent) 1px,
+      transparent 1.2px
+    );
+    background-size: 22px 22px;
+  }
+  /* Film grain over dark scenes: keeps gradients from banding and adds texture. */
+  .grain::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.06;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .marquee {
+    display: flex;
+    width: max-content;
+    animation: marquee var(--marquee-duration, 60s) linear infinite;
+  }
+  .marquee-reverse {
+    animation-direction: reverse;
+  }
+  .marquee-host:hover .marquee {
+    animation-play-state: paused;
+  }
+  .fade-x {
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--surface-2) 0%,
+      var(--surface-3) 50%,
+      var(--surface-2) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -232,5 +392,8 @@
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
+  }
+  .marquee {
+    animation: none;
   }
 }

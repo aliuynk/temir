@@ -1,12 +1,28 @@
 import { cx } from './ui';
 
-export function Mark({ className }: { className?: string }) {
+/**
+ * The mark is a forged T: the crossbar is the limit (molten, it holds the heat), the stem
+ * is the agent below it. The same bar drops into place in the landing page's night scene.
+ */
+function MarkSvg({ className, plate }: { className?: string; plate: string }) {
   return (
-    <svg viewBox="0 0 32 32" className={cx('size-7', className)} aria-hidden>
-      <rect width="32" height="32" rx="8" fill="var(--ink)" />
-      <path d="M8 9h16v4h-6v11h-4V13H8z" fill="var(--accent)" />
+    <svg viewBox="0 0 32 32" className={className} aria-hidden>
+      <defs>
+        <linearGradient id="temir-molten" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#ffb057" />
+          <stop offset="0.55" stopColor="#ff6a2c" />
+          <stop offset="1" stopColor="#f0391d" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill={plate} />
+      <rect x="7" y="8.5" width="18" height="4.5" rx="1.4" fill="url(#temir-molten)" />
+      <rect x="13.75" y="14.5" width="4.5" height="10" rx="1.4" fill="#f4f3ef" opacity="0.92" />
     </svg>
   );
+}
+
+export function Mark({ className }: { className?: string }) {
+  return <MarkSvg className={cx('size-7', className)} plate="#141415" />;
 }
 
 export function Logo({
@@ -18,14 +34,14 @@ export function Logo({
 }) {
   return (
     <span className={cx('inline-flex items-center gap-2', className)}>
-      <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-        <rect width="32" height="32" rx="8" fill={tone === 'light' ? '#f0eee8' : 'var(--ink)'} />
-        <path d="M8 9h16v4h-6v11h-4V13H8z" fill="var(--accent)" />
-      </svg>
+      <MarkSvg
+        className={cx('size-7', tone === 'auto' && 'dark:drop-shadow-[0_0_0_1px_#333]')}
+        plate={tone === 'light' ? '#1d1d1f' : '#141415'}
+      />
       <span
         className={cx(
-          'text-[17px] font-semibold tracking-[-0.02em]',
-          tone === 'light' ? 'text-[#f0eee8]' : 'text-ink',
+          'text-[18px] font-semibold tracking-[-0.035em]',
+          tone === 'light' ? 'text-white' : 'text-ink',
         )}
       >
         temir

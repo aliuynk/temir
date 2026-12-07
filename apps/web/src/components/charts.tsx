@@ -55,12 +55,15 @@ export function Sparkline({
   values,
   height = 32,
   className,
+  tone = 'ink',
 }: {
   values: number[];
   height?: number;
   className?: string;
+  tone?: 'ink' | 'molten';
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
+  const id = useMemo(() => `spark-${Math.random().toString(36).slice(2, 8)}`, []);
   const max = Math.max(1, ...values);
   const step = values.length > 1 ? (width - 8) / (values.length - 1) : 0;
   const points = values.map((v, i) => [4 + i * step, 4 + (height - 8) * (1 - v / max)] as const);
@@ -68,29 +71,46 @@ export function Sparkline({
     .map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`)
     .join(' ');
   const last = points.at(-1);
+  const stroke = tone === 'molten' ? `url(#${id}-line)` : 'var(--ink-3)';
   return (
     <div ref={ref} className={cx('w-full', className)} style={{ height }} aria-hidden>
       {width > 0 && last && (
         <svg width={width} height={height} className="overflow-visible">
-          <path
-            d={`${line} L${last[0]},${height} L4,${height} Z`}
-            fill="var(--ink-3)"
-            opacity={0.1}
-          />
+          <defs>
+            <linearGradient id={`${id}-line`} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#ffb057" stopOpacity="0.5" />
+              <stop offset="1" stopColor="#ff6a2c" />
+            </linearGradient>
+            <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
+              <stop
+                offset="0"
+                stopColor={tone === 'molten' ? '#ff6a2c' : 'var(--ink-3)'}
+                stopOpacity={tone === 'molten' ? 0.35 : 0.16}
+              />
+              <stop
+                offset="1"
+                stopColor={tone === 'molten' ? '#ff6a2c' : 'var(--ink-3)'}
+                stopOpacity="0"
+              />
+            </linearGradient>
+          </defs>
+          <path d={`${line} L${last[0]},${height} L4,${height} Z`} fill={`url(#${id}-fill)`} />
           <path
             d={line}
             fill="none"
-            stroke="var(--ink-3)"
+            stroke={stroke}
             strokeWidth={2}
             strokeLinejoin="round"
             strokeLinecap="round"
+            pathLength={1}
+            className="[stroke-dasharray:1] [stroke-dashoffset:1] animate-[draw_1.2s_cubic-bezier(0.22,1,0.36,1)_forwards]"
           />
           <circle
             cx={last[0]}
             cy={last[1]}
             r={4}
             fill="var(--accent)"
-            stroke="var(--surface)"
+            stroke={tone === 'molten' ? '#0c0c0d' : 'var(--surface)'}
             strokeWidth={2}
           />
         </svg>
@@ -109,24 +129,26 @@ export function Meter({
   className?: string;
 }) {
   const ratio = limit ? Math.min(1, value / limit) : 0;
+  // Ink while there is room; heat as it nears the limit; red once it holds.
   const color = !limit
     ? 'var(--ink-3)'
     : ratio >= 1
       ? 'var(--bad)'
       : ratio >= 0.8
-        ? 'var(--warn)'
+        ? 'linear-gradient(90deg, #ffb057, #ff6a2c 60%, #f0391d)'
         : 'var(--ink)';
+  const track = !limit ? 'var(--ink-3)' : ratio >= 1 ? 'var(--bad)' : 'var(--ink)';
   return (
     <div
-      className={cx('h-1.5 w-full overflow-hidden rounded-full', className)}
-      style={{ background: `color-mix(in oklab, ${color} 14%, transparent)` }}
+      className={cx('h-2 w-full overflow-hidden rounded-full', className)}
+      style={{ background: `color-mix(in oklab, ${track} 9%, transparent)` }}
       role="meter"
       aria-valuemin={0}
       aria-valuemax={limit ?? 0}
       aria-valuenow={value}
     >
       <div
-        className="h-full rounded-full transition-[width] duration-700 ease-out"
+        className="h-full rounded-full transition-[width] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{ width: `${Math.max(limit ? 2 : 0, ratio * 100)}%`, background: color }}
       />
     </div>
