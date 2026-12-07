@@ -70,7 +70,9 @@ async function main() {
     writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Temir</title>');
   }
 
-  start('node', [join(here, 'mock-upstream.mjs')]);
+  start('node', [join(here, 'mock-upstream.mjs')], {
+    env: { ...process.env, MOCK_DODO_WEBHOOK_SECRET: DODO_SECRET },
+  });
   start('npx', [
     'wrangler',
     'dev',
@@ -88,8 +90,8 @@ async function main() {
         `FAL_QUEUE_URL:${MOCK}/fal-queue`,
       ])
       .concat([
+        // Only the API key: Temir registers its webhook and reads the secret itself.
         'DODO_API_KEY:dodo_test_upstream',
-        `DODO_WEBHOOK_SECRET:${DODO_SECRET}`,
         `DODO_BASE_URL:${MOCK}/dodo`,
       ])
       .concat(['ALLOW_DEV_OPS:true'])
@@ -726,7 +728,21 @@ async function models() {
   });
   check('top-ups below the minimum are refused', small.status === 400);
   const checkout = await admin('POST', '/api/v1/billing/checkout', { amount_usd: 25 });
+  await admin('POST', '/api/v1/billing/checkout', { amount_usd: 25 });
   const seenPay = await (await fetch(`${MOCK}/seen`)).json();
+  check(
+    'Temir registers its payment webhook at Dodo once',
+    seenPay.dodoWebhooks.length === 1 && seenPay.dodoWebhooks[0].url === `${EDGE}/api/billing/dodo`,
+    JSON.stringify(seenPay.dodoWebhooks),
+  );
+  const status = await (
+    await fetch(`${EDGE}/api/ops/status`, { headers: { authorization: `Bearer ${OPERATOR}` } })
+  ).json();
+  check(
+    'operator status shows test mode and the webhook',
+    status.payments.mode === 'test' && status.payments.webhook.id === 'whk_mock_1',
+    JSON.stringify(status.payments),
+  );
   check(
     'checkout is created for this workspace and amount',
     checkout.checkout_url.includes('/pay/') &&

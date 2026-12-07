@@ -7,6 +7,7 @@ import {
   createCheckout,
   createCreditProduct,
   dodoBase,
+  dodoMode,
   getPayment,
   MAX_TOPUP_USD,
   MIN_TOPUP_USD,
@@ -24,6 +25,14 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
     const key = adminKey(c);
     if (!key) return c.json({ error: 'missing or malformed admin key (tma_…)' }, 401);
     const result = await workspace(c.env, key.workspace).admin(key.secret, 'billing.get');
+    // Register the payment webhook ahead of the first checkout, so paying never waits on it.
+    if (result.status === 200 && paymentsReady(c.env))
+      c.executionCtx.waitUntil(
+        ensureWebhook(c.env, issuerOf(c)).then(
+          () => undefined,
+          (error: unknown) => console.error('Dodo webhook setup failed', error),
+        ),
+      );
     if (result.status !== 200)
       return new Response(result.json, {
         status: result.status,
@@ -75,6 +84,8 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
         ? input.email
         : undefined;
     try {
+      // The endpoint that credits the payment must exist before anyone pays.
+      await ensureWebhook(c.env, issuerOf(c));
       const productId = await creditProduct(c.env);
       const session = await createCheckout(c.env, {
         productId,
@@ -91,9 +102,14 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
   });
 
   app.post('/api/billing/dodo', async (c) => {
-    if (!c.env.DODO_WEBHOOK_SECRET) return c.json({ error: 'payments not configured' }, 503);
+    const secrets = await webhookSecrets(c.env);
+    if (!secrets.length) return c.json({ error: 'payments not configured' }, 503);
     const raw = await c.req.text();
-    const problem = await verifyWebhook(c.env.DODO_WEBHOOK_SECRET, c.req.raw.headers, raw);
+    let problem: string | null = 'no webhook secret';
+    for (const secret of secrets) {
+      problem = await verifyWebhook(secret, c.req.raw.headers, raw);
+      if (!problem) break;
+    }
     if (problem) return c.json({ error: problem }, 401);
     let event: { type?: string; data?: Record<string, unknown> };
     try {
@@ -114,12 +130,12 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
       upstreams: upstreamReady(c.env),
       payments: {
         configured: paymentsReady(c.env),
-        mode: c.env.DODO_API_KEY?.startsWith('dodo_test_')
-          ? 'test'
-          : c.env.DODO_API_KEY
-            ? 'live'
-            : null,
-        webhook_url: `${issuerOf(c)}/api/billing/dodo`,
+        mode: dodoMode(c.env),
+        webhook: paymentsReady(c.env)
+          ? await ensureWebhook(c.env, issuerOf(c)).catch((error: Error) => ({
+              error: error.message,
+            }))
+          : null,
       },
       ledger: await platform(c.env).summary(),
     });
@@ -159,6 +175,22 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
 // ───────────────────────────── payments ────────────────────────────
 
 /** The pay-what-you-want product credit is sold as, made once per payment account. */
+/** Make sure Dodo posts payment events to this instance; see Platform.dodoWebhook. */
+export function ensureWebhook(env: Env, issuer: string) {
+  return platform(env).dodoWebhook(`${issuer}/api/billing/dodo`);
+}
+
+/** Secrets a payment webhook may be signed with: the one set by hand, and the registered one. */
+async function webhookSecrets(env: Env): Promise<string[]> {
+  const secrets: string[] = [];
+  if (env.DODO_WEBHOOK_SECRET) secrets.push(env.DODO_WEBHOOK_SECRET);
+  if (env.DODO_API_KEY) {
+    const registered = await platform(env).dodoWebhookSecret();
+    if (registered) secrets.push(registered);
+  }
+  return secrets;
+}
+
 async function creditProduct(env: Env): Promise<string> {
   const store = platform(env);
   const name = `dodo_product:${dodoBase(env)}`;

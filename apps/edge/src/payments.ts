@@ -14,7 +14,18 @@ export const MIN_TOPUP_USD = 10;
 export const MAX_TOPUP_USD = 1_000;
 export const PRODUCT_NAME = 'Temir credit';
 
-export const paymentsReady = (env: Env) => !!env.DODO_API_KEY && !!env.DODO_WEBHOOK_SECRET;
+/**
+ * Card top-ups need only the API key: Temir registers its own webhook endpoint at Dodo and reads
+ * the signing secret through the API (see provisionWebhook). DODO_WEBHOOK_SECRET is still read
+ * when set, for an endpoint created by hand.
+ */
+export const paymentsReady = (env: Env) => !!env.DODO_API_KEY;
+
+/** Dodo keys say which mode they belong to; keys from before the prefixes count as live. */
+export function dodoMode(env: Env): 'test' | 'live' | null {
+  if (!env.DODO_API_KEY) return null;
+  return env.DODO_API_KEY.startsWith('dodo_test_') ? 'test' : 'live';
+}
 
 export function dodoBase(env: Env): string {
   if (env.DODO_BASE_URL) return env.DODO_BASE_URL.replace(/\/+$/, '');
@@ -93,6 +104,56 @@ export async function createCheckout(
   );
   if (!session.checkout_url) throw new Error('Dodo returned no checkout URL');
   return { checkout_url: session.checkout_url, session_id: session.session_id };
+}
+
+interface DodoWebhookDetails {
+  id: string;
+  url: string;
+  disabled?: boolean | null;
+}
+
+/**
+ * Find this instance's webhook endpoint at Dodo, or create it, and read its signing secret.
+ * Webhook endpoints belong to one mode, so a test key and a live key each get their own.
+ */
+export async function provisionWebhook(
+  env: Env,
+  url: string,
+  fetcher?: typeof fetch,
+): Promise<{ id: string; secret: string; created: boolean }> {
+  let found: DodoWebhookDetails | undefined;
+  let iterator: string | null | undefined;
+  for (let page = 0; page < 20 && !found; page++) {
+    const query = new URLSearchParams({ limit: '100' });
+    if (iterator) query.set('iterator', iterator);
+    const list = await dodo<{
+      data?: DodoWebhookDetails[];
+      done?: boolean;
+      iterator?: string | null;
+    }>(env, 'GET', `/webhooks?${query}`, undefined, fetcher);
+    found = list.data?.find((w) => w.url === url && !w.disabled);
+    if (list.done !== false || !list.iterator) break;
+    iterator = list.iterator;
+  }
+  const webhook =
+    found ??
+    (await dodo<DodoWebhookDetails>(
+      env,
+      'POST',
+      '/webhooks',
+      { url, description: 'Temir credit top-ups, refunds and disputes (created by Temir)' },
+      fetcher,
+    ));
+  if (!webhook.id) throw new Error('Dodo created no webhook id');
+  const { secret } = await dodo<{ secret?: string }>(
+    env,
+    'GET',
+    `/webhooks/${encodeURIComponent(webhook.id)}/secret`,
+    undefined,
+    fetcher,
+  );
+  if (!secret) throw new Error('Dodo returned no webhook secret');
+  return { id: webhook.id, secret, created: !found };
 }
 
 export interface DodoPayment {

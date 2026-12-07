@@ -71,12 +71,14 @@ Top-ups go through [Dodo Payments](https://dodopayments.com), the merchant of re
 
 Everything ships switched off. Models show **Soon** and answer `503`, and card payments stay off, until these Worker secrets exist (Cloudflare dashboard → Workers & Pages → temir → Settings → Variables and Secrets, type **Secret**):
 
-| Secret                | From                                                                                | Switches on              |
-| --------------------- | ----------------------------------------------------------------------------------- | ------------------------ |
-| `OPENROUTER_API_KEY`  | openrouter.ai → Keys. Set a credit limit on the key.                                | The 8 text models        |
-| `FAL_KEY`             | fal.ai → Dashboard → Keys, scope API                                                | The 7 image/video models |
-| `DODO_API_KEY`        | Dodo dashboard → Developer → API keys (`dodo_test_…` uses test mode)                | Card top-ups             |
-| `DODO_WEBHOOK_SECRET` | Dodo dashboard → Developer → Webhooks, endpoint `https://temir.ai/api/billing/dodo` | Card top-ups             |
+| Secret                | From                                                                        | Switches on              |
+| --------------------- | --------------------------------------------------------------------------- | ------------------------ |
+| `OPENROUTER_API_KEY`  | openrouter.ai → Keys. Set a credit limit on the key.                        | The 8 text models        |
+| `FAL_KEY`             | fal.ai → Dashboard → Keys, scope API                                        | The 7 image/video models |
+| `DODO_API_KEY`        | Dodo dashboard → Developer → API keys (`dodo_test_…` uses test mode)        | Card top-ups             |
+| `DODO_WEBHOOK_SECRET` | Optional. Only for a webhook endpoint created by hand in the Dodo dashboard | —                        |
+
+With the API key alone, Temir registers its webhook endpoint (`https://temir.ai/api/billing/dodo`) at Dodo the first time someone opens Billing or pays, reads the endpoint's signing secret through the API and stores it encrypted with the master key. A test key and a live key each get their own endpoint and product, so moving to live mode is replacing the key.
 
 `pnpm ops status` shows what is on, whether payments run in test or live mode, and the ledger totals. `pnpm ops credit <workspace> <usd> [note]` grants credit by hand (a negative amount takes it back). Both derive the operator token from `TEMIR_MASTER_KEY` locally; the key never leaves the machine.
 

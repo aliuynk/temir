@@ -38,7 +38,8 @@
   ],
   // Secrets (set with `wrangler secret put`): TEMIR_SIGNING_KEY, TEMIR_MASTER_KEY
   // Models Temir sells (optional secrets): OPENROUTER_API_KEY, FAL_KEY, and for card top-ups
-  // DODO_API_KEY, DODO_WEBHOOK_SECRET. Without them those parts stay switched off.
+  // DODO_API_KEY (the webhook registers itself; DODO_WEBHOOK_SECRET only for one made by hand).
+  // Without them those parts stay switched off.
   // Optional vars: PUBLIC_URL, ALLOW_SIGNUP
   // temir.ai is deployed with `pnpm deploy:temir-ai`, which adds the custom domain and issuer.
   // Plain `pnpm run deploy` stays usable for self-hosting on a workers.dev address.

@@ -7,7 +7,9 @@ const base = `http://localhost:${port}`;
 /** Queued fal jobs: id → { done_at, webhook, input }. */
 const jobs = new Map();
 /** The last body each upstream received, so the test can check what Temir sent. */
-const seen = {};
+const seen = { dodoWebhooks: [] };
+/** The signing secret the mock Dodo hands out for webhook endpoints. */
+const DODO_WEBHOOK_SECRET = process.env.MOCK_DODO_WEBHOOK_SECRET ?? 'whsec_bW9jaw==';
 
 const TOOLS = [
   { name: 'get_issue', description: 'Read an issue', inputSchema: { type: 'object' } },
@@ -140,6 +142,17 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/dodo/products' && req.method === 'POST') {
       seen.dodoProduct = body;
       return json(200, { product_id: 'pdt_mock_credit' });
+    }
+    if (url.pathname === '/dodo/webhooks' && req.method === 'GET') {
+      return json(200, { data: seen.dodoWebhooks, done: true, iterator: null });
+    }
+    if (url.pathname === '/dodo/webhooks' && req.method === 'POST') {
+      const hook = { id: `whk_mock_${seen.dodoWebhooks.length + 1}`, disabled: false, ...body };
+      seen.dodoWebhooks.push(hook);
+      return json(200, hook);
+    }
+    if (/^\/dodo\/webhooks\/[^/]+\/secret$/.test(url.pathname)) {
+      return json(200, { secret: DODO_WEBHOOK_SECRET });
     }
     if (url.pathname === '/dodo/checkouts' && req.method === 'POST') {
       seen.dodoCheckout = body;

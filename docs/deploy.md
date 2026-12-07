@@ -41,7 +41,7 @@ Check https://temir.ai/api/health afterwards. It should show `"issuer": "https:/
 They ship switched off: models show **Soon** and card payments stay off until their keys exist. Add each as a Worker secret in Cloudflare (Workers & Pages → temir → Settings → Variables and Secrets, type **Secret**), so the key never passes through a chat, a file or GitHub:
 
 - `OPENROUTER_API_KEY` switches on the text models, `FAL_KEY` the image and video models.
-- `DODO_API_KEY` and `DODO_WEBHOOK_SECRET` switch on card top-ups. Create the webhook in Dodo for `https://temir.ai/api/billing/dodo` with the payment, refund and dispute events.
+- `DODO_API_KEY` switches on card top-ups. Temir registers its own webhook at Dodo and keeps the signing secret, so there is nothing else to set. Start with the test key (`dodo_test_…`) and pay with Dodo's test card, then replace it with the live key.
 
 Secrets take effect at once; no deploy is needed. `pnpm ops status` shows what is on. Read [models.md](models.md) first: OpenRouter and fal need to agree in writing before their models are resold.
 

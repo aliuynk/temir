@@ -1,6 +1,14 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import type { Env } from './env';
+import { dodoBase, dodoMode, provisionWebhook } from './payments';
+import { decryptSecret, encryptSecret } from './secrets';
+
+interface WebhookSetting {
+  id: string;
+  url: string;
+  secret: string;
+}
 
 /**
  * Instance-wide state that belongs to no single workspace: the payment provider's product id
@@ -20,6 +28,50 @@ export class Platform extends DurableObject<Env> {
         usd_micros INTEGER NOT NULL, refunded_micros INTEGER NOT NULL DEFAULT 0,
         status TEXT NOT NULL) WITHOUT ROWID;
     `);
+  }
+
+  /** One registration at a time, so two first checkouts do not create two endpoints. */
+  private webhookJob: Promise<{ id: string; url: string; created: boolean }> | null = null;
+
+  private webhookKey() {
+    return `dodo_webhook:${dodoBase(this.env)}`;
+  }
+
+  /**
+   * Make sure Dodo posts payment events to `url`, registering the endpoint the first time.
+   * The signing secret is stored encrypted with the master key, like provider keys.
+   */
+  async dodoWebhook(url: string): Promise<{ id: string; url: string; created: boolean }> {
+    const known = await this.setting(this.webhookKey());
+    if (known) {
+      const parsed = JSON.parse(known) as WebhookSetting;
+      if (parsed.url === url) return { id: parsed.id, url, created: false };
+    }
+    this.webhookJob ??= (async () => {
+      try {
+        const hook = await provisionWebhook(this.env, url);
+        const value: WebhookSetting = {
+          id: hook.id,
+          url,
+          secret: await encryptSecret(hook.secret, this.env.TEMIR_MASTER_KEY),
+        };
+        await this.setSetting(this.webhookKey(), JSON.stringify(value));
+        console.log(
+          `Dodo ${dodoMode(this.env)} webhook ${hook.created ? 'created' : 'found'}: ${hook.id}`,
+        );
+        return { id: hook.id, url, created: hook.created };
+      } finally {
+        this.webhookJob = null;
+      }
+    })();
+    return this.webhookJob;
+  }
+
+  /** The signing secret of the registered endpoint, if there is one. */
+  async dodoWebhookSecret(): Promise<string | null> {
+    const known = await this.setting(this.webhookKey());
+    if (!known) return null;
+    return decryptSecret((JSON.parse(known) as WebhookSetting).secret, this.env.TEMIR_MASTER_KEY);
   }
 
   async setting(key: string): Promise<string | null> {
