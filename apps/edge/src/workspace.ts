@@ -982,6 +982,9 @@ export class Workspace extends DurableObject<Env> {
     const exists = this.sql.exec('SELECT 1 FROM credits WHERE id = ?', input.id).toArray().length;
     if (!exists) {
       const micros = Math.round(input.usd_micros);
+      // Load the totals before the row lands: loaded after, they would already hold it and the
+      // credit would count twice (a payment into a workspace nobody had opened since it woke).
+      const totals = this.credit();
       this.sql.exec(
         'INSERT INTO credits (id, ts, kind, usd_micros, note) VALUES (?, ?, ?, ?, ?)',
         input.id,
@@ -990,7 +993,7 @@ export class Workspace extends DurableObject<Env> {
         micros,
         String(input.note ?? '').slice(0, 200),
       );
-      this.credit().topups += micros;
+      totals.topups += micros;
       const message = JSON.stringify({
         type: 'credit',
         balance_usd_micros: this.balance(),
