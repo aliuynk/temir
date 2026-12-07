@@ -36,17 +36,26 @@ export function SignInPage() {
 
   return (
     <PublicPage>
-      <div className="mx-auto max-w-[440px] pt-10">
-        <Card className="p-7">
-          <span className="grid size-10 place-items-center rounded-xl bg-accent-wash text-accent-ink">
-            <KeyRound className="size-5" />
-          </span>
-          <h1 className="mt-5 text-[24px] font-semibold tracking-[-0.025em]">
-            Sign in to your workspace
+      <div className="mx-auto max-w-[460px] pt-6 sm:pt-12">
+        <div className="mb-8 text-center">
+          <h1 className="display text-[44px] sm:text-[52px]">
+            Welcome back.
+            <br />
+            <span className="serif text-[1.06em] text-ink-3">The limits held.</span>
           </h1>
-          <p className="mt-1.5 text-[14px] text-ink-2">
-            Paste the admin key you saved when you created it. It stays in this browser.
-          </p>
+        </div>
+        <Card className="p-7 shadow-pop">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-2xl bg-accent-wash text-accent-ink">
+              <KeyRound className="size-5" />
+            </span>
+            <div>
+              <h2 className="text-[16px] font-semibold tracking-[-0.015em]">
+                Sign in to your workspace
+              </h2>
+              <p className="text-[13px] text-ink-3">Your admin key stays in this browser.</p>
+            </div>
+          </div>
           <form
             className="mt-6 space-y-4"
             onSubmit={(e) => {

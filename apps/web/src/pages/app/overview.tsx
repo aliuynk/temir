@@ -53,17 +53,34 @@ function Tile({
   trend?: number[];
   accent?: boolean;
 }) {
+  if (accent) {
+    // The one number that matters most sits on iron, with the heat behind it.
+    return (
+      <div className="relative flex flex-col justify-between gap-3 overflow-hidden rounded-[18px] bg-iron p-4.5 text-white shadow-[0_20px_40px_-24px_rgb(255_90_31/0.6)] ring-1 ring-white/[0.06]">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-12 -bottom-16 size-44 rounded-full bg-[radial-gradient(closest-side,rgb(255_96_32/0.5),transparent)]"
+        />
+        <div className="relative">
+          <div className="text-[13px] text-white/55">{label}</div>
+          <div className="num mt-1.5 text-[32px] leading-none font-semibold tracking-[-0.045em]">
+            {value}
+          </div>
+        </div>
+        {trend && <Sparkline values={trend} height={30} tone="molten" className="relative" />}
+        {children && <div className="relative text-xs text-white/55">{children}</div>}
+      </div>
+    );
+  }
   return (
-    <Card
-      className={cx('flex flex-col justify-between gap-3 p-4', accent && 'ring-1 ring-accent/20')}
-    >
+    <Card className="flex flex-col justify-between gap-3 p-4.5">
       <div>
         <div className="text-[13px] text-ink-3">{label}</div>
-        <div className="mt-1 text-[28px] leading-none font-semibold tracking-[-0.03em]">
+        <div className="num mt-1.5 text-[32px] leading-none font-semibold tracking-[-0.045em]">
           {value}
         </div>
       </div>
-      {trend && <Sparkline values={trend} height={28} />}
+      {trend && <Sparkline values={trend} height={30} />}
       {children && <div className="text-xs text-ink-3">{children}</div>}
     </Card>
   );
@@ -87,12 +104,12 @@ function Delta({
     <span
       className={cx(
         'inline-flex items-center gap-0.5 font-medium',
-        good ? 'text-good-ink' : 'text-ink-2',
+        good ? 'text-good-ink' : 'text-current',
       )}
     >
       <Icon className="size-3.5" />
       {Math.abs(change * 100).toFixed(0)}%{' '}
-      <span className="font-normal text-ink-3">&nbsp;vs this time yesterday</span>
+      <span className="font-normal opacity-70">&nbsp;vs this time yesterday</span>
     </span>
   );
 }
@@ -257,8 +274,8 @@ export function OverviewPage() {
         title={data.workspace.name || 'Overview'}
         subtitle={
           <span className="inline-flex items-center gap-2">
-            <span className="live-dot" /> Live · today in UTC · {count(data.today.calls)} calls so
-            far
+            <span className="live-dot" />
+            <span className="num">{`Live · today in UTC · ${count(data.today.calls)} calls so far`}</span>
           </span>
         }
         actions={

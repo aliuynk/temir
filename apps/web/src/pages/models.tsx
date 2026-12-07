@@ -56,8 +56,10 @@ export function PublicModelsPage() {
         <div className="mb-3 text-[13px] font-semibold tracking-[0.02em] text-accent-ink">
           Models
         </div>
-        <h1 className="max-w-[820px] text-[40px] leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-[52px]">
-          {data?.models.length ?? 15} frontier models. One key. A receipt for every call.
+        <h1 className="display max-w-[900px] text-[44px] text-balance sm:text-[60px]">
+          {data?.models.length ?? 15} frontier models. One key.
+          <br />
+          <span className="serif text-[1.06em] text-ink-3">A receipt for every call.</span>
         </h1>
         <p className="mt-5 max-w-[640px] text-[17px] leading-relaxed text-ink-2 text-pretty">
           Text, image and video models behind one OpenAI-compatible API. Pay as you go from prepaid

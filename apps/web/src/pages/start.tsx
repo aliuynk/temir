@@ -2,6 +2,7 @@ import { ArrowRight, Check, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Logo } from '../components/brand';
+import { Embers } from '../components/embers';
 import { CodeTabs, snippetsFor } from '../components/code';
 import { Button, Callout, Field, Input, Secret, cx } from '../components/ui';
 import { ApiError, ApiSource, createWorkspace, storeAdminKey } from '../lib/api';
@@ -53,7 +54,7 @@ function Panel({
 }) {
   return (
     <div className="animate-rise">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.03em]">{title}</h1>
+      <h1 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.04em]">{title}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{subtitle}</p>
       <div className="mt-8">{children}</div>
     </div>
@@ -137,22 +138,34 @@ export function StartPage() {
 
   return (
     <div className="grid grid-cols-1 min-h-dvh bg-page lg:grid-cols-[400px_minmax(0,1fr)]">
-      <aside className="dark relative hidden overflow-hidden bg-[#0e0e0d] p-10 text-ink lg:flex lg:flex-col">
-        <div className="grid-bg pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+      <aside
+        data-nav="dark"
+        className="grain relative hidden overflow-hidden bg-iron p-10 text-white lg:flex lg:flex-col"
+      >
+        <Embers heat={0.12} density={0.5} />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_96_32/0.35),transparent)]"
+        />
         <Link href="/" className="relative">
           <Logo tone="light" />
         </Link>
-        <ol className="relative mt-16 space-y-1">
+        <h2 className="display relative mt-14 text-[38px] text-white">
+          Five minutes
+          <br />
+          <span className="serif text-[1.08em] text-white/55">to your first limit.</span>
+        </h2>
+        <ol className="relative mt-10 space-y-1">
           {STEPS.map((label, i) => (
             <li
               key={label}
               className={cx(
-                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px]',
+                'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[14px] transition-colors duration-500',
                 i === step
-                  ? 'bg-white/[0.06] text-white'
+                  ? 'bg-white/[0.07] text-white ring-1 ring-white/[0.08]'
                   : i < step
-                    ? 'text-[#a8a498]'
-                    : 'text-[#5d5a52]',
+                    ? 'text-white/60'
+                    : 'text-white/30',
               )}
             >
               <span
@@ -171,7 +184,7 @@ export function StartPage() {
             </li>
           ))}
         </ol>
-        <p className="relative mt-auto text-[13px] leading-relaxed text-[#7a766c]">
+        <p className="relative mt-auto text-[13px] leading-relaxed text-white/45">
           Five minutes, start to finish. Your provider keys are encrypted before they are stored,
           and your agents never see them.
         </p>

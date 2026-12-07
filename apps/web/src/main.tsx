@@ -1,84 +1,55 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
+import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
 import './styles.css';
 
-import { StrictMode, useEffect, useMemo } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MotionConfig } from 'motion/react';
 
 import { PublicPage } from './components/public-nav';
-import { Button, Empty } from './components/ui';
+import { Button, Empty, Spinner } from './components/ui';
 import { ApiSource, storedAdminKey } from './lib/api';
-import { demoSource } from './lib/demo';
 import { match, navigate, RouterProvider, useLocation } from './lib/router';
-import { SourceProvider } from './lib/source';
-import type { Source } from './lib/types';
-import { AgentsPage } from './pages/app/agents';
-import { BillingPage } from './pages/app/billing';
-import { ConnectPage } from './pages/app/connect';
-import { ModelsPage } from './pages/app/models';
-import { OverviewPage } from './pages/app/overview';
-import { ProvidersPage } from './pages/app/providers';
-import { ReceiptsPage } from './pages/app/receipts';
-import { SettingsPage } from './pages/app/settings';
-import { Shell } from './pages/app/shell';
 import { LandingPage } from './pages/landing';
-import { PublicModelsPage } from './pages/models';
-import { PublicReceiptPage } from './pages/receipt-public';
-import { SignInPage } from './pages/signin';
-import { StartPage } from './pages/start';
-import { VerifyPage } from './pages/verify';
 
-const TITLES: Record<string, string> = {
-  '': 'Overview',
-  '/agents': 'Agents',
-  '/receipts': 'Receipts',
-  '/models': 'Models',
-  '/providers': 'Providers',
-  '/connect': 'Connect',
-  '/billing': 'Billing',
-  '/settings': 'Settings',
-};
+/*
+ * The landing page ships in the first bundle; everything else loads when it is first
+ * visited, so a visitor reading the story never downloads the dashboard.
+ */
+const Dashboard = lazy(() =>
+  import('./pages/app/dashboard').then((m) => ({ default: m.Dashboard })),
+);
+const PublicModelsPage = lazy(() =>
+  import('./pages/models').then((m) => ({ default: m.PublicModelsPage })),
+);
+const PublicReceiptPage = lazy(() =>
+  import('./pages/receipt-public').then((m) => ({ default: m.PublicReceiptPage })),
+);
+const SignInPage = lazy(() => import('./pages/signin').then((m) => ({ default: m.SignInPage })));
+const StartPage = lazy(() => import('./pages/start').then((m) => ({ default: m.StartPage })));
+const VerifyPage = lazy(() => import('./pages/verify').then((m) => ({ default: m.VerifyPage })));
 
-function Dashboard({ base, source }: { base: string; source: Source }) {
-  const { path } = useLocation();
-  const sub = path.slice(base.length);
-  useEffect(() => {
-    document.title = `${TITLES[sub] ?? 'Temir'} · Temir${source.mode === 'demo' ? ' demo' : ''}`;
-  }, [sub, source.mode]);
-  let page;
-  switch (sub) {
-    case '':
-      page = <OverviewPage />;
-      break;
-    case '/agents':
-      page = <AgentsPage />;
-      break;
-    case '/receipts':
-      page = <ReceiptsPage />;
-      break;
-    case '/models':
-      page = <ModelsPage />;
-      break;
-    case '/billing':
-      page = <BillingPage />;
-      break;
-    case '/providers':
-      page = <ProvidersPage />;
-      break;
-    case '/connect':
-      page = <ConnectPage />;
-      break;
-    case '/settings':
-      page = <SettingsPage />;
-      break;
-    default:
-      page = <NotFound inside />;
-  }
+function Loading() {
   return (
-    <SourceProvider source={source}>
-      <Shell base={base}>{page}</Shell>
-    </SourceProvider>
+    <div className="grid min-h-dvh place-items-center bg-page">
+      <Spinner className="size-5" />
+    </div>
   );
+}
+
+function Lazy({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Loading />}>{children}</Suspense>;
+}
+
+function DemoDashboard() {
+  const [source, setSource] = useState<import('./lib/types').Source | null>(null);
+  useEffect(() => {
+    void import('./lib/demo').then((m) => setSource(m.demoSource()));
+  }, []);
+  if (!source) return <Loading />;
+  return <Dashboard base="/demo" source={source} />;
 }
 
 function LiveDashboard() {
@@ -91,26 +62,14 @@ function LiveDashboard() {
   return <Dashboard base="/app" source={source} />;
 }
 
-function NotFound({ inside }: { inside?: boolean }) {
-  const body = (
-    <Empty
-      title="Nothing here"
-      action={
-        <Button
-          onClick={() =>
-            navigate(
-              inside ? (window.location.pathname.startsWith('/demo') ? '/demo' : '/app') : '/',
-            )
-          }
-        >
-          Go back
-        </Button>
-      }
-    >
-      This page does not exist. If you followed a receipt link, check that it was copied whole.
-    </Empty>
+function NotFound() {
+  return (
+    <PublicPage>
+      <Empty title="Nothing here" action={<Button onClick={() => navigate('/')}>Go back</Button>}>
+        This page does not exist. If you followed a receipt link, check that it was copied whole.
+      </Empty>
+    </PublicPage>
   );
-  return inside ? body : <PublicPage>{body}</PublicPage>;
 }
 
 const PUBLIC_TITLES: Record<string, string> = {
@@ -131,22 +90,58 @@ function Routes() {
   }, [path]);
 
   if (path === '/') return <LandingPage />;
-  if (path === '/verify') return <VerifyPage />;
-  if (path === '/start') return <StartPage />;
-  if (path === '/signin') return <SignInPage />;
-  if (path === '/models') return <PublicModelsPage />;
+  if (path === '/verify')
+    return (
+      <Lazy>
+        <VerifyPage />
+      </Lazy>
+    );
+  if (path === '/start')
+    return (
+      <Lazy>
+        <StartPage />
+      </Lazy>
+    );
+  if (path === '/signin')
+    return (
+      <Lazy>
+        <SignInPage />
+      </Lazy>
+    );
+  if (path === '/models')
+    return (
+      <Lazy>
+        <PublicModelsPage />
+      </Lazy>
+    );
   const receipt = match('/r/:ws/:id', path);
-  if (receipt) return <PublicReceiptPage ws={receipt.ws!} id={receipt.id!} />;
+  if (receipt)
+    return (
+      <Lazy>
+        <PublicReceiptPage ws={receipt.ws!} id={receipt.id!} />
+      </Lazy>
+    );
   if (path === '/demo' || path.startsWith('/demo/'))
-    return <Dashboard base="/demo" source={demoSource()} />;
-  if (path === '/app' || path.startsWith('/app/')) return <LiveDashboard />;
+    return (
+      <Lazy>
+        <DemoDashboard />
+      </Lazy>
+    );
+  if (path === '/app' || path.startsWith('/app/'))
+    return (
+      <Lazy>
+        <LiveDashboard />
+      </Lazy>
+    );
   return <NotFound />;
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RouterProvider>
-      <Routes />
-    </RouterProvider>
+    <MotionConfig reducedMotion="user">
+      <RouterProvider>
+        <Routes />
+      </RouterProvider>
+    </MotionConfig>
   </StrictMode>,
 );
