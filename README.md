@@ -89,7 +89,7 @@ Optional variables in `apps/edge/wrangler.jsonc`:
 - `PUBLIC_URL`: the URL receipts name as issuer (defaults to the request origin). Set it when you add a custom domain.
 - `ALLOW_SIGNUP: "false"`: close workspace creation once you have yours.
 
-To serve it from your own domain, see [docs/deploy.md](docs/deploy.md). `pnpm deploy:temir-ai` is the hosted temir.ai deploy.
+To serve it from your own domain, see [docs/deploy.md](docs/deploy.md). `pnpm deploy:temir-ai` is the hosted temir.ai deploy; every green push to `main` runs it from GitHub Actions.
 
 Without the two secrets Temir runs with built-in development keys and the dashboard says so. Never rely on receipts signed with the development key: its private half is in this repository.
 
@@ -151,7 +151,7 @@ scripts/         Key generation
 ```bash
 pnpm test        # unit tests (receipt library and edge)
 pnpm typecheck
-pnpm e2e         # boots wrangler and a mock upstream, runs 33 end-to-end checks
+pnpm e2e         # boots wrangler and a mock upstream, runs 34 end-to-end checks
 ```
 
 The previous version of Temir (helper marketplace, Temporal, Kubernetes) is in the git history at `3832329`.

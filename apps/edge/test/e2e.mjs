@@ -76,6 +76,13 @@ async function main() {
   await waitFor(`${EDGE}/api/health`, 90_000);
   console.log('Temir edge is up\n');
 
+  const health = await (await fetch(`${EDGE}/api/health`)).json();
+  check(
+    'health names the serving version',
+    typeof health.version?.id === 'string',
+    JSON.stringify(health.version),
+  );
+
   // ── workspace, providers, agent ──
   const created = await (
     await fetch(`${EDGE}/api/workspaces`, { method: 'POST', body: JSON.stringify({ name: 'E2E' }) })

@@ -15,4 +15,6 @@ export interface Env {
   SIGNUP_LIMIT?: RateLimit;
   /** Requests per workspace, so a flood cannot pile up on one Durable Object. Optional. */
   WORKSPACE_LIMIT?: RateLimit;
+  /** Which Worker version is serving: its id, and the commit it was deployed from as the tag. */
+  VERSION?: WorkerVersionMetadata;
 }
