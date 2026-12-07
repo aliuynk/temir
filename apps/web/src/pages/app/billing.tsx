@@ -95,7 +95,11 @@ function TopUp({ billing }: { billing: Billing }) {
 
   return (
     <Card className="flex flex-col">
-      <CardHeader title="Add credit" subtitle="Pay once by card. No subscription." />
+      <CardHeader
+        title="Add credit"
+        subtitle="Pay once by card. No subscription."
+        action={billing.payments.mode === 'test' ? <Badge tone="warn">Test mode</Badge> : undefined}
+      />
       <div className="space-y-4 px-5 pb-5">
         <div className="grid grid-cols-4 gap-2">
           {AMOUNTS.map((a) => (
@@ -141,6 +145,13 @@ function TopUp({ billing }: { billing: Billing }) {
           </Callout>
         )}
         {error && <Callout tone="bad">{error}</Callout>}
+        {billing.payments.mode === 'test' && (
+          <p className="rounded-lg bg-warn-wash px-3 py-2 text-xs text-warn-ink">
+            Payments run in test mode: no money moves. Pay with card{' '}
+            <span className="font-mono">4242 4242 4242 4242</span>, expiry{' '}
+            <span className="font-mono">06/32</span>, CVV <span className="font-mono">123</span>.
+          </p>
+        )}
         <p className="text-xs leading-relaxed text-ink-3">
           Dodo Payments takes the payment as merchant of record and emails the invoice. Tax is added
           at checkout where it applies. The credit lands here as soon as the payment clears.

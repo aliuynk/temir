@@ -752,6 +752,20 @@ async function models() {
       seenPay.dodoProduct.price.pay_what_you_want === true,
     JSON.stringify(seenPay.dodoCheckout),
   );
+  const refusedCheckout = await fetch(`${EDGE}/api/v1/billing/checkout`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${ws.admin_key}` },
+    body: JSON.stringify({ amount_usd: 13 }),
+  });
+  const dodoRefusal = await refusedCheckout.json();
+  check(
+    "a checkout Dodo refuses shows Dodo's reason",
+    refusedCheckout.status === 502 &&
+      dodoRefusal.error.includes('Live payments need a verified business'),
+    JSON.stringify(dodoRefusal),
+  );
+  const billingMode = await admin('GET', '/api/v1/billing');
+  check('billing says payments run in test mode', billingMode.payments.mode === 'test');
   const payment = {
     payload_type: 'Payment',
     payment_id: 'pay_e2e_1',
@@ -777,6 +791,24 @@ async function models() {
     'a paid top-up adds credit exactly once',
     paid.status === 200 && afterPay.balance_usd_micros === 25_183_592,
     afterPay.balance_usd_micros,
+  );
+  // A payment into a workspace nobody has opened yet: its credit totals load after the payment.
+  const fresh = await (
+    await fetch(`${EDGE}/api/workspaces`, {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Fresh' }),
+    })
+  ).json();
+  const freshPaid = await signedWebhook('payment.succeeded', {
+    ...payment,
+    payment_id: 'pay_e2e_fresh',
+    metadata: { temir_workspace: fresh.workspace.id, temir_credit_cents: '1000' },
+  });
+  const freshBilling = await api(fresh.admin_key)('GET', '/api/v1/billing');
+  check(
+    'a first payment into an unopened workspace is credited once',
+    freshPaid.status === 200 && freshBilling.balance_usd_micros === 10_000_000,
+    freshBilling.balance_usd_micros,
   );
   await signedWebhook('refund.succeeded', {
     payload_type: 'Refund',

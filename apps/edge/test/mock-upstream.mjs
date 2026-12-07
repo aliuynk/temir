@@ -154,6 +154,16 @@ const server = createServer(async (req, res) => {
     if (/^\/dodo\/webhooks\/[^/]+\/secret$/.test(url.pathname)) {
       return json(200, { secret: DODO_WEBHOOK_SECRET });
     }
+    if (
+      url.pathname === '/dodo/checkouts' &&
+      req.method === 'POST' &&
+      body.product_cart?.[0]?.amount === 1300
+    ) {
+      return json(422, {
+        code: 'BUSINESS_NOT_VERIFIED',
+        message: 'Live payments need a verified business.',
+      });
+    }
     if (url.pathname === '/dodo/checkouts' && req.method === 'POST') {
       seen.dodoCheckout = body;
       return json(200, { session_id: 'cks_mock', checkout_url: `${base}/pay/cks_mock` });

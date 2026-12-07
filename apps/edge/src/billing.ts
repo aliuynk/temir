@@ -7,6 +7,7 @@ import {
   createCheckout,
   createCreditProduct,
   dodoBase,
+  DodoError,
   dodoMode,
   getPayment,
   MAX_TOPUP_USD,
@@ -30,7 +31,8 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
       c.executionCtx.waitUntil(
         ensureWebhook(c.env, issuerOf(c)).then(
           () => undefined,
-          (error: unknown) => console.error('Dodo webhook setup failed', error),
+          (error: unknown) =>
+            console.error(`Dodo webhook setup failed: ${(error as Error).message}`),
         ),
       );
     if (result.status !== 200)
@@ -40,7 +42,12 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
       });
     return c.json({
       ...(JSON.parse(result.json) as Record<string, unknown>),
-      payments: { enabled: paymentsReady(c.env), min_usd: MIN_TOPUP_USD, max_usd: MAX_TOPUP_USD },
+      payments: {
+        enabled: paymentsReady(c.env),
+        mode: dodoMode(c.env),
+        min_usd: MIN_TOPUP_USD,
+        max_usd: MAX_TOPUP_USD,
+      },
       upstreams: upstreamReady(c.env),
     });
   });
@@ -96,7 +103,10 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
       });
       return c.json(session);
     } catch (error) {
-      console.error(error);
+      // One line, so the log keeps Dodo's own words.
+      console.error(`Checkout failed (${dodoMode(c.env)} mode): ${(error as Error).message}`);
+      if (error instanceof DodoError && error.status >= 400 && error.status < 500)
+        return c.json({ error: `The payment provider refused the checkout: ${error.detail}` }, 502);
       return c.json({ error: 'The payment provider did not answer. Try again in a minute.' }, 502);
     }
   });
@@ -184,7 +194,7 @@ export function ensureWebhook(env: Env, issuer: string) {
 async function webhookSecrets(env: Env): Promise<string[]> {
   const secrets: string[] = [];
   if (env.DODO_WEBHOOK_SECRET) secrets.push(env.DODO_WEBHOOK_SECRET);
-  if (env.DODO_API_KEY) {
+  if (paymentsReady(env)) {
     const registered = await platform(env).dodoWebhookSecret();
     if (registered) secrets.push(registered);
   }

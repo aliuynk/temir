@@ -156,7 +156,13 @@ export interface Billing {
   credits: CreditRow[];
   month: { model: string; usd_micros: number; calls: number }[];
   today: { usd_micros: number; calls: number };
-  payments: { enabled: boolean; min_usd: number; max_usd: number };
+  payments: {
+    enabled: boolean;
+    /** test: payments go to the provider's sandbox and take test cards only. */
+    mode?: 'test' | 'live' | null;
+    min_usd: number;
+    max_usd: number;
+  };
   upstreams: { openrouter: boolean; fal: boolean };
 }
 
