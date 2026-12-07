@@ -1,4 +1,4 @@
-import { verifyReceipt, type SignedReceipt } from '@temir/receipt';
+import { verifyReceipt, type SignedReceipt } from 'temir-receipt';
 import { BadgeCheck, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 

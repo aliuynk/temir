@@ -8,7 +8,7 @@ import {
   type ReceiptPayload,
   type SignedReceipt,
   type Signer,
-} from '@temir/receipt';
+} from 'temir-receipt';
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -780,7 +780,7 @@ export function LandingPage() {
             </div>
             <div className="overflow-x-auto px-4 py-4">
               <div className="whitespace-pre text-[#ece9e1]">
-                <span className="text-[#8f8b80]">$ </span>npx @temir/receipt export.jsonl \{'\n'}
+                <span className="text-[#8f8b80]">$ </span>npx temir-receipt export.jsonl \{'\n'}
                 {'    '}--issuer https://temir.acme.dev --checkpoint cp.json
               </div>
               <div className="mt-3 whitespace-pre">

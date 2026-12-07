@@ -1,4 +1,4 @@
-import type { ReceiptUsage } from '@temir/receipt';
+import type { ReceiptUsage } from 'temir-receipt';
 
 type Json = Record<string, unknown>;
 

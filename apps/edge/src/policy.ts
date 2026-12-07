@@ -1,4 +1,4 @@
-import type { DenyReason } from '@temir/receipt';
+import type { DenyReason } from 'temir-receipt';
 
 import type { ModelPrice } from './pricing';
 

@@ -1,4 +1,4 @@
-import type { SignedReceipt } from '@temir/receipt';
+import type { SignedReceipt } from 'temir-receipt';
 import { BadgeCheck, CircleSlash, Loader2, ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 

@@ -11,7 +11,7 @@ Temir sits between your agents and the APIs they pay for: LLMs, MCP servers, any
 - **Signed receipts**: Ed25519 over RFC 8785 canonical JSON, chained per workspace, sealed by signed checkpoints. Edited, dropped or reordered receipts fail verification. Temir stores hashes of request and response bodies, never the bodies.
 - **Failover** across OpenAI-compatible providers, with model name mapping. Still one call, one receipt.
 - **Live dashboard**: spend by agent by hour, budgets, a live receipt feed, a pause switch per agent.
-- **Open verifier**: [`@temir/receipt`](packages/receipt) (MIT) checks single receipts, whole exports and checkpoints, in the browser or on the command line.
+- **Open verifier**: [`temir-receipt`](packages/receipt) (MIT) checks single receipts, whole exports and checkpoints, in the browser or on the command line.
 - **Runs on Cloudflare**: one Worker plus one SQLite Durable Object per workspace. No database, queue or container to run.
 
 Why this and not a general AI gateway: see [docs/decision.md](docs/decision.md) (Turkish).
@@ -123,7 +123,7 @@ All admin endpoints take the workspace admin key: `Authorization: Bearer tma_…
 ```bash
 curl -H "Authorization: Bearer $TEMIR_ADMIN_KEY" https://temir.example.com/api/v1/export > receipts.jsonl
 curl -H "Authorization: Bearer $TEMIR_ADMIN_KEY" https://temir.example.com/api/v1/checkpoint > checkpoint.json
-npx @temir/receipt receipts.jsonl --checkpoint checkpoint.json
+npx temir-receipt receipts.jsonl --checkpoint checkpoint.json
 ```
 
 Or paste them into the verifier page at `/verify`. Both fetch the public key from the issuer named in the receipts.

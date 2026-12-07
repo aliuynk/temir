@@ -12,7 +12,7 @@
     "e2e": "node test/e2e.mjs"
   },
   "dependencies": {
-    "@temir/receipt": "workspace:*",
+    "temir-receipt": "workspace:*",
     "hono": "^4.13.0"
   },
   "devDependencies": {

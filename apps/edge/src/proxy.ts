@@ -1,4 +1,4 @@
-import type { ReceiptAttempt } from '@temir/receipt';
+import type { ReceiptAttempt } from 'temir-receipt';
 
 import type { ResolvedRoute } from './types';
 

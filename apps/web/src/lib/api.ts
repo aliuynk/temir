@@ -1,4 +1,4 @@
-import type { Jwks, SignedCheckpoint, SignedReceipt } from '@temir/receipt';
+import type { Jwks, SignedCheckpoint, SignedReceipt } from 'temir-receipt';
 
 import type {
   AgentInput,

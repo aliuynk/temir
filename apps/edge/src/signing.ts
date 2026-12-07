@@ -1,4 +1,4 @@
-import { createSigner, type Ed25519PrivateJwk, type Signer } from '@temir/receipt';
+import { createSigner, type Ed25519PrivateJwk, type Signer } from 'temir-receipt';
 
 /**
  * Development signing key. Receipts signed with it verify, but anyone can forge them,

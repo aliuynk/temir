@@ -15,7 +15,7 @@ import {
   type Jwks,
   type ReceiptPayload,
   type SignedReceipt,
-} from '@temir/receipt';
+} from 'temir-receipt';
 import {
   BadgeCheck,
   ChevronRight,
@@ -586,7 +586,7 @@ export function VerifyPage() {
           <div className="mt-4 rounded-2xl border border-line bg-surface p-5 text-[13px] text-ink-2">
             <div className="font-semibold text-ink">Prefer the command line?</div>
             <pre className="mt-2 overflow-x-auto rounded-lg bg-surface-2 p-3 font-mono text-[12px] text-ink">
-              npx @temir/receipt export.jsonl --checkpoint cp.json
+              npx temir-receipt export.jsonl --checkpoint cp.json
             </pre>
             <p className="mt-2 text-xs text-ink-3">
               Same checks, same code (MIT). Exit code 0 means every receipt verified.

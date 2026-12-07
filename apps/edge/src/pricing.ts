@@ -1,4 +1,4 @@
-import type { ReceiptCost, ReceiptUsage } from '@temir/receipt';
+import type { ReceiptCost, ReceiptUsage } from 'temir-receipt';
 
 /**
  * List prices in USD per 1M tokens, standard tier, short context.

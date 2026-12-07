@@ -1,4 +1,4 @@
-import type { DenyReason } from '@temir/receipt';
+import type { DenyReason } from 'temir-receipt';
 
 export function usd(micros: number, opts: { precise?: boolean; compact?: boolean } = {}): string {
   const value = micros / 1_000_000;

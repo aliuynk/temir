@@ -1,5 +1,5 @@
 // Shapes returned by the edge API. Kept in step with apps/edge/src/types.ts.
-import type { DenyReason, Jwks, SignedCheckpoint, SignedReceipt } from '@temir/receipt';
+import type { DenyReason, Jwks, SignedCheckpoint, SignedReceipt } from 'temir-receipt';
 
 export type RouteKind = 'openai' | 'anthropic' | 'mcp' | 'http';
 export type ActionKind = 'llm' | 'tool' | 'http';
