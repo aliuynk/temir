@@ -4,7 +4,7 @@ import type {
   ReceiptOutcome,
   ReceiptUsage,
   SignedReceipt,
-} from '@temir/receipt';
+} from 'temir-receipt';
 
 import type { AgentPolicy, RouteConfig, RouteKind } from './policy';
 

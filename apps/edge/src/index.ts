@@ -1,4 +1,4 @@
-import { sha256, type ReceiptOutcome, type SignedReceipt } from '@temir/receipt';
+import { sha256, type ReceiptOutcome, type SignedReceipt } from 'temir-receipt';
 import { Hono, type Context } from 'hono';
 
 import type { Env } from './env';

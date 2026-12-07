@@ -1,4 +1,4 @@
-import { fromBase64Url, toBase64Url } from '@temir/receipt';
+import { fromBase64Url, toBase64Url } from 'temir-receipt';
 
 /**
  * Provider credentials are encrypted with AES-GCM before they are written to storage.

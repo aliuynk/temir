@@ -9,15 +9,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --filter @temir/receipt build && pnpm --parallel --filter @temir/web --filter @temir/edge dev",
-    "build": "pnpm --filter @temir/receipt build && pnpm --filter @temir/web build",
+    "dev": "pnpm --filter temir-receipt build && pnpm --parallel --filter @temir/web --filter @temir/edge dev",
+    "build": "pnpm --filter temir-receipt build && pnpm --filter @temir/web build",
     "test": "pnpm -r --if-present test",
-    "typecheck": "pnpm --filter @temir/receipt build && pnpm -r --if-present typecheck",
+    "typecheck": "pnpm --filter temir-receipt build && pnpm -r --if-present typecheck",
     "e2e": "pnpm build && pnpm --filter @temir/edge e2e",
     "deploy": "pnpm build && pnpm --filter @temir/edge run deploy",
     "deploy:temir-ai": "TEMIR_ANALYTICS_TOKEN=31f5684a2cf54635b99b576c0f92a46b pnpm build && pnpm --filter @temir/edge run deploy:temir-ai",
     "keys": "node scripts/generate-keys.mjs",
-    "smoke": "pnpm --filter @temir/receipt build && node scripts/smoke.mjs",
+    "smoke": "pnpm --filter temir-receipt build && node scripts/smoke.mjs",
     "format": "prettier --write ."
   },
   "devDependencies": {

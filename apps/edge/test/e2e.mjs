@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseReceipts, verifyChain, verifyCheckpoint } from '@temir/receipt';
+import { parseReceipts, verifyChain, verifyCheckpoint } from 'temir-receipt';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');

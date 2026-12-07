@@ -71,7 +71,7 @@ Performans ve ölçek: her müşteri kendi Durable Object'inde, yani müşteri e
 | 1     | Kendi Cloudflare hesabına kurulum, gerçek anahtarlar, alan adı | Demo ve doğrulayıcı herkese açık                                          |
 | 1–3   | Ajan çalıştıran 10 ekiple 30 dakikalık görüşme                 | "Geçen ay bir ajan beklenmedik harcama yaptı mı?" sorusuna en az 5 "evet" |
 | 2–4   | Bu 10 ekipten 3'ü gerçek trafikle kullanıyor                   | Haftada 1.000+ makbuz                                                     |
-| 3–5   | npm'e `@temir/receipt` yayını, MCP dizinlerine kayıt           | Doğrulayıcıya dışarıdan gelen ziyaret                                     |
+| 3–5   | npm'e `temir-receipt` yayını, MCP dizinlerine kayıt           | Doğrulayıcıya dışarıdan gelen ziyaret                                     |
 | 5–8   | Barındırılan sürüm için ödeme                                  | İlk 3 ücretli müşteri; 8. haftada 10 hedefi için gidişat                  |
 
 8. haftada 3 ücretli müşteri yoksa yön tekrar konuşulur: ya alıcı yanlış (örneğin denetim/uyum ekipleri daha iyi alıcı olabilir) ya da iş yanlış.
@@ -80,4 +80,4 @@ Performans ve ölçek: her müşteri kendi Durable Object'inde, yani müşteri e
 
 - Repoyu açık kaynak yapmak (doğrulayıcının "açık kaynak" iddiası için şart; şu an repo private).
 - temir.ai'yi Cloudflare'e almak (nameserver değişikliği yeterli, registrar transferi sonra da olur) ve yayın için onay. Adımlar: [deploy.md](deploy.md).
-- `@temir/receipt` paketini npm'e yayımlamak için npm hesabı.
+- `temir-receipt` paketini npm'e yayımlamak için npm hesabı.

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * temir-verify: check Temir receipts without trusting Temir.
+ * temir-receipt: check Temir receipts without trusting Temir.
  *
- *   temir-verify receipts.jsonl
- *   temir-verify receipt.json --issuer https://temir.example.com
- *   temir-verify export.jsonl --keys keys.json --checkpoint checkpoint.json
- *   curl -s .../export | temir-verify -
+ *   temir-receipt receipts.jsonl
+ *   temir-receipt receipt.json --issuer https://temir.example.com
+ *   temir-receipt export.jsonl --keys keys.json --checkpoint checkpoint.json
+ *   curl -s .../export | temir-receipt -
  */
 import { readFile } from 'node:fs/promises';
 
@@ -38,7 +38,7 @@ function parseArgs(argv: string[]): Args {
     else if (arg === '--json') args.json = true;
     else if (arg === '-h' || arg === '--help') {
       process.stdout.write(
-        'Usage: temir-verify <file|url|-> [--issuer URL] [--keys file|url] [--checkpoint file] [--json]\n',
+        'Usage: temir-receipt <file|url|-> [--issuer URL] [--keys file|url] [--checkpoint file] [--json]\n',
       );
       process.exit(0);
     } else args.input = arg;
@@ -136,6 +136,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`temir-verify: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(`temir-receipt: ${error instanceof Error ? error.message : String(error)}\n`);
   process.exit(2);
 });

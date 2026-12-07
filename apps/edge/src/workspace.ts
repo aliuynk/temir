@@ -12,7 +12,7 @@ import {
   type ReceiptPayload,
   type SignedCheckpoint,
   type SignedReceipt,
-} from '@temir/receipt';
+} from 'temir-receipt';
 
 import type { Env } from './env';
 import { hashSecret, makeKey, newAgentId, newKeyId, newReceiptId } from './ids';

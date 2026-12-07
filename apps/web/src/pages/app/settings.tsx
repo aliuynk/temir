@@ -199,7 +199,7 @@ export function SettingsPage() {
               <div className="mb-1.5 text-[13px] font-medium">
                 Verify an export from the command line
               </div>
-              <Code>{`npx @temir/receipt receipts.jsonl \\
+              <Code>{`npx temir-receipt receipts.jsonl \\
   --issuer ${source.mode === 'live' ? source.issuer : 'https://your-temir.workers.dev'} \\
   --checkpoint checkpoint.json`}</Code>
             </div>

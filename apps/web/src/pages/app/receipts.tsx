@@ -4,7 +4,7 @@ import {
   verifyChain,
   verifyCheckpoint,
   type SignedReceipt,
-} from '@temir/receipt';
+} from 'temir-receipt';
 import { Download, Link2, ReceiptText, ShieldCheck, ShieldX, Stamp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 

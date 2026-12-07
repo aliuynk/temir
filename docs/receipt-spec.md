@@ -1,6 +1,6 @@
 # Temir receipt format (`temir.receipt/2`)
 
-A Temir receipt is a signed statement that one agent made, or was refused, one call. Anyone holding a receipt and the issuer's public key can check it without contacting the issuer. This document is enough to write a verifier in any language; the reference verifier is [`@temir/receipt`](../packages/receipt) (MIT).
+A Temir receipt is a signed statement that one agent made, or was refused, one call. Anyone holding a receipt and the issuer's public key can check it without contacting the issuer. This document is enough to write a verifier in any language; the reference verifier is [`temir-receipt`](../packages/receipt) (MIT).
 
 ## Envelope
 

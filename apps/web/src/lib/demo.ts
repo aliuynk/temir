@@ -15,7 +15,7 @@ import {
   type ReceiptUsage,
   type SignedReceipt,
   type Signer,
-} from '@temir/receipt';
+} from 'temir-receipt';
 
 import type {
   AgentInput,
