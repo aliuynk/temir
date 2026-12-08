@@ -15,7 +15,7 @@ import {
   topUpAllowance,
   type Snapshot,
 } from '../src/guard';
-import { webhookRequest } from '../src/notify';
+import { alertSender, composeAlert, webhookRequest } from '../src/notify';
 
 const USD = 1_000_000;
 const NOW = Date.parse('2026-12-08T12:00:00Z');
@@ -183,5 +183,30 @@ describe('alerts', () => {
     expect(JSON.parse(slack.body).text).toContain('*T*');
     const other = webhookRequest('https://example.com/hook', 'T', 'b', alerts, 'warn');
     expect(JSON.parse(other.body).alerts).toHaveLength(1);
+  });
+
+  it('writes an alert email whose subject says what happened', () => {
+    const one = composeAlert([
+      { key: 'balance:fal', level: 'warn', message: 'fal balance is $3.00. Top it up.' },
+    ]);
+    expect(one.level).toBe('warn');
+    expect(one.subject).toBe('Temir: needs a look: fal balance is $3.00');
+    const many = composeAlert([
+      { key: 'a', level: 'info', message: 'x' },
+      { key: 'b', level: 'critical', message: 'y' },
+    ]);
+    expect(many.level).toBe('critical');
+    expect(many.subject).toBe('Temir: act now: 2 alerts');
+    expect(many.text).toContain('‼️ y');
+    const long = composeAlert([{ key: 'c', level: 'info', message: 'z'.repeat(200) }]);
+    expect(long.subject.length).toBeLessThan(130);
+  });
+
+  it('sends alert email from the alerts subdomain unless told otherwise', () => {
+    expect(alertSender({ PUBLIC_URL: 'https://temir.ai' })).toBe('alerts@alerts.temir.ai');
+    expect(alertSender({ PUBLIC_URL: 'https://temir.ai', ALERT_EMAIL_FROM: 'ops@x.io' })).toBe(
+      'ops@x.io',
+    );
+    expect(alertSender({})).toBeNull();
   });
 });

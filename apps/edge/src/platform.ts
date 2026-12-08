@@ -812,8 +812,11 @@ export class Platform extends DurableObject<Env> {
 
     // ── once a day: upstream prices against the catalogue ──
     // ── a new alert channel says hello once, so the operator knows it reaches them ──
-    if (this.env.ALERT_WEBHOOK_URL) {
-      const target = (await hashSecret(this.env.ALERT_WEBHOOK_URL)).slice(0, 16);
+    const channels = [this.env.ALERT_WEBHOOK_URL, this.env.ALERT_EMAIL_TO]
+      .map((c) => (c ?? '').trim())
+      .join('|');
+    if (channels !== '|') {
+      const target = (await hashSecret(channels)).slice(0, 16);
       if ((await this.setting('alert_target')) !== target) {
         alerts.push({
           key: `event:alerts-connected:${target}`,

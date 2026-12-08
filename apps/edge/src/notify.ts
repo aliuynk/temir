@@ -2,30 +2,88 @@ import type { Env } from './env';
 import type { Alert } from './guard';
 
 /**
- * Tell the operator. Every alert is logged (Workers Logs keeps it, search "Temir alert"); with
- * ALERT_WEBHOOK_URL set it is also posted there. The body fits the service the URL points at:
- * ntfy (a phone notification, no account needed), Slack, Discord or Telegram; any other URL
- * gets JSON `{text, alerts}`.
+ * Tell the operator. Every alert is logged (Workers Logs keeps it, search "Temir alert"). With
+ * ALERT_EMAIL_TO set it is also emailed through Cloudflare Email Sending, which the free plan
+ * allows to addresses verified in the account. With ALERT_WEBHOOK_URL set it is also posted
+ * there, in the shape the service expects: ntfy, Slack, Discord or Telegram; any other URL gets
+ * JSON `{text, alerts}`. (ntfy.sh can refuse anonymous posts from Workers' shared addresses
+ * with 429; an access token in the URL, `?auth=…`, avoids that.)
  */
 export async function notify(env: Env, alerts: Alert[]): Promise<void> {
-  const target = (env.ALERT_WEBHOOK_URL ?? '').trim();
-  if (!target || !alerts.length) return;
-  const worst = alerts.some((a) => a.level === 'critical')
+  if (!alerts.length) return;
+  const message = composeAlert(alerts);
+  await Promise.all([toEmail(env, message), toWebhook(env, alerts, message)]);
+}
+
+export function composeAlert(alerts: Alert[]): {
+  level: Alert['level'];
+  title: string;
+  subject: string;
+  text: string;
+} {
+  const level = alerts.some((a) => a.level === 'critical')
     ? 'critical'
     : alerts.some((a) => a.level === 'warn')
       ? 'warn'
       : 'info';
   const title =
-    worst === 'critical'
+    level === 'critical'
       ? 'Temir: act now'
-      : worst === 'warn'
+      : level === 'warn'
         ? 'Temir: needs a look'
         : 'Temir: for your information';
+  const first = alerts[0]!.message.split(/(?<=[.:])\s/)[0]!.replace(/[.:]$/, '');
+  const subject =
+    alerts.length === 1
+      ? `${title}: ${first.length > 90 ? `${first.slice(0, 89)}…` : first}`
+      : `${title}: ${alerts.length} alerts`;
   const text = alerts
     .map((a) => `${a.level === 'critical' ? '‼️' : '•'} ${a.message}`)
     .join('\n\n');
+  return { level, title, subject, text };
+}
+
+/** Sender of alert email: ALERT_EMAIL_FROM, else alerts@alerts.<host of PUBLIC_URL>. */
+export function alertSender(env: Pick<Env, 'ALERT_EMAIL_FROM' | 'PUBLIC_URL'>): string | null {
+  const set = (env.ALERT_EMAIL_FROM ?? '').trim();
+  if (set) return set;
   try {
-    const request = webhookRequest(target, title, text, alerts, worst);
+    return env.PUBLIC_URL ? `alerts@alerts.${new URL(env.PUBLIC_URL).hostname}` : null;
+  } catch {
+    return null;
+  }
+}
+
+async function toEmail(env: Env, message: ReturnType<typeof composeAlert>): Promise<void> {
+  const to = (env.ALERT_EMAIL_TO ?? '').trim();
+  if (!to) return;
+  const from = alertSender(env);
+  if (!env.EMAIL || !from) {
+    console.error('Alert email is not set up: it needs the EMAIL binding and a sender address.');
+    return;
+  }
+  try {
+    await env.EMAIL.send({
+      to,
+      from: { email: from, name: 'Temir alerts' },
+      subject: message.subject,
+      text: `${message.text}\n\n—\nTemir's hourly money check. Run \`pnpm ops alerts\` for the full list.`,
+    });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    console.error(`Alert email failed: ${code ? `${code} ` : ''}${(error as Error).message}`);
+  }
+}
+
+async function toWebhook(
+  env: Env,
+  alerts: Alert[],
+  message: ReturnType<typeof composeAlert>,
+): Promise<void> {
+  const target = (env.ALERT_WEBHOOK_URL ?? '').trim();
+  if (!target) return;
+  try {
+    const request = webhookRequest(target, message.title, message.text, alerts, message.level);
     const response = await fetch(request.url, {
       method: 'POST',
       headers: request.headers,

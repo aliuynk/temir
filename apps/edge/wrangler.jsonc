@@ -30,6 +30,9 @@
   // On the hour, so its upstream readings line up with the hourly rollup it compares them to.
   // One cron trigger; the free plan allows five per account.
   "triggers": { "crons": ["0 * * * *"] },
+  // Alert email to the operator (Cloudflare Email Sending; free to addresses verified in the
+  // account). Unused until ALERT_EMAIL_TO is set.
+  "send_email": [{ "name": "EMAIL" }],
   // Abuse guards, counted per Cloudflare location. One workspace's Durable Object serves a few
   // hundred calls a second, so the workspace limit sits just under that. Raise it if you shard.
   "ratelimits": [
@@ -44,8 +47,10 @@
   // Models Temir sells (optional secrets): OPENROUTER_API_KEY, FAL_KEY, and for card top-ups
   // DODO_API_KEY (the webhook registers itself; DODO_WEBHOOK_SECRET only for one made by hand).
   // Without them those parts stay switched off.
-  // Money monitor (optional secrets): ALERT_WEBHOOK_URL (ntfy, Slack, Discord or Telegram URL for
-  // alerts), OPENROUTER_MANAGEMENT_KEY (reads the account balance), FAL_BILLING_KEY.
+  // Money monitor (optional secrets): ALERT_EMAIL_TO (a verified address; the sender is
+  // ALERT_EMAIL_FROM or alerts@alerts.<PUBLIC_URL host>, onboarded to Email Sending),
+  // ALERT_WEBHOOK_URL (ntfy with ?auth=, Slack, Discord or Telegram URL),
+  // OPENROUTER_MANAGEMENT_KEY (reads the account balance), FAL_BILLING_KEY.
   // Optional vars: PUBLIC_URL, ALLOW_SIGNUP
   // temir.ai is deployed with `pnpm deploy:temir-ai`, which adds the custom domain and issuer.
   // Plain `pnpm run deploy` stays usable for self-hosting on a workers.dev address.
