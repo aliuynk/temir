@@ -117,7 +117,12 @@ Selling models leaves about 5 cents of every dollar, so a small leak at volume t
 
 Unbilled spend means a bug that lets calls through without a receipt, or an upstream key used outside Temir: keep each key for Temir alone, and set a credit limit on the OpenRouter key. Keep auto top-up switched off at both upstreams: their prepaid balances are then the most any failure can cost.
 
-**Alerts** go to the Worker log (search for "Temir alert") and, with the `ALERT_WEBHOOK_URL` secret set, to that URL. An `https://ntfy.sh/<topic>` URL sends a phone notification through the ntfy app, no account needed; Slack, Discord and Telegram (`https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>`) URLs work too. A standing alert repeats every 12 hours (critical: 3) until it clears.
+**Alerts** go to the Worker log (search for "Temir alert") and to the operator:
+
+- **Email**, with the `ALERT_EMAIL_TO` secret set to an address verified in the Cloudflare account (Email Routing → Destination addresses). It is sent through Cloudflare Email Sending, which the free plan allows to verified addresses at no cost, from `ALERT_EMAIL_FROM` or `alerts@alerts.<PUBLIC_URL host>`. That subdomain has to be onboarded to Email Sending; its DNS records sit under the subdomain, so the apex's own mail (MX, DMARC) is untouched.
+- **A webhook**, with the `ALERT_WEBHOOK_URL` secret set. Slack, Discord and Telegram (`https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>`) URLs work, and so does ntfy, but ntfy.sh can refuse anonymous posts from Workers' shared addresses (429), so give it an access token: `https://ntfy.sh/<topic>?auth=<token>`.
+
+A new channel gets one hello at the next hourly check, so you know it reaches you. A standing alert repeats every 12 hours (critical: 3) until it clears.
 
 **Upstream readings.** OpenRouter's spend comes from `GET /key` with the same key. Its balance needs `OPENROUTER_MANAGEMENT_KEY` (a management key, optional); without it the key's own credit limit stands in. fal's balance comes from `GET /v1/account/billing` and needs a key with fal's billing permission: `FAL_KEY` if it has it, otherwise `FAL_BILLING_KEY`.
 

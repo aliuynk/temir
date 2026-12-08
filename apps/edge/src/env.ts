@@ -36,6 +36,12 @@ export interface Env {
   FAL_BILLING_KEY?: string;
   /** Where the operator's alerts are posted: an ntfy, Slack, Discord or Telegram URL. Optional. */
   ALERT_WEBHOOK_URL?: string;
+  /** The operator's address for alert email, verified in Cloudflare Email Routing. Optional. */
+  ALERT_EMAIL_TO?: string;
+  /** Sender of alert email, on a domain onboarded to Email Sending. Default alerts@alerts.<PUBLIC_URL host>. */
+  ALERT_EMAIL_FROM?: string;
+  /** Cloudflare Email Sending, for alert email. */
+  EMAIL?: SendEmail;
 
   // ── Overrides, for tests and self-hosting. ──
   OPENROUTER_BASE_URL?: string;

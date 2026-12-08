@@ -98,6 +98,9 @@ async function main() {
         `FAL_API_URL:${MOCK}/fal-api`,
         // The money monitor posts its alerts here; a hung-up call is charged after 2 s, not 20.
         `ALERT_WEBHOOK_URL:${MOCK}/alerts`,
+        // And emails them; locally the send_email binding only simulates the send.
+        'ALERT_EMAIL_TO:operator@example.com',
+        'ALERT_EMAIL_FROM:alerts@alerts.example.com',
         'HANGUP_GRACE_MS:2000',
       ])
       .concat(['ALLOW_DEV_OPS:true'])
