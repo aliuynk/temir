@@ -54,7 +54,12 @@ export function webhookRequest(
         'content-type': 'text/plain; charset=utf-8',
         title,
         priority: level === 'critical' ? 'urgent' : level === 'warn' ? 'high' : 'default',
-        tags: level === 'critical' ? 'rotating_light' : 'warning',
+        tags:
+          level === 'critical'
+            ? 'rotating_light'
+            : level === 'warn'
+              ? 'warning'
+              : 'information_source',
       },
       body: text,
     };

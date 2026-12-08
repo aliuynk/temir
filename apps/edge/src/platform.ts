@@ -20,6 +20,7 @@ import {
   type TopUpAllowance,
 } from './guard';
 import { workspace } from './http';
+import { hashSecret } from './ids';
 import { notify } from './notify';
 import { dodoBase, dodoMode, provisionWebhook } from './payments';
 import { decryptSecret, encryptSecret } from './secrets';
@@ -810,6 +811,20 @@ export class Platform extends DurableObject<Env> {
       });
 
     // ── once a day: upstream prices against the catalogue ──
+    // ── a new alert channel says hello once, so the operator knows it reaches them ──
+    if (this.env.ALERT_WEBHOOK_URL) {
+      const target = (await hashSecret(this.env.ALERT_WEBHOOK_URL)).slice(0, 16);
+      if ((await this.setting('alert_target')) !== target) {
+        alerts.push({
+          key: `event:alerts-connected:${target}`,
+          level: 'info',
+          message:
+            'Temir alerts reach this channel. You will hear from it again only when money needs a look: a low upstream balance, unbilled spend, a dispute, a spike, or a model stopped for its price.',
+        });
+        await this.setSetting('alert_target', target);
+      }
+    }
+
     const priceScope: string[] = [];
     const lastPrices = Number((await this.setting('prices_checked_at')) ?? 0);
     if ((this.env.OPENROUTER_API_KEY || this.env.FAL_KEY) && now - lastPrices >= 23 * HOUR) {

@@ -1416,6 +1416,14 @@ async function guards() {
     alertList.alerts.some((a) => a.key === 'balance:fal'),
     alertList.alerts.length,
   );
+  const hellos = (await (await fetch(`${MOCK}/seen`)).json()).alerts.filter((a) =>
+    a.text.includes('Temir alerts reach this channel'),
+  );
+  check(
+    'a new alert channel gets one hello, not one per check',
+    hellos.length === 1,
+    hellos.length,
+  );
 }
 
 main()
