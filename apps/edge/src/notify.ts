@@ -9,10 +9,12 @@ import type { Alert } from './guard';
  * JSON `{text, alerts}`. (ntfy.sh can refuse anonymous posts from Workers' shared addresses
  * with 429; an access token in the URL, `?auth=…`, avoids that.)
  */
-export async function notify(env: Env, alerts: Alert[]): Promise<void> {
-  if (!alerts.length) return;
+export async function notify(env: Env, alerts: Alert[]): Promise<boolean> {
+  if (!alerts.length) return false;
   const message = composeAlert(alerts);
-  await Promise.all([toEmail(env, message), toWebhook(env, alerts, message)]);
+  const sent = await Promise.all([toEmail(env, message), toWebhook(env, alerts, message)]);
+  // True when at least one channel took it.
+  return sent.some(Boolean);
 }
 
 export function composeAlert(alerts: Alert[]): {
@@ -54,13 +56,13 @@ export function alertSender(env: Pick<Env, 'ALERT_EMAIL_FROM' | 'PUBLIC_URL'>): 
   }
 }
 
-async function toEmail(env: Env, message: ReturnType<typeof composeAlert>): Promise<void> {
+async function toEmail(env: Env, message: ReturnType<typeof composeAlert>): Promise<boolean> {
   const to = (env.ALERT_EMAIL_TO ?? '').trim();
-  if (!to) return;
+  if (!to) return false;
   const from = alertSender(env);
   if (!env.EMAIL || !from) {
     console.error('Alert email is not set up: it needs the EMAIL binding and a sender address.');
-    return;
+    return false;
   }
   try {
     await env.EMAIL.send({
@@ -69,9 +71,11 @@ async function toEmail(env: Env, message: ReturnType<typeof composeAlert>): Prom
       subject: message.subject,
       text: `${message.text}\n\n—\nTemir's hourly money check. Run \`pnpm ops alerts\` for the full list.`,
     });
+    return true;
   } catch (error) {
     const code = (error as { code?: string }).code;
     console.error(`Alert email failed: ${code ? `${code} ` : ''}${(error as Error).message}`);
+    return false;
   }
 }
 
@@ -79,9 +83,9 @@ async function toWebhook(
   env: Env,
   alerts: Alert[],
   message: ReturnType<typeof composeAlert>,
-): Promise<void> {
+): Promise<boolean> {
   const target = (env.ALERT_WEBHOOK_URL ?? '').trim();
-  if (!target) return;
+  if (!target) return false;
   try {
     const request = webhookRequest(target, message.title, message.text, alerts, message.level);
     const response = await fetch(request.url, {
@@ -92,8 +96,10 @@ async function toWebhook(
     });
     if (!response.ok) console.error(`Alert webhook answered ${response.status}`);
     await response.body?.cancel();
+    return response.ok;
   } catch (error) {
     console.error(`Alert webhook failed: ${(error as Error).message}`);
+    return false;
   }
 }
 

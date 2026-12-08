@@ -810,24 +810,28 @@ export class Platform extends DurableObject<Env> {
         message: `Workspace ${ws} owes ${usdText(-balance)}: a refund or dispute took back credit it had already spent. Its model calls are refused until it is paid back.`,
       });
 
-    // ── once a day: upstream prices against the catalogue ──
-    // ── a new alert channel says hello once, so the operator knows it reaches them ──
+    // ── a new alert channel says hello, so the operator knows it reaches them ──
+    // Sent on its own and remembered only once delivered: an address still waiting for its
+    // verification click gets the hello at the first check after the click.
     const channels = [this.env.ALERT_WEBHOOK_URL, this.env.ALERT_EMAIL_TO]
       .map((c) => (c ?? '').trim())
       .join('|');
     if (channels !== '|') {
       const target = (await hashSecret(channels)).slice(0, 16);
       if ((await this.setting('alert_target')) !== target) {
-        alerts.push({
-          key: `event:alerts-connected:${target}`,
+        const hello: Alert = {
+          key: `hello:${target}`,
           level: 'info',
           message:
             'Temir alerts reach this channel. You will hear from it again only when money needs a look: a low upstream balance, unbilled spend, a dispute, a spike, or a model stopped for its price.',
-        });
-        await this.setSetting('alert_target', target);
+        };
+        const delivered = await notify(this.env, [hello]);
+        console.log(`Alert channel hello ${delivered ? 'delivered' : 'not delivered yet'}`);
+        if (delivered) await this.setSetting('alert_target', target);
       }
     }
 
+    // ── once a day: upstream prices against the catalogue ──
     const priceScope: string[] = [];
     const lastPrices = Number((await this.setting('prices_checked_at')) ?? 0);
     if ((this.env.OPENROUTER_API_KEY || this.env.FAL_KEY) && now - lastPrices >= 23 * HOUR) {
