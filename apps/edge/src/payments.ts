@@ -11,7 +11,8 @@ import type { Env } from './env';
  * provider means a new checkout call and the same verifier.
  */
 export const MIN_TOPUP_USD = 10;
-export const MAX_TOPUP_USD = 1_000;
+/** Most one top-up can be; the 30-day limits per workspace are in guard.ts. */
+export { MAX_TOPUP_USD } from './guard';
 export const PRODUCT_NAME = 'Temir credit';
 
 /**
@@ -115,7 +116,15 @@ export async function createCreditProduct(env: Env, fetcher?: typeof fetch): Pro
 
 export async function createCheckout(
   env: Env,
-  input: { productId: string; workspace: string; usd: number; returnUrl: string; email?: string },
+  input: {
+    productId: string;
+    workspace: string;
+    usd: number;
+    returnUrl: string;
+    email?: string;
+    /** The room held under the workspace's top-up limit, released once this is paid. */
+    checkout?: string;
+  },
   fetcher?: typeof fetch,
 ): Promise<{ checkout_url: string; session_id: string }> {
   const cents = Math.round(input.usd * 100);
@@ -131,6 +140,7 @@ export async function createCheckout(
         temir_workspace: input.workspace,
         temir_credit_cents: String(cents),
         temir_mode: dodoMode(env) ?? 'test',
+        ...(input.checkout ? { temir_checkout: input.checkout } : {}),
       },
     },
     fetcher,

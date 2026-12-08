@@ -79,8 +79,10 @@ function TopUp({ billing }: { billing: Billing }) {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const limit = billing.payments.limit;
+  const blocked = limit?.blocked ?? null;
   const value = custom.trim() ? Number(custom.trim().replace(/^\$/, '')) : amount;
-  const valid = Number.isInteger(value) && value >= min && value <= max;
+  const valid = !blocked && Number.isInteger(value) && value >= min && value <= max;
 
   const pay = async () => {
     setError(null);
@@ -109,12 +111,13 @@ function TopUp({ billing }: { billing: Billing }) {
             <button
               key={a}
               type="button"
+              disabled={a > max || !!blocked}
               onClick={() => {
                 setAmount(a);
                 setCustom('');
               }}
               className={cx(
-                'num h-10 rounded-[10px] border text-sm font-semibold transition-colors',
+                'num h-10 rounded-[10px] border text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                 !custom && amount === a
                   ? 'border-ink bg-ink text-page'
                   : 'border-line bg-surface text-ink-2 hover:border-line-strong',
@@ -128,9 +131,18 @@ function TopUp({ billing }: { billing: Billing }) {
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
           inputMode="numeric"
-          placeholder={`Other amount, $${min}–${max.toLocaleString('en-US')}`}
+          placeholder={
+            max >= min
+              ? `Other amount, $${min}–${max.toLocaleString('en-US')}`
+              : 'No top-up possible right now'
+          }
+          disabled={!!blocked}
         />
-        {enabled ? (
+        {blocked && enabled ? (
+          <Callout tone="warn" icon={<AlertTriangle className="size-4" />}>
+            {blocked}
+          </Callout>
+        ) : enabled ? (
           <Button
             variant="primary"
             size="lg"
@@ -159,6 +171,14 @@ function TopUp({ billing }: { billing: Billing }) {
         <p className="text-xs leading-relaxed text-ink-3">
           Dodo Payments takes the payment as merchant of record and emails the invoice. Tax is added
           at checkout where it applies. The credit lands here as soon as the payment clears.
+          {limit && !blocked && (
+            <>
+              {' '}
+              Up to ${limit.window_usd.toLocaleString('en-US')} per {limit.window_days} days
+              {limit.used_usd > 0 ? ` ($${limit.used_usd.toLocaleString('en-US')} used)` : ''}
+              {limit.tier === 'new' ? '; the limit rises after a month of payments' : ''}.
+            </>
+          )}
         </p>
       </div>
     </Card>
@@ -248,7 +268,13 @@ export function BillingPage() {
             seconds.
           </Callout>
         )}
-        {low && !returned && (
+        {data.frozen && (
+          <Callout tone="bad" icon={<AlertTriangle className="size-4" />} title="Credit on hold">
+            {data.frozen} Calls to Temir models are refused until this is resolved. Your own
+            provider keys keep working.
+          </Callout>
+        )}
+        {low && !returned && !data.frozen && (
           <Callout tone="warn" icon={<AlertTriangle className="size-4" />} title="Credit is low">
             Calls to Temir models are refused with 402 when the credit runs out. Your own provider
             keys keep working.

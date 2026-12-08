@@ -475,4 +475,22 @@ app.onError((error, c) => {
   return c.json({ error: 'internal error', detail: error.message }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /**
+   * Hourly (see wrangler.jsonc): reconcile customer billing with upstream spend, watch upstream
+   * balances, and stop sales on its own when money leaks. See Platform.tick.
+   */
+  async scheduled(_controller, env, ctx) {
+    const stub = env.PLATFORM.get(env.PLATFORM.idFromName('platform'));
+    ctx.waitUntil(
+      stub.tick().then(
+        (report) =>
+          console.log(
+            `Hourly check: ${report.skipped ? 'already ran this hour' : `${report.workspaces} workspaces, ${report.alerts.length} alerts, ${report.sent} sent`}`,
+          ),
+        (error: unknown) => console.error(`Hourly check failed: ${(error as Error).message}`),
+      ),
+    );
+  },
+} satisfies ExportedHandler<Env>;

@@ -31,7 +31,9 @@ The three rows are the receipt, its id index (for public receipt links) and the 
 
 MCP handshake and tool listing pass through with one Durable Object request and write nothing.
 
-Temir models (see [models.md](models.md)) write the same three rows per text call: the credit balance is computed from the hourly rollup, so billing adds no row. An image generation adds one row and a video two (created, finished). A credit top-up writes two rows, once per payment. While a workspace has a video job running, a 30-second alarm checks on it in case fal's webhook never arrives; it stops when nothing is running.
+Temir models (see [models.md](models.md)) write the same three rows per text call: the credit balance is computed from the hourly rollup, so billing adds no row. An image generation adds one row and a video two (created, finished). A credit top-up writes three rows, once per payment (one more for the checkout that holds its place under the workspace's limit). While a workspace has a video job running, a 30-second alarm checks on it in case fal's webhook never arrives; it stops when nothing is running.
+
+The hourly money check (a cron trigger; the free plan has five) reads each workspace that holds credit and writes one row: 24 Worker invocations a day, plus one Durable Object request per such workspace per hour. Its reads touch only the rollup rows of Temir-sold calls, through a partial index that adds no write to a call. The sales switches are read from the Platform object at most once a minute per Worker isolate.
 
 ## Temir models: margin
 
@@ -43,7 +45,7 @@ Temir buys each call from the upstream at list price and charges list price plus
 | OpenRouter credit purchase (text models) | 5.5%, at least $0.80 per purchase              |
 | fal (image and video models)             | no purchase fee; credits expire after a year   |
 
-On a $25 top-up spent on text models that leaves roughly 5 to 7% of the top-up as margin, more on image and video. Larger top-ups keep more, because the $0.40 is fixed. Payouts from Dodo cost $5 below $1,000 (free above) or $25 by SWIFT. Prices change: check them before relying on these numbers.
+On a $25 top-up spent on text models that leaves roughly 5 to 7% of the top-up as margin, more on image and video. Larger top-ups keep more, because the $0.40 is fixed; a $10 top-up with a non-US card keeps only 2 to 3%. Payouts from Dodo cost $5 below $1,000 (free above) or $25 by SWIFT. A refund costs $1 and a chargeback $30, which is why new workspaces have a top-up limit (see [models.md](models.md)). Prices change: check them before relying on these numbers.
 
 ## Free plan capacity
 

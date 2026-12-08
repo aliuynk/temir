@@ -17,6 +17,7 @@ import {
 } from 'temir-receipt';
 
 import {
+  CATALOG,
   findModel,
   textCharge,
   textMaximum,
@@ -56,6 +57,7 @@ import type {
   Grant,
   JsonObject,
   KeySummary,
+  LedgerSummary,
   ManagedAuthorizeInput,
   ManagedAuthorizeResult,
   Overview,
@@ -109,6 +111,12 @@ const GENERATION_TIMEOUT = 2 * HOUR;
 const GENERATION_RECHECK = 3_000;
 /** Rollup rows of Temir-sold calls are keyed `temir/<model>`, so usage per model is cheap. */
 const managedStatsRoute = (model: string | undefined) => `${MANAGED_ROUTE}/${model ?? 'unknown'}`;
+/**
+ * Failed image and video calls a workspace may make in an hour. fal may bill a request its
+ * runner refused (a content policy hit is one), while Temir charges nothing for a failure, so
+ * without a cap one workspace could run up upstream cost for free.
+ */
+export const MAX_FAILED_GENERATIONS = 20;
 
 class HttpError extends Error {
   constructor(
@@ -160,6 +168,12 @@ export class Workspace extends DurableObject<Env> {
   /** Credit held by Temir-sold calls in flight. Queued generations are reloaded from storage. */
   private holds = new Map<string, { micros: number; at: number; persistent: boolean }>();
   private holdsLoaded = false;
+  /** Why credit spending is stopped (a disputed payment), loaded once. */
+  private frozenReason: string | null | undefined;
+  /** Whether the Platform knows this workspace holds credit (so the hourly check reads it). */
+  private registered = false;
+  /** Failed image and video calls this hour: the upstream may bill them, Temir does not. */
+  private failures = { hour: -1, count: 0 };
   private lastPoll = new Map<string, number>();
   private polling = new Set<string>();
   /**
@@ -213,6 +227,10 @@ export class Workspace extends DurableObject<Env> {
         errors INTEGER NOT NULL DEFAULT 0, last_ts INTEGER NOT NULL,
         PRIMARY KEY (agent_id, hour, route));
       CREATE INDEX IF NOT EXISTS stats_hour ON stats(hour);
+      -- Credit spent is the sum of the 'temir/<model>' rows. This partial index lets the balance
+      -- and the hourly check read only those rows. It holds no amounts, so a call that adds to
+      -- an existing row writes nothing extra; only a new hour's row adds one index entry.
+      CREATE INDEX IF NOT EXISTS stats_temir ON stats(route, hour) WHERE route LIKE 'temir/%';
       -- Prepaid credit for the models Temir sells: top-ups, refunds and grants. Spending is
       -- not written here; it is the rollup of 'temir/<model>' rows, so a call writes no extra row.
       CREATE TABLE IF NOT EXISTS credits (
@@ -915,6 +933,21 @@ export class Workspace extends DurableObject<Env> {
     const model = findModel(input.model);
     if (!model) return { ok: false, status: 404, error: `no model named ${input.model}` };
     const now = Date.now();
+    const frozen = this.frozen();
+    if (frozen)
+      return {
+        ok: false,
+        status: 403,
+        type: 'temir_credit_frozen',
+        error: `This workspace's credit is on hold: ${frozen} Contact Temir support.`,
+      };
+    if (model.kind !== 'text' && this.failedThisHour(now) >= MAX_FAILED_GENERATIONS)
+      return {
+        ok: false,
+        status: 429,
+        type: 'temir_too_many_failures',
+        error: `${MAX_FAILED_GENERATIONS} image or video calls from this workspace failed in the last hour. Check the inputs (a refused prompt fails too) and try again next hour.`,
+      };
     const kind: ActionKind = model.kind === 'text' ? 'llm' : 'generation';
     const policyDigest = await sha256(canonicalize({ status: agent.status, policy: agent.policy }));
     const base: Grant = {
@@ -1006,7 +1039,93 @@ export class Workspace extends DurableObject<Env> {
     };
     this.reservations.set(grant.id, { agent: agent.id, micros: minimum, at: now });
     this.holds.set(grant.id, { micros: required, at: now, persistent: false });
+    this.registerWithPlatform();
     return { ok: true, allow: true, grant, balance_usd_micros: available - required };
+  }
+
+  /**
+   * Make sure the hourly check reads this workspace. Done once, the first time it holds
+   * spendable credit or spends it; one row ever, never a write per call.
+   */
+  private registerWithPlatform(): void {
+    if (this.registered) return;
+    this.registered = true;
+    if (this.meta('platform_registered') === '1') return;
+    const ws = this.meta('id');
+    if (!ws) return;
+    this.ctx.waitUntil(
+      this.env.PLATFORM.get(this.env.PLATFORM.idFromName('platform'))
+        .register(ws)
+        .then(() => this.setMeta('platform_registered', '1'))
+        .catch((error: unknown) => {
+          this.registered = false;
+          console.error(
+            `Could not register ${ws} for the hourly check: ${(error as Error).message}`,
+          );
+        }),
+    );
+  }
+
+  private frozen(): string | null {
+    if (this.frozenReason === undefined) this.frozenReason = this.meta('credit_frozen');
+    return this.frozenReason || null;
+  }
+
+  /** Stop (with a reason) or restart this workspace's spending of Temir credit. */
+  async setFrozen(reason: string | null): Promise<{ ok: boolean; frozen: string | null }> {
+    if (!this.ready || !this.meta('id')) return { ok: false, frozen: null };
+    const value = reason ? reason.slice(0, 300) : null;
+    if (value) this.setMeta('credit_frozen', value);
+    else this.sql.exec("DELETE FROM meta WHERE k = 'credit_frozen'");
+    this.frozenReason = value;
+    return { ok: true, frozen: value };
+  }
+
+  private failedThisHour(now: number): number {
+    const hour = Math.floor(now / HOUR);
+    if (this.failures.hour !== hour) {
+      // After a restart, count this hour's failed image and video calls from the rollup.
+      const routes = CATALOG.filter((m) => m.kind !== 'text').map((m) => managedStatsRoute(m.id));
+      const row = this.sql
+        .exec<{ n: number | null }>(
+          `SELECT SUM(errors) AS n FROM stats WHERE hour = ? AND route IN (${routes.map(() => '?').join(',')})`,
+          hour,
+          ...routes,
+        )
+        .one();
+      this.failures = { hour, count: Number(row.n ?? 0) };
+    }
+    return this.failures.count;
+  }
+
+  /**
+   * For the hourly check: the balance, held credit, and what Temir-sold calls were billed in
+   * stats hours fromHour..toHour, split by upstream. Reads only 'temir/' rollup rows.
+   */
+  async ledgerSummary(fromHour: number, toHour: number): Promise<LedgerSummary> {
+    if (!this.ready || !this.meta('id')) return { ok: false };
+    const billed = { openrouter: 0, fal: 0 };
+    if (fromHour <= toHour) {
+      for (const row of this.sql
+        .exec<{ route: string; usd: number | null }>(
+          `SELECT route, SUM(usd_micros) AS usd FROM stats
+           WHERE route LIKE 'temir/%' AND hour >= ? AND hour <= ? GROUP BY route`,
+          fromHour,
+          toHour,
+        )
+        .toArray()) {
+        const model = findModel(String(row.route).slice(MANAGED_ROUTE.length + 1));
+        // A model no longer in the catalogue: count it where most of the spend goes.
+        billed[model?.upstream ?? 'openrouter'] += Number(row.usd ?? 0);
+      }
+    }
+    return {
+      ok: true,
+      balance_usd_micros: this.balance(),
+      held_usd_micros: this.held(),
+      billed,
+      frozen: this.frozen(),
+    };
   }
 
   /** Add or remove credit: a paid top-up, a refund, a dispute, or an operator grant. Idempotent on id. */
@@ -1033,7 +1152,10 @@ export class Workspace extends DurableObject<Env> {
         String(input.note ?? '').slice(0, 200),
       );
       // Test rows are shown in the ledger and never counted as spendable credit.
-      if (!isTestCredit(input.kind)) totals.topups += micros;
+      if (!isTestCredit(input.kind)) {
+        totals.topups += micros;
+        this.registerWithPlatform();
+      }
       const message = JSON.stringify({
         type: 'credit',
         balance_usd_micros: this.balance(),
@@ -1131,6 +1253,7 @@ export class Workspace extends DurableObject<Env> {
       credits,
       month,
       today: { usd_micros: Number(today.usd ?? 0), calls: Number(today.calls ?? 0) },
+      frozen: this.frozen(),
     };
   }
 
@@ -1177,15 +1300,21 @@ export class Workspace extends DurableObject<Env> {
     result: FalOutcome;
     units: number;
     responseDigest?: string;
+    chargeHold?: boolean;
   }): Promise<{ generation: Generation; settled: SettleResult }> {
     if (!this.ready) throw new Error('workspace not found');
     const ok = input.result.ok;
+    if (!ok && !input.chargeHold) {
+      this.failedThisHour(Date.now());
+      this.failures.count += 1;
+    }
     const settled = await this.settle({
       grant: input.grant,
       outcome: input.outcome,
       issuer: input.issuer,
       units: ok ? input.units : 0,
       responseDigest: input.responseDigest,
+      chargeHold: input.chargeHold,
     });
     const now = Date.now();
     const status: GenerationStatus = ok ? 'succeeded' : 'failed';
@@ -1376,8 +1505,9 @@ export class Workspace extends DurableObject<Env> {
         toolPrices: config.tool_prices,
       });
     }
-    // Nothing reached the upstream: do not charge a flat price for it.
-    if (input.outcome.attempts.every((a) => a.status === 0)) {
+    // Nothing reached the upstream: do not charge a flat price for it. (A call the client left
+    // while the upstream was still working did reach it, and is charged its hold.)
+    if (!input.chargeHold && input.outcome.attempts.every((a) => a.status === 0)) {
       cost.usd_micros = 0;
       cost.basis = 'none';
     }
@@ -1420,6 +1550,12 @@ export class Workspace extends DurableObject<Env> {
     const grant = input.grant;
     const model = findModel(grant.model) as CatalogModel | undefined;
     if (!model) return { cost: { usd_micros: 0, basis: 'unpriced' }, usage: input.usage };
+    if (input.chargeHold) {
+      // The client left before the answer and the upstream may bill the call in full.
+      const usage: ReceiptUsage | undefined =
+        model.kind === 'text' ? undefined : { units: grant.managed?.units ?? 0, unit: model.unit };
+      return { cost: { usd_micros: grant.managed?.hold ?? 0, basis: 'per_call' }, usage };
+    }
     if (model.kind === 'text') {
       if (!input.usage) {
         // An answer that started but never said what it used (the stream broke, or its usage
@@ -1815,6 +1951,7 @@ export class Workspace extends DurableObject<Env> {
       alert_webhook: this.meta('alert_webhook') ?? '',
       retention_days: Number(this.meta('retention_days') ?? DEFAULT_RETENTION_DAYS),
       signing: signerKid,
+      credit_frozen: this.frozen(),
     };
   }
 

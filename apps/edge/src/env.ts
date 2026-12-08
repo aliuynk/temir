@@ -30,12 +30,21 @@ export interface Env {
   DODO_API_KEY?: string;
   /** Signing secret of the Dodo webhook endpoint (whsec_…). */
   DODO_WEBHOOK_SECRET?: string;
+  /** OpenRouter management key: lets the hourly check read the account balance. Optional. */
+  OPENROUTER_MANAGEMENT_KEY?: string;
+  /** fal key with the BILLING permission, when FAL_KEY cannot read the balance. Optional. */
+  FAL_BILLING_KEY?: string;
+  /** Where the operator's alerts are posted: an ntfy, Slack, Discord or Telegram URL. Optional. */
+  ALERT_WEBHOOK_URL?: string;
 
   // ── Overrides, for tests and self-hosting. ──
   OPENROUTER_BASE_URL?: string;
   FAL_RUN_URL?: string;
   FAL_QUEUE_URL?: string;
+  FAL_API_URL?: string;
   DODO_BASE_URL?: string;
+  /** Milliseconds before a call whose client left is charged its hold (tests only). */
+  HANGUP_GRACE_MS?: string;
   /** "true" allows the operator API with the development master key (tests only). */
   ALLOW_DEV_OPS?: string;
 }

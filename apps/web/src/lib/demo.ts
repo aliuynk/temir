@@ -1017,7 +1017,14 @@ export class DemoSource implements Source {
         .map(([model, v]) => ({ model, ...v }))
         .sort((a, b) => b.usd_micros - a.usd_micros),
       today: { usd_micros: todayUsd, calls: todayCalls },
-      payments: { enabled: true, mode: null, min_usd: 10, max_usd: 1000 },
+      frozen: null,
+      payments: {
+        enabled: true,
+        mode: null,
+        min_usd: 10,
+        max_usd: 200,
+        limit: { window_days: 30, window_usd: 200, used_usd: 0, tier: 'new', blocked: null },
+      },
       upstreams: { openrouter: true, fal: true },
     };
   }

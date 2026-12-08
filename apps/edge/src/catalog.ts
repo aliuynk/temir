@@ -642,7 +642,10 @@ export function affordableOutput(
 }
 
 /** The catalogue as the public API and the pages show it. */
-export function publicCatalog(available: { openrouter: boolean; fal: boolean }) {
+export function publicCatalog(
+  available: { openrouter: boolean; fal: boolean },
+  stopped: (id: string) => boolean = () => false,
+) {
   return CATALOG.map((m) => {
     const base = {
       id: m.id,
@@ -650,7 +653,7 @@ export function publicCatalog(available: { openrouter: boolean; fal: boolean }) 
       vendor: m.vendor,
       kind: m.kind,
       summary: m.summary,
-      available: available[m.upstream],
+      available: available[m.upstream] && !stopped(m.id),
     };
     if (m.kind === 'text') {
       const price = textPrice(m);

@@ -125,7 +125,7 @@ export type AuthorizeResult =
   | { ok: true; allow: true; grant: Grant; chain: ResolvedRoute[]; policy: AgentPolicy };
 
 export type ManagedAuthorizeResult =
-  | { ok: false; status: 401 | 404; error: string }
+  | { ok: false; status: 401 | 403 | 404 | 429; error: string; type?: string }
   | { ok: true; allow: false; reason: DenyReason; message: string; receipt: SignedReceipt }
   | { ok: true; allow: true; grant: Grant; balance_usd_micros: number };
 
@@ -140,6 +140,11 @@ export interface SettleInput {
   units?: number;
   /** Text only: what the upstream itself charged for the call, micro-dollars. */
   upstreamCostMicros?: number;
+  /**
+   * The client left before the upstream answered and the upstream may still bill the call in
+   * full: charge the hold, the most the call could cost.
+   */
+  chargeHold?: boolean;
 }
 
 export interface SettleResult {
@@ -207,7 +212,21 @@ export interface Billing {
   credits: CreditRow[];
   month: { model: string; usd_micros: number; calls: number }[];
   today: { usd_micros: number; calls: number };
+  /** Why the workspace's credit is on hold (a disputed payment), or null. */
+  frozen: string | null;
 }
+
+/** What the hourly check reads from a workspace. */
+export type LedgerSummary =
+  | { ok: false }
+  | {
+      ok: true;
+      balance_usd_micros: number;
+      held_usd_micros: number;
+      /** Billed for Temir-sold calls in the stats hours asked for, by upstream. */
+      billed: { openrouter: number; fal: number };
+      frozen: string | null;
+    };
 
 export interface ReceiptRow {
   seq: number;
