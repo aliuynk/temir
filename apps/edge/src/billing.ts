@@ -1,6 +1,7 @@
 import type { Hono } from 'hono';
 
-import { CATALOG, CATALOG_CHECKED_AT, type CatalogModel } from './catalog';
+import { CATALOG, CATALOG_CHECKED_AT, findModel, type CatalogModel } from './catalog';
+import { resetGate } from './gate';
 import type { Env } from './env';
 import { adminKey, body, errorJson, issuerOf, workspace, type C } from './http';
 import {
@@ -18,7 +19,8 @@ import {
 } from './payments';
 import { usingDevMasterKey } from './secrets';
 import type { CreditKind } from './types';
-import { upstreamReady } from './upstream';
+import { falApiBase, upstreamReady } from './upstream';
+import { usdText, type Alert } from './guard';
 
 const platform = (env: Env) => env.PLATFORM.get(env.PLATFORM.idFromName('platform'));
 
@@ -42,13 +44,27 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
         status: result.status,
         headers: { 'content-type': 'application/json' },
       });
+    const billing = JSON.parse(result.json) as Record<string, unknown> & { frozen?: string | null };
+    const allowance = await platform(c.env).allowance(
+      key.workspace,
+      dodoMode(c.env) !== 'live',
+      billing.frozen ?? null,
+    );
     return c.json({
-      ...(JSON.parse(result.json) as Record<string, unknown>),
+      ...billing,
       payments: {
         enabled: paymentsReady(c.env),
         mode: dodoMode(c.env),
         min_usd: MIN_TOPUP_USD,
-        max_usd: MAX_TOPUP_USD,
+        // What this workspace can add right now: the per-top-up limit, or less near its limit.
+        max_usd: Math.floor(allowance.max_micros / 1e6),
+        limit: {
+          window_days: 30,
+          window_usd: allowance.window_micros / 1e6,
+          used_usd: allowance.used_micros / 1e6,
+          tier: allowance.tier,
+          blocked: allowance.blocked,
+        },
       },
       upstreams: upstreamReady(c.env),
     });
@@ -77,6 +93,8 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
         status: check.status,
         headers: { 'content-type': 'application/json' },
       });
+    const frozen =
+      (JSON.parse(check.json) as { credit_frozen?: string | null }).credit_frozen ?? null;
     if (!paymentsReady(c.env))
       return c.json({ error: 'Card payments are not switched on for this instance yet.' }, 503);
     const input = await body(c);
@@ -92,6 +110,22 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
       typeof input.email === 'string' && /^[^\s@]+@[^\s@]+$/.test(input.email)
         ? input.email
         : undefined;
+    // Hold room under the workspace's top-up limit before Dodo opens a payment page.
+    const reserved = await platform(c.env).reserveCheckout({
+      workspace: key.workspace,
+      micros: usd * 1_000_000,
+      test: dodoMode(c.env) !== 'live',
+      frozen,
+    });
+    if (!reserved.ok)
+      return c.json(
+        {
+          error: reserved.error,
+          max_usd: Math.floor(reserved.allowance.max_micros / 1e6),
+          limit_usd: reserved.allowance.window_micros / 1e6,
+        },
+        frozen ? 403 : 400,
+      );
     try {
       // The endpoint that credits the payment must exist before anyone pays.
       await ensureWebhook(c.env, issuerOf(c));
@@ -101,10 +135,12 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
         workspace: key.workspace,
         usd,
         email,
+        checkout: reserved.id,
         returnUrl: `${issuerOf(c)}/app/billing?topup=done`,
       });
       return c.json(session);
     } catch (error) {
+      await platform(c.env).releaseCheckout(reserved.id);
       // One line, so the log keeps Dodo's own words.
       console.error(`Checkout failed (${dodoMode(c.env)} mode): ${(error as Error).message}`);
       if (error instanceof DodoError && error.status >= 400 && error.status < 500)
@@ -156,7 +192,88 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
           : null,
       },
       ledger: await platform(c.env).summary(),
+      monitor: await platform(c.env).monitor(),
     });
+  });
+
+  // ── sales switches: stop everything, one model, or one workspace's credit ──
+
+  app.post('/api/ops/pause', async (c) => {
+    const denied = await operatorDenied(c);
+    if (denied) return denied;
+    const input = await body(c);
+    const controls = await platform(c.env).pause(String(input.reason ?? 'stopped by the operator'));
+    resetGate();
+    return c.json(controls);
+  });
+
+  app.post('/api/ops/resume', async (c) => {
+    const denied = await operatorDenied(c);
+    if (denied) return denied;
+    const controls = await platform(c.env).resume();
+    resetGate();
+    return c.json(controls);
+  });
+
+  app.post('/api/ops/models', async (c) => {
+    const denied = await operatorDenied(c);
+    if (denied) return denied;
+    const input = await body(c);
+    const model = findModel(input.model);
+    if (!model || typeof input.enabled !== 'boolean')
+      return c.json(
+        { error: 'send {model, enabled, reason?} with a model from the catalogue' },
+        400,
+      );
+    const controls = await platform(c.env).setModel(
+      model.id,
+      input.enabled,
+      String(input.reason ?? ''),
+    );
+    resetGate();
+    return c.json(controls);
+  });
+
+  app.post('/api/ops/workspaces', async (c) => {
+    const denied = await operatorDenied(c);
+    if (denied) return denied;
+    const input = await body(c);
+    const ws = String(input.workspace ?? '');
+    if (!/^w[0-9A-Za-z]{11}$/.test(ws)) return c.json({ error: 'send {workspace, …}' }, 400);
+    const result: Record<string, unknown> = { workspace: ws };
+    if (input.frozen !== undefined) {
+      const reason = input.frozen === null || input.frozen === false ? null : String(input.frozen);
+      const done = await workspace(c.env, ws).setFrozen(reason);
+      if (!done.ok) return c.json({ error: 'no such workspace' }, 404);
+      result.frozen = done.frozen;
+    }
+    if (input.limit_usd !== undefined) {
+      const usd = input.limit_usd === null ? null : Number(input.limit_usd);
+      if (usd !== null && !(Number.isFinite(usd) && usd >= 0 && usd <= 100_000))
+        return c.json({ error: 'limit_usd: dollars per 30 days, 0–100,000, or null' }, 400);
+      result.account = await platform(c.env).setLimit(
+        ws,
+        usd === null ? null : Math.round(usd * 1e6),
+      );
+    }
+    result.allowance = await platform(c.env).allowance(ws, dodoMode(c.env) !== 'live');
+    return c.json(result);
+  });
+
+  // ── the hourly check, on demand ──
+
+  app.post('/api/ops/tick', async (c) => {
+    const denied = await operatorDenied(c);
+    if (denied) return denied;
+    const report = await platform(c.env).tick(true);
+    resetGate();
+    return c.json(report);
+  });
+
+  app.get('/api/ops/alerts', async (c) => {
+    const denied = await operatorDenied(c);
+    if (denied) return denied;
+    return c.json({ alerts: await platform(c.env).alerts() });
   });
 
   app.post('/api/ops/credits', async (c) => {
@@ -294,17 +411,41 @@ export async function handlePaymentEvent(
       );
     const usd_micros = credit.cents * 10_000;
     const test = credit.kind === 'test_topup';
-    await platform(env).recordPayment({ id: paymentId, workspace: ws, usd_micros, test });
+    const checkout =
+      typeof metadata.temir_checkout === 'string' &&
+      /^chk_[0-9a-f]{20}$/.test(metadata.temir_checkout)
+        ? metadata.temir_checkout
+        : undefined;
+    const store = platform(env);
+    await store.recordPayment({ id: paymentId, workspace: ws, usd_micros, test, checkout });
     const applied = await workspace(env, ws).applyCredit({
       id: `pay_${paymentId}`,
       kind: credit.kind,
       usd_micros,
       note: test ? `Test payment ${paymentId}, no money moved` : `Card payment ${paymentId}`,
     });
+    if (applied.applied) {
+      // Money taken is always credited; a payment past the limit (a checkout paid after its
+      // hold ran out) is only reported, for a person to look at.
+      const allowance = await store.allowance(ws, test);
+      if (allowance.used_micros > allowance.window_micros)
+        await store.raise([
+          {
+            key: `event:over-limit:${paymentId}`,
+            level: 'warn',
+            message: `Workspace ${ws} has paid ${usdText(allowance.used_micros)} in 30 days, over its ${usdText(allowance.window_micros)} limit (payment ${paymentId}). Check it is a real customer.`,
+          },
+        ]);
+    }
     return { handled: applied.ok, detail: applied.applied ? 'credited' : 'already credited' };
   }
 
-  if (type === 'refund.succeeded' || type === 'dispute.opened' || type === 'dispute.won') {
+  if (
+    type === 'refund.succeeded' ||
+    type === 'dispute.opened' ||
+    type === 'dispute.won' ||
+    type === 'dispute.lost'
+  ) {
     if (!paymentId) return { handled: false, detail: 'no payment id' };
     const payment = await workspaceOfPayment(env, paymentId);
     if (!payment) return { handled: false, detail: 'payment not found' };
@@ -313,7 +454,27 @@ export async function handlePaymentEvent(
     const isRefund = type === 'refund.succeeded';
     const ref = String((isRefund ? data.refund_id : data.dispute_id) ?? paymentId);
     const ledger = workspace(env, payment.workspace);
-    if (type === 'dispute.won') {
+    const store = platform(env);
+    if (type === 'dispute.won' || type === 'dispute.lost') {
+      const state = await store.noteDispute({
+        id: ref,
+        workspace: payment.workspace,
+        payment_id: paymentId,
+        status: type === 'dispute.won' ? 'won' : 'lost',
+      });
+      if (type === 'dispute.lost') {
+        if (state.changed)
+          await store.raise([
+            {
+              key: `event:dispute-lost:${ref}`,
+              level: 'warn',
+              message: `Dispute ${ref} on payment ${paymentId} (workspace ${payment.workspace}) was lost. Its credit stays taken back and the workspace stays on hold; \`pnpm ops unfreeze ${payment.workspace}\` if you trust it again.`,
+            },
+          ]);
+        return { handled: true, detail: state.changed ? 'dispute lost' : 'already recorded' };
+      }
+      // A won dispute thaws the workspace once nothing else holds it.
+      if (!state.freeze) await ledger.setFrozen(null);
       // Give back exactly what this dispute took, and nothing for a dispute that took nothing.
       const taken = -((await ledger.creditEntry(`dispute_${ref}`)) ?? 0);
       if (taken <= 0) return { handled: false, detail: 'the dispute took no credit' };
@@ -323,7 +484,7 @@ export async function handlePaymentEvent(
         usd_micros: taken,
         note: `Dispute ${ref} won, credit restored`,
       });
-      if (applied.applied) await platform(env).markPayment(paymentId, 'paid', -taken);
+      if (applied.applied) await store.markPayment(paymentId, 'paid', -taken);
       return { handled: true, detail: applied.applied ? 'credit restored' : 'already restored' };
     }
     // Never take back more than the payment added: a refund can include sales tax.
@@ -338,7 +499,34 @@ export async function handlePaymentEvent(
         : `Dispute ${ref} opened on payment ${paymentId}`,
     });
     if (applied.applied)
-      await platform(env).markPayment(paymentId, isRefund ? 'refunded' : 'disputed', take);
+      await store.markPayment(paymentId, isRefund ? 'refunded' : 'disputed', take);
+    const alerts: Alert[] = [];
+    if (!isRefund) {
+      // A chargeback usually means a stolen card: stop the workspace's credit at once, so
+      // whatever else it bought cannot be spent while the dispute runs.
+      const state = await store.noteDispute({
+        id: ref,
+        workspace: payment.workspace,
+        payment_id: paymentId,
+        status: 'opened',
+      });
+      if (state.freeze) await ledger.setFrozen(`A card payment (${paymentId}) is disputed.`);
+      if (state.changed)
+        alerts.push({
+          key: `event:dispute:${ref}`,
+          level: 'critical',
+          message: `A customer disputed payment ${paymentId} (workspace ${payment.workspace}, ${usdText(payment.usd_micros)}). Temir took back ${usdText(take)} of credit and put the workspace's credit on hold. Answer the dispute in the Dodo dashboard; Dodo charges $30 per dispute.`,
+        });
+    }
+    if (applied.applied && applied.balance_usd_micros < 0)
+      alerts.push({
+        key: `event:owed:${ref}`,
+        level: 'warn',
+        message: `Workspace ${payment.workspace} now owes ${usdText(-applied.balance_usd_micros)}: ${isRefund ? 'a refund' : 'a dispute'} took back credit it had already spent on models.`,
+      });
+    if (alerts.length && !payment.test) await store.raise(alerts);
+    else if (alerts.length)
+      console.error(`Test payment events: ${alerts.map((a) => a.message).join(' | ')}`);
     return { handled: true, detail: applied.applied ? 'credit removed' : 'already applied' };
   }
 
@@ -386,7 +574,7 @@ interface PriceCheck {
 }
 
 /** Compare the catalogue's upstream costs with what the upstreams charge today. */
-async function catalogCheck(env: Env) {
+export async function catalogCheck(env: Env) {
   const rows: PriceCheck[] = [];
   const text = CATALOG.filter(
     (m): m is Extract<CatalogModel, { kind: 'text' }> => m.kind === 'text',
@@ -436,7 +624,7 @@ async function catalogCheck(env: Env) {
       const params = media
         .map((m) => `endpoint_id=${encodeURIComponent(m.upstream_model)}`)
         .join('&');
-      const res = await fetch(`https://api.fal.ai/v1/models/pricing?${params}`, {
+      const res = await fetch(`${falApiBase(env)}/v1/models/pricing?${params}`, {
         headers: { authorization: `Key ${env.FAL_KEY}` },
       });
       const body = (await res.json()) as {

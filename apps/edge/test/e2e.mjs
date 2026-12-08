@@ -94,6 +94,12 @@ async function main() {
         'DODO_API_KEY:dodo_test_upstream',
         `DODO_BASE_URL:${MOCK}/dodo`,
       ])
+      .concat([
+        `FAL_API_URL:${MOCK}/fal-api`,
+        // The money monitor posts its alerts here; a hung-up call is charged after 2 s, not 20.
+        `ALERT_WEBHOOK_URL:${MOCK}/alerts`,
+        'HANGUP_GRACE_MS:2000',
+      ])
       .concat(['ALLOW_DEV_OPS:true'])
       .flatMap((v) => ['--var', v]),
   ]);
@@ -421,6 +427,7 @@ async function main() {
   );
 
   await models();
+  await guards();
 
   // ── workspaces that do not exist, abuse limits ──
   const ghost = `w${'Z'.repeat(11)}`;
@@ -889,9 +896,25 @@ async function models() {
   const earlyWin = await dispute('dispute.won');
   const opened = await dispute('dispute.opened');
   const afterOpen = await admin('GET', '/api/v1/billing');
+  const whileDisputed = await call('/v1/chat/completions', chatReq('anthropic/claude-haiku-5.5'));
+  const whileDisputedBody = await whileDisputed.json();
+  const disputedCheckout = await fetch(`${EDGE}/api/v1/billing/checkout`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${ws.admin_key}` },
+    body: JSON.stringify({ amount_usd: 10 }),
+  });
   await dispute('dispute.won');
   await dispute('dispute.won');
   const afterWin = await admin('GET', '/api/v1/billing');
+  check(
+    'an open dispute puts the workspace credit on hold until it is won',
+    !!afterOpen.frozen &&
+      whileDisputed.status === 403 &&
+      whileDisputedBody.error.type === 'temir_credit_frozen' &&
+      disputedCheckout.status === 403 &&
+      afterWin.frozen === null,
+    `${afterOpen.frozen} ${whileDisputed.status} ${disputedCheckout.status} ${afterWin.frozen}`,
+  );
   check(
     'a won dispute gives back only what the dispute took',
     earlyWin.handled === false &&
@@ -1116,6 +1139,291 @@ async function models() {
     headers: { authorization: `Bearer ${other.key.key}` },
   });
   check("an agent cannot read another agent's generation", peek.status === 404, peek.status);
+}
+
+// ───────────────────── keeping the money safe ─────────────────────
+
+async function guards() {
+  console.log('\nKeeping the money safe');
+  const ops = (path, payload) =>
+    fetch(`${EDGE}${path}`, {
+      method: payload ? 'POST' : 'GET',
+      headers: { authorization: `Bearer ${OPERATOR}` },
+      body: payload ? JSON.stringify(payload) : undefined,
+    }).then((r) => r.json());
+  const accounts = (values) =>
+    fetch(`${MOCK}/fixtures/accounts`, { method: 'POST', body: JSON.stringify(values) });
+  const fixture = (p) =>
+    fetch(`${MOCK}/fixtures/dodo-payment`, { method: 'POST', body: JSON.stringify(p) });
+  const g = await (
+    await fetch(`${EDGE}/api/workspaces`, {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Guards' }),
+    })
+  ).json();
+  const gid = g.workspace.id;
+  const admin = api(g.admin_key);
+  const checkout = (usd) =>
+    fetch(`${EDGE}/api/v1/billing/checkout`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${g.admin_key}` },
+      body: JSON.stringify({ amount_usd: usd }),
+    });
+
+  // ── top-up limits ──
+  const tooMuch = await checkout(201);
+  check('one top-up is at most $200', tooMuch.status === 400, tooMuch.status);
+  const first = await checkout(150);
+  const meta = (await (await fetch(`${MOCK}/seen`)).json()).dodoCheckout.metadata;
+  const second = await checkout(100);
+  const secondBody = await second.json();
+  const limits = await admin('GET', '/api/v1/billing');
+  check(
+    'a new workspace adds at most $200 in 30 days, open checkouts included',
+    first.status === 200 &&
+      second.status === 400 &&
+      secondBody.max_usd === 50 &&
+      limits.payments.max_usd === 50 &&
+      limits.payments.limit.used_usd === 150 &&
+      limits.payments.limit.tier === 'new',
+    JSON.stringify({ secondBody, payments: limits.payments }),
+  );
+  check(
+    'the checkout carries its place under the limit',
+    /^chk_[0-9a-f]{20}$/.test(meta.temir_checkout ?? ''),
+    JSON.stringify(meta),
+  );
+  const refusedByDodo = await checkout(13);
+  const afterRefusal = await admin('GET', '/api/v1/billing');
+  check(
+    'a checkout Dodo refuses gives its room back',
+    refusedByDodo.status === 502 && afterRefusal.payments.limit.used_usd === 150,
+    `${refusedByDodo.status} ${afterRefusal.payments.limit.used_usd}`,
+  );
+  const paidCheckout = {
+    payment_id: 'pay_g_1',
+    status: 'succeeded',
+    total_amount: 15_000,
+    currency: 'USD',
+    metadata: meta,
+  };
+  await fixture(paidCheckout);
+  await signedWebhook('payment.succeeded', { payload_type: 'Payment', ...paidCheckout });
+  const afterPay = await admin('GET', '/api/v1/billing');
+  check(
+    'a paid checkout counts once against the limit',
+    afterPay.payments.limit.used_usd === 150 && afterPay.test_usd_micros === 150_000_000,
+    `${afterPay.payments.limit.used_usd} ${afterPay.test_usd_micros}`,
+  );
+  const raised = await ops('/api/ops/workspaces', { workspace: gid, limit_usd: 1000 });
+  const third = await checkout(100);
+  check(
+    "the operator can raise one workspace's limit",
+    raised.allowance.tier === 'custom' && third.status === 200,
+    `${JSON.stringify(raised.allowance)} ${third.status}`,
+  );
+
+  // ── sales switches ──
+  await ops('/api/ops/credits', { workspace: gid, usd: 2, note: 'e2e' });
+  const { key } = await admin('POST', '/api/v1/agents', { name: 'guarded' });
+  // `hangUp` stands in for a client that leaves after that many ms (wrangler dev does not pass
+  // a real hang-up on to the Worker; production does).
+  const send = (path, payload, hangUp) =>
+    fetch(`${EDGE}${path}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${key.key}`,
+        'content-type': 'application/json',
+        ...(hangUp ? { 'x-temir-test-hangup-ms': String(hangUp) } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+  const chat = (content = 'hi', model = 'anthropic/claude-haiku-5.5', hangUp) =>
+    send('/v1/chat/completions', { model, messages: [{ role: 'user', content }] }, hangUp);
+
+  const before = await chat();
+  await ops('/api/ops/pause', { reason: 'e2e' });
+  const paused = await chat();
+  const pausedBody = await paused.json();
+  const listPaused = await (await fetch(`${EDGE}/v1/models`)).json();
+  await ops('/api/ops/resume', {});
+  const resumed = await chat();
+  check(
+    'pausing stops every model call at once, and resuming restarts them',
+    before.status === 200 &&
+      paused.status === 503 &&
+      pausedBody.error.type === 'temir_paused' &&
+      listPaused.data.every((m) => !m.available) &&
+      resumed.status === 200,
+    `${before.status} ${paused.status} ${JSON.stringify(pausedBody)} ${resumed.status}`,
+  );
+
+  await ops('/api/ops/models', { model: 'anthropic/claude-haiku-5.5', enabled: false });
+  const off = await chat();
+  const offBody = await off.json();
+  const other = await chat('hi', 'openai/gpt-6-luna');
+  await ops('/api/ops/models', { model: 'anthropic/claude-haiku-5.5', enabled: true });
+  const on = await chat();
+  check(
+    'one model can be stopped while the others sell',
+    off.status === 503 &&
+      offBody.error.type === 'temir_model_unavailable' &&
+      other.status === 200 &&
+      on.status === 200,
+    `${off.status} ${other.status} ${on.status}`,
+  );
+
+  await ops('/api/ops/workspaces', { workspace: gid, frozen: 'e2e hold.' });
+  const frozen = await chat();
+  const frozenBody = await frozen.json();
+  const frozenCheckout = await checkout(10);
+  const frozenBilling = await admin('GET', '/api/v1/billing');
+  await ops('/api/ops/workspaces', { workspace: gid, frozen: null });
+  const thawed = await chat();
+  check(
+    'a workspace on hold can neither spend credit nor buy more',
+    frozen.status === 403 &&
+      frozenBody.error.type === 'temir_credit_frozen' &&
+      frozenCheckout.status === 403 &&
+      frozenBilling.frozen === 'e2e hold.' &&
+      !!frozenBilling.payments.limit.blocked &&
+      thawed.status === 200,
+    `${frozen.status} ${frozenCheckout.status} ${frozenBilling.frozen} ${thawed.status}`,
+  );
+
+  // ── a client that hangs up before the answer ──
+  const receiptsNow = async () => (await admin('GET', '/api/v1/receipts?limit=50')).rows;
+  const balanceNow = async () => (await admin('GET', '/api/v1/billing')).balance_usd_micros;
+  const countBefore = (await receiptsNow()).length;
+  const balanceBefore = await balanceNow();
+  // The client leaves at 0.8 s; 2 s later the hold is charged. The upstream answers at 6 s
+  // and adds nothing.
+  await (await chat('slowanswer', 'anthropic/claude-haiku-5.5', 800)).text();
+  await wait(500);
+  const afterHang = await receiptsNow();
+  const left = afterHang.filter((r) => r.status === 499);
+  const leftReceipt = left[0]
+    ? await admin('GET', `/api/v1/receipts/${left[0].id}`)
+    : { payload: { cost: {} } };
+  const balanceAfter = await balanceNow();
+  check(
+    'a call the client leaves before the answer is still billed, once, at its hold',
+    afterHang.length === countBefore + 1 &&
+      left.length === 1 &&
+      leftReceipt.payload.cost.basis === 'per_call' &&
+      leftReceipt.payload.cost.usd_micros > 0 &&
+      balanceBefore - balanceAfter === leftReceipt.payload.cost.usd_micros,
+    `${countBefore}→${afterHang.length} ${JSON.stringify(leftReceipt.payload.cost)} ${balanceBefore - balanceAfter}`,
+  );
+
+  await (
+    await send(
+      '/v1/generations',
+      { model: 'black-forest-labs/flux-schnell', input: { prompt: 'slowimage' } },
+      800,
+    )
+  ).text();
+  await wait(500);
+  const leftImage = (await admin('GET', '/api/v1/generations?limit=5')).data[0];
+  check(
+    'an image the client leaves before it is ready is charged its quote',
+    leftImage?.status === 'failed' && leftImage.usd === 0.0036,
+    JSON.stringify(leftImage),
+  );
+
+  // ── failed generations are free, but not without end ──
+  const statuses = [];
+  for (let i = 0; i < 21; i++) {
+    const r = await send('/v1/generations', {
+      model: 'black-forest-labs/flux-schnell',
+      input: { prompt: 'please refuse' },
+    });
+    statuses.push(r.status);
+    await r.body?.cancel();
+  }
+  check(
+    'after 20 failed image calls in an hour, a workspace must wait',
+    statuses.slice(0, 20).every((s) => s === 422) && statuses[20] === 429,
+    statuses.join(','),
+  );
+
+  // ── the hourly check ──
+  await accounts({ or_usage: 0, fal_balance: 3 });
+  const t1 = await ops('/api/ops/tick', {});
+  const seenAlerts = (await (await fetch(`${MOCK}/seen`)).json()).alerts;
+  check(
+    'the hourly check reads each workspace with credit and both upstreams',
+    t1.workspaces >= 2 &&
+      t1.liability_usd_micros > 0 &&
+      t1.providers.openrouter.usage === 0 &&
+      t1.providers.fal.balance === 3_000_000,
+    JSON.stringify(t1).slice(0, 500),
+  );
+  check(
+    'a low upstream balance raises an alert, posted to the webhook',
+    t1.alerts.some((a) => a.key === 'balance:fal') &&
+      seenAlerts.some((a) => a.text.includes('fal balance is $3.00')),
+    JSON.stringify(t1.alerts),
+  );
+  const dearer = await send('/v1/generations', {
+    model: 'black-forest-labs/flux-2-pro',
+    input: { prompt: 'x' },
+  });
+  const listed = await (await fetch(`${EDGE}/v1/models`)).json();
+  check(
+    'an image model whose upstream price rose above the catalogue stops selling',
+    t1.alerts.some((a) => a.key === 'price:black-forest-labs/flux-2-pro') &&
+      dearer.status === 503 &&
+      !listed.data.find((m) => m.id === 'black-forest-labs/flux-2-pro').available &&
+      listed.data.find((m) => m.id === 'black-forest-labs/flux-schnell').available,
+    `${dearer.status} ${JSON.stringify(t1.alerts.map((a) => a.key))}`,
+  );
+
+  // OpenRouter reports $30, then $60, spent while no finished hour billed anything.
+  await accounts({ or_usage: 30 });
+  const t2 = await ops('/api/ops/tick', {});
+  const stillOn = await chat();
+  await accounts({ or_usage: 60 });
+  const t3 = await ops('/api/ops/tick', {});
+  const stoppedCall = await chat();
+  const stoppedBody = await stoppedCall.json();
+  const status = await ops('/api/ops/status');
+  check(
+    'unbilled upstream spend warns first, then stops sales at the next reading',
+    t2.alerts.some((a) => a.key === 'gap:openrouter' && a.level === 'critical') &&
+      stillOn.status === 200 &&
+      t3.alerts.some((a) => a.key === 'gap:openrouter' && a.message.includes('stopped')) &&
+      stoppedCall.status === 503 &&
+      stoppedBody.error.type === 'temir_paused' &&
+      status.monitor.controls.paused?.auto === true,
+    `${JSON.stringify(t2.alerts)} ${stillOn.status} ${stoppedCall.status} ${JSON.stringify(status.monitor?.controls)}`,
+  );
+  await ops('/api/ops/resume', {});
+  const back = await chat();
+  const balance = await balanceNow();
+  await ops('/api/ops/credits', { workspace: gid, usd: -(balance + 1_000_000) / 1e6, note: 'e2e' });
+  const t4 = await ops('/api/ops/tick', {});
+  check(
+    'after a resume the check starts afresh, and reports a workspace that owes money',
+    back.status === 200 &&
+      !t4.alerts.some((a) => a.key.startsWith('gap:')) &&
+      t4.alerts.some((a) => a.key === `owed:${gid}`),
+    JSON.stringify(t4.alerts),
+  );
+  const alertList = await ops('/api/ops/alerts');
+  check(
+    'the operator can list the alerts',
+    alertList.alerts.some((a) => a.key === 'balance:fal'),
+    alertList.alerts.length,
+  );
+  const hellos = (await (await fetch(`${MOCK}/seen`)).json()).alerts.filter((a) =>
+    a.text.includes('Temir alerts reach this channel'),
+  );
+  check(
+    'a new alert channel gets one hello, not one per check',
+    hellos.length === 1,
+    hellos.length,
+  );
 }
 
 main()

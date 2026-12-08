@@ -59,6 +59,9 @@ export function openRouterBody(
   return body;
 }
 
+/** How long a hung-up stream may spend finding out what it cost before it is charged its hold. */
+export const LOOKUP_DEADLINE = 18_000;
+
 /**
  * What OpenRouter billed for one generation, for a stream that ended before its usage
  * arrived (the client hung up). OpenRouter records a generation a few seconds after it
@@ -67,15 +70,19 @@ export function openRouterBody(
 export async function openRouterGeneration(
   env: Env,
   id: string,
-  waits = [1_500, 3_000, 5_000, 8_000],
+  waits = [1_500, 2_500, 3_500, 4_500, 5_000],
+  deadline = LOOKUP_DEADLINE,
 ): Promise<{ usage: ReceiptUsage; costMicros?: number } | null> {
   const base = openRouterRoute(env).base_url;
+  // The Worker gets 30 seconds after the client leaves; the receipt must be written within them.
+  const until = Date.now() + deadline;
   for (const wait of waits) {
+    if (Date.now() + wait >= until) break;
     await new Promise((resolve) => setTimeout(resolve, wait));
     try {
       const response = await fetch(`${base}/generation?id=${encodeURIComponent(id)}`, {
         headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY ?? ''}` },
-        signal: AbortSignal.timeout(5_000),
+        signal: AbortSignal.timeout(Math.max(500, Math.min(4_000, until - Date.now()))),
       });
       if (response.status === 404) continue;
       if (!response.ok) continue;
@@ -97,6 +104,89 @@ export async function openRouterGeneration(
     }
   }
   return null;
+}
+
+/**
+ * What Temir's OpenRouter key has spent (all time) and what is left to spend. The account's
+ * balance needs a management key (OPENROUTER_MANAGEMENT_KEY); without one, a credit limit set
+ * on the key stands in for it. Amounts in micro-dollars; null when unknown.
+ */
+export async function openRouterSpend(
+  env: Env,
+): Promise<{ usage: number | null; balance: number | null; error?: string }> {
+  const base = openRouterRoute(env).base_url;
+  const micros = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 1e6) : null;
+  let usage: number | null = null;
+  let balance: number | null = null;
+  const problems: string[] = [];
+  try {
+    const response = await fetch(`${base}/key`, {
+      headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY ?? ''}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) problems.push(`GET /key answered ${response.status}`);
+    else {
+      const data = ((await response.json()) as { data?: Record<string, unknown> }).data ?? {};
+      usage = micros(data.usage);
+      balance = micros(data.limit_remaining);
+    }
+  } catch (error) {
+    problems.push(`GET /key failed: ${(error as Error).message}`);
+  }
+  if (env.OPENROUTER_MANAGEMENT_KEY) {
+    try {
+      const response = await fetch(`${base}/credits`, {
+        headers: { authorization: `Bearer ${env.OPENROUTER_MANAGEMENT_KEY}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) problems.push(`GET /credits answered ${response.status}`);
+      else {
+        const data = ((await response.json()) as { data?: Record<string, unknown> }).data ?? {};
+        const total = micros(data.total_credits);
+        const used = micros(data.total_usage);
+        if (total !== null && used !== null)
+          balance = balance === null ? total - used : Math.min(balance, total - used);
+      }
+    } catch (error) {
+      problems.push(`GET /credits failed: ${(error as Error).message}`);
+    }
+  }
+  return { usage, balance, ...(problems.length ? { error: problems.join('; ') } : {}) };
+}
+
+/** Where fal's platform API lives (overridable for tests). */
+export const falApiBase = (env: Env) =>
+  (env.FAL_API_URL || 'https://api.fal.ai').replace(/\/+$/, '');
+
+/**
+ * fal's credit left, micro-dollars. Reading it needs a key with fal's billing permission:
+ * FAL_BILLING_KEY when set, otherwise FAL_KEY.
+ */
+export async function falBalance(env: Env): Promise<{ balance: number | null; error?: string }> {
+  try {
+    const response = await fetch(`${falApiBase(env)}/v1/account/billing?expand=credits`, {
+      headers: { authorization: `Key ${env.FAL_BILLING_KEY || env.FAL_KEY || ''}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 401 || response.status === 403)
+      return {
+        balance: null,
+        error: `the key cannot read billing (${response.status}); add FAL_BILLING_KEY with fal's BILLING permission`,
+      };
+    if (!response.ok) return { balance: null, error: `billing answered ${response.status}` };
+    const body = (await response.json()) as {
+      credits?: { current_balance?: unknown; currency?: unknown };
+    };
+    const value = body.credits?.current_balance;
+    if (typeof value !== 'number' || !Number.isFinite(value))
+      return { balance: null, error: 'billing answered without a balance' };
+    if (body.credits?.currency && body.credits.currency !== 'USD')
+      return { balance: null, error: `balance is in ${String(body.credits.currency)}` };
+    return { balance: Math.round(value * 1e6) };
+  } catch (error) {
+    return { balance: null, error: (error as Error).message };
+  }
 }
 
 /** Put Temir's model id back where the upstream wrote its own, so agents see what they asked for. */

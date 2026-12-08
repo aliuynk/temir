@@ -167,12 +167,22 @@ export interface Billing {
   credits: CreditRow[];
   month: { model: string; usd_micros: number; calls: number }[];
   today: { usd_micros: number; calls: number };
+  /** Why the workspace's credit is on hold (a disputed payment), or null. */
+  frozen?: string | null;
   payments: {
     enabled: boolean;
     /** test: payments go to the provider's sandbox and take test cards only. */
     mode?: 'test' | 'live' | null;
     min_usd: number;
+    /** Most the next top-up can be, given the workspace's 30-day limit. */
     max_usd: number;
+    limit?: {
+      window_days: number;
+      window_usd: number;
+      used_usd: number;
+      tier: 'new' | 'established' | 'custom' | 'frozen';
+      blocked: string | null;
+    };
   };
   upstreams: { openrouter: boolean; fal: boolean };
 }

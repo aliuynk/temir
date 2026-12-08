@@ -12,6 +12,10 @@ const seen = { dodoWebhooks: [] };
 const payments = new Map();
 /** What the mock OpenRouter billed for each generation, for GET /generation. */
 const generations = new Map();
+/** What the upstreams report about Temir's own accounts, set by the test. */
+const accounts = { or_usage: 0, or_limit_remaining: 50, fal_balance: 40 };
+/** Alerts Temir posted to its webhook. */
+seen.alerts = [];
 /** The signing secret the mock Dodo hands out for webhook endpoints. */
 const DODO_WEBHOOK_SECRET = process.env.MOCK_DODO_WEBHOOK_SECRET ?? 'whsec_bW9jaw==';
 
@@ -41,6 +45,15 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/health') return json(200, { ok: true });
   if (url.pathname === '/seen') return json(200, seen);
   // The test says how Dodo will report a payment when Temir asks for it.
+  if (url.pathname === '/fixtures/accounts' && req.method === 'POST') {
+    Object.assign(accounts, body);
+    return json(200, accounts);
+  }
+  // Temir's alert webhook (shaped like ntfy: plain text with a title header).
+  if (url.pathname === '/alerts' && req.method === 'POST') {
+    seen.alerts.push({ title: req.headers.title ?? null, text: raw });
+    return json(200, { ok: true });
+  }
   if (url.pathname === '/fixtures/dodo-payment' && req.method === 'POST') {
     payments.set(body.payment_id, body);
     return json(200, { ok: true });
@@ -56,6 +69,12 @@ const server = createServer(async (req, res) => {
         },
         { id: 'openai/gpt-6-luna', pricing: { prompt: '0.0000002', completion: '0.0000005' } },
       ],
+    });
+  }
+  if (url.pathname === '/openrouter/key') {
+    if (req.headers.authorization !== 'Bearer sk-or-upstream') return json(401, {});
+    return json(200, {
+      data: { usage: accounts.or_usage, limit_remaining: accounts.or_limit_remaining },
     });
   }
   if (url.pathname === '/openrouter/chat/completions') {
@@ -87,6 +106,8 @@ const server = createServer(async (req, res) => {
       res.end('data: [DONE]\n\n');
       return;
     }
+    // "slowanswer" takes a while, so the test can hang up before it comes.
+    if (said.includes('slowanswer')) await new Promise((r) => setTimeout(r, 6_000));
     return json(200, {
       id: 'gen-1',
       model: body.model,
@@ -112,6 +133,7 @@ const server = createServer(async (req, res) => {
     if (req.headers.authorization !== 'Key fal-upstream') return json(401, { detail: 'bad key' });
     seen.fal = { model: url.pathname.slice('/fal-run/'.length), input: body };
     if (String(body.prompt).includes('refuse')) return json(422, { detail: 'prompt was flagged' });
+    if (String(body.prompt).includes('slowimage')) await new Promise((r) => setTimeout(r, 6_000));
     const n = body.num_images ?? 1;
     return json(200, {
       images: Array.from({ length: n }, (_, i) => ({
@@ -121,6 +143,24 @@ const server = createServer(async (req, res) => {
         content_type: 'image/png',
       })),
       seed: 42,
+    });
+  }
+
+  // ── fal: platform API (balance and prices) ──
+  if (url.pathname === '/fal-api/v1/account/billing') {
+    if (req.headers.authorization !== 'Key fal-upstream') return json(403, { detail: 'no' });
+    return json(200, {
+      username: 'temir',
+      credits: { current_balance: accounts.fal_balance, currency: 'USD' },
+    });
+  }
+  if (url.pathname === '/fal-api/v1/models/pricing') {
+    // FLUX.2 [pro] got dearer upstream than the catalogue's $0.03; schnell did not move.
+    return json(200, {
+      prices: [
+        { endpoint_id: 'fal-ai/flux/schnell', unit_price: 0.003, unit: 'image', currency: 'USD' },
+        { endpoint_id: 'fal-ai/flux-2-pro', unit_price: 0.05, unit: 'image', currency: 'USD' },
+      ],
     });
   }
 
