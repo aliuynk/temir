@@ -12,7 +12,7 @@ Temir sits between your agents and the APIs they pay for: LLMs, MCP servers, any
 - **Failover** across OpenAI-compatible providers, with model name mapping. Still one call, one receipt.
 - **Live dashboard**: spend by agent by hour, budgets, a live receipt feed, a pause switch per agent.
 - **Open verifier**: [`temir-receipt`](packages/receipt) (MIT) checks single receipts, whole exports and checkpoints, in the browser or on the command line.
-- **Temir models**: 15 text, image and video models on the same agent key, paid from prepaid credit at the provider's list price plus 20%, with the same budgets and receipts. See [docs/models.md](docs/models.md).
+- **Temir models** (optional, off on temir.ai): an instance can sell 15 text, image and video models on the same agent key, paid from prepaid credit, with the same budgets and receipts. temir.ai keeps it switched off until the upstreams give written permission to resell. See [docs/models.md](docs/models.md).
 - **Runs on Cloudflare**: one Worker plus one SQLite Durable Object per workspace. No database, queue or container to run.
 
 Why this and not a general AI gateway: see [docs/decision.md](docs/decision.md) (Turkish).
@@ -41,7 +41,7 @@ const client = new OpenAI({
 
 Anthropic works the same way (`baseURL: …/p/anthropic`). MCP clients point at `https://temir.example.com/mcp/<route>` with `Authorization: Bearer <agent key>`.
 
-No provider account? Use `baseURL: 'https://temir.ai/v1'` with the same agent key and any model from the catalogue, such as `anthropic/claude-sonnet-5.5`. Images and video go to `POST /v1/generations`. The calls are paid from the workspace's credit: [docs/models.md](docs/models.md).
+An instance that sells models also answers at `/v1` (OpenAI-compatible) and `/v1/generations`, paid from the workspace's credit; temir.ai does not sell them for now: [docs/models.md](docs/models.md).
 
 Every response carries:
 

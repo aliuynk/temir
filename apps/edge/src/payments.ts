@@ -22,6 +22,15 @@ export const PRODUCT_NAME = 'Temir credit';
  */
 export const paymentsReady = (env: Env) => !!dodoKey(env);
 
+/**
+ * Whether Temir credit can be bought. Credit pays for Temir models and nothing else, so with a
+ * live key it is on sale only while an upstream sells them: an instance that does not sell
+ * models (temir.ai until the upstreams' written resale permission exists) never takes money for
+ * credit nobody can spend. Test mode stays open, because test credit moves no money.
+ */
+export const creditOnSale = (env: Env) =>
+  paymentsReady(env) && (dodoMode(env) === 'test' || !!env.OPENROUTER_API_KEY || !!env.FAL_KEY);
+
 /** The API key as pasted, without the spaces or quotes a copy can bring along. */
 export const dodoKey = (env: Env) => (env.DODO_API_KEY ?? '').trim().replace(/^["']|["']$/g, '');
 

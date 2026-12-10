@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://temir.ai/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://temir.ai/models</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://temir.ai/verify</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://temir.ai/demo</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://temir.ai/start</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://temir.ai/terms</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://temir.ai/privacy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://temir.ai/refunds</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://temir.ai/acceptable-use</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>

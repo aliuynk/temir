@@ -11,6 +11,7 @@ import { MotionConfig } from 'motion/react';
 import { PublicPage } from './components/public-nav';
 import { Button, Empty, Spinner } from './components/ui';
 import { ApiSource, storedAdminKey } from './lib/api';
+import { MODEL_SALES } from './lib/features';
 import { match, navigate, RouterProvider, useLocation } from './lib/router';
 import { LandingPage } from './pages/landing';
 
@@ -27,6 +28,7 @@ const PublicModelsPage = lazy(() =>
 const PublicReceiptPage = lazy(() =>
   import('./pages/receipt-public').then((m) => ({ default: m.PublicReceiptPage })),
 );
+const LegalPage = lazy(() => import('./pages/legal').then((m) => ({ default: m.LegalPage })));
 const SignInPage = lazy(() => import('./pages/signin').then((m) => ({ default: m.SignInPage })));
 const StartPage = lazy(() => import('./pages/start').then((m) => ({ default: m.StartPage })));
 const VerifyPage = lazy(() => import('./pages/verify').then((m) => ({ default: m.VerifyPage })));
@@ -76,8 +78,16 @@ const PUBLIC_TITLES: Record<string, string> = {
   '/verify': 'Verify receipts',
   '/start': 'Get started',
   '/signin': 'Sign in',
-  '/models': 'Models and prices',
+  ...(MODEL_SALES ? { '/models': 'Models and prices' } : {}),
+  '/terms': 'Terms of Service',
+  '/privacy': 'Privacy Policy',
+  '/refunds': 'Refund and Cancellation Policy',
+  '/acceptable-use': 'Acceptable Use Policy',
 };
+
+const LEGAL = ['/terms', '/privacy', '/refunds', '/acceptable-use'] as const;
+const isLegal = (path: string): path is (typeof LEGAL)[number] =>
+  (LEGAL as readonly string[]).includes(path);
 
 function Routes() {
   const { path } = useLocation();
@@ -108,7 +118,13 @@ function Routes() {
         <SignInPage />
       </Lazy>
     );
-  if (path === '/models')
+  if (isLegal(path))
+    return (
+      <Lazy>
+        <LegalPage path={path} />
+      </Lazy>
+    );
+  if (path === '/models' && MODEL_SALES)
     return (
       <Lazy>
         <PublicModelsPage />

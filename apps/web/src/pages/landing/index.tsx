@@ -1,4 +1,5 @@
 import { PublicFooter, PublicNav } from '../../components/public-nav';
+import { MODEL_SALES } from '../../lib/features';
 import { Features } from './bento';
 import { NightScene } from './night';
 import { Faq, FinalCta, HowItWorks, Models, Pricing, Problem, ReceiptMarquee } from './sections';
@@ -19,7 +20,7 @@ export function LandingPage() {
         <HowItWorks />
         <Tamper />
         <Features />
-        <Models />
+        {MODEL_SALES && <Models />}
         <Pricing />
         <Faq />
         <FinalCta />

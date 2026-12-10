@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { Button, Empty } from '../../components/ui';
+import { MODEL_SALES } from '../../lib/features';
 import { navigate, useLocation } from '../../lib/router';
 import { SourceProvider } from '../../lib/source';
 import type { Source } from '../../lib/types';
@@ -33,7 +34,8 @@ export function Dashboard({ base, source }: { base: string; source: Source }) {
     document.title = `${TITLES[sub] ?? 'Temir'} · Temir${source.mode === 'demo' ? ' demo' : ''}`;
   }, [sub, source.mode]);
   let page;
-  switch (sub) {
+  // Without model sales there is nothing to buy credit for: those pages do not exist.
+  switch (MODEL_SALES || (sub !== '/models' && sub !== '/billing') ? sub : null) {
     case '':
       page = <OverviewPage />;
       break;

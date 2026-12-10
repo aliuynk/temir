@@ -18,6 +18,7 @@ import {
 } from 'temir-receipt';
 
 import { fetchCatalog } from './api';
+import { MODEL_SALES } from './features';
 import {
   MANAGED_ROUTE,
   type AgentInput,
@@ -445,6 +446,14 @@ export class DemoSource implements Source {
         ],
       },
     };
+
+    // Without model sales the demo shows only providers a workspace brings itself.
+    if (!MODEL_SALES) {
+      this.agents = this.agents.filter((a) => !a.policy.routes?.includes(MANAGED_ROUTE));
+      delete this.scripts.agt_studio;
+      delete this.monthBefore.agt_studio;
+      this.credits = [];
+    }
 
     // History: the last 24 hours, shaped like a working day plus a night batch.
     const firstHour = Math.floor(now / HOUR) - 23;

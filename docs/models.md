@@ -1,5 +1,7 @@
 # Temir models
 
+> **Off on temir.ai.** temir.ai does not sell model access: no upstream key is set in production, model calls answer `503`, live credit top-ups are refused (`creditOnSale` in `apps/edge/src/payments.ts`) and the site and dashboard hide every mention of it (`MODEL_SALES` in `apps/web/src/lib/features.ts`). It stays off until OpenRouter and fal give written permission to resell, and the payment provider has seen it. Turning it on: get the permissions, update the Terms of Service and Refund Policy (`apps/web/src/pages/legal.tsx`), set `MODEL_SALES` to `true`, then add the upstream keys.
+
 Temir can sell model access itself: 15 text, image and video models behind one OpenAI-compatible API, paid from a workspace's prepaid credit. The agent key, the agent's budget, its model list and the signed receipt all work exactly as they do for providers the workspace adds itself.
 
 Temir never runs a model. Text models are bought per call from [OpenRouter](https://openrouter.ai), image and video models from [fal](https://fal.ai). There is no fixed cost: Temir only spends what a customer has already paid for.

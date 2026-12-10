@@ -3,15 +3,19 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { storedAdminKey } from '../lib/api';
+import { MODEL_SALES } from '../lib/features';
 import { Link, navigate } from '../lib/router';
 import { GithubMark, Logo } from './brand';
 import { cx } from './ui';
 
 export const GITHUB_URL = 'https://github.com/aliuynk/temir';
 
+/** Where customers write for support, refunds and abuse reports. */
+export const CONTACT_EMAIL = 'support@temir.ai';
+
 const LINKS: { href: string; label: string; external?: boolean }[] = [
   { href: '/#how', label: 'How it works' },
-  { href: '/models', label: 'Models' },
+  ...(MODEL_SALES ? [{ href: '/models', label: 'Models' }] : []),
   { href: '/verify', label: 'Verifier' },
   { href: '/#pricing', label: 'Pricing' },
 ];
@@ -241,7 +245,7 @@ export function PublicFooter() {
   return (
     <footer data-nav="dark" className="relative overflow-hidden bg-iron text-white">
       <div className="mx-auto max-w-[1180px] px-5 pt-20 sm:px-8">
-        <div className="grid grid-cols-2 gap-10 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-10 sm:grid-cols-5">
           <div className="col-span-2">
             <Logo tone="light" />
             <p className="mt-4 max-w-[320px] text-[14px] leading-relaxed text-white/50">
@@ -253,7 +257,7 @@ export function PublicFooter() {
             title="Product"
             links={[
               ['/demo', 'Live demo'],
-              ['/models', 'Models and prices'],
+              ...(MODEL_SALES ? [['/models', 'Models and prices'] as [string, string]] : []),
               ['/verify', 'Verify a receipt'],
               ['/#pricing', 'Pricing'],
             ]}
@@ -265,6 +269,16 @@ export function PublicFooter() {
               [`${GITHUB_URL}/blob/main/docs/receipt-spec.md`, 'Receipt format'],
               ['https://www.npmjs.com/package/temir-receipt', 'temir-receipt on npm'],
               [`${GITHUB_URL}#self-host-in-five-minutes`, 'Self-host'],
+            ]}
+          />
+          <FooterColumn
+            title="Company"
+            links={[
+              [`mailto:${CONTACT_EMAIL}`, 'Contact'],
+              ['/terms', 'Terms'],
+              ['/privacy', 'Privacy'],
+              ['/refunds', 'Refunds'],
+              ['/acceptable-use', 'Acceptable use'],
             ]}
           />
         </div>
@@ -292,7 +306,11 @@ function FooterColumn({ title, links }: { title: string; links: [string, string]
       <ul className="mt-4 space-y-2.5 text-[14px]">
         {links.map(([href, label]) => (
           <li key={href}>
-            {/^https?:/.test(href) ? (
+            {href.startsWith('mailto:') ? (
+              <a href={href} className="text-white/70 transition-colors hover:text-white">
+                {label}
+              </a>
+            ) : /^https?:/.test(href) ? (
               <a
                 href={href}
                 target="_blank"

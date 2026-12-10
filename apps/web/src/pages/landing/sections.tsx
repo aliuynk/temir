@@ -19,6 +19,7 @@ import { Embers } from '../../components/embers';
 import { CountUp, EASE, Reveal } from '../../components/motion';
 import { GITHUB_URL } from '../../components/public-nav';
 import { cx } from '../../components/ui';
+import { MODEL_SALES } from '../../lib/features';
 import { Cta, Eyebrow, Heading } from './kit';
 
 /* ------------------------------------------------------------ receipt marquee */
@@ -36,9 +37,9 @@ const ACTIONS = [
   ['create_refund', 'stripe'],
   ['search_web', 'brave'],
   ['create_issue', 'github'],
-  ['gemini-4-neon', 'temir'],
+  ['gemini-4-neon', MODEL_SALES ? 'temir' : 'openrouter'],
   ['delete_repo', 'github'],
-  ['flux-2-pro', 'temir'],
+  ['flux-2-pro', MODEL_SALES ? 'temir' : 'fal'],
 ] as const;
 
 /** A deterministic stream of receipt chips (illustrative traffic, same on every load). */
@@ -611,7 +612,7 @@ export function Pricing() {
       name: 'Cloud',
       price: '$0.50',
       unit: 'per 1,000 receipts',
-      note: 'The first 10,000 receipts every month are free',
+      note: 'The first 10,000 receipts every month are free. Billed monthly.',
       items: [
         'Hosted and updated for you',
         'Budget alerts to Slack or any webhook',
@@ -716,8 +717,9 @@ export function Pricing() {
         </div>
         <Reveal>
           <p className="mt-8 text-center text-[14px] text-ink-3">
-            Temir models are paid separately, from prepaid credit at the provider’s list price plus
-            20%.
+            {MODEL_SALES
+              ? 'Temir models are paid separately, from prepaid credit at the provider’s list price plus 20%.'
+              : 'Your AI providers bill you directly, as they do today. Temir only charges for receipts.'}
           </p>
         </Reveal>
       </div>
@@ -726,6 +728,11 @@ export function Pricing() {
 }
 
 /* ------------------------------------------------------------------------ faq */
+
+const MODEL_FAQ = {
+  q: 'Can I buy model access from Temir instead of opening provider accounts?',
+  a: 'Yes. Temir sells 15 text, image and video models on the same agent key, paid from prepaid credit at the provider’s list price plus 20%. Budgets and receipts work the same as with your own keys.',
+};
 
 const FAQ = [
   {
@@ -740,10 +747,7 @@ const FAQ = [
     q: 'How is this different from an LLM gateway?',
     a: 'Gateways route and cache model calls for a team. Temir limits what each agent may spend and do across LLMs, MCP tools and paid APIs alike, and gives you a receipt that someone outside your company can check.',
   },
-  {
-    q: 'Can I buy model access from Temir instead of opening provider accounts?',
-    a: 'Yes. Temir sells 15 text, image and video models on the same agent key, paid from prepaid credit at the provider’s list price plus 20%. Budgets and receipts work the same as with your own keys.',
-  },
+  ...(MODEL_SALES ? [MODEL_FAQ] : []),
   {
     q: 'Can I verify receipts without Temir?',
     a: 'Yes. The public key is published at /.well-known/temir-keys.json, the verifier is MIT-licensed, and the format is plain Ed25519 over RFC 8785 canonical JSON, so it can be checked in any language.',
