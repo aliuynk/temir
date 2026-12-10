@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { seriesColors } from '../../components/charts';
 import { Button, Callout, Card, Empty, Segmented, Select, Spinner } from '../../components/ui';
 import { count, usd } from '../../lib/format';
+import { MODEL_SALES } from '../../lib/features';
 import { navigate, useLocation } from '../../lib/router';
 import { useAsync, useLive, useSource } from '../../lib/source';
 import { MANAGED_ROUTE, type ReceiptQuery, type ReceiptRow } from '../../lib/types';
@@ -266,7 +267,7 @@ export function ReceiptsPage() {
               {r.config.label ? `${r.config.label} (${r.id})` : r.id}
             </option>
           ))}
-          <option value={MANAGED_ROUTE}>Temir models (temir)</option>
+          {MODEL_SALES && <option value={MANAGED_ROUTE}>Temir models (temir)</option>}
         </Select>
         <Segmented<Decision>
           value={decision}

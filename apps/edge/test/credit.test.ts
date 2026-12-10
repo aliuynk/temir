@@ -9,7 +9,8 @@ import {
   textMaximum,
   type TextModel,
 } from '../src/catalog';
-import { paymentCredit, type DodoPayment } from '../src/payments';
+import { creditOnSale, paymentCredit, type DodoPayment } from '../src/payments';
+import type { Env } from '../src/env';
 
 const haiku = findModel('anthropic/claude-haiku-5.5') as TextModel;
 const WS = 'wAbcdefghijk';
@@ -78,6 +79,31 @@ describe('credit from a payment', () => {
     });
     expect(paymentCredit(eur, expected)).toMatchObject({ ok: true, cents: 960, short: true });
     expect(paymentCredit({ ...eur, settlement_currency: 'EUR' }, expected).ok).toBe(false);
+  });
+});
+
+describe('when credit is on sale', () => {
+  const env = (vars: Partial<Record<'DODO_API_KEY' | 'OPENROUTER_API_KEY' | 'FAL_KEY', string>>) =>
+    vars as unknown as Env;
+
+  it('never takes live money for credit when no upstream sells models', () => {
+    expect(creditOnSale(env({ DODO_API_KEY: 'dodo_live_key' }))).toBe(false);
+    expect(creditOnSale(env({ DODO_API_KEY: 'legacy-live-key' }))).toBe(false);
+  });
+
+  it('sells credit with a live key once an upstream is switched on', () => {
+    expect(creditOnSale(env({ DODO_API_KEY: 'dodo_live_key', OPENROUTER_API_KEY: 'sk-or' }))).toBe(
+      true,
+    );
+    expect(creditOnSale(env({ DODO_API_KEY: 'dodo_live_key', FAL_KEY: 'fal' }))).toBe(true);
+  });
+
+  it('keeps test mode open, because test credit moves no money', () => {
+    expect(creditOnSale(env({ DODO_API_KEY: 'dodo_test_key' }))).toBe(true);
+  });
+
+  it('is off without a payment key', () => {
+    expect(creditOnSale(env({ OPENROUTER_API_KEY: 'sk-or', FAL_KEY: 'fal' }))).toBe(false);
   });
 });
 

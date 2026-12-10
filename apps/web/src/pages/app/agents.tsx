@@ -18,6 +18,7 @@ import {
   cx,
 } from '../../components/ui';
 import { ago, count, dollarsToMicros, microsToDollars, usd } from '../../lib/format';
+import { MODEL_SALES } from '../../lib/features';
 import { navigate, useLocation } from '../../lib/router';
 import { useAsync, useSource } from '../../lib/source';
 import {
@@ -431,7 +432,7 @@ function AgentDrawer({
             </div>
             {!allRoutes && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {[...routes.map((r) => r.id), MANAGED_ROUTE].map((id) => {
+                {[...routes.map((r) => r.id), ...(MODEL_SALES ? [MANAGED_ROUTE] : [])].map((id) => {
                   const on = allowedRoutes.includes(id);
                   return (
                     <button
@@ -459,36 +460,39 @@ function AgentDrawer({
             )}
           </section>
 
-          <section>
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-semibold">Temir models</h4>
-                <p className="mt-0.5 text-[13px] text-ink-3">
-                  Which of the models Temir sells this agent may use, paid from credit.
-                </p>
+          {MODEL_SALES && (
+            <section>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold">Temir models</h4>
+                  <p className="mt-0.5 text-[13px] text-ink-3">
+                    Which of the models Temir sells this agent may use, paid from credit.
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                  All{' '}
+                  <Switch checked={allModels} onChange={setAllModels} label="Allow all models" />
+                </label>
               </div>
-              <label className="flex items-center gap-2 text-[13px] text-ink-2">
-                All <Switch checked={allModels} onChange={setAllModels} label="Allow all models" />
-              </label>
-            </div>
-            {!allModels && (
-              <div className="mt-3">
-                <textarea
-                  value={models}
-                  onChange={(e) => setModels(e.target.value)}
-                  rows={3}
-                  spellCheck={false}
-                  placeholder={'anthropic/claude-haiku-5.5\nblack-forest-labs/*'}
-                  className="w-full rounded-[10px] border border-line bg-surface p-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
-                />
-                <p className="mt-1.5 text-xs text-ink-3">
-                  Model ids from the Models page, one per line, with{' '}
-                  <span className="font-mono">*</span> as a wildcard. An empty list blocks every
-                  Temir model.
-                </p>
-              </div>
-            )}
-          </section>
+              {!allModels && (
+                <div className="mt-3">
+                  <textarea
+                    value={models}
+                    onChange={(e) => setModels(e.target.value)}
+                    rows={3}
+                    spellCheck={false}
+                    placeholder={'anthropic/claude-haiku-5.5\nblack-forest-labs/*'}
+                    className="w-full rounded-[10px] border border-line bg-surface p-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
+                  />
+                  <p className="mt-1.5 text-xs text-ink-3">
+                    Model ids from the Models page, one per line, with{' '}
+                    <span className="font-mono">*</span> as a wildcard. An empty list blocks every
+                    Temir model.
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
 
           <section>
             <div className="flex items-center justify-between">

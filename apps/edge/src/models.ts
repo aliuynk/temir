@@ -29,7 +29,7 @@ import {
 import { keyFromHeaders, parseKey } from './ids';
 import { managedGate, stopped } from './gate';
 import { usingDevMasterKey } from './secrets';
-import { MAX_TOPUP_USD, MIN_TOPUP_USD, paymentsReady } from './payments';
+import { creditOnSale, MAX_TOPUP_USD, MIN_TOPUP_USD } from './payments';
 import { downstreamHeaders, forward, isStream } from './proxy';
 import type { Grant, SettleInput, SettleResult } from './types';
 import {
@@ -72,7 +72,7 @@ export function modelRoutes(app: Hono<{ Bindings: Env }>) {
         markup_bps: MARKUP_BPS,
         base_url: `${issuerOf(c)}/v1`,
         payments: {
-          enabled: paymentsReady(c.env),
+          enabled: creditOnSale(c.env),
           min_usd: MIN_TOPUP_USD,
           max_usd: MAX_TOPUP_USD,
         },

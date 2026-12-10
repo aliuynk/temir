@@ -7,6 +7,7 @@ import { adminKey, body, errorJson, issuerOf, workspace, type C } from './http';
 import {
   createCheckout,
   createCreditProduct,
+  creditOnSale,
   dodoBase,
   DodoError,
   dodoMode,
@@ -53,7 +54,7 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
     return c.json({
       ...billing,
       payments: {
-        enabled: paymentsReady(c.env),
+        enabled: creditOnSale(c.env),
         mode: dodoMode(c.env),
         min_usd: MIN_TOPUP_USD,
         // What this workspace can add right now: the per-top-up limit, or less near its limit.
@@ -97,6 +98,11 @@ export function billingRoutes(app: Hono<{ Bindings: Env }>) {
       (JSON.parse(check.json) as { credit_frozen?: string | null }).credit_frozen ?? null;
     if (!paymentsReady(c.env))
       return c.json({ error: 'Card payments are not switched on for this instance yet.' }, 503);
+    if (!creditOnSale(c.env))
+      return c.json(
+        { error: 'Credit is not on sale: this instance does not sell models at the moment.' },
+        503,
+      );
     const input = await body(c);
     const usd = Number(input.amount_usd);
     if (!Number.isInteger(usd) || usd < MIN_TOPUP_USD || usd > MAX_TOPUP_USD)

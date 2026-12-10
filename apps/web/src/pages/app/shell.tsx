@@ -37,6 +37,7 @@ import { Logo } from '../../components/brand';
 import { EASE } from '../../components/motion';
 import { cx } from '../../components/ui';
 import { storeAdminKey } from '../../lib/api';
+import { MODEL_SALES } from '../../lib/features';
 import { Link, navigate, useLocation } from '../../lib/router';
 import { useAsync, useSource } from '../../lib/source';
 import { useTheme, type ThemeChoice } from '../../lib/theme';
@@ -64,14 +65,18 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: '/agents', label: 'Agents', icon: Bot, hint: 'Budgets, keys and tools' },
       { href: '/providers', label: 'Providers', icon: Waypoints, hint: 'Upstreams and failover' },
-      { href: '/models', label: 'Models', icon: Sparkles, hint: 'Models Temir sells' },
+      ...(MODEL_SALES
+        ? [{ href: '/models', label: 'Models', icon: Sparkles, hint: 'Models Temir sells' }]
+        : []),
     ],
   },
   {
     label: 'Workspace',
     items: [
       { href: '/connect', label: 'Connect', icon: Cable, hint: 'Snippets for your agents' },
-      { href: '/billing', label: 'Billing', icon: CreditCard, hint: 'Credit and top-ups' },
+      ...(MODEL_SALES
+        ? [{ href: '/billing', label: 'Billing', icon: CreditCard, hint: 'Credit and top-ups' }]
+        : []),
       { href: '/settings', label: 'Settings', icon: Settings, hint: 'Name, alerts, retention' },
     ],
   },
@@ -296,14 +301,18 @@ function CommandPalette({
         icon: Waypoints,
         run: () => navigate(`${base}/providers?new=1`),
       },
-      {
-        id: 'credit',
-        label: 'Add credit',
-        hint: 'For Temir models',
-        group: 'Actions',
-        icon: CreditCard,
-        run: () => navigate(`${base}/billing`),
-      },
+      ...(MODEL_SALES
+        ? [
+            {
+              id: 'credit',
+              label: 'Add credit',
+              hint: 'For Temir models',
+              group: 'Actions' as const,
+              icon: CreditCard,
+              run: () => navigate(`${base}/billing`),
+            },
+          ]
+        : []),
       {
         id: 'blocked',
         label: 'Show blocked calls',
