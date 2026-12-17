@@ -2,6 +2,7 @@ import { verifyReceipt, type SignedReceipt } from 'temir-receipt';
 import { ArrowRightLeft, Ban, Check, Download, ExternalLink, FileJson, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { Tamga } from '../../components/brand';
 import { ReceiptPaper, type VerifyState } from '../../components/receipt-paper';
 import { Badge, Button, CopyButton, Drawer, Spinner, cx } from '../../components/ui';
 import { clock, ms, REASONS, usd } from '../../lib/format';
@@ -86,16 +87,18 @@ export function ReceiptsTable({
                 )}
               >
                 <td className="num py-2.5 pl-5 text-ink-3">{clock(row.ts)}</td>
-                <td className="py-2.5">
-                  <span className="inline-flex items-center gap-2 font-medium">
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ background: colors[row.agent_id] ?? 'var(--ink-3)' }}
+                <td className="py-2.5 pr-4">
+                  <span className="inline-flex items-center gap-2 font-medium whitespace-nowrap">
+                    <Tamga
+                      of={row.agent_id}
+                      className="size-[18px]"
+                      strokeWidth={10}
+                      style={{ color: colors[row.agent_id] ?? 'var(--ink-3)' }}
                     />
                     {row.agent_name}
                   </span>
                 </td>
-                <td className="py-2.5">
+                <td className="py-2.5 pr-4 whitespace-nowrap">
                   <span className="font-mono text-[12.5px]">{action.main}</span>
                   <span className="ml-1.5 text-xs text-ink-3">{action.sub}</span>
                 </td>
@@ -221,7 +224,7 @@ export function ReceiptDrawer({ id, onClose }: { id: string | null; onClose: () 
         {!receipt ? (
           <Spinner className="mt-20" />
         ) : raw ? (
-          <pre className="w-full max-w-[440px] overflow-x-auto rounded-xl border border-line bg-surface p-4 font-mono text-[11.5px] leading-relaxed">
+          <pre className="w-full max-w-[440px] overflow-x-auto border border-line bg-surface p-4 font-mono text-[11.5px] leading-relaxed">
             {JSON.stringify(receipt, null, 2)}
           </pre>
         ) : (

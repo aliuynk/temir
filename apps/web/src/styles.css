@@ -3,95 +3,133 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Temir means iron. The system is two materials and one heat:
- *   paper  - warm, quiet surfaces where people read and decide
- *   iron   - deep graphite where things run (the night shift, the terminal)
- *   molten - the single accent, used for heat: live signals, spend, the brand
- * Everything else is ink at three strengths. Chart series and status colors are the
- * validated data-viz palette, stepped separately for each mode.
+ * Temir Kapıg: the Iron Gate.
+ *
+ * "Temir" is the Old Turkic word for iron. It was cut into stone on the Orkhon river around
+ * 732 as part of a place name: Temir Kapıg, the Iron Gate, the pass where the khaganate's
+ * marches ended. The product is the same two things: a gate that holds, and a record that is
+ * cut, not written. The identity is built from what that inscription is made of.
+ *
+ *   stone  - the ground everything is cut into (light mode, the page)
+ *   iron   - the ink, and the ground of dark mode: gates, slabs, the app at night
+ *   heat   - the one colour. It means "this is where it stops": the lozenge full stop,
+ *            a blocked call, spend that is running hot. Never decoration.
+ *
+ * Type: Temir Bengü (bengü: eternal, the word the inscriptions use for their own stone) is
+ * drawn for Temir, stroke by stroke, in brand/typeface. It speaks in capitals and small
+ * capitals. Hanken Grotesk carries running text, IBM Plex Mono carries data.
+ *
+ * Shape: nothing is rounded. Corners are cut, dots are lozenges, rules are hairlines.
  */
+
+@font-face {
+  font-family: 'Temir Bengu';
+  src: url('./assets/bengu/TemirBengu-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Temir Bengu';
+  src: url('./assets/bengu/TemirBengu-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Temir Bengu';
+  src: url('./assets/bengu/TemirBengu-Medium.woff2') format('woff2');
+  font-weight: 500 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Temir Bengu';
+  src: url('./assets/bengu/TemirBengu-Bold.woff2') format('woff2');
+  font-weight: 700 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
-  --page: #f7f6f2;
-  --surface: #ffffff;
-  --surface-2: #f2f1ec;
-  --surface-3: #e9e7e1;
-  --line: #e7e5df;
-  --line-strong: #d5d2ca;
-  --ink: #121211;
-  --ink-2: #55534d;
-  --ink-3: #8b8982;
-  --accent: #ff5a1f;
-  --accent-ink: #c2410c;
-  --accent-wash: #fff1e9;
-  --good: #0aac23;
-  --good-ink: #006c10;
-  --good-wash: #e8f6ea;
-  --warn: #fbb315;
-  --warn-ink: #7a5000;
-  --warn-wash: #fdf4dc;
-  --bad: #dc3c3d;
-  --bad-ink: #b22324;
-  --bad-wash: #fcebeb;
-  --grid: #ecebe6;
-  --axis: #c9c6bd;
-  --paper: #fffdf7;
-  --paper-ink: #1d1b14;
-  --shadow-card: 0 1px 2px rgb(18 18 17 / 0.04), 0 8px 24px -12px rgb(18 18 17 / 0.08);
-  --shadow-pop: 0 1px 2px rgb(18 18 17 / 0.06), 0 24px 48px -16px rgb(18 18 17 / 0.22);
-  --s1: #257de0;
-  --s2: #f47230;
-  --s3: #00b894;
-  --s4: #f2a600;
-  --s5: #ee7fac;
-  --s6: #008a17;
-  --s7: #6a4ce2;
-  --s8: #ec4647;
+  --page: #e9e5dc;
+  --surface: #f4f1ea;
+  --surface-2: #eeeae2;
+  --surface-3: #e0dbd0;
+  --line: #d3cec2;
+  --line-strong: #b5afa1;
+  --ink: #14161a;
+  --ink-2: #474a4f;
+  --ink-3: #696a6b;
+  --accent: #e5401a;
+  --accent-ink: #bf3310;
+  --accent-wash: #f3dbd0;
+  --good: #2f7d4f;
+  --good-ink: #1d6a3e;
+  --good-wash: #dbe7d9;
+  --warn: #c98a12;
+  --warn-ink: #7d5200;
+  --warn-wash: #f0e3c2;
+  --bad: #d5381b;
+  --bad-ink: #b32a10;
+  --bad-wash: #f3d9cf;
+  --grid: #dad5ca;
+  --axis: #b5afa1;
+  --paper: #f7f4ed;
+  --paper-ink: #14161a;
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-pop: 0 1px 0 rgb(20 22 26 / 0.04), 0 28px 60px -24px rgb(20 22 26 / 0.35);
+  --s1: #2c58c9;
+  --s2: #e5401a;
+  --s3: #16907f;
+  --s4: #c98a12;
+  --s5: #b3376a;
+  --s6: #4c7f2a;
+  --s7: #6f52bd;
+  --s8: #8c5a3a;
 }
 
 .dark {
   color-scheme: dark;
-  --page: #0c0c0d;
-  --surface: #151516;
-  --surface-2: #1c1c1e;
-  --surface-3: #252527;
-  --line: #242426;
-  --line-strong: #343437;
-  --ink: #f4f3ef;
-  --ink-2: #a6a59f;
-  --ink-3: #737270;
-  --accent: #ff6a2c;
-  --accent-ink: #ff8f5e;
-  --accent-wash: #2a1810;
-  --good: #0aac23;
-  --good-ink: #53c556;
-  --good-wash: #102418;
-  --warn: #fbb315;
-  --warn-ink: #f5c04a;
-  --warn-wash: #29210f;
-  --bad: #dc3c3d;
-  --bad-ink: #ff7b7b;
-  --bad-wash: #2c1414;
-  --grid: #222224;
-  --axis: #444446;
-  --paper: #fbf8ef;
-  --paper-ink: #1d1b14;
-  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.02);
-  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.04), 0 24px 60px -12px rgb(0 0 0 / 0.7);
-  --s1: #338ced;
-  --s2: #e76624;
-  --s3: #00a888;
-  --s4: #d28e05;
-  --s5: #e24d8b;
-  --s6: #0aac23;
-  --s7: #9887ef;
-  --s8: #eb6263;
+  --page: #0f1113;
+  --surface: #15181b;
+  --surface-2: #1b1f23;
+  --surface-3: #262b30;
+  --line: #262a2f;
+  --line-strong: #3b4147;
+  --ink: #ece7dd;
+  --ink-2: #aaa79f;
+  --ink-3: #807e79;
+  --accent: #ff5a2b;
+  --accent-ink: #ff7d55;
+  --accent-wash: #2e1810;
+  --good: #3fa56b;
+  --good-ink: #6cc892;
+  --good-wash: #12241a;
+  --warn: #e0a324;
+  --warn-ink: #f0c15a;
+  --warn-wash: #2a210e;
+  --bad: #ff5a2b;
+  --bad-ink: #ff8a66;
+  --bad-wash: #2e1810;
+  --grid: #1f2327;
+  --axis: #3b4147;
+  --paper: #ece7dd;
+  --paper-ink: #14161a;
+  --shadow-card: 0 0 0 0 transparent;
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.03), 0 28px 60px -16px rgb(0 0 0 / 0.75);
+  --s1: #6f93f2;
+  --s2: #ff6a3d;
+  --s3: #2fb7a3;
+  --s4: #e0a324;
+  --s5: #de6c98;
+  --s6: #7fb65a;
+  --s7: #a08cea;
+  --s8: #c08a66;
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
-  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-display: 'Temir Bengu', 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    'Hanken Grotesk Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -115,30 +153,31 @@
   --color-bad-wash: var(--bad-wash);
   --color-paper: var(--paper);
   --color-paper-ink: var(--paper-ink);
-  --color-iron: #0c0c0d;
-  --color-iron-2: #151516;
-  --color-iron-3: #1f1f21;
-  --color-steel: #c8ccd2;
+  --color-stone: #e9e5dc;
+  --color-chalk: #f4f1ea;
+  --color-iron: #111316;
+  --color-iron-2: #181b1f;
+  --color-iron-3: #23272c;
+  --color-heat: #e5401a;
+  --color-heat-bright: #ff5a2b;
   --shadow-card: var(--shadow-card);
   --shadow-pop: var(--shadow-pop);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-strike: cubic-bezier(0.2, 1.4, 0.3, 1);
   --animate-rise: rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-flash: flash 1600ms ease-out both;
   --animate-print: print 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-shake: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-strike: strike 520ms cubic-bezier(0.2, 1.4, 0.3, 1) both;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(8px);
-    filter: blur(4px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 
@@ -151,43 +190,41 @@
   }
 }
 
+/* A slab cut into view from its top edge down. */
 @keyframes print {
   from {
     clip-path: inset(0 0 100% 0);
-    transform: translateY(-14px);
   }
   to {
     clip-path: inset(0 0 0 0);
+  }
+}
+
+/* A die coming down: starts large and tilted, lands square, settles. */
+@keyframes strike {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(-9deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94) rotate(0.5deg);
+  }
+  100% {
+    opacity: 1;
     transform: none;
   }
 }
 
-@keyframes shake {
-  10%,
-  90% {
-    transform: translateX(-1px);
-  }
-  20%,
-  80% {
-    transform: translateX(3px);
-  }
-  30%,
-  50%,
-  70% {
-    transform: translateX(-5px);
-  }
-  40%,
-  60% {
-    transform: translateX(5px);
-  }
-}
-
-@keyframes pulse-ring {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
-  }
+@keyframes lozenge-beat {
+  0%,
   100% {
-    box-shadow: 0 0 0 7px transparent;
+    transform: rotate(45deg) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: rotate(45deg) scale(0.62);
+    opacity: 0.55;
   }
 }
 
@@ -206,21 +243,11 @@
   }
 }
 
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
-
 @layer base {
   html {
     background: var(--page);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-feature-settings: 'ss01', 'cv11';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -228,154 +255,127 @@
   body {
     min-height: 100dvh;
   }
+  /* Headings are inscriptions: Bengü capitals, cut wide. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+    font-kerning: normal;
+    font-variant-numeric: proportional-nums;
+  }
+  h3,
+  h4 {
+    letter-spacing: 0.07em;
+  }
   ::selection {
-    background: color-mix(in oklab, var(--accent) 28%, transparent);
+    background: color-mix(in oklab, var(--accent) 30%, transparent);
   }
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-radius: 8px;
   }
 }
 
 @layer components {
-  .num {
-    font-variant-numeric: tabular-nums;
-  }
-  /* The emotional word in a headline: Instrument Serif italic, a touch larger. */
-  .serif {
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-weight: 400;
-    letter-spacing: -0.01em;
-  }
-  /* Mono micro label above a headline. */
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
+  /* Bengü for anything that is not a heading: figures, labels, the wordmark. */
+  .bengu {
+    font-family: var(--font-display);
     font-weight: 500;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-kerning: normal;
+    letter-spacing: 0.03em;
+    font-variant-numeric: proportional-nums;
   }
+  /* Large inscription headings. */
   .display {
-    font-weight: 600;
-    letter-spacing: -0.045em;
+    font-family: var(--font-display);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.012em;
     line-height: 0.98;
+    font-kerning: normal;
+    font-variant-numeric: proportional-nums;
   }
-  .molten-text {
-    background: linear-gradient(100deg, #ffc27a 0%, #ff7a3d 38%, #ff4d1f 70%, #e8301c 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  /* The second voice of a heading: the same letters cut lighter. */
+  .serif {
+    font-weight: 300;
+    color: var(--ink-3);
   }
-  .molten-fill {
-    background: linear-gradient(90deg, #ffb057 0%, #ff6a2c 55%, #f0391d 100%);
+  /* A small engraved label above a heading or beside a value. */
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    font-kerning: normal;
   }
-  .steel-text {
-    background: linear-gradient(180deg, #ffffff 0%, #d9dce1 55%, #9ea3ab 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  /* The full stop of the identity: a lozenge, the mark a chisel corner leaves. */
+  .lozenge {
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    background: currentColor;
+    transform: rotate(45deg);
+    flex: none;
   }
   .live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
+    width: 7px;
+    height: 7px;
     background: var(--accent);
-    animation: pulse-ring 1.6s ease-out infinite;
+    transform: rotate(45deg);
+    animation: lozenge-beat 1.6s ease-in-out infinite;
+    flex: none;
   }
-  /* Frosted glass, for floating chrome over moving backgrounds. */
-  .glass {
-    background: color-mix(in oklab, var(--surface) 78%, transparent);
-    backdrop-filter: saturate(1.6) blur(18px);
+  /* The loading mark: the lozenge, beating. */
+  .spin-lozenge {
+    width: 62%;
+    height: 62%;
+    background: currentColor;
+    transform: rotate(45deg);
+    animation: lozenge-beat 0.9s ease-in-out infinite;
   }
-  .glass-dark {
-    background: rgb(22 22 24 / 0.62);
-    backdrop-filter: saturate(1.5) blur(18px);
-  }
-  /* A hairline that catches light on its top edge, for dark cards. */
-  .edge-light {
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.06),
-      0 0 0 1px rgb(255 255 255 / 0.07);
-  }
-  /* Torn-paper edges for receipts. */
+  /* A receipt is a small slab: ruled, square, with a heavy head rule. */
   .receipt-paper {
-    --tooth: 7px;
     background: var(--paper);
     color: var(--paper-ink);
-    -webkit-mask:
-      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
-        calc(2 * var(--tooth)) 51% repeat-x,
-      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top /
-        calc(2 * var(--tooth)) 51% repeat-x;
-    mask:
-      conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom /
-        calc(2 * var(--tooth)) 51% repeat-x,
-      conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top /
-        calc(2 * var(--tooth)) 51% repeat-x;
-    padding-block: calc(var(--tooth) + 14px);
+    border: 1.5px solid var(--paper-ink);
+    border-top-width: 6px;
+    padding-block: 18px 16px;
   }
   .leader {
     flex: 1;
     min-width: 12px;
-    border-bottom: 1px dotted color-mix(in oklab, var(--paper-ink) 30%, transparent);
+    border-bottom: 1px dotted color-mix(in oklab, var(--paper-ink) 34%, transparent);
     transform: translateY(-4px);
   }
-  .grid-bg {
-    background-image:
-      linear-gradient(
-        to right,
-        color-mix(in oklab, var(--ink) 6%, transparent) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--ink) 6%, transparent) 1px,
-        transparent 1px
-      );
-    background-size: 44px 44px;
-  }
-  .dot-bg {
-    background-image: radial-gradient(
-      color-mix(in oklab, var(--ink) 11%, transparent) 1px,
-      transparent 1.2px
-    );
-    background-size: 22px 22px;
-  }
-  /* Film grain over dark scenes: keeps gradients from banding and adds texture. */
+  /* The tooth of cut stone, laid over a section. */
   .grain::after {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.06;
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.5;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.08 0 0 0 0 0.08 0 0 0 0 0.09 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   .marquee {
     display: flex;
     width: max-content;
     animation: marquee var(--marquee-duration, 60s) linear infinite;
   }
-  .marquee-reverse {
-    animation-direction: reverse;
-  }
   .marquee-host:hover .marquee {
     animation-play-state: paused;
   }
-  .fade-x {
-    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  }
-  .skeleton {
-    background: linear-gradient(
-      90deg,
-      var(--surface-2) 0%,
-      var(--surface-3) 50%,
-      var(--surface-2) 100%
-    );
-    background-size: 200% 100%;
-    animation: shimmer 1.6s linear infinite;
+  /*
+   * Figures: Bengü sets them proportional by default (headings, prices, big numbers), and
+   * tabular wherever .num asks for columns that line up or a number that ticks.
+   */
+  .num {
+    font-variant-numeric: tabular-nums;
   }
   .scrollbar-none {
     scrollbar-width: none;

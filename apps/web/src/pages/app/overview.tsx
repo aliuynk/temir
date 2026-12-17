@@ -37,6 +37,7 @@ import { MODEL_SALES } from '../../lib/features';
 import { ago, count, hourLabel, usd } from '../../lib/format';
 import { Link, navigate } from '../../lib/router';
 import { useLiveOverview, useSource } from '../../lib/source';
+import { Tamga } from '../../components/brand';
 import type { AgentSummary, Overview as OverviewData } from '../../lib/types';
 import { ReceiptDrawer, ReceiptsTable } from './common';
 import { PageHeader, useBase } from './shell';
@@ -55,31 +56,23 @@ function Tile({
   accent?: boolean;
 }) {
   if (accent) {
-    // The one number that matters most sits on iron, with the heat behind it.
+    // The one number that matters most is cut into an iron slab, under a rule of heat.
     return (
-      <div className="relative flex flex-col justify-between gap-3 overflow-hidden rounded-[18px] bg-iron p-4.5 text-white shadow-[0_20px_40px_-24px_rgb(255_90_31/0.6)] ring-1 ring-white/[0.06]">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-12 -bottom-16 size-44 rounded-full bg-[radial-gradient(closest-side,rgb(255_96_32/0.5),transparent)]"
-        />
-        <div className="relative">
-          <div className="text-[13px] text-white/55">{label}</div>
-          <div className="num mt-1.5 text-[32px] leading-none font-semibold tracking-[-0.045em]">
-            {value}
-          </div>
+      <div className="flex flex-col justify-between gap-3 border-t-[6px] border-heat-bright bg-iron p-4.5 text-[#ece7dd]">
+        <div>
+          <div className="eyebrow !text-[11px] text-[#ece7dd]/60">{label}</div>
+          <div className="bengu mt-2.5 text-[40px] leading-none">{value}</div>
         </div>
-        {trend && <Sparkline values={trend} height={30} tone="molten" className="relative" />}
-        {children && <div className="relative text-xs text-white/55">{children}</div>}
+        {trend && <Sparkline values={trend} height={30} tone="molten" />}
+        {children && <div className="text-xs text-[#ece7dd]/60">{children}</div>}
       </div>
     );
   }
   return (
     <Card className="flex flex-col justify-between gap-3 p-4.5">
       <div>
-        <div className="text-[13px] text-ink-3">{label}</div>
-        <div className="num mt-1.5 text-[32px] leading-none font-semibold tracking-[-0.045em]">
-          {value}
-        </div>
+        <div className="eyebrow !text-[11px] text-ink-3">{label}</div>
+        <div className="bengu mt-2.5 text-[40px] leading-none">{value}</div>
       </div>
       {trend && <Sparkline values={trend} height={30} />}
       {children && <div className="text-xs text-ink-3">{children}</div>}
@@ -141,7 +134,7 @@ function BudgetRow({
     <div className="flex items-center gap-4 px-5 py-3">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="size-2 shrink-0 rounded-full" style={{ background: color }} />
+          <Tamga of={agent.id} className="size-[18px]" strokeWidth={10} style={{ color }} />
           <Link
             href={`${base}/agents?open=${agent.id}`}
             className="truncate text-sm font-medium hover:underline"

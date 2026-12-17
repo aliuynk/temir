@@ -78,11 +78,11 @@ export function PublicModelsPage() {
 
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {POINTS.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="rounded-2xl border border-line bg-surface p-6">
-            <span className="grid size-9 place-items-center rounded-xl bg-accent-wash text-accent-ink">
+          <div key={title} className="border border-line bg-surface p-6">
+            <span className="grid size-9 place-items-center bg-accent-wash text-accent-ink">
               <Icon className="size-4.5" />
             </span>
-            <h2 className="mt-4 text-[16px] font-semibold tracking-[-0.01em]">{title}</h2>
+            <h2 className="mt-4 text-[16px] font-semibold ">{title}</h2>
             <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{text}</p>
           </div>
         ))}
@@ -90,7 +90,7 @@ export function PublicModelsPage() {
 
       <section className="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
         <div>
-          <h2 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.03em]">
+          <h2 className="text-[28px] leading-[1.1] font-semibold ">
             Change the base URL. Keep your code.
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
@@ -103,7 +103,7 @@ export function PublicModelsPage() {
       </section>
 
       <section className="mt-16">
-        <h2 className="mb-5 text-[28px] leading-[1.1] font-semibold tracking-[-0.03em]">Prices</h2>
+        <h2 className="mb-5 text-[28px] leading-[1.1] font-semibold ">Prices</h2>
         {data ? (
           <CatalogCards
             catalog={data}
@@ -127,9 +127,7 @@ export function PublicModelsPage() {
       </section>
 
       <section className="mt-16 grid grid-cols-1 gap-10 lg:grid-cols-[340px_minmax(0,1fr)]">
-        <h2 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.03em]">
-          The short answers.
-        </h2>
+        <h2 className="text-[28px] leading-[1.1] font-semibold ">The short answers.</h2>
         <div className="divide-y divide-line border-y border-line">
           {FAQ.map(({ q, a }) => (
             <div key={q} className="py-5">

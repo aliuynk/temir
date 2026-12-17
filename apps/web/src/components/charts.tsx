@@ -71,25 +71,21 @@ export function Sparkline({
     .map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`)
     .join(' ');
   const last = points.at(-1);
-  const stroke = tone === 'molten' ? `url(#${id}-line)` : 'var(--ink-3)';
+  const stroke = tone === 'molten' ? '#ff5a2b' : 'var(--ink-3)';
   return (
     <div ref={ref} className={cx('w-full', className)} style={{ height }} aria-hidden>
       {width > 0 && last && (
         <svg width={width} height={height} className="overflow-visible">
           <defs>
-            <linearGradient id={`${id}-line`} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="#ffb057" stopOpacity="0.5" />
-              <stop offset="1" stopColor="#ff6a2c" />
-            </linearGradient>
             <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
               <stop
                 offset="0"
-                stopColor={tone === 'molten' ? '#ff6a2c' : 'var(--ink-3)'}
-                stopOpacity={tone === 'molten' ? 0.35 : 0.16}
+                stopColor={tone === 'molten' ? '#ff5a2b' : 'var(--ink-3)'}
+                stopOpacity={tone === 'molten' ? 0.28 : 0.14}
               />
               <stop
                 offset="1"
-                stopColor={tone === 'molten' ? '#ff6a2c' : 'var(--ink-3)'}
+                stopColor={tone === 'molten' ? '#ff5a2b' : 'var(--ink-3)'}
                 stopOpacity="0"
               />
             </linearGradient>
@@ -99,19 +95,17 @@ export function Sparkline({
             d={line}
             fill="none"
             stroke={stroke}
-            strokeWidth={2}
-            strokeLinejoin="round"
-            strokeLinecap="round"
+            strokeWidth={1.75}
+            strokeLinejoin="miter"
+            strokeLinecap="butt"
             pathLength={1}
             className="[stroke-dasharray:1] [stroke-dashoffset:1] animate-[draw_1.2s_cubic-bezier(0.22,1,0.36,1)_forwards]"
           />
-          <circle
-            cx={last[0]}
-            cy={last[1]}
-            r={4}
-            fill="var(--accent)"
-            stroke={tone === 'molten' ? '#0c0c0d' : 'var(--surface)'}
-            strokeWidth={2}
+          <path
+            d={`M${last[0]},${last[1] - 5}l5,5l-5,5l-5,-5z`}
+            fill={tone === 'molten' ? '#ff5a2b' : 'var(--accent)'}
+            stroke={tone === 'molten' ? '#111316' : 'var(--surface)'}
+            strokeWidth={1.5}
           />
         </svg>
       )}
@@ -135,12 +129,12 @@ export function Meter({
     : ratio >= 1
       ? 'var(--bad)'
       : ratio >= 0.8
-        ? 'linear-gradient(90deg, #ffb057, #ff6a2c 60%, #f0391d)'
+        ? 'var(--accent)'
         : 'var(--ink)';
   const track = !limit ? 'var(--ink-3)' : ratio >= 1 ? 'var(--bad)' : 'var(--ink)';
   return (
     <div
-      className={cx('h-2 w-full overflow-hidden rounded-full', className)}
+      className={cx('h-2 w-full overflow-hidden ', className)}
       style={{ background: `color-mix(in oklab, ${track} 9%, transparent)` }}
       role="meter"
       aria-valuemin={0}
@@ -148,7 +142,7 @@ export function Meter({
       aria-valuenow={value}
     >
       <div
-        className="h-full rounded-full transition-[width] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="h-full transition-[width] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{ width: `${Math.max(limit ? 2 : 0, ratio * 100)}%`, background: color }}
       />
     </div>
@@ -158,7 +152,7 @@ export function Meter({
 export function LegendItem({ color, children }: { color: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-ink-2">
-      <span className="size-2.5 rounded-[3px]" style={{ background: color }} />
+      <span className="size-2.5 " style={{ background: color }} />
       {children}
     </span>
   );
@@ -296,7 +290,7 @@ export function StackedColumns({
       )}
       {hovered && (
         <div
-          className="pointer-events-none absolute top-0 z-10 w-[220px] -translate-x-1/2 rounded-xl border border-line bg-surface p-3 shadow-xl"
+          className="pointer-events-none absolute top-0 z-10 w-[220px] -translate-x-1/2 border border-line bg-surface p-3 shadow-xl"
           style={{ left: tooltipLeft }}
         >
           <div className="flex items-baseline justify-between">
@@ -310,7 +304,7 @@ export function StackedColumns({
               .filter((s) => (hovered.values[s.id] ?? 0) > 0)
               .map((s) => (
                 <div key={s.id} className="flex items-center gap-2 text-xs">
-                  <span className="h-0.5 w-3 rounded-full" style={{ background: s.color }} />
+                  <span className="h-0.5 w-3 " style={{ background: s.color }} />
                   <span className="min-w-0 flex-1 truncate text-ink-2">{s.name}</span>
                   <span className="num font-medium text-ink">{usd(hovered.values[s.id] ?? 0)}</span>
                 </div>

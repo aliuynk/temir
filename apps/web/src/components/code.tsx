@@ -46,7 +46,7 @@ export function CodeTabs({
   return (
     <div
       className={cx(
-        'overflow-hidden rounded-2xl border border-[#2c2a27] bg-[#141311] text-[#ece9e1]',
+        'overflow-hidden border border-[#2c2a27] bg-[#141311] text-[#ece9e1]',
         className,
       )}
     >
@@ -56,7 +56,7 @@ export function CodeTabs({
             key={s.label}
             onClick={() => setActive(i)}
             className={cx(
-              'rounded-t-lg px-3 pt-1.5 pb-2 text-[12.5px] font-medium transition-colors',
+              ' px-3 pt-1.5 pb-2 text-[12.5px] font-medium transition-colors',
               i === active ? 'bg-[#1f1d1a] text-white' : 'text-[#8f8b80] hover:text-[#d6d2c8]',
             )}
           >
@@ -83,7 +83,7 @@ export function Code({ children, className }: { children: string; className?: st
   return (
     <pre
       className={cx(
-        'overflow-x-auto rounded-xl border border-[#2c2a27] bg-[#1f1d1a] p-4 font-mono text-[12.5px] leading-[1.65] text-[#ece9e1]',
+        'overflow-x-auto border border-[#2c2a27] bg-[#1f1d1a] p-4 font-mono text-[12.5px] leading-[1.65] text-[#ece9e1]',
         className,
       )}
     >

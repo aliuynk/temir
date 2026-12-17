@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { storedAdminKey } from '../lib/api';
 import { MODEL_SALES } from '../lib/features';
 import { Link, navigate } from '../lib/router';
-import { GithubMark, Logo } from './brand';
+import { Divider, GithubMark, Inscription, Logo } from './brand';
 import { cx } from './ui';
 
 export const GITHUB_URL = 'https://github.com/aliuynk/temir';
@@ -21,8 +21,8 @@ const LINKS: { href: string; label: string; external?: boolean }[] = [
 ];
 
 /**
- * Whether the nav floats over a dark scene. Sections that are dark say so with
- * data-nav="dark"; the nav looks at what is under its own center line.
+ * Whether the nav sits over iron. Sections say what they are with data-nav="dark" (or
+ * "light" for a stone layer inside an iron scene); the nav reads the topmost one under it.
  */
 function useOverDark(enabled: boolean) {
   const [dark, setDark] = useState(enabled);
@@ -32,7 +32,8 @@ function useOverDark(enabled: boolean) {
     const check = () => {
       frame = 0;
       const stack = document.elementsFromPoint(window.innerWidth / 2, 34);
-      setDark(stack.some((el) => el.closest('[data-nav="dark"]')));
+      const top = stack.map((el) => el.closest('[data-nav]')).find(Boolean);
+      setDark(top?.getAttribute('data-nav') === 'dark');
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(check);
@@ -53,73 +54,74 @@ export function PublicNav({ overlay = false }: { overlay?: boolean; tone?: 'auto
   const signedIn = typeof window !== 'undefined' && !!storedAdminKey();
   const dark = useOverDark(overlay);
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   const link = cx(
-    'rounded-full px-3.5 py-1.5 text-[14px] font-medium transition-colors duration-200',
-    dark
-      ? 'text-white/70 hover:bg-white/10 hover:text-white'
-      : 'text-ink-2 hover:bg-ink/[0.05] hover:text-ink',
+    'bengu inline-flex items-center gap-1.5 py-2 text-[12px] tracking-[0.14em] uppercase transition-colors duration-150',
+    dark ? 'text-[#ece7dd]/65 hover:text-[#ece7dd]' : 'text-ink-2 hover:text-ink',
   );
+  const items: { href: string; label: ReactNode; external?: boolean }[] = [
+    ...LINKS,
+    {
+      href: GITHUB_URL,
+      external: true,
+      label: (
+        <>
+          <GithubMark className="size-3.5" /> GitHub
+        </>
+      ),
+    },
+  ];
 
   return (
     <header
       className={cx(
-        'z-40 w-full px-3 pt-3 sm:px-5',
+        'z-40 w-full border-b-[1.5px] transition-[background,border-color] duration-300',
         overlay ? 'fixed inset-x-0 top-0' : 'sticky top-0',
+        dark ? 'border-[#ece7dd]/18 bg-iron' : 'border-ink bg-page',
       )}
     >
-      <div
-        className={cx(
-          'mx-auto flex h-[58px] max-w-[1180px] items-center justify-between rounded-full pr-2 pl-5 transition-[background,box-shadow,border-color] duration-500',
-          dark
-            ? 'glass-dark edge-light'
-            : scrolled || !overlay
-              ? 'glass border border-line shadow-[0_8px_30px_-16px_rgb(0_0_0/0.18)]'
-              : 'border border-transparent',
-        )}
-      >
-        <Link href="/" aria-label="Temir home" className="shrink-0">
+      <div className="mx-auto flex h-[60px] max-w-[1280px] items-center justify-between pr-3 pl-5 sm:pr-5 sm:pl-8">
+        <Link href="/" aria-label="Temir home" className="flex shrink-0 items-center gap-4">
           <Logo tone={dark ? 'light' : 'auto'} />
+          <Inscription
+            className={cx(
+              'hidden text-[15px] lg:inline',
+              dark ? 'text-[#ece7dd]/35' : 'text-ink-3/80',
+            )}
+          />
         </Link>
-        <nav className="hidden items-center gap-0.5 md:flex">
-          {LINKS.map((item) =>
-            item.href.startsWith('/#') ? (
-              <a key={item.href} href={item.href} className={link}>
-                {item.label}
-              </a>
-            ) : (
-              <Link key={item.href} href={item.href} className={link}>
-                {item.label}
-              </Link>
-            ),
-          )}
-          <a
-            href={GITHUB_URL}
-            target="_blank"
-            rel="noreferrer"
-            className={cx(link, 'inline-flex items-center gap-1.5')}
-          >
-            <GithubMark className="size-3.5" /> GitHub
-          </a>
+        <nav className="hidden items-center gap-4 md:flex" aria-label="Main">
+          {items.map((item, i) => (
+            <span key={item.href} className="flex items-center gap-4">
+              {i > 0 && (
+                <Divider
+                  className={cx('text-[13px]', dark ? 'text-[#ece7dd]/28' : 'text-ink/30')}
+                />
+              )}
+              {item.external ? (
+                <a href={item.href} target="_blank" rel="noreferrer" className={link}>
+                  {item.label}
+                </a>
+              ) : item.href.startsWith('/#') ? (
+                <a href={item.href} className={link}>
+                  {item.label}
+                </a>
+              ) : (
+                <Link href={item.href} className={link}>
+                  {item.label}
+                </Link>
+              )}
+            </span>
+          ))}
         </nav>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-4">
           {signedIn ? (
             <NavCta dark={dark} onClick={() => navigate('/app')}>
               Dashboard
             </NavCta>
           ) : (
             <>
-              <button
-                onClick={() => navigate('/signin')}
-                className={cx(link, 'hidden sm:inline-flex')}
-              >
+              <button onClick={() => navigate('/signin')} className={cx(link, 'max-sm:hidden')}>
                 Sign in
               </button>
               <NavCta dark={dark} onClick={() => navigate('/start')}>
@@ -129,81 +131,76 @@ export function PublicNav({ overlay = false }: { overlay?: boolean; tone?: 'auto
           )}
           <button
             className={cx(
-              'grid size-10 place-items-center rounded-full md:hidden',
-              dark ? 'text-white hover:bg-white/10' : 'text-ink hover:bg-ink/5',
+              'grid size-10 place-items-center md:hidden',
+              dark ? 'text-[#ece7dd]' : 'text-ink',
             )}
             onClick={() => setOpen(true)}
             aria-label="Open menu"
           >
-            <Menu className="size-5" />
+            <Menu className="size-5" strokeWidth={2.2} strokeLinecap="square" />
           </button>
         </div>
       </div>
       <AnimatePresence>
         {open && (
           <motion.div
-            className="fixed inset-0 z-50 md:hidden"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex flex-col bg-iron text-[#ece7dd] md:hidden"
+            initial={{ clipPath: 'inset(0 0 100% 0)' }}
+            animate={{ clipPath: 'inset(0 0 0% 0)' }}
+            exit={{ clipPath: 'inset(0 0 100% 0)' }}
+            transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div
-              className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-              onClick={() => setOpen(false)}
-            />
-            <motion.div
-              initial={{ y: -16, opacity: 0, scale: 0.98 }}
-              animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: -10, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-              className="absolute inset-x-3 top-3 rounded-[28px] border border-line bg-surface p-3 shadow-pop"
-            >
-              <div className="flex items-center justify-between pr-1 pl-3">
-                <Logo />
-                <button
-                  className="grid size-10 place-items-center rounded-full text-ink hover:bg-surface-2"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close menu"
+            <div className="flex h-[60px] shrink-0 items-center justify-between border-b-[1.5px] border-[#ece7dd]/18 pr-3 pl-5">
+              <Logo tone="light" />
+              <button
+                className="grid size-10 place-items-center"
+                onClick={() => setOpen(false)}
+                aria-label="Close menu"
+              >
+                <X className="size-5" strokeWidth={2.2} strokeLinecap="square" />
+              </button>
+            </div>
+            <nav className="flex flex-1 flex-col overflow-y-auto px-5 pt-3">
+              {[
+                ...LINKS,
+                { href: '/demo', label: 'Live demo' },
+                { href: '/signin', label: 'Sign in' },
+              ].map((item, i) => (
+                <motion.a
+                  key={item.href}
+                  href={item.href}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.12 + 0.045 * i }}
+                  onClick={(e) => {
+                    setOpen(false);
+                    if (!item.href.startsWith('/#')) {
+                      e.preventDefault();
+                      navigate(item.href);
+                    }
+                  }}
+                  className="flex items-baseline gap-4 border-b border-[#ece7dd]/12 py-4"
                 >
-                  <X className="size-5" />
-                </button>
-              </div>
-              <nav className="mt-2 flex flex-col">
-                {[
-                  ...LINKS,
-                  { href: '/demo', label: 'Live demo' },
-                  { href: '/signin', label: 'Sign in' },
-                ].map((item, i) => (
-                  <motion.a
-                    key={item.href}
-                    href={item.href}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.04 * i }}
-                    onClick={(e) => {
-                      setOpen(false);
-                      if (!item.href.startsWith('/#')) {
-                        e.preventDefault();
-                        navigate(item.href);
-                      }
-                    }}
-                    className="flex items-center justify-between rounded-2xl px-4 py-3.5 text-[17px] font-medium text-ink hover:bg-surface-2"
-                  >
-                    {item.label}
-                    <ArrowRight className="size-4 text-ink-3" />
-                  </motion.a>
-                ))}
-              </nav>
+                  <span className="num font-mono text-[11px] text-[#ece7dd]/40">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <span className="display text-[30px]">{item.label}</span>
+                </motion.a>
+              ))}
+            </nav>
+            <div className="shrink-0 p-5">
+              <Inscription full className="mb-5 block text-left text-[20px] text-[#ece7dd]/35" />
               <button
                 onClick={() => {
                   setOpen(false);
                   navigate('/start');
                 }}
-                className="mt-2 h-12 w-full rounded-full bg-ink text-[15px] font-medium text-page"
+                className="bengu flex h-14 w-full items-center justify-between bg-heat-bright px-5 text-[15px] tracking-[0.12em] text-iron uppercase"
               >
                 Start free
+                <ArrowRight className="size-5" strokeWidth={2.2} strokeLinecap="square" />
               </button>
-            </motion.div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -224,31 +221,33 @@ function NavCta({
     <button
       onClick={onClick}
       className={cx(
-        'group inline-flex h-[42px] items-center gap-2 rounded-full pr-1.5 pl-4 text-[14px] font-medium transition-[background,transform] duration-300 active:scale-[0.97]',
-        dark ? 'bg-white text-[#121211]' : 'bg-ink text-page',
+        'bengu group inline-flex h-[38px] items-center gap-2.5 px-4 text-[12px] tracking-[0.14em] uppercase transition-colors duration-150',
+        dark
+          ? 'bg-[#ece7dd] text-iron hover:bg-heat-bright'
+          : 'bg-ink text-page hover:bg-accent hover:text-white',
       )}
     >
       {children}
-      <span
-        className={cx(
-          'grid size-[30px] place-items-center rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5',
-          dark ? 'bg-[#121211] text-white' : 'bg-page text-ink',
-        )}
-      >
-        <ArrowRight className="size-3.5" />
-      </span>
+      <ArrowRight
+        className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
+        strokeWidth={2.4}
+        strokeLinecap="square"
+      />
     </button>
   );
 }
 
 export function PublicFooter() {
   return (
-    <footer data-nav="dark" className="relative overflow-hidden bg-iron text-white">
-      <div className="mx-auto max-w-[1180px] px-5 pt-20 sm:px-8">
+    <footer data-nav="dark" className="relative overflow-hidden bg-iron text-[#ece7dd]">
+      <div className="mx-auto max-w-[1280px] px-5 pt-20 sm:px-8">
         <div className="grid grid-cols-2 gap-10 sm:grid-cols-5">
           <div className="col-span-2">
-            <Logo tone="light" />
-            <p className="mt-4 max-w-[320px] text-[14px] leading-relaxed text-white/50">
+            <Inscription full className="block text-left text-[30px] leading-none text-[#ece7dd]" />
+            <p className="eyebrow mt-4 flex items-center gap-2.5 text-[#ece7dd]/45">
+              Temir kapıg <Divider className="text-[11px] text-heat-bright" /> the Iron Gate
+            </p>
+            <p className="mt-5 max-w-[330px] text-[14px] leading-relaxed text-[#ece7dd]/55">
               Spend limits and signed receipts for AI agents. Open source, MIT, runs on your own
               Cloudflare account or ours.
             </p>
@@ -285,15 +284,14 @@ export function PublicFooter() {
       </div>
       <div
         aria-hidden
-        className="pointer-events-none mt-16 overflow-hidden px-3 text-center leading-[0.72] font-semibold tracking-[-0.07em] select-none"
+        className="bengu pointer-events-none mt-16 flex items-baseline justify-center px-3 text-[24.5vw] leading-[0.76] font-bold tracking-[0.02em] whitespace-nowrap text-[#1d2125] uppercase select-none"
       >
-        <span className="block bg-[linear-gradient(180deg,rgb(255_255_255/0.14),rgb(255_255_255/0.02)_80%)] bg-clip-text text-[34vw] text-transparent">
-          temir
-        </span>
+        Temir
+        <span className="lozenge ml-[0.12em] !h-[0.2em] !w-[0.2em] -translate-y-[0.03em] text-heat-bright" />
       </div>
-      <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1180px] flex-wrap justify-between gap-3 px-5 pb-6 font-mono text-[11px] tracking-[0.08em] text-white/35 uppercase sm:px-8">
+      <div className="relative mx-auto flex max-w-[1280px] flex-wrap justify-between gap-3 border-t border-[#ece7dd]/12 px-5 py-5 font-mono text-[11px] tracking-[0.08em] text-[#ece7dd]/40 uppercase sm:px-8">
         <span>© {new Date().getUTCFullYear()} Temir</span>
-        <span>Every call, signed.</span>
+        <span>Spend stops here</span>
       </div>
     </footer>
   );
@@ -302,12 +300,12 @@ export function PublicFooter() {
 function FooterColumn({ title, links }: { title: string; links: [string, string][] }) {
   return (
     <div>
-      <div className="eyebrow text-white/40">{title}</div>
+      <div className="eyebrow text-[#ece7dd]/40">{title}</div>
       <ul className="mt-4 space-y-2.5 text-[14px]">
         {links.map(([href, label]) => (
           <li key={href}>
             {href.startsWith('mailto:') ? (
-              <a href={href} className="text-white/70 transition-colors hover:text-white">
+              <a href={href} className="text-[#ece7dd]/70 transition-colors hover:text-heat-bright">
                 {label}
               </a>
             ) : /^https?:/.test(href) ? (
@@ -315,16 +313,19 @@ function FooterColumn({ title, links }: { title: string; links: [string, string]
                 href={href}
                 target="_blank"
                 rel="noreferrer"
-                className="text-white/70 transition-colors hover:text-white"
+                className="text-[#ece7dd]/70 transition-colors hover:text-heat-bright"
               >
                 {label}
               </a>
             ) : href.startsWith('/#') ? (
-              <a href={href} className="text-white/70 transition-colors hover:text-white">
+              <a href={href} className="text-[#ece7dd]/70 transition-colors hover:text-heat-bright">
                 {label}
               </a>
             ) : (
-              <Link href={href} className="text-white/70 transition-colors hover:text-white">
+              <Link
+                href={href}
+                className="text-[#ece7dd]/70 transition-colors hover:text-heat-bright"
+              >
                 {label}
               </Link>
             )}
@@ -344,7 +345,7 @@ export function PublicPage({ children, wide }: { children: ReactNode; wide?: boo
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className={cx(
-          'mx-auto w-full flex-1 px-5 pt-10 pb-24 sm:px-8',
+          'mx-auto w-full flex-1 px-5 pt-12 pb-24 sm:px-8',
           wide ? 'max-w-[1200px]' : 'max-w-[980px]',
         )}
       >

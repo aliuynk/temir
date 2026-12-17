@@ -19,3 +19,7 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# typeface build scratch (the fonts the site ships live in apps/web/src/assets/bengu)
+brand/typeface/dist/
+__pycache__/

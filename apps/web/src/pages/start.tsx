@@ -2,7 +2,6 @@ import { ArrowRight, Check, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { Logo } from '../components/brand';
-import { Embers } from '../components/embers';
 import { CodeTabs, snippetsFor } from '../components/code';
 import { Button, Callout, Field, Input, Secret, cx } from '../components/ui';
 import { ApiError, ApiSource, createWorkspace, storeAdminKey } from '../lib/api';
@@ -54,7 +53,7 @@ function Panel({
 }) {
   return (
     <div className="animate-rise">
-      <h1 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.04em]">{title}</h1>
+      <h1 className="text-[34px] leading-[1.08] font-semibold ">{title}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{subtitle}</p>
       <div className="mt-8">{children}</div>
     </div>
@@ -142,11 +141,6 @@ export function StartPage() {
         data-nav="dark"
         className="grain relative hidden overflow-hidden bg-iron p-10 text-white lg:flex lg:flex-col"
       >
-        <Embers heat={0.12} density={0.5} />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_96_32/0.35),transparent)]"
-        />
         <Link href="/" className="relative">
           <Logo tone="light" />
         </Link>
@@ -160,7 +154,7 @@ export function StartPage() {
             <li
               key={label}
               className={cx(
-                'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[14px] transition-colors duration-500',
+                'flex items-center gap-3 px-3 py-2.5 text-[14px] transition-colors duration-500',
                 i === step
                   ? 'bg-white/[0.07] text-white ring-1 ring-white/[0.08]'
                   : i < step
@@ -170,7 +164,7 @@ export function StartPage() {
             >
               <span
                 className={cx(
-                  'num grid size-6 place-items-center rounded-full text-[12px] font-semibold',
+                  'num grid size-6 place-items-center text-[12px] font-semibold',
                   i < step
                     ? 'bg-good/20 text-[#53c556]'
                     : i === step
@@ -284,7 +278,7 @@ export function StartPage() {
                     type="button"
                     onClick={() => setProvider(p)}
                     className={cx(
-                      'flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-colors',
+                      'flex flex-col items-start gap-2 border p-3 text-left transition-colors',
                       provider.id === p.id
                         ? 'border-accent bg-accent-wash ring-3 ring-accent/10'
                         : 'border-line bg-surface hover:border-line-strong',
@@ -387,7 +381,7 @@ export function StartPage() {
                   })}
                 />
                 {first ? (
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-good/25 bg-good-wash px-4 py-3 text-[14px] text-good-ink animate-rise">
+                  <div className="flex flex-wrap items-center gap-3 border border-good/25 bg-good-wash px-4 py-3 text-[14px] text-good-ink animate-rise">
                     <CheckCircle2 className="size-5" />
                     <span className="font-medium">
                       First receipt signed at {clock(first.ts)}:{' '}
@@ -395,7 +389,7 @@ export function StartPage() {
                     </span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-3 text-[14px] text-ink-2">
+                  <div className="flex items-center gap-3 border border-dashed border-line-strong px-4 py-3 text-[14px] text-ink-2">
                     <span className="live-dot" /> Waiting for the first call…
                   </div>
                 )}
@@ -412,11 +406,7 @@ export function StartPage() {
             </Panel>
           )}
 
-          {error && (
-            <p className="mt-5 rounded-lg bg-bad-wash px-3 py-2 text-[13px] text-bad-ink">
-              {error}
-            </p>
-          )}
+          {error && <p className="mt-5 bg-bad-wash px-3 py-2 text-[13px] text-bad-ink">{error}</p>}
         </div>
       </main>
     </div>

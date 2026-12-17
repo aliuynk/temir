@@ -316,7 +316,7 @@ export function VerifyPage() {
           <Card className="p-5">
             <div
               className={cx(
-                'relative rounded-xl transition-colors',
+                'relative transition-colors',
                 dragging && 'ring-2 ring-accent ring-offset-2 ring-offset-surface',
               )}
               onDragOver={(e) => {
@@ -338,10 +338,10 @@ export function VerifyPage() {
                 placeholder={
                   '{"payload": {"v": "temir.receipt/2", …}, "signature": {…}}\n\nor JSON Lines from an export, or https://…/r/w…/rcpt_…'
                 }
-                className="w-full resize-y rounded-xl border border-line bg-surface-2 p-4 font-mono text-[12px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
+                className="w-full resize-y border border-line bg-surface-2 p-4 font-mono text-[12px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
               />
               {!input && (
-                <label className="absolute right-3 bottom-4 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:text-ink">
+                <label className="absolute right-3 bottom-4 inline-flex cursor-pointer items-center gap-1.5 border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:text-ink">
                   <FileUp className="size-3.5" /> Choose files
                   <input
                     type="file"
@@ -372,7 +372,7 @@ export function VerifyPage() {
                     rows={5}
                     spellCheck={false}
                     placeholder='{"payload": {"v": "temir.checkpoint/1", …}}'
-                    className="w-full rounded-[10px] border border-line bg-surface-2 p-3 font-mono text-[11.5px] text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+                    className="w-full border border-line bg-surface-2 p-3 font-mono text-[11.5px] text-ink outline-none placeholder:text-ink-3 focus:border-accent"
                   />
                 </Field>
                 <Field
@@ -385,7 +385,7 @@ export function VerifyPage() {
                     rows={5}
                     spellCheck={false}
                     placeholder='{"keys": [{"kty": "OKP", "crv": "Ed25519", …}]}'
-                    className="w-full rounded-[10px] border border-line bg-surface-2 p-3 font-mono text-[11.5px] text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+                    className="w-full border border-line bg-surface-2 p-3 font-mono text-[11.5px] text-ink outline-none placeholder:text-ink-3 focus:border-accent"
                   />
                 </Field>
               </div>
@@ -426,9 +426,7 @@ export function VerifyPage() {
               )}
             </div>
             {error && (
-              <p className="mt-4 rounded-lg bg-bad-wash px-3 py-2 text-[13px] text-bad-ink">
-                {error}
-              </p>
+              <p className="mt-4 bg-bad-wash px-3 py-2 text-[13px] text-bad-ink">{error}</p>
             )}
           </Card>
 
@@ -526,10 +524,7 @@ export function VerifyPage() {
                         )}
                       >
                         <span
-                          className={cx(
-                            'size-2 shrink-0 rounded-full',
-                            check?.ok ? 'bg-good' : 'bg-bad',
-                          )}
+                          className={cx('size-2 shrink-0 ', check?.ok ? 'bg-good' : 'bg-bad')}
                         />
                         <span className="num w-14 shrink-0 text-ink-3">#{r.payload.seq}</span>
                         <span className="min-w-0 flex-1 truncate">
@@ -559,7 +554,7 @@ export function VerifyPage() {
 
         <div className="lg:sticky lg:top-6 lg:self-start">
           {current ? (
-            <div className="grid place-items-center rounded-2xl border border-line bg-surface-2 px-6 py-10">
+            <div className="grid place-items-center border border-line bg-surface-2 px-6 py-10">
               <ReceiptPaper
                 key={`${current.payload.id}-${selected}-${verifyState.state}`}
                 receipt={current}
@@ -568,7 +563,7 @@ export function VerifyPage() {
               />
             </div>
           ) : (
-            <div className="grid h-full min-h-[420px] place-items-center rounded-2xl border border-dashed border-line-strong px-8 text-center">
+            <div className="grid h-full min-h-[420px] place-items-center border border-dashed border-line-strong px-8 text-center">
               <div>
                 <ShieldCheck className="mx-auto size-8 text-ink-3" />
                 <p className="mt-3 text-[15px] font-semibold">Nothing to check yet</p>
@@ -585,9 +580,9 @@ export function VerifyPage() {
               </div>
             </div>
           )}
-          <div className="mt-4 rounded-2xl border border-line bg-surface p-5 text-[13px] text-ink-2">
+          <div className="mt-4 border border-line bg-surface p-5 text-[13px] text-ink-2">
             <div className="font-semibold text-ink">Prefer the command line?</div>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-surface-2 p-3 font-mono text-[12px] text-ink">
+            <pre className="mt-2 overflow-x-auto bg-surface-2 p-3 font-mono text-[12px] text-ink">
               npx temir-receipt export.jsonl --checkpoint cp.json
             </pre>
             <p className="mt-2 text-xs text-ink-3">

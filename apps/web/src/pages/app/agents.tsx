@@ -1,6 +1,7 @@
 import { Archive, Bot, KeyRound, Pause, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
+import { Tamga } from '../../components/brand';
 import { Meter, seriesColors } from '../../components/charts';
 import {
   Badge,
@@ -121,15 +122,15 @@ function AgentCard({
   return (
     <button
       onClick={onOpen}
-      className="group rounded-2xl border border-line bg-surface p-5 text-left transition-[border,box-shadow] hover:border-line-strong hover:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.18)]"
+      className="group border border-line-strong bg-surface p-5 text-left transition-colors hover:border-ink"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span
-            className="grid size-9 shrink-0 place-items-center rounded-xl"
-            style={{ background: `color-mix(in oklab, ${color} 14%, transparent)` }}
+            className="grid size-10 shrink-0 place-items-center border-[1.5px]"
+            style={{ borderColor: color, color }}
           >
-            <Bot className="size-4.5" style={{ color }} />
+            <Tamga of={agent.id} className="size-7" />
           </span>
           <div className="min-w-0">
             <div className="truncate font-semibold">{agent.name}</div>
@@ -289,7 +290,7 @@ function AgentDrawer({
       width={600}
       title={
         <span className="flex items-center gap-2.5">
-          <span className="size-2.5 rounded-full" style={{ background: color }} />
+          {agent && <Tamga of={agent.id} className="size-6" style={{ color }} />}
           {agent ? agent.name : 'New agent'}
         </span>
       }
@@ -446,7 +447,7 @@ function AgentDrawer({
                         )
                       }
                       className={cx(
-                        'h-8 rounded-lg border px-3 font-mono text-[12.5px] transition-colors',
+                        'h-8 border px-3 font-mono text-[12.5px] transition-colors',
                         on
                           ? 'border-ink bg-ink text-page'
                           : 'border-line bg-surface text-ink-2 hover:border-line-strong',
@@ -482,7 +483,7 @@ function AgentDrawer({
                     rows={3}
                     spellCheck={false}
                     placeholder={'anthropic/claude-haiku-5.5\nblack-forest-labs/*'}
-                    className="w-full rounded-[10px] border border-line bg-surface p-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
+                    className="w-full border border-line bg-surface p-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
                   />
                   <p className="mt-1.5 text-xs text-ink-3">
                     Model ids from the Models page, one per line, with{' '}
@@ -525,7 +526,7 @@ function AgentDrawer({
                       ? `${mcpRoutes[0]!.id}:get_*\n${mcpRoutes[0]!.id}:list_*`
                       : 'github:get_*\nstripe:create_refund'
                   }
-                  className="w-full rounded-[10px] border border-line bg-surface p-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
+                  className="w-full border border-line bg-surface p-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent focus:ring-3 focus:ring-accent/15"
                 />
                 <p className="mt-1.5 text-xs text-ink-3">
                   Format <span className="font-mono">provider:tool</span>, with{' '}
@@ -537,7 +538,7 @@ function AgentDrawer({
           </section>
 
           {agent && (
-            <section className="flex items-center justify-between rounded-xl border border-line bg-surface-2 px-4 py-3">
+            <section className="flex items-center justify-between border border-line bg-surface-2 px-4 py-3">
               <div>
                 <h4 className="text-sm font-semibold">Pause agent</h4>
                 <p className="text-[13px] text-ink-3">

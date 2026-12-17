@@ -36,13 +36,13 @@ function Step({
     <div className="relative pl-10">
       <span
         className={cx(
-          'num absolute top-0 left-0 grid size-7 place-items-center rounded-full border text-[13px] font-semibold',
+          'num absolute top-0 left-0 grid size-7 place-items-center border text-[13px] font-semibold',
           done ? 'border-good/30 bg-good-wash text-good-ink' : 'border-line bg-surface text-ink-2',
         )}
       >
         {done ? <CheckCircle2 className="size-4" /> : n}
       </span>
-      <h3 className="pt-0.5 text-[15px] font-semibold tracking-[-0.01em]">{title}</h3>
+      <h3 className="pt-0.5 text-[15px] font-semibold ">{title}</h3>
       <div className="mt-3">{children}</div>
     </div>
   );
@@ -199,7 +199,7 @@ export function ConnectPage() {
 
           <Step n={4} title="Make a call" done={!!seen}>
             {seen ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-good/25 bg-good-wash px-4 py-3 text-[13px] animate-rise">
+              <div className="flex flex-wrap items-center gap-3 border border-good/25 bg-good-wash px-4 py-3 text-[13px] animate-rise">
                 <CheckCircle2 className="size-4 text-good-ink" />
                 <span className="font-medium text-good-ink">
                   Receipt signed at {clock(seen.ts)}
@@ -214,7 +214,7 @@ export function ConnectPage() {
                 </Link>
               </div>
             ) : (
-              <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-3 text-[13px] text-ink-2">
+              <div className="flex items-center gap-3 border border-dashed border-line-strong px-4 py-3 text-[13px] text-ink-2">
                 <span className="live-dot" />
                 Listening for the first call from {agent?.name ?? 'the agent'} to{' '}
                 {route?.config.label || route?.id || 'the provider'}…

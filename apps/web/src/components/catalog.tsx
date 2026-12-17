@@ -146,7 +146,7 @@ function MediaTable({ models }: { models: MediaCatalogModel[] }) {
                       <span
                         key={p.name}
                         title={`${p.values} · default ${p.default}`}
-                        className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink-2"
+                        className="border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px] text-ink-2"
                       >
                         {p.name}
                       </span>

@@ -63,9 +63,7 @@ function Stat({
   return (
     <div>
       <div className="text-[13px] text-ink-3">{label}</div>
-      <div className="num mt-1 text-[22px] leading-none font-semibold tracking-[-0.02em]">
-        {value}
-      </div>
+      <div className="num mt-1 text-[22px] leading-none font-semibold ">{value}</div>
       {children && <div className="mt-1.5 text-xs text-ink-3">{children}</div>}
     </div>
   );
@@ -117,7 +115,7 @@ function TopUp({ billing }: { billing: Billing }) {
                 setCustom('');
               }}
               className={cx(
-                'num h-10 rounded-[10px] border text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                'num h-10 border text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
                 !custom && amount === a
                   ? 'border-ink bg-ink text-page'
                   : 'border-line bg-surface text-ink-2 hover:border-line-strong',
@@ -161,7 +159,7 @@ function TopUp({ billing }: { billing: Billing }) {
         )}
         {error && <Callout tone="bad">{error}</Callout>}
         {billing.payments.mode === 'test' && (
-          <p className="rounded-lg bg-warn-wash px-3 py-2 text-xs text-warn-ink">
+          <p className="bg-warn-wash px-3 py-2 text-xs text-warn-ink">
             Payments run in test mode: no money moves. Pay with card{' '}
             <span className="font-mono">4242 4242 4242 4242</span>, expiry{' '}
             <span className="font-mono">06/32</span>, CVV <span className="font-mono">123</span>.
@@ -332,9 +330,9 @@ export function BillingPage() {
                             {usd(m.usd_micros)}
                           </td>
                           <td className="px-5 py-2.5">
-                            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+                            <div className="h-1.5 overflow-hidden bg-surface-2">
                               <div
-                                className="h-full rounded-full bg-accent"
+                                className="h-full bg-accent"
                                 style={{
                                   width: `${monthUsd ? Math.max(2, (m.usd_micros / monthUsd) * 100) : 0}%`,
                                 }}

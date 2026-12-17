@@ -179,11 +179,11 @@ function ProviderCard({ route, onOpen }: { route: RouteSummary; onOpen: () => vo
   return (
     <button
       onClick={onOpen}
-      className="group flex flex-col rounded-2xl border border-line bg-surface p-5 text-left transition-[border,box-shadow] hover:border-line-strong hover:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.18)]"
+      className="group flex flex-col border border-line bg-surface p-5 text-left transition-colors hover:border-ink hover:shadow-[0_0_0_0_rgba(0,0,0,0.18)]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-ink-2">
+          <span className="grid size-9 shrink-0 place-items-center border border-line bg-surface-2 text-ink-2">
             <KindIcon kind={route.kind} className="size-4.5" />
           </span>
           <div className="min-w-0">
@@ -382,7 +382,7 @@ function ProviderModal({
                 type="button"
                 onClick={() => choose(p)}
                 className={cx(
-                  'flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors',
+                  'flex items-start gap-2.5 border p-3 text-left transition-colors',
                   preset.key === p.key
                     ? 'border-accent bg-accent-wash ring-3 ring-accent/10'
                     : 'border-line hover:border-line-strong hover:bg-surface-2',
@@ -475,7 +475,7 @@ function ProviderModal({
                       setFallback(on ? fallback.filter((x) => x !== r.id) : [...fallback, r.id])
                     }
                     className={cx(
-                      'h-7 rounded-lg border px-2.5 text-[13px] font-medium transition-colors',
+                      'h-7 border px-2.5 text-[13px] font-medium transition-colors',
                       on
                         ? 'border-accent bg-accent-wash text-accent-ink'
                         : 'border-line text-ink-2 hover:border-line-strong',
@@ -509,13 +509,13 @@ function ProviderModal({
                   onChange={(e) => setToolPrices(e.target.value)}
                   rows={3}
                   placeholder={'create_refund = 0.02\nsearch_* = 0.001'}
-                  className="w-full rounded-[10px] border border-line bg-surface px-3 py-2 font-mono text-[13px] text-ink outline-none placeholder:text-ink-3 hover:border-line-strong focus:border-accent focus:ring-3 focus:ring-accent/15"
+                  className="w-full border border-line bg-surface px-3 py-2 font-mono text-[13px] text-ink outline-none placeholder:text-ink-3 hover:border-line-strong focus:border-accent focus:ring-3 focus:ring-accent/15"
                 />
               </Field>
             )}
           </div>
         ) : (
-          <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-xs text-ink-3">
+          <p className="bg-surface-2 px-3 py-2.5 text-xs text-ink-3">
             Token prices come from Temir’s built-in table for current OpenAI and Anthropic models. A
             model Temir does not know is still allowed and receipted, marked as unpriced.
           </p>
