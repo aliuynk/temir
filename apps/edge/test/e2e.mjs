@@ -448,12 +448,140 @@ async function main() {
     ghostAdmin.status === 404 && ghostAgent.status === 401 && ghostReceipt.status === 404,
     `${ghostAdmin.status} ${ghostAgent.status} ${ghostReceipt.status}`,
   );
+  await hardLimits(admin);
+
   let signupLimited = false;
   for (let i = 0; i < 8 && !signupLimited; i++) {
     const res = await fetch(`${EDGE}/api/workspaces`, { method: 'POST', body: '{}' });
     signupLimited = res.status === 429;
   }
   check('sign-ups are rate limited per address', signupLimited);
+}
+
+// ───────────────────────── hard limits ───────────────────────────
+
+async function hardLimits(admin) {
+  console.log('\nHard limits');
+  const seen = async () => (await fetch(`${MOCK}/seen`)).json();
+  const call = (key, body, route = 'openai', signal) =>
+    fetch(`${EDGE}/p/${route}/chat/completions`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  const hi = [{ role: 'user', content: 'hi' }];
+
+  // $0.02 a day. A new agent's limit is hard unless it says otherwise.
+  const hard = await admin('POST', '/api/v1/agents', {
+    name: 'hard-bot',
+    policy: { daily_usd_micros: 20_000 },
+  });
+  check('a new agent gets a hard limit', hard.agent.policy.hard_limit === true);
+  const soft = await admin('POST', '/api/v1/agents', {
+    name: 'soft-bot',
+    policy: { daily_usd_micros: 20_000, hard_limit: false },
+  });
+  check('a hard limit can be switched off', soft.agent.policy.hard_limit === false);
+
+  // No output limit in the request: Temir sets the most the budget pays for.
+  const open = await call(hard.key.key, { model: 'gpt-5-mini', messages: hi });
+  await open.text();
+  const injected = (await seen()).chat.max_tokens;
+  check(
+    'a call without max_tokens gets the limit the budget pays for',
+    open.status === 200 && Number.isInteger(injected) && injected > 256 && injected < 10_000,
+    `${open.status} ${injected}`,
+  );
+
+  // An output limit the budget cannot pay for is refused before the provider sees it.
+  const before = (await seen()).chatCalls;
+  const big = await call(hard.key.key, { model: 'gpt-5-mini', max_tokens: 50_000, messages: hi });
+  const bigBody = await big.json();
+  check(
+    'a call that could cross the limit is refused up front',
+    big.status === 402 &&
+      bigBody.error?.type === 'temir_budget_exceeded' &&
+      /could cost up to \$0\.1\d+ and \$0\.01\d+ is left/.test(bigBody.error?.message) &&
+      (await seen()).chatCalls === before,
+    `${big.status} ${JSON.stringify(bigBody)}`,
+  );
+  const softBig = await call(soft.key.key, {
+    model: 'gpt-5-mini',
+    max_tokens: 50_000,
+    messages: hi,
+  });
+  await softBig.text();
+  check('a soft limit lets the same call through', softBig.status === 200, softBig.status);
+
+  // A model Temir has no price for.
+  const mystery = await call(hard.key.key, { model: 'mystery-model', messages: hi });
+  const mysteryBody = await mystery.json();
+  check(
+    'a hard limit refuses a model it cannot price',
+    mystery.status === 403 && mysteryBody.error?.type === 'temir_unpriced_model',
+    `${mystery.status} ${JSON.stringify(mysteryBody)}`,
+  );
+  const softMystery = await call(soft.key.key, { model: 'mystery-model', messages: hi });
+  await softMystery.text();
+  check('a soft limit lets it through, receipted as unpriced', softMystery.status === 200);
+
+  // A fallback that cannot be priced is left out rather than allowed to break the limit.
+  await admin('POST', '/api/v1/routes', {
+    id: 'unpriced-backup',
+    kind: 'openai',
+    base_url: `${MOCK}/v1`,
+    secret: 'sk-upstream-openai',
+    config: { model_map: { 'gpt-5-mini': 'mystery-model' } },
+  });
+  await admin('POST', '/api/v1/routes', {
+    id: 'down-first',
+    kind: 'openai',
+    base_url: `${MOCK}/down`,
+    secret: 'x',
+    config: { fallback: ['unpriced-backup'] },
+  });
+  const skipped = await call(hard.key.key, { model: 'gpt-5-mini', messages: hi }, 'down-first');
+  await skipped.text();
+  const skippedReceipt = await admin(
+    'GET',
+    `/api/v1/receipts/${skipped.headers.get('temir-receipt-id')}`,
+  );
+  check(
+    'an unpriced fallback is not tried under a hard limit',
+    skipped.status === 503 &&
+      skippedReceipt.payload.outcome.attempts.map((a) => a.route).join(',') === 'down-first',
+    `${skipped.status} ${JSON.stringify(skippedReceipt.payload.outcome.attempts)}`,
+  );
+
+  // A stream the client leaves before its usage arrives counts as the most it could cost.
+  const roomy = await admin('POST', '/api/v1/agents', {
+    name: 'hard-stream-bot',
+    policy: { daily_usd_micros: 1_000_000 },
+  });
+  const abort = new AbortController();
+  const slow = await call(
+    roomy.key.key,
+    {
+      model: 'gpt-5-mini',
+      stream: true,
+      max_tokens: 1000,
+      messages: [{ role: 'user', content: 'slow' }],
+    },
+    'openai',
+    abort.signal,
+  );
+  const reader = slow.body.getReader();
+  await reader.read();
+  abort.abort();
+  await reader.cancel().catch(() => {});
+  await wait(1500);
+  const cut = await admin('GET', `/api/v1/receipts/${slow.headers.get('temir-receipt-id')}`);
+  check(
+    'a stream cut short is charged its ceiling',
+    cut.payload.cost.basis === 'per_call' && cut.payload.cost.usd_micros >= 2000,
+    JSON.stringify(cut.payload.cost),
+  );
 }
 
 // ───────────────────── models Temir sells ─────────────────────

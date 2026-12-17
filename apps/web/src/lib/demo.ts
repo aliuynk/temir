@@ -236,6 +236,7 @@ export class DemoSource implements Source {
         per_call_usd_micros: null,
         routes: null,
         tools: null,
+        hard_limit: true,
         ...policy,
       },
     });
@@ -864,6 +865,7 @@ export class DemoSource implements Source {
         per_call_usd_micros: null,
         routes: null,
         tools: null,
+        hard_limit: true,
         ...input.policy,
       },
     };

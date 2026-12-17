@@ -11,3 +11,9 @@
 # Vite fingerprints everything under /assets, so it can be cached forever.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Read by coding agents and LLM tools, from anywhere.
+/llms.txt
+  Access-Control-Allow-Origin: *
+/setup.md
+  Access-Control-Allow-Origin: *

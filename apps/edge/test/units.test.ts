@@ -11,19 +11,24 @@ import {
 import {
   decide,
   DEFAULT_POLICY,
+  headroom,
+  isHard,
   normalizePolicy,
   toolAllowed,
   type AgentPolicy,
 } from '../src/policy';
 import {
+  affordableOutputTokens,
+  ceilingCost,
   computeCost,
   findPrice,
   findToolPrice,
+  inputCeilingRate,
   maximumCost,
   minimumCost,
   tokenCost,
 } from '../src/pricing';
-import { bodyFor, forward } from '../src/proxy';
+import { bodyFor, forward, outputLimitField } from '../src/proxy';
 import type { ResolvedRoute } from '../src/types';
 import { normalizeUsage, StreamUsageParser, usageFromJson } from '../src/usage';
 
@@ -269,6 +274,111 @@ describe('policy', () => {
   });
 });
 
+describe('hard limit', () => {
+  const budget = { day_spent: 0, month_spent: 0, reserved: 0 };
+  const soft = (overrides: Partial<AgentPolicy> = {}) =>
+    policy({ hard_limit: false, ...overrides });
+
+  it('is on for new agents and off for agents made before it existed', () => {
+    expect(normalizePolicy({}).hard_limit).toBe(true);
+    const old = { ...DEFAULT_POLICY } as Partial<AgentPolicy>;
+    delete old.hard_limit;
+    expect(normalizePolicy({ daily_usd_micros: 1 }, old as AgentPolicy).hard_limit).toBe(false);
+    expect(normalizePolicy({ hard_limit: false }).hard_limit).toBe(false);
+  });
+
+  it('holds only when there is a limit to hold', () => {
+    expect(isHard(policy())).toBe(true);
+    expect(isHard(policy({ daily_usd_micros: null }))).toBe(false);
+    expect(isHard(policy({ daily_usd_micros: null, monthly_usd_micros: 9 }))).toBe(true);
+    expect(isHard(soft())).toBe(false);
+  });
+
+  it('counts the most a call can cost, where a soft limit counts the least', () => {
+    const input = {
+      status: 'active' as const,
+      route: 'openai',
+      budget: { ...budget, day_spent: 900 },
+      minimum: 10,
+      maximum: 200,
+    };
+    expect(decide({ ...input, policy: soft({ daily_usd_micros: 1000 }) })).toEqual({ allow: true });
+    expect(decide({ ...input, policy: policy({ daily_usd_micros: 1000 }) })).toEqual({
+      allow: false,
+      reason: 'budget_exceeded',
+    });
+    expect(decide({ ...input, policy: policy({ daily_usd_micros: 1100 }) })).toEqual({
+      allow: true,
+    });
+  });
+
+  it('refuses models it cannot price, and only under a hard limit', () => {
+    const input = {
+      status: 'active' as const,
+      route: 'openai',
+      budget,
+      minimum: 0,
+      unpriced: true,
+    };
+    expect(decide({ ...input, policy: policy() })).toEqual({
+      allow: false,
+      reason: 'unpriced_model',
+    });
+    expect(decide({ ...input, policy: soft() })).toEqual({ allow: true });
+  });
+
+  it('finds the headroom of the tightest limit', () => {
+    const p = policy({
+      daily_usd_micros: 1000,
+      monthly_usd_micros: 5000,
+      per_call_usd_micros: 700,
+    });
+    expect(headroom(p, { day_spent: 100, month_spent: 4800, reserved: 50 })).toBe(150);
+    expect(headroom(p, { day_spent: 0, month_spent: 0, reserved: 0 })).toBe(700);
+    expect(headroom(p, { day_spent: 2000, month_spent: 0, reserved: 0 })).toBe(0);
+    expect(
+      headroom(policy({ daily_usd_micros: null }), { day_spent: 0, month_spent: 0, reserved: 0 }),
+    ).toBeNull();
+  });
+
+  it('prices the ceiling at the dearest input rate, never below what is billed', () => {
+    const price = findPrice('claude-opus-5-5')!; // $4 in, $20 out, cache write 1.25× = $5
+    expect(inputCeilingRate(price)).toBe(5);
+    expect(ceilingCost(price, 1000, 500, 2)).toBe(1000 * 5 + 2 * 500 * 20);
+    // Whatever mix of plain, cached and cache-written input the provider reports, the bill fits.
+    for (const usage of [
+      { input_tokens: 1000, output_tokens: 500 },
+      { cached_input_tokens: 1000, output_tokens: 500 },
+      { cache_write_input_tokens: 1000, output_tokens: 500 },
+    ])
+      expect(tokenCost(usage, price)).toBeLessThanOrEqual(ceilingCost(price, 1000, 500));
+    // The output the room pays for, once the input is covered.
+    expect(affordableOutputTokens(price, 1000, 25_000)).toBe(1000);
+    expect(affordableOutputTokens(price, 1000, 1_000)).toBe(0);
+    expect(affordableOutputTokens(findPrice('text-embedding-3-small')!, 10, 1)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+
+  it('names the output limit field of each API', () => {
+    expect(outputLimitField('openai', '/chat/completions', 'https://api.openai.com/v1')).toBe(
+      'max_completion_tokens',
+    );
+    expect(outputLimitField('openai', '/chat/completions', 'https://openrouter.ai/api/v1')).toBe(
+      'max_tokens',
+    );
+    expect(outputLimitField('openai', '/responses', 'https://api.openai.com/v1')).toBe(
+      'max_output_tokens',
+    );
+    expect(outputLimitField('anthropic', '/v1/messages', 'https://api.anthropic.com')).toBe(
+      'max_tokens',
+    );
+    expect(outputLimitField('anthropic', '/v1/messages/count_tokens', 'https://x')).toBeNull();
+    expect(outputLimitField('openai', '/embeddings', 'https://api.openai.com/v1')).toBeNull();
+    expect(outputLimitField('http', '/chat/completions', 'https://x')).toBeNull();
+  });
+});
+
 describe('mcp', () => {
   it('finds a tool call', () => {
     const parsed = parseMcpRequest(
@@ -395,5 +505,26 @@ describe('forward', () => {
       json: { model: 'x', stream: true },
     });
     expect(JSON.parse(String(out)).stream_options).toEqual({ include_usage: true });
+  });
+
+  it('sets the output limit a hard limit counts on, in the field each provider reads', () => {
+    const request = (json: Record<string, unknown>) => ({
+      method: 'POST',
+      path: '/chat/completions',
+      headers: new Headers(),
+      body: new ArrayBuffer(1),
+      json,
+      outputCap: 900,
+    });
+    const openai = { ...route('openai'), base_url: 'https://api.openai.com/v1' };
+    expect(JSON.parse(String(bodyFor(openai, request({ model: 'x' })))).max_completion_tokens).toBe(
+      900,
+    );
+    expect(JSON.parse(String(bodyFor(route('other'), request({ model: 'x' })))).max_tokens).toBe(
+      900,
+    );
+    // A request that names its own limit is sent as it came.
+    const own = request({ model: 'x', max_tokens: 50 });
+    expect(bodyFor(openai, own)).toBe(own.body);
   });
 });

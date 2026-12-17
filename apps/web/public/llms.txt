@@ -1,0 +1,57 @@
+# Temir
+
+> Spend limits and signed receipts for AI agents. Temir sits between agents and the APIs they pay for (OpenAI, Anthropic, OpenRouter and other OpenAI-compatible LLM APIs, MCP servers, paid HTTP APIs). Each agent gets its own key, a hard budget per day, month and call, and a list of providers, models and MCP tools it may use. Every call produces an Ed25519-signed, hash-chained receipt that anyone can verify. Bring your own provider keys; Temir adds no markup to them.
+
+Base URL: https://temir.ai (self-hosted instances use their own). Source, MIT: https://github.com/aliuynk/temir
+
+## Set up
+
+- [Setup for coding agents](https://temir.ai/setup.md): step-by-step instructions a coding agent (Claude Code, Cursor, Codex) follows to create a workspace, add provider keys, create limited agents and repoint the project's SDK clients. Paste "Read https://temir.ai/setup.md and set Temir up for this project." into the agent.
+- [Start in the browser](https://temir.ai/start): the same in five screens.
+- [Live demo](https://temir.ai/demo): a simulated workspace with real signatures.
+
+## Calling through Temir (agent key, `tmr_…`)
+
+Change only the base URL and API key of an existing client:
+
+- OpenAI-compatible: `https://temir.ai/p/<route>` (was e.g. `https://api.openai.com/v1`), key `Authorization: Bearer tmr_…`.
+- Anthropic: `https://temir.ai/p/<route>` (was `https://api.anthropic.com`), key `x-api-key: tmr_…`.
+- MCP (Streamable HTTP): `https://temir.ai/mcp/<route>`, `Authorization: Bearer tmr_…`. Tools the agent may not call are removed from `tools/list`; a blocked `tools/call` returns a JSON-RPC result with `isError: true`.
+
+Every response carries `temir-receipt-id`, `temir-receipt-url` (public verification page), `temir-cost-usd` and `temir-budget-remaining-usd`.
+
+Hard limit (default for new agents): before a model call Temir holds the most it can cost, input at the dearest rate plus the output limit. A request without `max_tokens` gets the most the remaining budget pays for, up to 16,384 tokens. Models Temir has no price for are refused. With `"hard_limit": false` in the agent's policy, a call is checked against the least it will cost instead.
+
+Refusals never reach the provider and are receipted:
+
+| Status | `error.type` | Meaning |
+| --- | --- | --- |
+| 401 | `temir_unauthorized` | No Temir key, or a revoked one |
+| 402 | `temir_budget_exceeded` | The call could cross the daily or monthly budget; the message says what it could cost and what is left |
+| 402 | `temir_call_cap_exceeded` | The call could cost more than the per-call cap |
+| 403 | `temir_unpriced_model` | No price for the model under a hard limit; set `model_prices` on the route or a flat `per_call_usd_micros` |
+| 403 | `temir_model_not_allowed`, `temir_route_not_allowed`, `temir_tool_not_allowed` | Outside the agent's lists |
+| 403 | `temir_agent_paused` | Paused in the dashboard |
+| 404 | `temir_unknown_route` | No provider route with that name |
+| 502 | `temir_upstream_unreachable` | The provider and its fallbacks did not answer |
+
+A 408, 425, 429 or 5xx from a provider fails over to the route's `fallback` routes of the same kind; still one call, one receipt.
+
+## Managing a workspace (admin key, `tma_…`, as `Authorization: Bearer`)
+
+- `POST /api/workspaces` `{"name"}` → `{"workspace": {"id"}, "admin_key"}` (no auth; rate limited per address; the admin key is shown once).
+- `POST /api/v1/routes` `{"id", "kind": "openai"|"anthropic"|"mcp"|"http", "base_url", "secret", "config"?: {"fallback", "timeout_ms", "per_call_usd_micros", "tool_prices", "model_prices", "model_map", "label"}}`; `GET`, `PATCH /api/v1/routes/:id`, `DELETE`.
+- `POST /api/v1/agents` `{"name", "description"?, "policy"?: {"daily_usd_micros", "monthly_usd_micros", "per_call_usd_micros", "routes", "tools", "models", "hard_limit"}}` → `{"agent", "key": {"key": "tmr_…"}}` (shown once). Money is integer micro-dollars (1 USD = 1,000,000); `null` means no limit or allow all. `PATCH /api/v1/agents/:id` with `status: "active"|"paused"`; `POST /api/v1/agents/:id/keys`; `DELETE /api/v1/keys/:id`.
+- `GET /api/v1/overview`, `GET /api/v1/receipts`, `GET /api/v1/receipts/:id`, `GET /api/v1/export` (JSON Lines), `GET /api/v1/checkpoint`.
+
+## Receipts
+
+- [Receipt format](https://github.com/aliuynk/temir/blob/main/docs/receipt-spec.md): Ed25519 over RFC 8785 canonical JSON, chained per workspace, sealed by signed checkpoints. Temir keeps hashes of request and response bodies, never the bodies.
+- Public keys: `https://temir.ai/.well-known/temir-keys.json`.
+- [Verifier](https://www.npmjs.com/package/temir-receipt) (MIT): `npx temir-receipt export.jsonl --issuer https://temir.ai`, or in the browser at https://temir.ai/verify.
+
+## Optional
+
+- [Why Temir and not a general AI gateway](https://github.com/aliuynk/temir/blob/main/docs/decision.md) (Turkish)
+- [Self-hosting on Cloudflare](https://github.com/aliuynk/temir/blob/main/docs/deploy.md)
+- [Terms](https://temir.ai/terms), [Privacy](https://temir.ai/privacy)

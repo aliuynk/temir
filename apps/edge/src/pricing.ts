@@ -65,6 +65,9 @@ export const MODEL_PRICES: Record<string, ModelPrice> = {
   'gpt-4o': { input: 2.5, output: 10, cached_input: 1.25 },
   'o3-pro': { input: 20, output: 80 },
   o3: { input: 2, output: 8, cached_input: 0.5 },
+  // Embeddings bill input only.
+  'text-embedding-3-large': { input: 0.13, output: 0 },
+  'text-embedding-3-small': { input: 0.02, output: 0 },
 };
 
 const KNOWN_IDS = Object.keys(MODEL_PRICES).sort((a, b) => b.length - a.length);
@@ -154,6 +157,49 @@ export function maximumCost(
   const price = findPrice(ctx.model, ctx.modelPrices);
   if (!price || !ctx.maxOutputTokens) return undefined;
   return Math.round((ctx.requestBytes / 4) * price.input + ctx.maxOutputTokens * price.output);
+}
+
+/** Output a model call may produce under a hard limit when the request sets no limit: Temir sets it. */
+export const HARD_DEFAULT_OUTPUT = 16_384;
+/** Under a hard limit, a call the budget cannot pay this much output for is refused, not cut short. */
+export const HARD_MIN_OUTPUT = 256;
+
+/**
+ * The dearest rate an input token can be billed at under `price`, as `tokenCost` bills it: plain,
+ * read from the cache or written to it. A hard limit counts every input token at this rate.
+ */
+export function inputCeilingRate(price: ModelPrice): number {
+  return Math.max(
+    price.input,
+    price.cached_input ?? price.input * 0.1,
+    price.cache_write ?? price.input * 1.25,
+  );
+}
+
+/**
+ * The most a model call can be billed: every input token at the dearest input rate and every
+ * choice using all its output. `inputTokens` comes from `inputTokenBound`, which never counts
+ * fewer tokens than the provider can.
+ */
+export function ceilingCost(
+  price: ModelPrice,
+  inputTokens: number,
+  outputTokens: number,
+  choices = 1,
+): number {
+  return Math.ceil(inputTokens * inputCeilingRate(price) + choices * outputTokens * price.output);
+}
+
+/** How many output tokens `room` pays for once the input is covered at its dearest rate. */
+export function affordableOutputTokens(
+  price: ModelPrice,
+  inputTokens: number,
+  room: number,
+  choices = 1,
+): number {
+  if (price.output <= 0) return Number.POSITIVE_INFINITY;
+  const spare = room - ceilingCost(price, inputTokens, 0, choices);
+  return Math.max(0, Math.floor(spare / (choices * price.output)));
 }
 
 /** A tool's price: an exact entry wins, then the longest matching `*` pattern (e.g. `search_*`). */

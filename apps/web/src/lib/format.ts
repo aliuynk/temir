@@ -81,6 +81,7 @@ export const REASONS: Record<DenyReason, { label: string; short: string }> = {
   unknown_route: { label: 'Unknown provider', short: 'unknown' },
   insufficient_credit: { label: 'Out of credit', short: 'credit' },
   model_not_allowed: { label: 'Model not allowed', short: 'model' },
+  unpriced_model: { label: 'No price for model', short: 'unpriced' },
 };
 
 export function pct(part: number, whole: number | null): number {

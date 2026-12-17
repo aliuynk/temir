@@ -6,7 +6,7 @@ Temir sits between your agents and the APIs they pay for: LLMs, MCP servers, any
 
 ![Temir dashboard](docs/screenshots/dashboard.png)
 
-- **Hard budgets** per agent: daily, monthly and per call, checked before the request leaves.
+- **Hard budgets** per agent: daily, monthly and per call, checked before the request leaves against the most the call can cost, so no limit is crossed.
 - **Tool allowlists for MCP**: blocked tools disappear from `tools/list`; a blocked `tools/call` comes back as a readable tool error.
 - **Signed receipts**: Ed25519 over RFC 8785 canonical JSON, chained per workspace, sealed by signed checkpoints. Edited, dropped or reordered receipts fail verification. Temir stores hashes of request and response bodies, never the bodies.
 - **Failover** across OpenAI-compatible providers, with model name mapping. Still one call, one receipt.
@@ -69,7 +69,7 @@ agent ◄──────┘ response + temir-* headers
 ```
 
 - **Pricing**: a built-in table of current OpenAI and Anthropic token prices (`apps/edge/src/pricing.ts`, checked 2026-12-05), cache reads and writes included. MCP and HTTP routes are priced per call or per tool (`create_refund = 0.02`, `search_* = 0.001`). An unknown model is allowed and receipted as `unpriced`.
-- **Budget semantics**: before a call, Temir reserves the least it can cost (input size × input price) and refuses it if `spent + reserved + minimum > limit`. The call that crosses a limit can therefore overshoot by its own output; a per-call cap, checked against `max_tokens`, bounds that.
+- **Budget semantics**: agents have a **hard limit** unless you switch it off. Before a model call, Temir holds the most it can cost: every input token at the dearest rate the model bills (cache writes included), plus the output limit for each choice. When the request sets no `max_tokens`, Temir sets one: the most the agent's remaining budget pays for, up to 16,384 tokens, in the field each API reads (`max_completion_tokens` on OpenAI, `max_output_tokens` on the Responses API, `max_tokens` elsewhere). A call that could cross a limit is refused before it leaves (`402 temir_budget_exceeded`, with what it could cost and what is left), a model Temir has no price for is refused (`403 temir_unpriced_model`; add it to the route's `model_prices` or give the route a flat price), a fallback route Temir cannot price is left out of the chain, and a call that answered but whose usage never arrived (a stream the client left) is charged its ceiling. With the hard limit off (`"hard_limit": false`, and on agents made before it existed), Temir reserves only the least a call can cost, so the call that crosses a limit can overshoot by its own output; a per-call cap, checked against `max_tokens`, bounds that.
 - **Receipts**: see [docs/receipt-spec.md](docs/receipt-spec.md).
 
 ## Self-host in five minutes

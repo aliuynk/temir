@@ -20,6 +20,14 @@ export interface AgentPolicy {
    * "gpt-5-mini"). null = all. Missing on agents made before this field existed.
    */
   models?: string[] | null;
+  /**
+   * Hard limit: no limit can be crossed, not even by the call that reaches it. Each model call
+   * holds the most it can cost (its input, plus its output limit, which Temir sets when the
+   * request has none) and calls Temir cannot price are refused. Missing on agents made before
+   * this field existed, which keep the soft limit: the call that crosses it may overshoot by
+   * its own output.
+   */
+  hard_limit?: boolean;
 }
 
 export const DEFAULT_POLICY: AgentPolicy = {
@@ -29,7 +37,32 @@ export const DEFAULT_POLICY: AgentPolicy = {
   routes: null,
   tools: null,
   models: null,
+  hard_limit: true,
 };
+
+/** Whether an agent's limits are hard: switched on, and there is a limit to hold. */
+export function isHard(policy: AgentPolicy): boolean {
+  return (
+    policy.hard_limit === true &&
+    (policy.daily_usd_micros !== null ||
+      policy.monthly_usd_micros !== null ||
+      policy.per_call_usd_micros !== null)
+  );
+}
+
+/**
+ * What is left before the agent's tightest limit, for one more call: the per-call cap, and what
+ * the day and month have left once spend and calls in flight are counted. null = no limit.
+ */
+export function headroom(policy: AgentPolicy, budget: BudgetState): number | null {
+  const left: number[] = [];
+  if (policy.per_call_usd_micros !== null) left.push(policy.per_call_usd_micros);
+  if (policy.daily_usd_micros !== null)
+    left.push(policy.daily_usd_micros - budget.day_spent - budget.reserved);
+  if (policy.monthly_usd_micros !== null)
+    left.push(policy.monthly_usd_micros - budget.month_spent - budget.reserved);
+  return left.length ? Math.max(0, Math.min(...left)) : null;
+}
 
 export interface RouteConfig {
   label?: string;
@@ -96,6 +129,8 @@ export interface DecisionInput {
   minimum: number;
   /** Most the call can cost, when known. */
   maximum?: number;
+  /** The call names a model Temir has no price for, and its route has no flat price. */
+  unpriced?: boolean;
 }
 
 /** Decide a call. Order matters: the cheapest, clearest reason wins. */
@@ -110,12 +145,16 @@ export function decide(
   }
   if (input.model !== undefined && !modelAllowed(input.policy, input.model))
     return { allow: false, reason: 'model_not_allowed' };
+  const hard = isHard(input.policy);
+  if (hard && input.unpriced) return { allow: false, reason: 'unpriced_model' };
   const cap = input.policy.per_call_usd_micros;
   if (cap !== null && (input.maximum ?? input.minimum) > cap)
     return { allow: false, reason: 'call_cap_exceeded' };
 
   const { daily_usd_micros: day, monthly_usd_micros: month } = input.policy;
-  const committed = input.budget.reserved + input.minimum;
+  // A hard limit counts the most the call can cost; a soft one, the least.
+  const committed =
+    input.budget.reserved + (hard ? (input.maximum ?? input.minimum) : input.minimum);
   if (day !== null && (input.budget.day_spent >= day || input.budget.day_spent + committed > day)) {
     return { allow: false, reason: 'budget_exceeded' };
   }
@@ -156,5 +195,7 @@ export function normalizePolicy(
     routes: list(input?.routes, base.routes),
     tools: list(input?.tools, base.tools),
     models: list(input?.models, base.models ?? null),
+    hard_limit:
+      input?.hard_limit === undefined ? (base.hard_limit ?? false) : input.hard_limit === true,
   };
 }

@@ -18,7 +18,9 @@ export type DenyReason =
   /** The workspace's prepaid credit would not cover the call (Temir-sold models only). */
   | 'insufficient_credit'
   /** The agent's policy does not list this model. */
-  | 'model_not_allowed';
+  | 'model_not_allowed'
+  /** The agent has a hard limit and Temir has no price for the model it asked for. */
+  | 'unpriced_model';
 
 export interface ReceiptAction {
   kind: ActionKind;
