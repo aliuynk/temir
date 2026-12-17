@@ -7,45 +7,42 @@ import {
   type SignedReceipt,
   type Signer,
 } from 'temir-receipt';
-import { CalendarClock, Coins, RotateCcw, ShieldAlert, ShieldCheck, UserRound } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion, useAnimate, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { Divider, Lozenge, Tamga } from '../../components/brand';
 import { EASE, Reveal } from '../../components/motion';
 import { GITHUB_URL } from '../../components/public-nav';
-import { ReceiptPaper, type VerifyState } from '../../components/receipt-paper';
+import { ReceiptPaper, useReceiptMark, type VerifyState } from '../../components/receipt-paper';
 import { cx } from '../../components/ui';
-import { Cta, Heading } from './kit';
+import { Cta, Heading, SectionHead } from './kit';
 
 type Edit = 'cost' | 'agent' | 'date';
 
-const EDITS: { id: Edit; label: string; icon: typeof Coins; apply: (p: ReceiptPayload) => void }[] =
-  [
-    {
-      id: 'cost',
-      label: 'Make it cheaper',
-      icon: Coins,
-      apply: (p) => {
-        p.cost = { ...p.cost, usd_micros: 100 };
-      },
+const EDITS: { id: Edit; label: string; apply: (p: ReceiptPayload) => void }[] = [
+  {
+    id: 'cost',
+    label: 'Make it cheaper',
+    apply: (p) => {
+      p.cost = { ...p.cost, usd_micros: 100 };
     },
-    {
-      id: 'agent',
-      label: 'Blame another agent',
-      icon: UserRound,
-      apply: (p) => {
-        p.agent = { ...p.agent, name: 'support-bot' };
-      },
+  },
+  {
+    id: 'agent',
+    label: 'Blame another agent',
+    apply: (p) => {
+      p.agent = { ...p.agent, name: 'support-bot' };
     },
-    {
-      id: 'date',
-      label: 'Backdate it a day',
-      icon: CalendarClock,
-      apply: (p) => {
-        p.issued_at = new Date(Date.parse(p.issued_at) - 86_400_000).toISOString();
-      },
+  },
+  {
+    id: 'date',
+    label: 'Backdate it a day',
+    apply: (p) => {
+      p.issued_at = new Date(Date.parse(p.issued_at) - 86_400_000).toISOString();
     },
-  ];
+  },
+];
 
 /**
  * A real receipt, signed in this browser, that the visitor may tamper with. The verifier
@@ -129,11 +126,7 @@ export function Tamper() {
         if (!alive) return;
         setVerify(result.ok ? { state: 'valid' } : { state: 'invalid', problems: result.problems });
         if (!result.ok && !reduce && scope.current)
-          void animate(
-            scope.current,
-            { x: [0, -10, 9, -6, 4, 0], rotate: [-2, -3, -1, -2.5, -2] },
-            { duration: 0.5 },
-          );
+          void animate(scope.current, { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.5 });
       }, 280);
     });
     return () => {
@@ -151,148 +144,157 @@ export function Tamper() {
     });
 
   return (
-    <section data-nav="dark" className="grain relative overflow-hidden bg-iron text-white">
-      <div
-        aria-hidden
-        className={cx(
-          'pointer-events-none absolute top-1/2 right-[-10%] size-[900px] -translate-y-1/2 rounded-full transition-[background] duration-700',
-          verify.state === 'invalid'
-            ? 'bg-[radial-gradient(closest-side,rgb(220_60_61/0.22),transparent)]'
-            : 'bg-[radial-gradient(closest-side,rgb(83_197_86/0.10),transparent)]',
-        )}
-      />
-      <div className="relative mx-auto grid max-w-[1180px] grid-cols-1 items-center gap-16 px-5 py-28 sm:px-8 sm:py-36 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]">
-        <div>
-          <Heading
-            eyebrow="Don’t trust us"
-            plain="Change one detail."
-            felt="Watch it break."
-            tone="dark"
-          >
-            Receipts are Ed25519 signatures over canonical JSON, chained by hash. This one was
-            signed in your browser a moment ago. Edit it: the same open-source verifier an auditor
-            would run checks it again, right here.
-          </Heading>
-          <Reveal delay={0.2}>
-            <div className="mt-10 flex flex-wrap gap-2.5">
-              {EDITS.map(({ id, label, icon: Icon }) => {
-                const on = edits.has(id);
-                return (
-                  <button
-                    key={id}
-                    onClick={() => toggle(id)}
-                    aria-pressed={on}
-                    className={cx(
-                      'inline-flex h-11 items-center gap-2 rounded-full px-4.5 text-[14px] font-medium transition-[background,color,box-shadow] duration-300 active:scale-[0.97]',
-                      on
-                        ? 'bg-[#ff7b7b] text-[#2c1414]'
-                        : 'bg-white/[0.07] text-white/85 ring-1 ring-white/12 hover:bg-white/[0.12]',
-                    )}
-                  >
-                    <Icon className="size-4" />
-                    {label}
-                  </button>
-                );
-              })}
-              <AnimatePresence>
-                {tampered && (
-                  <motion.button
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    onClick={() => setEdits(new Set())}
-                    className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4.5 text-[14px] font-medium text-[#121211]"
-                  >
-                    <RotateCcw className="size-4" /> Restore
-                  </motion.button>
-                )}
-              </AnimatePresence>
-            </div>
-          </Reveal>
-          <Reveal delay={0.3}>
-            <div className="mt-10 overflow-hidden rounded-[22px] bg-white/[0.035] font-mono text-[12.5px] leading-[1.85] ring-1 ring-white/[0.08]">
-              <div className="overflow-x-auto px-5 py-4">
-                <div className="whitespace-pre text-white/85">
-                  <span className="text-white/35">$ </span>npx temir-receipt receipt.json
-                </div>
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={verify.state}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.3, ease: EASE }}
-                    className="mt-2 whitespace-pre"
-                  >
-                    {verify.state === 'invalid' ? (
-                      <>
-                        <span className="text-[#ff8a8a]">✗ does not verify</span>
-                        {'\n'}
-                        <span className="text-white/45">
-                          {'  '}
-                          {verify.problems[0]}
-                        </span>
-                      </>
-                    ) : verify.state === 'valid' ? (
-                      <>
-                        <span className="text-[#66d06a]">✓ verified</span>
-                        <span className="text-white/45">
-                          {'  1 receipt · Ed25519 · signature matches'}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-white/45">checking…</span>
-                    )}
-                  </motion.div>
+    <section data-nav="dark" className="relative overflow-hidden bg-iron text-[#ece7dd]">
+      <div className="mx-auto max-w-[1280px] px-5 pt-6 pb-24 sm:px-8 sm:pb-32">
+        <SectionHead no="04" name="Don’t trust us" tone="dark" note="Signed in your browser" />
+        <div className="mt-14 grid grid-cols-1 items-start gap-16 sm:mt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">
+          <div>
+            <Heading plain="Change one detail." felt="Watch it break." tone="dark">
+              Receipts are Ed25519 signatures over canonical JSON, chained by hash. This one was
+              signed in your browser a moment ago. Edit it: the same open-source verifier an auditor
+              would run checks it again, right here.
+            </Heading>
+            <Reveal delay={0.2}>
+              <div className="mt-10 flex flex-wrap gap-2.5">
+                {EDITS.map(({ id, label }) => {
+                  const on = edits.has(id);
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => toggle(id)}
+                      aria-pressed={on}
+                      className={cx(
+                        'bengu inline-flex h-11 items-center gap-2.5 px-4 text-[12.5px] tracking-[0.12em] uppercase transition-colors duration-150',
+                        on
+                          ? 'bg-heat-bright text-iron'
+                          : 'text-[#ece7dd] ring-[1.5px] ring-[#ece7dd]/45 ring-inset hover:ring-[#ece7dd]',
+                      )}
+                    >
+                      <Lozenge className="!h-[7px] !w-[7px]" />
+                      {label}
+                    </button>
+                  );
+                })}
+                <AnimatePresence>
+                  {tampered && (
+                    <motion.button
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      onClick={() => setEdits(new Set())}
+                      className="bengu inline-flex h-11 items-center gap-2 px-3 text-[12.5px] tracking-[0.12em] text-[#ece7dd]/60 uppercase hover:text-[#ece7dd]"
+                    >
+                      <RotateCcw className="size-4" strokeLinecap="square" /> Restore
+                    </motion.button>
+                  )}
                 </AnimatePresence>
               </div>
-            </div>
-          </Reveal>
-          <Reveal delay={0.35}>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Cta href="/verify" tone="light" size="md">
-                Open the verifier
-              </Cta>
-              <Cta href={`${GITHUB_URL}/blob/main/docs/receipt-spec.md`} tone="glass" size="md">
-                Read the format
-              </Cta>
+            </Reveal>
+            {original && shown && <Marks original={original} shown={shown} />}
+            <Reveal delay={0.3}>
+              <div className="mt-8 border border-[#ece7dd]/20 font-mono text-[12.5px] leading-[1.85]">
+                <div className="overflow-x-auto px-5 py-4">
+                  <div className="whitespace-pre text-[#ece7dd]/85">
+                    <span className="text-[#ece7dd]/35">$ </span>npx temir-receipt receipt.json
+                  </div>
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={verify.state}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.3, ease: EASE }}
+                      className="min-h-[3.7em] whitespace-pre-wrap"
+                    >
+                      {verify.state === 'invalid' ? (
+                        <>
+                          <span className="text-heat-bright">✗ does not verify</span>
+                          {'\n'}
+                          <span className="text-[#ece7dd]/45">
+                            {'  '}
+                            {verify.problems[0]}
+                          </span>
+                        </>
+                      ) : verify.state === 'valid' ? (
+                        <>
+                          <span className="text-[#ece7dd]">✓ verified</span>
+                          <span className="text-[#ece7dd]/45">
+                            {'  1 receipt · Ed25519 · signature matches'}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[#ece7dd]/45">checking…</span>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              </div>
+            </Reveal>
+            <Reveal delay={0.35}>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Cta href="/verify" tone="stone" size="md">
+                  Open the verifier
+                </Cta>
+                <Cta
+                  href={`${GITHUB_URL}/blob/main/docs/receipt-spec.md`}
+                  tone="line-light"
+                  size="md"
+                >
+                  Read the format
+                </Cta>
+              </div>
+            </Reveal>
+          </div>
+          <Reveal delay={0.15} className="relative flex justify-center lg:justify-end">
+            <div ref={scope} className="relative w-full max-w-[430px]">
+              {shown && <ReceiptPaper receipt={shown} verify={verify} className="!max-w-none" />}
             </div>
           </Reveal>
         </div>
-
-        <Reveal delay={0.15} className="relative flex justify-center">
-          <motion.div ref={scope} style={{ rotate: -2 }} className="relative w-full max-w-[400px]">
-            {shown && (
-              <ReceiptPaper
-                receipt={shown}
-                verify={verify}
-                className="!max-w-none drop-shadow-[0_40px_50px_rgb(0_0_0/0.55)]"
-              />
-            )}
-            <AnimatePresence>
-              {verify.state === 'invalid' && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 1.6, rotate: -18 }}
-                  animate={{ opacity: 1, scale: 1, rotate: -12 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 18 }}
-                  className="pointer-events-none absolute top-[34%] left-1/2 -translate-x-1/2 rounded-lg border-[3px] border-[#c42b2c] px-4 py-2 font-mono text-[20px] font-bold tracking-[0.16em] text-[#c42b2c] uppercase mix-blend-multiply"
-                >
-                  Tampered
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-          <div className="absolute -bottom-12 left-1/2 flex -translate-x-1/2 items-center gap-2 font-mono text-[11.5px] whitespace-nowrap text-white/45">
-            {verify.state === 'invalid' ? (
-              <ShieldAlert className="size-3.5 text-[#ff8a8a]" />
-            ) : (
-              <ShieldCheck className="size-3.5 text-[#66d06a]" />
-            )}
-            {tampered ? 'edited after signing' : 'signed in this browser'}
-          </div>
-        </Reveal>
       </div>
     </section>
+  );
+}
+
+/**
+ * The tamga is drawn from the hash of the whole receipt. Edit the receipt and its hash, and
+ * so its mark, are no longer the ones that were signed: forgery you can see at a glance.
+ */
+function Marks({ original, shown }: { original: SignedReceipt; shown: SignedReceipt }) {
+  const signed = useReceiptMark(original);
+  const now = useReceiptMark(shown);
+  const same = signed === now;
+  return (
+    <div className="mt-10 flex items-center gap-5">
+      <figure className="flex items-center gap-3">
+        <span className="grid size-14 place-items-center border-[1.5px] border-[#ece7dd]">
+          <Tamga of={signed} className="size-10" />
+        </span>
+        <figcaption className="eyebrow !text-[10.5px] text-[#ece7dd]/55">
+          Mark that
+          <br />
+          was signed
+        </figcaption>
+      </figure>
+      <Divider className={cx('text-[22px]', same ? 'text-[#ece7dd]/40' : 'text-heat-bright')} />
+      <figure className="flex items-center gap-3">
+        <span
+          key={now}
+          className={cx(
+            'grid size-14 animate-strike place-items-center border-[1.5px]',
+            same ? 'border-[#ece7dd]' : 'border-heat-bright text-heat-bright',
+          )}
+        >
+          <Tamga of={now} className="size-10" />
+        </span>
+        <figcaption
+          className={cx('eyebrow !text-[10.5px]', same ? 'text-[#ece7dd]/55' : 'text-heat-bright')}
+        >
+          Mark of
+          <br />
+          this receipt
+        </figcaption>
+      </figure>
+    </div>
   );
 }

@@ -46,13 +46,11 @@ export function SignInPage() {
         </div>
         <Card className="p-7 shadow-pop">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-2xl bg-accent-wash text-accent-ink">
+            <span className="grid size-10 place-items-center bg-accent-wash text-accent-ink">
               <KeyRound className="size-5" />
             </span>
             <div>
-              <h2 className="text-[16px] font-semibold tracking-[-0.015em]">
-                Sign in to your workspace
-              </h2>
+              <h2 className="text-[16px] font-semibold ">Sign in to your workspace</h2>
               <p className="text-[13px] text-ink-3">Your admin key stays in this browser.</p>
             </div>
           </div>

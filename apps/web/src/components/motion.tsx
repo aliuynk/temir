@@ -14,12 +14,12 @@ import { cx } from './ui';
 /** The one entrance curve: quick to start, long soft landing. */
 export const EASE = [0.22, 1, 0.36, 1] as const;
 
-/** Fades, lifts and un-blurs its children the first time they scroll into view. */
+/** Lifts its children into place the first time they scroll into view. */
 export function Reveal({
   children,
   className,
   delay = 0,
-  y = 18,
+  y = 14,
   as = 'div',
 }: {
   children: ReactNode;
@@ -33,10 +33,10 @@ export function Reveal({
   return (
     <Tag
       className={className}
-      initial={reduce ? false : { opacity: 0, y, filter: 'blur(6px)' }}
-      whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+      initial={reduce ? false : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '0px 0px -12% 0px' }}
-      transition={{ duration: 0.9, ease: EASE, delay }}
+      transition={{ duration: 0.7, ease: EASE, delay }}
     >
       {children}
     </Tag>
@@ -44,40 +44,34 @@ export function Reveal({
 }
 
 /**
- * A line of words that arrive one after another. Keeps the sentence readable for screen
- * readers (aria-label on the wrapper, words hidden from the accessibility tree).
+ * A line that is cut into the page: revealed from its first letter to its last, the way a
+ * chisel travels, the first time it scrolls into view. The text stays in the DOM, so it is
+ * read and selected as normal.
  */
-export function Words({
-  text,
+export function Cut({
+  children,
   className,
   delay = 0,
-  stagger = 0.045,
+  duration = 0.95,
 }: {
-  text: string;
+  children: ReactNode;
   className?: string;
   delay?: number;
-  stagger?: number;
+  duration?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: '0px 0px -10% 0px' });
   const reduce = useReducedMotion();
-  const words = text.split(' ');
   return (
-    <span ref={ref} className={cx('inline', className)} aria-label={text} role="text">
-      {words.map((word, i) => (
-        <span key={i} aria-hidden className="inline-block whitespace-pre">
-          <motion.span
-            className="inline-block"
-            initial={reduce ? false : { opacity: 0, y: '0.35em', filter: 'blur(8px)' }}
-            animate={inView ? { opacity: 1, y: 0, filter: 'blur(0px)' } : undefined}
-            transition={{ duration: 0.8, ease: EASE, delay: delay + i * stagger }}
-          >
-            {word}
-          </motion.span>
-          {i < words.length - 1 ? ' ' : ''}
-        </span>
-      ))}
-    </span>
+    <motion.span
+      ref={ref}
+      className={cx('block', className)}
+      initial={reduce ? false : { clipPath: 'inset(-10% 100% -10% 0)' }}
+      animate={inView ? { clipPath: 'inset(-10% -3% -10% 0)' } : undefined}
+      transition={{ duration, ease: [0.5, 0, 0.15, 1], delay }}
+    >
+      {children}
+    </motion.span>
   );
 }
 

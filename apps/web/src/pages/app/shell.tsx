@@ -33,7 +33,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import { Logo } from '../../components/brand';
+import { Logo, Seal } from '../../components/brand';
 import { EASE } from '../../components/motion';
 import { cx } from '../../components/ui';
 import { storeAdminKey } from '../../lib/api';
@@ -92,21 +92,21 @@ function ThemeSwitch() {
     { value: 'dark', icon: Moon, label: 'Dark' },
   ];
   return (
-    <div className="flex rounded-full border border-line bg-surface p-0.5">
+    <div className="flex border border-line bg-surface p-0.5">
       {options.map(({ value, icon: Icon, label }) => (
         <button
           key={value}
           onClick={() => setTheme(value)}
           aria-label={`${label} theme`}
           className={cx(
-            'relative grid h-7 w-8 place-items-center rounded-full transition-colors',
+            'relative grid h-7 w-8 place-items-center transition-colors',
             theme === value ? 'text-ink' : 'text-ink-3 hover:text-ink',
           )}
         >
           {theme === value && (
             <motion.span
               layoutId="theme-pill"
-              className="absolute inset-0 rounded-full bg-surface-3"
+              className="absolute inset-0 bg-surface-3"
               transition={{ type: 'spring', stiffness: 500, damping: 38 }}
             />
           )}
@@ -122,12 +122,10 @@ function WorkspaceChip() {
   const { data } = useAsync(() => source.workspace(), [source]);
   const name = data?.name || (source.mode === 'demo' ? 'Acme Support' : 'Workspace');
   return (
-    <div className="flex items-center gap-2.5 rounded-2xl px-2 py-1.5">
-      <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,#ffb057,#ff6a2c_55%,#f0391d)] text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.3)]">
-        {name.slice(0, 1).toUpperCase()}
-      </span>
+    <div className="flex items-center gap-2.5 px-2 py-1.5">
+      <Seal of={source.workspaceId || name} className="!size-9" />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13.5px] font-semibold tracking-[-0.01em]">{name}</div>
+        <div className="truncate text-[13.5px] font-semibold ">{name}</div>
         <div className="truncate font-mono text-[10.5px] text-ink-3">{source.workspaceId}</div>
       </div>
     </div>
@@ -151,13 +149,11 @@ function Sidebar({ base, onNavigate }: { base: string; onNavigate?: () => void }
           onNavigate?.();
           openPalette();
         }}
-        className="mt-3 flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 text-[13px] text-ink-3 shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-colors hover:border-line-strong hover:text-ink-2"
+        className="mt-3 flex h-9 items-center gap-2 border border-line bg-surface px-3 text-[13px] text-ink-3 transition-colors hover:border-line-strong hover:text-ink-2"
       >
         <Search className="size-3.5" />
         <span className="flex-1 text-left">Search or jump to…</span>
-        <kbd className="rounded-md border border-line bg-surface-2 px-1.5 font-mono text-[10.5px]">
-          ⌘K
-        </kbd>
+        <kbd className="border border-line bg-surface-2 px-1.5 font-mono text-[10.5px]">⌘K</kbd>
       </button>
       <nav className="mt-5 flex flex-col gap-5">
         {GROUPS.map((group) => (
@@ -173,21 +169,21 @@ function Sidebar({ base, onNavigate }: { base: string; onNavigate?: () => void }
                     href={full}
                     onClick={onNavigate}
                     className={cx(
-                      'relative flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-[14px] font-medium transition-colors duration-200',
-                      active ? 'text-ink' : 'text-ink-2 hover:bg-ink/[0.04] hover:text-ink',
+                      'relative flex h-9 items-center gap-2.5 px-2.5 text-[14px] font-medium transition-colors duration-200',
+                      active ? 'text-page' : 'text-ink-2 hover:bg-ink/[0.06] hover:text-ink',
                     )}
                   >
                     {active && (
                       <motion.span
                         layoutId={`nav-active-${onNavigate ? 'm' : 'd'}`}
-                        className="absolute inset-0 rounded-xl bg-surface shadow-[0_1px_3px_rgb(0_0_0/0.06)] ring-1 ring-line"
+                        className="absolute inset-0 bg-ink"
                         transition={{ type: 'spring', stiffness: 520, damping: 42 }}
                       />
                     )}
                     <Icon
                       className={cx(
                         'relative size-4 transition-colors',
-                        active ? 'text-accent' : 'text-ink-3',
+                        active ? 'text-heat-bright' : 'text-ink-3',
                       )}
                     />
                     <span className="relative">{label}</span>
@@ -200,23 +196,20 @@ function Sidebar({ base, onNavigate }: { base: string; onNavigate?: () => void }
       </nav>
       <div className="mt-auto space-y-3 pt-6">
         {source.mode === 'demo' ? (
-          <div className="relative overflow-hidden rounded-[20px] bg-iron p-4 text-white ring-1 ring-white/[0.07]">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -right-10 -bottom-14 size-40 rounded-full bg-[radial-gradient(closest-side,rgb(255_96_32/0.5),transparent)]"
-            />
-            <p className="relative text-[13.5px] font-semibold">This is a live demo</p>
-            <p className="relative mt-1 text-[12px] leading-relaxed text-white/55">
+          <div className="border-t-[6px] border-heat-bright bg-iron p-4 text-[#ece7dd]">
+            <p className="eyebrow !text-[11.5px]">This is a live demo</p>
+            <p className="mt-2 text-[12px] leading-relaxed text-[#ece7dd]/60">
               Traffic is simulated in your browser. Every receipt is really signed and verifies.
             </p>
             <button
               onClick={() => navigate('/start')}
-              className="group relative mt-3.5 flex h-9 w-full items-center justify-between rounded-full bg-white pr-1 pl-3.5 text-[13px] font-medium text-[#121211]"
+              className="bengu group mt-3.5 flex h-9 w-full items-center justify-between bg-[#ece7dd] px-3 text-[10.5px] tracking-[0.07em] whitespace-nowrap text-iron uppercase transition-colors hover:bg-heat-bright"
             >
               Create your workspace
-              <span className="grid size-7 place-items-center rounded-full bg-[#121211] text-white transition-transform duration-300 group-hover:translate-x-0.5">
-                <ArrowRight className="size-3.5" />
-              </span>
+              <ArrowRight
+                className="size-3.5 transition-transform duration-300 group-hover:translate-x-1"
+                strokeLinecap="square"
+              />
             </button>
           </div>
         ) : null}
@@ -226,7 +219,7 @@ function Sidebar({ base, onNavigate }: { base: string; onNavigate?: () => void }
             href="https://github.com/aliuynk/temir"
             target="_blank"
             rel="noreferrer"
-            className="grid size-8 place-items-center rounded-full text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+            className="grid size-8 place-items-center text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
             aria-label="Docs on GitHub"
           >
             <BookOpen className="size-4" />
@@ -237,7 +230,7 @@ function Sidebar({ base, onNavigate }: { base: string; onNavigate?: () => void }
                 storeAdminKey(null);
                 navigate('/signin');
               }}
-              className="grid size-8 place-items-center rounded-full text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+              className="grid size-8 place-items-center text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
               aria-label="Sign out"
             >
               <LogOut className="size-4" />
@@ -388,7 +381,7 @@ function CommandPalette({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/30 backdrop-blur-[3px]"
+            className="absolute inset-0 bg-black/30 "
             onClick={onClose}
           />
           <motion.div
@@ -396,7 +389,7 @@ function CommandPalette({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98, transition: { duration: 0.12 } }}
             transition={{ type: 'spring', stiffness: 520, damping: 40 }}
-            className="relative w-full max-w-[580px] overflow-hidden rounded-[24px] border border-line bg-surface shadow-pop"
+            className="relative w-full max-w-[580px] overflow-hidden border border-line bg-surface shadow-pop"
             role="dialog"
             aria-modal="true"
             aria-label="Command palette"
@@ -422,7 +415,7 @@ function CommandPalette({
                 placeholder="Search pages and actions…"
                 className="h-14 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3"
               />
-              <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-ink-3">
+              <kbd className="border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] text-ink-3">
                 esc
               </kbd>
             </div>
@@ -448,18 +441,18 @@ function CommandPalette({
                           onMouseMove={() => setIndex(i)}
                           onClick={() => run(command)}
                           className={cx(
-                            'relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left',
+                            'relative flex w-full items-center gap-3 px-3 py-2.5 text-left',
                             active ? 'text-ink' : 'text-ink-2',
                           )}
                         >
                           {active && (
                             <motion.span
                               layoutId="palette-active"
-                              className="absolute inset-0 rounded-xl bg-surface-2"
+                              className="absolute inset-0 bg-surface-2"
                               transition={{ type: 'spring', stiffness: 700, damping: 45 }}
                             />
                           )}
-                          <span className="relative grid size-8 place-items-center rounded-lg bg-surface ring-1 ring-line">
+                          <span className="relative grid size-8 place-items-center bg-surface ring-1 ring-line">
                             <command.icon className="size-4 text-ink-2" />
                           </span>
                           <span className="relative min-w-0 flex-1">
@@ -511,19 +504,19 @@ export function Shell({ base, children }: { base: string; children: ReactNode })
           <aside className="fixed inset-y-0 left-0 hidden w-[256px] border-r border-line bg-page lg:block">
             <Sidebar base={base} />
           </aside>
-          <div className="glass sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line px-4 lg:hidden">
+          <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b-[1.5px] border-ink bg-page px-4 lg:hidden">
             <Logo />
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setPalette(true)}
-                className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2"
+                className="grid size-10 place-items-center text-ink-2 hover:bg-surface-2"
                 aria-label="Search"
               >
                 <Search className="size-[18px]" />
               </button>
               <button
                 onClick={() => setOpen(true)}
-                className="grid size-10 place-items-center rounded-full text-ink-2 hover:bg-surface-2"
+                className="grid size-10 place-items-center text-ink-2 hover:bg-surface-2"
                 aria-label="Open menu"
               >
                 <Menu className="size-5" />
@@ -537,7 +530,7 @@ export function Shell({ base, children }: { base: string; children: ReactNode })
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="absolute inset-0 bg-black/30 backdrop-blur-[2px]"
+                  className="absolute inset-0 bg-black/30 "
                   onClick={() => setOpen(false)}
                 />
                 <motion.div
@@ -549,7 +542,7 @@ export function Shell({ base, children }: { base: string; children: ReactNode })
                 >
                   <button
                     onClick={() => setOpen(false)}
-                    className="absolute top-4 right-3 z-10 grid size-8 place-items-center rounded-full text-ink-3 hover:bg-surface-2"
+                    className="absolute top-4 right-3 z-10 grid size-8 place-items-center text-ink-3 hover:bg-surface-2"
                     aria-label="Close menu"
                   >
                     <X className="size-4" />
@@ -562,8 +555,8 @@ export function Shell({ base, children }: { base: string; children: ReactNode })
           <main className="lg:pl-[256px]">
             <motion.div
               key={path}
-              initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, ease: EASE }}
               className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9"
             >
@@ -589,9 +582,7 @@ export function PageHeader({
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[30px] leading-[1.1] font-semibold tracking-[-0.04em] sm:text-[34px]">
-          {title}
-        </h1>
+        <h1 className="text-[28px] leading-[1.1] sm:text-[34px]">{title}</h1>
         {subtitle && <div className="mt-1.5 text-[14px] text-ink-3">{subtitle}</div>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}

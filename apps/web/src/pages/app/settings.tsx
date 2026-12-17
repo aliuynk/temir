@@ -21,7 +21,7 @@ function Section({
   return (
     <div className="grid grid-cols-1 gap-4 border-t border-line py-7 first:border-t-0 first:pt-0 md:grid-cols-[260px_minmax(0,1fr)] md:gap-10">
       <div>
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
+        <h2 className="text-[15px] font-semibold ">{title}</h2>
         <p className="mt-1 text-[13px] text-ink-3">{description}</p>
       </div>
       <div className="min-w-0">{children}</div>
@@ -131,7 +131,7 @@ export function SettingsPage() {
                 className="font-mono text-[13px]"
               />
             </Field>
-            <div className="flex items-start gap-2.5 rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] text-ink-2">
+            <div className="flex items-start gap-2.5 bg-surface-2 px-3 py-2.5 text-[13px] text-ink-2">
               <BellRing className="mt-0.5 size-4 shrink-0 text-warn" />
               <span className="font-mono text-[12.5px]">
                 Temir: support-bot has used 80% of its daily budget ($4.02 of $5.00).

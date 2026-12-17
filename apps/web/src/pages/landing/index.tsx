@@ -1,25 +1,27 @@
 import { PublicFooter, PublicNav } from '../../components/public-nav';
 import { MODEL_SALES } from '../../lib/features';
-import { Features } from './bento';
-import { NightScene } from './night';
-import { Faq, FinalCta, HowItWorks, Models, Pricing, Problem, ReceiptMarquee } from './sections';
+import { GateScene } from './gate';
+import { Hero } from './hero';
+import { Faq, FinalCta, HowItWorks, Ledger, Models, Origin, Pricing, Problem } from './sections';
 import { Tamper } from './tamper';
 
 /**
- * The landing page is one story: a night with a runaway agent (the scroll scene), why that
- * happens, how Temir is wired in, proof you can break with your own hands, and the price.
+ * The landing page reads like an inscription, top to bottom: the sentence cut into stone,
+ * one night at the gate (the scroll scene), why a gate is needed, how it is wired in, proof
+ * you can break with your own hands, what it does, where the name comes from, and the price.
  */
 export function LandingPage() {
   return (
-    <div className="bg-iron">
+    <div className="bg-page">
       <PublicNav overlay />
       <main>
-        <NightScene />
-        <ReceiptMarquee />
+        <Hero />
+        <GateScene />
         <Problem />
         <HowItWorks />
         <Tamper />
-        <Features />
+        <Ledger />
+        <Origin />
         {MODEL_SALES && <Models />}
         <Pricing />
         <Faq />

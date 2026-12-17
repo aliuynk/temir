@@ -1,7 +1,6 @@
-import '@fontsource-variable/geist';
-import '@fontsource-variable/geist-mono';
-import '@fontsource/instrument-serif/latin-400.css';
-import '@fontsource/instrument-serif/latin-400-italic.css';
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
 import './styles.css';
 
 import { lazy, StrictMode, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';

@@ -1,8 +1,9 @@
-import type { SignedReceipt } from 'temir-receipt';
-import { BadgeCheck, CircleSlash, Loader2, ShieldAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { receiptHash, type SignedReceipt } from 'temir-receipt';
+import { Check, X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { dateTime, ms, REASONS, shortHash, usd } from '../lib/format';
+import { Lozenge, Tamga } from './brand';
 import { cx } from './ui';
 
 export type VerifyState =
@@ -10,6 +11,22 @@ export type VerifyState =
   | { state: 'valid'; dev?: boolean }
   | { state: 'invalid'; problems: string[] }
   | { state: 'none' };
+
+/**
+ * What a receipt's tamga is drawn from: the hash of the whole signed receipt, the same value
+ * the next receipt on the chain stores in `prev`. Change one byte and the mark changes.
+ */
+export function useReceiptMark(receipt: SignedReceipt): string {
+  const [mark, setMark] = useState(receipt.payload.id);
+  useEffect(() => {
+    let live = true;
+    void receiptHash(receipt).then((hash) => live && setMark(hash));
+    return () => {
+      live = false;
+    };
+  }, [receipt]);
+  return mark;
+}
 
 function Line({
   label,
@@ -22,17 +39,16 @@ function Line({
 }) {
   return (
     <div className="flex items-baseline gap-2 py-[3px]">
-      <span className="shrink-0 text-[10.5px] tracking-[0.08em] uppercase opacity-60">{label}</span>
+      <span className="eyebrow shrink-0 !text-[10px] opacity-60">{label}</span>
       <span className="leader" />
-      <span className={cx('min-w-0 truncate text-right', strong && 'font-semibold')}>
-        {children}
-      </span>
+      <span className={cx('min-w-0 truncate text-right', strong && 'font-medium')}>{children}</span>
     </div>
   );
 }
 
-const Rule = () => <div className="my-2.5 border-t border-dashed border-current opacity-25" />;
+const Rule = () => <div className="my-2.5 border-t border-current opacity-20" />;
 
+/** A receipt as Temir shows it: a small slab, ruled, sealed with the tamga of its own hash. */
 export function ReceiptPaper({
   receipt,
   verify = { state: 'none' },
@@ -43,6 +59,7 @@ export function ReceiptPaper({
   className?: string;
 }) {
   const p = receipt.payload;
+  const mark = useReceiptMark(receipt);
   const day = p.budget.find((b) => b.scope === 'day');
   const denied = p.decision === 'deny';
   const attempts = p.outcome?.attempts ?? [];
@@ -53,19 +70,31 @@ export function ReceiptPaper({
   return (
     <div
       className={cx(
-        'receipt-paper relative w-full max-w-[380px] px-6 font-mono text-[12.5px] leading-[1.45] shadow-[0_18px_40px_-18px_rgba(0,0,0,0.35)]',
+        'receipt-paper relative w-full max-w-[380px] px-6 font-mono text-[12.5px] leading-[1.45]',
         className,
       )}
     >
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-[15px] font-bold tracking-[0.18em]">TEMIR</div>
-          <div className="text-[10.5px] tracking-[0.12em] uppercase opacity-60">Signed receipt</div>
+          <div className="bengu flex items-baseline text-[19px] leading-none font-bold tracking-[0.08em]">
+            TEMIR
+            <Lozenge className="ml-[0.14em] !h-[0.27em] !w-[0.27em] text-[#e5401a]" />
+          </div>
+          <div className="eyebrow mt-1.5 !text-[10px] opacity-60">Signed receipt</div>
+          <div className="mt-2 text-[11px] opacity-70">
+            #{String(p.seq).padStart(6, '0')} · {dateTime(p.issued_at)}
+          </div>
         </div>
-        <div className="text-right text-[11px] opacity-70">
-          <div>#{String(p.seq).padStart(6, '0')}</div>
-          <div>{dateTime(p.issued_at)}</div>
-        </div>
+        <span
+          key={mark}
+          className={cx(
+            'grid size-[54px] shrink-0 animate-strike place-items-center border-[1.5px]',
+            denied ? 'border-[#e5401a] text-[#e5401a]' : 'border-current',
+          )}
+          title="This receipt's tamga, drawn from its hash"
+        >
+          <Tamga of={mark} className="size-[74%]" />
+        </span>
       </div>
       <Rule />
       <Line label="Agent">{p.agent.name}</Line>
@@ -103,14 +132,14 @@ export function ReceiptPaper({
       )}
       <Rule />
       <div className="flex items-center justify-between py-1">
-        <span className="text-[10.5px] tracking-[0.08em] uppercase opacity-60">Decision</span>
+        <span className="eyebrow !text-[10px] opacity-60">Decision</span>
         <span
           className={cx(
-            'rounded-[4px] border-2 px-2 py-0.5 text-[12px] font-bold tracking-[0.12em] uppercase',
-            denied ? 'border-[#c42b2c] text-[#c42b2c]' : 'border-[#0b7a1d] text-[#0b7a1d]',
+            'bengu inline-flex items-center gap-2 px-2.5 py-1 text-[12px] tracking-[0.13em] uppercase',
+            denied ? 'bg-[#e5401a] text-white' : 'border-[1.5px] border-current',
           )}
         >
-          {denied ? `Blocked · ${REASONS[p.reason!]?.short ?? p.reason}` : 'Allowed'}
+          {denied ? `Blocked ⁚ ${REASONS[p.reason!]?.short ?? p.reason}` : 'Allowed'}
         </span>
       </div>
       <Rule />
@@ -125,35 +154,33 @@ export function ReceiptPaper({
       {verify.state !== 'none' && (
         <div
           className={cx(
-            'mt-4 flex items-center gap-2 rounded-md border-2 border-dashed px-3 py-2 font-sans text-[13px] font-semibold',
-            verify.state === 'valid' && 'border-[#0b7a1d]/60 text-[#0b7a1d]',
-            verify.state === 'invalid' && 'border-[#c42b2c]/60 text-[#c42b2c]',
+            'bengu mt-4 flex items-center gap-2.5 border-[1.5px] px-3 py-2 text-[12px] tracking-[0.12em] uppercase',
+            verify.state === 'valid' && 'border-[#1d6a3e] text-[#1d6a3e]',
+            verify.state === 'invalid' && 'border-[#d5381b] bg-[#d5381b] text-white',
             verify.state === 'checking' && 'border-current/30 opacity-60',
           )}
         >
           {verify.state === 'checking' && (
             <>
-              <Loader2 className="size-4 animate-spin" /> Checking signature…
+              <span className="grid size-3.5 place-items-center">
+                <span className="spin-lozenge" />
+              </span>
+              Checking signature
             </>
           )}
           {verify.state === 'valid' && (
             <>
-              <BadgeCheck className="size-4" /> Signature verified
+              <Check className="size-4" strokeWidth={2.6} strokeLinecap="square" /> Signature
+              verified
               {verify.dev ? ' (development key)' : ''}
             </>
           )}
           {verify.state === 'invalid' && (
             <>
-              <ShieldAlert className="size-4" /> Does not verify
+              <X className="size-4" strokeWidth={2.6} strokeLinecap="square" /> Does not verify
             </>
           )}
         </div>
-      )}
-      {denied && (
-        <CircleSlash
-          className="pointer-events-none absolute top-16 right-5 size-24 rotate-12 text-[#c42b2c] opacity-[0.07]"
-          strokeWidth={1.5}
-        />
       )}
     </div>
   );

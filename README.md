@@ -164,6 +164,10 @@ pnpm e2e         # boots wrangler and mock upstreams, runs the end-to-end checks
 
 The previous version of Temir (helper marketplace, Temporal, Kubernetes) is in the git history at `3832329`.
 
+## Identity
+
+Temir is the Old Turkic word for iron, first cut in stone in 732 as part of a place name: Temir Kapıg, the Iron Gate. The interface is made from that inscription: its own typeface (Temir Bengü, built from chisel strokes), the lozenge, and a tamga for every agent and receipt. See [brand/README.md](brand/README.md).
+
 ## License
 
 MIT

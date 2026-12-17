@@ -65,7 +65,7 @@ export function PublicReceiptPage({ ws, id }: { ws: string; id: string }) {
           <div className="inline-flex items-center gap-2 text-[13px] font-medium text-ink-3">
             <ShieldCheck className="size-4 text-accent" /> Signed receipt from {new URL(p.iss).host}
           </div>
-          <h1 className="mt-4 text-[36px] leading-[1.08] font-semibold tracking-[-0.04em] text-balance sm:text-[42px]">
+          <h1 className="mt-4 text-[36px] leading-[1.08] font-semibold text-balance sm:text-[42px]">
             {p.decision === 'deny' ? (
               <>
                 Temir blocked a call by <span className="text-accent-ink">{p.agent.name}</span>
@@ -97,7 +97,7 @@ export function PublicReceiptPage({ ws, id }: { ws: string; id: string }) {
             .
           </p>
           {verify.state === 'valid' && (
-            <div className="mt-6 flex items-start gap-3 rounded-xl border border-good/25 bg-good-wash px-4 py-3 text-[13px] text-good-ink">
+            <div className="mt-6 flex items-start gap-3 border border-good/25 bg-good-wash px-4 py-3 text-[13px] text-good-ink">
               <BadgeCheck className="mt-0.5 size-4 shrink-0" />
               <span>
                 Authentic. Nobody, including the issuer, can change a field on this receipt without
@@ -140,7 +140,7 @@ export function PublicReceiptPage({ ws, id }: { ws: string; id: string }) {
             </a>
           </p>
         </div>
-        <div className="grid place-items-center rounded-2xl border border-line bg-surface-2 px-6 py-10">
+        <div className="grid place-items-center border border-line bg-surface-2 px-6 py-10">
           <ReceiptPaper receipt={receipt} verify={verify} className="animate-print" />
         </div>
       </div>

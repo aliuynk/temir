@@ -1,44 +1,35 @@
 import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { Divider, Lozenge } from '../../components/brand';
+import { Cut, Reveal } from '../../components/motion';
 import { cx } from '../../components/ui';
 import { Link } from '../../lib/router';
-import { Reveal, Words } from '../../components/motion';
 
-type CtaTone = 'molten' | 'light' | 'glass' | 'ink' | 'outline';
+type CtaTone =
+  'heat' | 'iron' | 'stone' | 'line' | 'line-light' | 'heat-on-stone' | 'line-on-stone';
 
-const ctaTones: Record<CtaTone, { pill: string; dot: string }> = {
-  molten: {
-    pill: 'bg-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_14px_40px_-12px_rgb(255_90_31/0.75)] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_18px_48px_-10px_rgb(255_90_31/0.9)]',
-    dot: 'bg-white text-accent',
-  },
-  light: {
-    pill: 'bg-white text-[#121211] shadow-[0_10px_30px_-12px_rgb(0_0_0/0.5)]',
-    dot: 'bg-[#121211] text-white',
-  },
-  glass: {
-    pill: 'bg-white/[0.07] text-white ring-1 ring-white/15 ring-inset backdrop-blur-md hover:bg-white/[0.12]',
-    dot: 'bg-white/15 text-white',
-  },
-  ink: {
-    pill: 'bg-ink text-page shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_10px_30px_-14px_rgb(0_0_0/0.55)]',
-    dot: 'bg-page text-ink',
-  },
-  outline: {
-    pill: 'bg-surface text-ink ring-1 ring-line-strong ring-inset hover:bg-surface-2',
-    dot: 'bg-ink text-page',
-  },
+const ctaTones: Record<CtaTone, string> = {
+  heat: 'bg-accent text-white hover:bg-ink hover:text-page',
+  iron: 'bg-ink text-page hover:bg-accent hover:text-white',
+  stone: 'bg-[#ece7dd] text-iron hover:bg-heat-bright',
+  line: 'text-ink ring-[1.5px] ring-ink ring-inset hover:bg-ink hover:text-page',
+  'heat-on-stone': 'bg-heat text-white hover:bg-[#14161a] hover:text-[#ece7dd]',
+  'line-on-stone':
+    'text-[#14161a] ring-[1.5px] ring-[#14161a] ring-inset hover:bg-[#14161a] hover:text-[#ece7dd]',
+  'line-light':
+    'text-[#ece7dd] ring-[1.5px] ring-[#ece7dd]/60 ring-inset hover:bg-[#ece7dd] hover:text-iron',
 };
 
 /**
- * The landing page's call to action: a pill whose arrow sits in its own circle and slides
- * through on hover, so the button feels like it is already moving where it leads.
+ * The landing page's call to action: a slab lettered in Bengü. On hover the arrow travels
+ * and the slab changes material (iron to heat, heat to iron), nothing glows or lifts.
  */
 export function Cta({
   children,
   href,
   onClick,
-  tone = 'molten',
+  tone = 'heat',
   size = 'lg',
   external,
   className,
@@ -51,36 +42,26 @@ export function Cta({
   external?: boolean;
   className?: string;
 }) {
-  const t = ctaTones[tone];
   const body = (
     <>
-      <span className="pl-1">{children}</span>
-      <span
+      <span>{children}</span>
+      <ArrowRight
         className={cx(
-          'relative grid shrink-0 place-items-center overflow-hidden rounded-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5',
-          size === 'lg' ? 'size-9' : 'size-7',
-          t.dot,
+          'shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1.5',
+          size === 'lg' ? 'size-[18px]' : 'size-4',
         )}
-      >
-        <ArrowRight
-          className={cx(
-            'transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-[180%]',
-            size === 'lg' ? 'size-4' : 'size-3.5',
-          )}
-        />
-        <ArrowRight
-          className={cx(
-            'absolute -translate-x-[180%] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0',
-            size === 'lg' ? 'size-4' : 'size-3.5',
-          )}
-        />
-      </span>
+        strokeWidth={2.3}
+        strokeLinecap="square"
+        strokeLinejoin="miter"
+      />
     </>
   );
   const cls = cx(
-    'group inline-flex items-center justify-between gap-3 rounded-full font-medium whitespace-nowrap transition-[background,box-shadow,transform] duration-300 active:scale-[0.97]',
-    size === 'lg' ? 'h-[52px] pr-2 pl-5 text-[15.5px]' : 'h-10 pr-1.5 pl-4 text-[14px]',
-    t.pill,
+    'bengu group inline-flex items-center justify-between whitespace-nowrap uppercase transition-colors duration-150',
+    size === 'lg'
+      ? 'h-[54px] gap-6 px-6 text-[14px] tracking-[0.13em]'
+      : 'h-11 gap-4 px-4.5 text-[12.5px] tracking-[0.13em]',
+    ctaTones[tone],
     className,
   );
   if (href && (external || /^https?:/.test(href)))
@@ -102,6 +83,7 @@ export function Cta({
   );
 }
 
+/** A small engraved label, opened by the lozenge. */
 export function Eyebrow({
   children,
   tone = 'auto',
@@ -114,78 +96,93 @@ export function Eyebrow({
   return (
     <div
       className={cx(
-        'eyebrow inline-flex items-center gap-2',
-        tone === 'dark' ? 'text-white/55' : 'text-ink-3',
+        'eyebrow inline-flex items-center gap-2.5',
+        tone === 'dark' ? 'text-[#ece7dd]/60' : 'text-ink-2',
         className,
       )}
     >
-      <span className="size-1.5 rounded-full bg-accent" />
+      <Lozenge className="!h-[7px] !w-[7px] text-accent" />
       {children}
     </div>
   );
 }
 
 /**
- * A section heading in two voices: the plain statement in sans, then the feeling in
- * serif italic. Words arrive one by one as it scrolls into view.
+ * How every section opens: its number and name on a rule, like the head of a ledger page.
+ */
+export function SectionHead({
+  no,
+  name,
+  note,
+  tone = 'auto',
+}: {
+  no: string;
+  name: string;
+  note?: ReactNode;
+  tone?: 'auto' | 'dark';
+}) {
+  const dark = tone === 'dark';
+  return (
+    <div
+      className={cx(
+        'eyebrow flex items-center justify-between gap-6 border-t-[1.5px] pt-4',
+        dark ? 'border-[#ece7dd]/25 text-[#ece7dd]/60' : 'border-ink text-ink-2',
+      )}
+    >
+      <span className="flex items-center gap-3">
+        <span className={cx('num', dark ? 'text-[#ece7dd]' : 'text-ink')}>{no}</span>
+        <Divider className="text-[12px] text-accent" />
+        <span>{name}</span>
+      </span>
+      {note && <span className="hidden text-right opacity-80 sm:block">{note}</span>}
+    </div>
+  );
+}
+
+/**
+ * A section heading in two cuts: the statement at full weight, then the turn of the thought
+ * cut lighter. Each line is revealed the way a chisel travels.
  */
 export function Heading({
-  eyebrow,
   plain,
   felt,
   children,
   tone = 'auto',
-  align = 'left',
+  size = 'lg',
   className,
 }: {
-  eyebrow?: string;
   plain: string;
   felt?: string;
   children?: ReactNode;
   tone?: 'auto' | 'dark';
-  align?: 'left' | 'center';
+  size?: 'md' | 'lg';
   className?: string;
 }) {
+  const dark = tone === 'dark';
   return (
-    <div
-      className={cx(
-        align === 'center' ? 'mx-auto max-w-[880px] text-center' : 'max-w-[900px]',
-        className,
-      )}
-    >
-      {eyebrow && (
-        <Reveal>
-          <Eyebrow tone={tone}>{eyebrow}</Eyebrow>
-        </Reveal>
-      )}
+    <div className={cx('max-w-[1040px]', className)}>
       <h2
         className={cx(
-          'display mt-5 text-[40px] text-balance sm:text-[56px] lg:text-[64px]',
-          tone === 'dark' ? 'text-white' : 'text-ink',
+          'display text-balance',
+          size === 'lg'
+            ? 'text-[34px] sm:text-[52px] lg:text-[68px]'
+            : 'text-[30px] sm:text-[40px] lg:text-[48px]',
+          dark ? 'text-[#ece7dd]' : 'text-ink',
         )}
       >
-        <Words text={plain} />
+        <Cut>{plain}</Cut>
         {felt && (
-          <>
-            <br />
-            <Words
-              text={felt}
-              delay={0.12 + plain.split(' ').length * 0.045}
-              className={cx(
-                'serif text-[1.06em] tracking-[-0.02em]',
-                tone === 'dark' ? 'text-white/60' : 'text-ink-3',
-              )}
-            />
-          </>
+          <Cut delay={0.22} className={cx('font-light', dark ? 'text-[#ece7dd]/55' : 'text-ink-3')}>
+            {felt}
+          </Cut>
         )}
       </h2>
       {children && (
         <Reveal delay={0.25}>
           <p
             className={cx(
-              'mt-6 max-w-[680px] text-[17px] leading-[1.65] text-pretty sm:text-[18.5px]',
-              align === 'center' && 'mx-auto max-w-[640px]',
-              tone === 'dark' ? 'text-white/62' : 'text-ink-2',
+              'mt-7 max-w-[620px] text-[17px] leading-[1.65] text-pretty sm:text-[18.5px]',
+              dark ? 'text-[#ece7dd]/65' : 'text-ink-2',
             )}
           >
             {children}
@@ -193,5 +190,37 @@ export function Heading({
         </Reveal>
       )}
     </div>
+  );
+}
+
+/** The frame every landing section sits in. */
+export function Section({
+  id,
+  tone = 'auto',
+  className,
+  children,
+  label,
+}: {
+  id?: string;
+  tone?: 'auto' | 'dark' | 'chalk';
+  className?: string;
+  children: ReactNode;
+  label?: string;
+}) {
+  return (
+    <section
+      id={id}
+      aria-label={label}
+      data-nav={tone === 'dark' ? 'dark' : undefined}
+      className={cx(
+        'relative scroll-mt-16',
+        tone === 'dark' && 'bg-iron text-[#ece7dd]',
+        tone === 'chalk' && 'bg-surface',
+        tone === 'auto' && 'bg-page',
+        className,
+      )}
+    >
+      <div className="mx-auto max-w-[1280px] px-5 pt-6 pb-24 sm:px-8 sm:pb-32">{children}</div>
+    </section>
   );
 }

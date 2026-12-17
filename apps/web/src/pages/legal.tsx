@@ -38,7 +38,7 @@ function To({ href, children }: { href: string; children: ReactNode }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-t border-line py-8 first:border-t-0 first:pt-0">
-      <h2 className="text-[19px] font-semibold tracking-[-0.015em]">{title}</h2>
+      <h2 className="text-[19px] font-semibold ">{title}</h2>
       <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-ink-2 [&_li]:pl-1 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
         {children}
       </div>
@@ -412,7 +412,7 @@ export function LegalPage({ path }: { path: LegalPath }) {
               href={p.path}
               aria-current={p.path === path ? 'page' : undefined}
               className={cx(
-                'rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition-colors',
+                ' px-3.5 py-1.5 text-[13.5px] font-medium transition-colors',
                 p.path === path
                   ? 'bg-ink text-page'
                   : 'text-ink-2 ring-1 ring-line hover:text-ink hover:ring-line-strong',
