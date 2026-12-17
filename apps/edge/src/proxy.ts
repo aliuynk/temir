@@ -1,5 +1,6 @@
 import type { ReceiptAttempt } from 'temir-receipt';
 
+import type { RouteKind } from './policy';
 import type { ResolvedRoute } from './types';
 
 /**
@@ -43,6 +44,41 @@ export interface OutboundRequest {
   headers: Headers;
   body: ArrayBuffer | null;
   json: Record<string, unknown> | null;
+  /** Output limit to set when the request has none (a hard limit's ceiling counts on it). */
+  outputCap?: number;
+}
+
+/** Request fields that limit a model call's output, in any of the APIs Temir forwards. */
+export const OUTPUT_LIMIT_FIELDS = ['max_tokens', 'max_completion_tokens', 'max_output_tokens'];
+
+/**
+ * The field that limits a model call's output on this endpoint, or null when the endpoint makes
+ * no output tokens (embeddings, model lists, files). OpenAI's own Chat Completions takes
+ * `max_completion_tokens` (its reasoning models refuse `max_tokens`); other OpenAI-compatible
+ * providers take `max_tokens`.
+ */
+export function outputLimitField(
+  kind: RouteKind,
+  target: string,
+  baseUrl: string,
+): 'max_tokens' | 'max_completion_tokens' | 'max_output_tokens' | null {
+  const path = target.split('?')[0]!.replace(/\/+$/, '');
+  if (kind === 'anthropic') return path.endsWith('/messages') ? 'max_tokens' : null;
+  if (kind !== 'openai') return null;
+  if (path.endsWith('/chat/completions')) {
+    let host = '';
+    try {
+      host = new URL(baseUrl).hostname;
+    } catch {
+      // not a URL; treat as OpenAI-compatible
+    }
+    return host === 'api.openai.com' || host.endsWith('.openai.azure.com')
+      ? 'max_completion_tokens'
+      : 'max_tokens';
+  }
+  if (path.endsWith('/responses')) return 'max_output_tokens';
+  if (path.endsWith('/completions')) return 'max_tokens';
+  return null;
 }
 
 export interface ForwardResult {
@@ -85,6 +121,13 @@ export function bodyFor(route: ResolvedRoute, request: OutboundRequest): BodyIni
   if (mapped) {
     json.model = mapped;
     changed = true;
+  }
+  if (request.outputCap && !OUTPUT_LIMIT_FIELDS.some((field) => json[field] !== undefined)) {
+    const field = outputLimitField(route.kind, request.path, route.base_url);
+    if (field) {
+      json[field] = request.outputCap;
+      changed = true;
+    }
   }
   if (
     route.kind === 'openai' &&

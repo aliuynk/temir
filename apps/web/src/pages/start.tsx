@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Logo } from '../components/brand';
 import { Embers } from '../components/embers';
 import { CodeTabs, snippetsFor } from '../components/code';
-import { Button, Callout, Field, Input, Secret, cx } from '../components/ui';
+import { Button, Callout, CopyButton, Field, Input, Secret, cx } from '../components/ui';
 import { ApiError, ApiSource, createWorkspace, storeAdminKey } from '../lib/api';
 import { clock, dollarsToMicros, usd } from '../lib/format';
 import { Link, navigate } from '../lib/router';
@@ -235,6 +235,7 @@ export function StartPage() {
               </form>
             </Panel>
           )}
+          {step === 0 && <AgentSetup />}
 
           {step === 1 && adminKey && (
             <Panel
@@ -420,5 +421,49 @@ export function StartPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+const SETUP_ONE_LINER =
+  'Read https://temir.ai/setup.md and set Temir up for this project. I agree to you creating a Temir workspace for me.';
+
+/**
+ * The same setup, done by the person's coding agent: the prompt is the published setup page, so
+ * the page and what is copied never drift apart.
+ */
+function AgentSetup() {
+  const [prompt, setPrompt] = useState(SETUP_ONE_LINER);
+  useEffect(() => {
+    let live = true;
+    fetch('/setup.md')
+      .then((res) => (res.ok ? res.text() : null))
+      .then((text) => {
+        if (live && text?.startsWith('# ')) setPrompt(text);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return (
+    <section className="mt-10 border-t border-line pt-6">
+      <h3 className="text-[15px] font-semibold">Or let your coding agent do it</h3>
+      <p className="mt-1 text-[14px] leading-relaxed text-ink-2">
+        Working in Claude Code, Cursor or Codex? Paste this prompt into it. It finds the AI calls in
+        your project, creates the workspace, adds your provider keys from your environment, gives
+        each agent or client a hard budget, and points your code at Temir.
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <CopyButton value={prompt} label="Copy setup prompt" />
+        <a
+          href="/setup.md"
+          target="_blank"
+          rel="noreferrer"
+          className="text-[13px] font-medium text-ink-2 hover:text-ink"
+        >
+          Read it first
+        </a>
+      </div>
+    </section>
   );
 }

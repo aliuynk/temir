@@ -255,9 +255,23 @@ const server = createServer(async (req, res) => {
 
   // OpenAI chat completions
   if (url.pathname.endsWith('/chat/completions')) {
+    seen.chat = body;
+    seen.chatCalls = (seen.chatCalls ?? 0) + 1;
     if (req.headers.authorization !== 'Bearer sk-upstream-openai')
       return json(401, { error: { message: 'bad upstream key' } });
     const words = ['Temir', 'kept', 'this', 'call', 'inside', 'budget.'];
+    if (body.stream && body.messages?.[0]?.content === 'slow') {
+      // Streams for seconds and never sends usage before the test hangs up.
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      for (let i = 0; i < 40 && !res.destroyed; i++) {
+        res.write(
+          `data: ${JSON.stringify({ id: 'c2', model: body.model, choices: [{ delta: { content: 'word ' } }] })}\n\n`,
+        );
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      res.end('data: [DONE]\n\n');
+      return;
+    }
     if (body.stream) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       for (const word of words) {

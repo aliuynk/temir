@@ -187,6 +187,7 @@ function AgentCard({
         {agent.policy.per_call_usd_micros !== null && (
           <Badge>Cap {usd(agent.policy.per_call_usd_micros)}/call</Badge>
         )}
+        {agent.policy.hard_limit && <Badge>Hard limit</Badge>}
       </div>
     </button>
   );
@@ -222,6 +223,7 @@ function AgentDrawer({
   const [perCall, setPerCall] = useState(
     agent ? microsToDollars(agent.policy.per_call_usd_micros) : '',
   );
+  const [hardLimit, setHardLimit] = useState(agent ? agent.policy.hard_limit === true : true);
   const [allRoutes, setAllRoutes] = useState(agent ? agent.policy.routes === null : true);
   const [allowedRoutes, setAllowedRoutes] = useState<string[]>(agent?.policy.routes ?? []);
   const [allTools, setAllTools] = useState(agent ? agent.policy.tools === null : false);
@@ -246,6 +248,7 @@ function AgentDrawer({
       daily_usd_micros: d,
       monthly_usd_micros: m,
       per_call_usd_micros: c,
+      hard_limit: hardLimit,
       routes: allRoutes ? null : allowedRoutes,
       tools: allTools
         ? null
@@ -411,10 +414,17 @@ function AgentDrawer({
                 />
               </Field>
             </div>
-            <p className="mt-2 text-xs text-ink-3">
-              The per-call cap uses the request&apos;s max_tokens when it has one, so it also bounds
-              how far the last call of the day can overshoot.
-            </p>
+            <div className="mt-4 flex items-start justify-between gap-4 border-t border-line pt-4">
+              <div>
+                <h5 className="text-[13px] font-semibold">Hard limit</h5>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
+                  {hardLimit
+                    ? 'No limit can be crossed, not even by the last call of the day. Each call holds the most it can cost; when a request sets no max_tokens, Temir sets the most the budget pays for. Models Temir has no price for are refused.'
+                    : 'Soft: a call is checked against the least it will cost, so the call that reaches a limit can overshoot by its own output. The per-call cap still counts max_tokens when the request sets it.'}
+                </p>
+              </div>
+              <Switch checked={hardLimit} onChange={setHardLimit} label="Hard limit" />
+            </div>
           </section>
 
           <section>

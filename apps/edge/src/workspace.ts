@@ -36,12 +36,24 @@ import {
   decide,
   DEFAULT_POLICY,
   DEFAULT_ROUTE_CONFIG,
+  headroom,
+  isHard,
   normalizePolicy,
   type AgentPolicy,
   type RouteConfig,
   type RouteKind,
 } from './policy';
-import { computeCost, maximumCost, minimumCost } from './pricing';
+import {
+  affordableOutputTokens,
+  ceilingCost,
+  computeCost,
+  findPrice,
+  HARD_DEFAULT_OUTPUT,
+  HARD_MIN_OUTPUT,
+  maximumCost,
+  minimumCost,
+} from './pricing';
+import { outputLimitField } from './proxy';
 import { decryptSecret, encryptSecret } from './secrets';
 import { getSigner, usingDevSigningKey } from './signing';
 import type {
@@ -93,8 +105,11 @@ export const DENY_MESSAGES: Record<DenyReason, string> = {
   unknown_route: 'no provider route with this name',
   insufficient_credit: 'the workspace credit does not cover this call',
   model_not_allowed: 'this agent may not use this model',
+  unpriced_model:
+    "Temir has no price for this model, and this agent's hard limit refuses calls it cannot price; add the model's price to the provider, or turn the hard limit off",
 };
 
+const usdText = (micros: number) => `$${(Math.max(0, micros) / 1e6).toFixed(4)}`;
 const utcDay = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const utcMonth = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 const startOfUtcDay = (ts: number) => Date.parse(`${utcDay(ts)}T00:00:00.000Z`);
@@ -779,6 +794,54 @@ export class Workspace extends DurableObject<Env> {
     };
   }
 
+  /**
+   * The most a model call can cost on any route that may serve it, for a hard limit. Input is
+   * counted at its dearest rate; output at the request's own limit or, when it sets none, at the
+   * limit Temir will set: as much as the agent's headroom pays for, up to HARD_DEFAULT_OUTPUT.
+   * A route that has no price for the model and no flat price cannot be held to a limit: when
+   * the route asked for is one, the call is unpriced; a fallback that is one is left out.
+   */
+  private hardCeiling(
+    input: AuthorizeInput,
+    model: string,
+    candidates: RouteRecord[],
+    room: number | null,
+  ): { ceiling: number; unpriced: boolean; outputCap?: number; served: Set<string> } {
+    const field = outputLimitField(candidates[0]!.kind, input.target, candidates[0]!.base_url);
+    const inputTokens = input.inputTokens ?? input.requestBytes + PROMPT_OVERHEAD_TOKENS;
+    const choices = Math.max(1, Math.floor(input.choices ?? 1));
+    const priced = candidates.map((r) => ({
+      id: r.id,
+      price: findPrice(r.config.model_map[model] ?? model, r.config.model_prices),
+      flat: r.config.per_call_usd_micros,
+    }));
+    const usable = priced.filter((p) => p.price || p.flat);
+    if (!priced[0]!.price && !priced[0]!.flat)
+      return { ceiling: 0, unpriced: true, served: new Set() };
+
+    let output = field ? (input.maxOutputTokens ?? 0) : 0;
+    let outputCap: number | undefined;
+    if (field && input.maxOutputTokens === undefined) {
+      let affordable = HARD_DEFAULT_OUTPUT;
+      if (room !== null)
+        for (const p of usable)
+          if (p.price)
+            affordable = Math.min(
+              affordable,
+              affordableOutputTokens(p.price, inputTokens, room, choices),
+            );
+      // Too little left for a useful answer: ask for the full default, and the budget refuses it.
+      output = affordable < HARD_MIN_OUTPUT ? HARD_DEFAULT_OUTPUT : affordable;
+      outputCap = output;
+    }
+    const ceiling = Math.max(
+      ...usable.map((p) =>
+        p.price ? ceilingCost(p.price, inputTokens, output, choices) : (p.flat ?? 0),
+      ),
+    );
+    return { ceiling, unpriced: false, outputCap, served: new Set(usable.map((p) => p.id)) };
+  }
+
   async authorize(input: AuthorizeInput): Promise<AuthorizeResult> {
     if (!this.ready) return { ok: false, status: 401, error: 'invalid or revoked Temir key' };
     const found = await this.agentForKey(input.secret);
@@ -822,6 +885,17 @@ export class Workspace extends DurableObject<Env> {
       };
     }
 
+    // The routes this call may be served by: the route asked for, then its fallbacks of the
+    // same kind that the agent may use.
+    const candidates: RouteRecord[] = [route];
+    for (const id of route.config.fallback) {
+      if (candidates.some((r) => r.id === id)) continue;
+      if (agent.policy.routes !== null && !agent.policy.routes.includes(id)) continue;
+      const row = this.getRouteRow(id);
+      const record = row ? this.routeRecord(row) : null;
+      if (record && record.kind === route.kind) candidates.push(record);
+    }
+
     const pricing = {
       kind,
       model: input.model,
@@ -834,41 +908,56 @@ export class Workspace extends DurableObject<Env> {
     };
     const minimum = minimumCost(pricing);
     const spend = this.spendFor(agent.id, now);
+    const budget = {
+      day_spent: spend.day,
+      month_spent: spend.month,
+      reserved: this.reservedFor(agent.id, now),
+    };
+    const hard =
+      kind === 'llm' && input.model !== undefined && isHard(agent.policy)
+        ? this.hardCeiling(input, input.model, candidates, headroom(agent.policy, budget))
+        : null;
     const verdict = decide({
       status: agent.status,
       policy: agent.policy,
       route: route.id,
       tool: input.tool,
       model: input.model,
-      budget: {
-        day_spent: spend.day,
-        month_spent: spend.month,
-        reserved: this.reservedFor(agent.id, now),
-      },
+      budget,
       minimum,
-      maximum: maximumCost(pricing),
+      maximum: hard ? hard.ceiling : maximumCost(pricing),
+      unpriced: hard?.unpriced,
     });
 
     if (!verdict.allow) {
       const receipt = await this.appendDeny(base, verdict.reason, input.issuer);
-      return {
-        ok: true,
-        allow: false,
-        reason: verdict.reason,
-        message: DENY_MESSAGES[verdict.reason],
-        receipt,
-      };
+      let message = DENY_MESSAGES[verdict.reason];
+      if (hard && !hard.unpriced && verdict.reason !== 'agent_paused') {
+        const room = headroom(agent.policy, budget);
+        if (
+          room !== null &&
+          (verdict.reason === 'budget_exceeded' || verdict.reason === 'call_cap_exceeded')
+        )
+          message += `: this call could cost up to ${usdText(hard.ceiling)} and ${usdText(room)} is left${input.maxOutputTokens ? '; lower its output limit (max_tokens) or raise the limit' : ''}`;
+      }
+      return { ok: true, allow: false, reason: verdict.reason, message, receipt };
     }
 
-    const grant: Grant = { ...base, reserved: minimum };
-    this.reservations.set(grant.id, { agent: agent.id, micros: minimum, at: now });
+    const reserved = hard ? hard.ceiling : minimum;
+    const grant: Grant = {
+      ...base,
+      reserved,
+      ...(hard ? { ceiling: hard.ceiling } : {}),
+      ...(hard?.outputCap ? { output_cap: hard.outputCap } : {}),
+    };
+    this.reservations.set(grant.id, { agent: agent.id, micros: reserved, at: now });
 
     const chain: ResolvedRoute[] = [];
-    for (const id of [route.id, ...route.config.fallback]) {
-      if (chain.some((r) => r.id === id)) continue;
-      if (agent.policy.routes !== null && !agent.policy.routes.includes(id)) continue;
-      const resolved = await this.resolveRoute(id);
-      if (resolved && (resolved.kind === route.kind || chain.length === 0)) chain.push(resolved);
+    for (const candidate of candidates) {
+      // Under a hard limit a fallback Temir cannot price would break it: leave it out.
+      if (hard && !hard.served.has(candidate.id)) continue;
+      const resolved = await this.resolveRoute(candidate.id);
+      if (resolved) chain.push(resolved);
     }
     return { ok: true, allow: true, grant, chain, policy: agent.policy };
   }
@@ -1504,6 +1593,17 @@ export class Workspace extends DurableObject<Env> {
         perCallMicros: config.per_call_usd_micros,
         toolPrices: config.tool_prices,
       });
+      // Under a hard limit, a model call that answered but whose cost cannot be read (no usage,
+      // or a stream cut short before its usage arrived) counts as the most it could cost: the
+      // provider may bill it in full, and the limit must hold.
+      if (
+        input.grant.ceiling !== undefined &&
+        input.outcome.ok &&
+        (input.incomplete || !input.usage) &&
+        cost.usd_micros < input.grant.ceiling
+      ) {
+        cost = { usd_micros: input.grant.ceiling, basis: 'per_call' };
+      }
     }
     // Nothing reached the upstream: do not charge a flat price for it. (A call the client left
     // while the upstream was still working did reach it, and is charged its hold.)

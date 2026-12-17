@@ -23,6 +23,7 @@ import {
   type C,
 } from './http';
 import { billingRoutes } from './billing';
+import { inputTokenBound } from './catalog';
 import { keyFromHeaders, newWorkspaceId, parseKey } from './ids';
 import {
   blockedToolResult,
@@ -239,6 +240,8 @@ async function proxyHttp(c: C) {
     model,
     requestBytes: buffer?.byteLength ?? 0,
     maxOutputTokens: maxOut,
+    inputTokens: json ? inputTokenBound(json) : undefined,
+    choices: typeof json?.n === 'number' ? json.n : undefined,
     requestDigest: buffer?.byteLength ? await sha256(new Uint8Array(buffer)) : undefined,
     issuer,
   });
@@ -251,6 +254,7 @@ async function proxyHttp(c: C) {
     headers: c.req.raw.headers,
     body: buffer,
     json,
+    outputCap: auth.grant.output_cap,
   };
   const result = await forward(auth.chain, request);
   const grant: Grant = auth.grant;
@@ -277,7 +281,7 @@ async function proxyHttp(c: C) {
       headers.set(k, v);
     const stream = meterStream(
       upstream,
-      async (digest, parser) =>
+      async (digest, parser, _text, complete) =>
         stub.settle({
           grant,
           outcome: outcomeOf(result, upstream.ok, true),
@@ -285,6 +289,7 @@ async function proxyHttp(c: C) {
           model: parser.model,
           responseDigest: digest,
           issuer,
+          incomplete: !complete,
         }),
       false,
       (promise) => c.executionCtx.waitUntil(promise),

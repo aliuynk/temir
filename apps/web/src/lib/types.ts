@@ -15,6 +15,11 @@ export interface AgentPolicy {
   tools: string[] | null;
   /** Temir-sold models the agent may use, as globs like `anthropic/*`. null allows all. */
   models?: string[] | null;
+  /**
+   * No limit can be crossed: each model call holds the most it can cost, and models Temir cannot
+   * price are refused. Missing (off) on agents made before it existed.
+   */
+  hard_limit?: boolean;
 }
 
 export interface KeySummary {

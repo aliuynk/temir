@@ -73,6 +73,13 @@ export interface Grant {
   started_at: number;
   /** Set on calls to a model Temir sells: billed to the workspace's prepaid credit. */
   managed?: ManagedGrant;
+  /**
+   * Hard limit only: the most the call can cost, held against the agent's limits while it runs.
+   * A model call whose cost cannot be read (no usage, or a stream cut short) is charged this.
+   */
+  ceiling?: number;
+  /** Hard limit only: the output limit Temir set because the request had none. */
+  output_cap?: number;
 }
 
 export interface ManagedGrant {
@@ -115,6 +122,10 @@ export interface AuthorizeInput {
   tool?: string;
   requestBytes: number;
   maxOutputTokens?: number;
+  /** The most input tokens the request can be billed for (see inputTokenBound). */
+  inputTokens?: number;
+  /** Choices asked for (`n`); each can use all of the output limit. */
+  choices?: number;
   requestDigest?: string;
   issuer: string;
 }
@@ -145,6 +156,8 @@ export interface SettleInput {
    * full: charge the hold, the most the call could cost.
    */
   chargeHold?: boolean;
+  /** The response stream ended before the upstream finished it (the client left, or it broke). */
+  incomplete?: boolean;
 }
 
 export interface SettleResult {
